@@ -1,0 +1,33 @@
+KV Stage – layout oficial para o HISE
+=====================================
+
+Conteúdo
+- Images/kv/bg.png ............ fundo do painel (3080 x 2472, desenhado em 2x)
+- Images/kv/knob36/40/56.png .. knobs, 101 quadros cada (do mínimo ao máximo)
+- Images/kv/button*.png ....... botões, 2 quadros (solto, apertado)
+- Images/kv/led_r/led_g.png ... LEDs vermelho e verde, 2 quadros (apagado, aceso)
+- Images/kv/fader*.png ........ faders, 48 quadros
+- Images/kv/drawbar_*.png ..... drawbars, 9 quadros (0 a 8)
+- Scripts/KVInterface.js ...... cria toda a interface (1540 x 1236) e liga os controles ao som
+- componentes.json ............ nome, posição e tamanho de cada peça
+- preview.png ................. como o painel deve ficar
+
+Como usar no HISE
+1. Copie a pasta "kv" para a pasta Images do projeto (C:\KV\KVStage\Images\kv)
+   e KVInterface.js para a pasta Scripts do projeto (C:\KV\KVStage\Scripts).
+2. No HISE, no container principal, adicione um Script Processor chamado "Interface".
+3. No onInit dele escreva:   include("KVInterface.js");
+4. Aperte F5 (compilar). O painel aparece na aba Interface.
+
+O que já está ligado ao som
+- MASTER LEVEL e fader PNO A: volume do piano (Sampler1)
+- PAN do piano: balanço do Sampler1
+- ON/OFF do piano: liga/desliga o Sampler1
+- MOD 2: Chorus1 (RATE, AMOUNT, ON/OFF)
+- DELAY: Delay1 (TIME, FEEDB, MIX, ON/OFF)
+- REVERB: Simple Reverb1 (MIX, TONE, ON/OFF)
+- AMP SIM / EQ: ON/OFF do Parametriq EQ1
+- Botões com LED acendem e apagam; MASTER/PIANO/SYNTH/ORGAN dos efeitos funcionam como seletor
+
+Ainda sem som (só visual): MOD 1, COMP, knobs do AMP/EQ, seções SYNTH e ORGAN,
+telas (texto fixo de exemplo), botões de programa.

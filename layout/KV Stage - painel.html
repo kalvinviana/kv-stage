@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>KV Stage – painel (esboço editável)</title>
+<!-- Esboço do painel do KV Stage, 1540 x 1236. Cada peça tem posição fixa (left/top em pixels): mude os números para mover.
+     Vermelho do painel: #d82e38 / #c41f29 / #ad1720. LEDs: #ff2a2a. Telas: #050505. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+html{background:#0a0a0a}body{margin:0;display:flex;justify-content:center;padding:20px 0}
+
+.sec{position:absolute;box-sizing:border-box;border-radius:8px;border:1px solid #000;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(180deg,#d82e38 0%,#c41f29 40%,#ad1720 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.25),0 8px 16px rgba(0,0,0,.55)}
+.box{position:absolute;box-sizing:border-box;border:1px solid rgba(255,255,255,.35);border-radius:6px;box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
+.unit{position:absolute;box-sizing:border-box;border-radius:7px;background:linear-gradient(180deg,#b81b24,#9c121a);box-shadow:inset 0 2px 4px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.2)}
+.disp{position:absolute;box-sizing:border-box;display:flex;align-items:center;padding:0 6px;border-radius:3px;background:linear-gradient(168deg,rgba(255,255,255,.07) 0 30%,transparent 30%),#050505;border:1px solid #000;box-shadow:inset 0 2px 4px #000,0 1px 0 rgba(255,255,255,.3);font-family:'JetBrains Mono',monospace;color:#f2f2f2;text-shadow:0 0 6px rgba(255,255,255,.45);white-space:nowrap;overflow:hidden}
+.screen{border-radius:6px;font-family:'JetBrains Mono',monospace}
+.btn{position:absolute;box-sizing:border-box;border-radius:5px;border:1px solid #000;background:linear-gradient(180deg,#444 0%,#1a1a1a 55%,#0d0d0d 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 3px 4px rgba(0,0,0,.6)}
+.ftrack{position:absolute;width:8px;border-radius:4px;background:#050505;box-shadow:inset 0 2px 3px #000,0 1px 0 rgba(255,255,255,.25)}
+.fcap{position:absolute;width:38px;height:24px;border-radius:3px;background:linear-gradient(180deg,#fafafa 0%,#c4c4c4 42%,#6d6d6d 50%,#b5b5b5 58%,#e0e0e0 100%);box-shadow:0 4px 6px rgba(0,0,0,.65);border:1px solid #333}
+.ring{position:absolute;inset:0;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%,#000 74%,transparent 75%),repeating-conic-gradient(from 225deg,#000 0 7deg,transparent 7deg 10deg);-webkit-mask-composite:source-in;mask:radial-gradient(circle,transparent 62%,#000 63%,#000 74%,transparent 75%) intersect,repeating-conic-gradient(from 225deg,#000 0 7deg,transparent 7deg 10deg);filter:drop-shadow(0 0 2px rgba(255,40,40,.6))}
+.knob{position:absolute;box-sizing:border-box;border-radius:50%;border:1px solid #000;background:repeating-conic-gradient(from 0deg,#1a1a1a 0 4deg,#0a0a0a 4deg 8deg);box-shadow:0 0 0 2px #050505,0 5px 7px rgba(0,0,0,.7)}
+.knob::before{content:"";position:absolute;inset:16%;border-radius:50%;background:radial-gradient(circle at 38% 30%,#8a8a8a 0%,#3a3a3a 35%,#141414 80%);box-shadow:inset 0 1px 1px rgba(255,255,255,.35),0 1px 2px rgba(0,0,0,.8)}
+.ind{position:absolute;left:50%;top:3px;width:3px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 3px rgba(255,255,255,.7)}
+
+</style>
+</head>
+<body>
+<div style="position:relative;width:1540px;height:1236px;box-sizing:border-box;background:linear-gradient(90deg,#2a1a10 0,#4a2c18 6px,#141414 8px,#141414 calc(100% - 8px),#4a2c18 calc(100% - 6px),#2a1a10 100%);font-family:Inter,system-ui,sans-serif;overflow:hidden">
+<div class="sec" style="left:8px;top:8px;width:568px;height:338px"></div>
+<div style="position:absolute;left:20px;top:18px;text-align:left;font-size:21px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">KV STAGE</div>
+<div style="position:absolute;left:50.0px;top:61.0px;width:74px;height:74px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 125deg,#4a0b10 125deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:56px;height:56px;transform:rotate(-10deg)"><div class="ind" style="height:18px"></div></div></div>
+<div style="position:absolute;left:30px;top:138px;width:115px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MASTER LEVEL</div>
+<div class="btn" style="left:16px;top:163px;width:48px;height:22px"></div>
+<div class="disp" style="left:70px;top:164px;width:28px;height:20px;font-size:12px;justify-content:center">0</div>
+<div class="btn" style="left:106px;top:163px;width:48px;height:22px"></div>
+<div style="position:absolute;left:16px;top:195px;width:138px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TRANSPOSE</div>
+<div class="btn" style="left:16px;top:214px;width:48px;height:22px"></div>
+<div style="position:absolute;left:2px;top:241px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SETTINGS</div>
+<div style="position:absolute;left:92px;top:218px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TEMPO MD</div>
+<div class="disp" style="left:90px;top:234px;width:66px;height:20px;font-size:12px;justify-content:flex-start">DAW</div>
+<div class="btn" style="left:16px;top:260px;width:48px;height:22px"></div>
+<div style="position:absolute;left:16px;top:288px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">M. EFX</div>
+<div style="position:absolute;left:56px;top:290px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:92px;top:264px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TEMPO (BPM)</div>
+<div class="disp" style="left:90px;top:280px;width:66px;height:20px;font-size:12px;justify-content:flex-start">120</div>
+<div class="btn" style="left:16px;top:304px;width:48px;height:22px"></div>
+<div style="position:absolute;left:22px;top:331px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PANIC</div>
+<div style="position:absolute;left:82px;top:308px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TAP</div>
+<div class="btn" style="left:106px;top:304px;width:48px;height:22px"></div>
+<div class="disp screen" style="left:172px;top:20px;width:326px;height:184px;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:10px 14px;gap:6px"><div style="display:flex;justify-content:space-between;font-size:20px"><span>◀&nbsp; Bank C</span><span>▶</span></div><div style="display:flex;justify-content:space-between;font-size:20px"><span>◀&nbsp; Royal Grand 3D</span><span>▶</span></div><div style="border-top:1px solid #555;margin:2px 0"></div><div style="font-size:12px">Piano: Royal Grand 3D XL</div><div style="font-size:12px">Synth: – – –</div><div style="font-size:12px">Organ: – – –</div><div style="text-align:right;font-size:12px;opacity:.6">⌕</div></div>
+<div class="box" style="left:170px;top:214px;width:330px;height:126px"></div>
+<div style="position:absolute;left:170px;top:207px;width:330px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">PROGRAM</span></div>
+<div style="position:absolute;left:194px;top:242px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">1</div>
+<div style="position:absolute;left:210px;top:245px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:180px;top:256px;width:48px;height:22px"></div>
+<div style="position:absolute;left:258px;top:242px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">2</div>
+<div style="position:absolute;left:274px;top:245px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:244px;top:256px;width:48px;height:22px"></div>
+<div style="position:absolute;left:322px;top:242px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">3</div>
+<div style="position:absolute;left:338px;top:245px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:308px;top:256px;width:48px;height:22px"></div>
+<div style="position:absolute;left:386px;top:242px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">4</div>
+<div style="position:absolute;left:402px;top:245px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:372px;top:256px;width:48px;height:22px"></div>
+<div style="position:absolute;left:450px;top:242px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">5</div>
+<div style="position:absolute;left:466px;top:245px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:436px;top:256px;width:48px;height:22px"></div>
+<div style="position:absolute;left:194px;top:293px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">6</div>
+<div style="position:absolute;left:210px;top:296px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:180px;top:307px;width:48px;height:22px"></div>
+<div style="position:absolute;left:258px;top:293px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">7</div>
+<div style="position:absolute;left:274px;top:296px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:244px;top:307px;width:48px;height:22px"></div>
+<div style="position:absolute;left:322px;top:293px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">8</div>
+<div style="position:absolute;left:338px;top:296px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:308px;top:307px;width:48px;height:22px"></div>
+<div style="position:absolute;left:386px;top:293px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">9</div>
+<div style="position:absolute;left:402px;top:296px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:372px;top:307px;width:48px;height:22px"></div>
+<div style="position:absolute;left:450px;top:293px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">10</div>
+<div style="position:absolute;left:466px;top:296px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:436px;top:307px;width:48px;height:22px"></div>
+<div class="btn" style="left:514px;top:24px;width:48px;height:22px"></div>
+<div style="position:absolute;left:500px;top:51px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">STORE</div>
+<div class="btn" style="left:514px;top:74px;width:48px;height:22px"></div>
+<div style="position:absolute;left:500px;top:101px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">LOAD</div>
+<div class="btn" style="left:514px;top:124px;width:48px;height:22px"></div>
+<div style="position:absolute;left:500px;top:151px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">YES/+</div>
+<div class="btn" style="left:514px;top:174px;width:48px;height:22px"></div>
+<div style="position:absolute;left:500px;top:201px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">NO/–</div>
+<div class="btn" style="left:514px;top:236px;width:48px;height:22px"></div>
+<div style="position:absolute;left:500px;top:263px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SAVE PROG</div>
+<div class="sec" style="left:588px;top:8px;width:602px;height:338px"></div>
+<div style="position:absolute;left:602px;top:18px;text-align:left;font-size:19px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PIANO</div>
+<div style="position:absolute;left:942px;top:22px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:990px;top:24px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:1000px;top:17px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1082px;top:22px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SOLO</div>
+<div style="position:absolute;left:1112px;top:24px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:1122px;top:17px;width:48px;height:22px"></div>
+<div style="position:absolute;left:588px;top:48px;width:602px;height:1px;background:rgba(255,255,255,.25)"></div>
+<div style="position:absolute;left:612px;top:72px;text-align:left;font-size:12px;font-weight:700;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PNO A</div>
+<div style="position:absolute;left:690px;top:72px;text-align:left;font-size:12px;font-weight:700;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PNO B</div>
+<div class="ftrack" style="left:620px;top:92px;height:136px"></div>
+<div class="fcap" style="left:605px;top:96px"></div>
+<div style="position:absolute;left:644px;top:218px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:644px;top:206px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:644px;top:194px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:644px;top:182px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:644px;top:170px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:644px;top:158px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:644px;top:146px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:644px;top:134px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:644px;top:122px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:644px;top:110px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:644px;top:98px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div class="ftrack" style="left:698px;top:92px;height:136px"></div>
+<div class="fcap" style="left:683px;top:130px"></div>
+<div style="position:absolute;left:722px;top:218px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:722px;top:206px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:722px;top:194px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:722px;top:182px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:722px;top:170px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:722px;top:158px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:722px;top:146px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:722px;top:134px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:722px;top:122px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:722px;top:110px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:722px;top:98px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div class="btn" style="left:613px;top:238px;width:48px;height:22px"></div>
+<div style="position:absolute;left:599px;top:265px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:663px;top:268px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:690px;top:238px;width:48px;height:22px"></div>
+<div style="position:absolute;left:676px;top:265px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:740px;top:268px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:613px;top:292px;width:48px;height:22px"></div>
+<div style="position:absolute;left:599px;top:319px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECT</div>
+<div style="position:absolute;left:663px;top:322px;width:7px;height:7px;border-radius:50%;background:#5dff5d;box-shadow:0 0 7px #5dff5d,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:690px;top:292px;width:48px;height:22px"></div>
+<div style="position:absolute;left:676px;top:319px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECT</div>
+<div style="position:absolute;left:740px;top:322px;width:7px;height:7px;border-radius:50%;background:#123d12;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="disp screen" style="left:756px;top:74px;width:238px;height:112px;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:10px 14px;gap:6px"><div class="hl" style="display:flex;justify-content:space-between;font-size:17px"><span>◀</span><span>Royal Grand 3D</span><span>▶</span></div><div style="display:flex;justify-content:space-between;font-size:14px;background:#e8e8e8;color:#000;padding:1px 6px;border-radius:2px;text-shadow:none"><span>◀</span><span>Royal Grand 3D XL</span><span>▶</span></div><div style="text-align:center;font-size:14px">– – –</div></div>
+<div class="btn" style="left:1006px;top:76px;width:48px;height:22px"></div>
+<div style="position:absolute;left:992px;top:103px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SAVE/+</div>
+<div class="btn" style="left:1006px;top:126px;width:48px;height:22px"></div>
+<div style="position:absolute;left:992px;top:153px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DEL/–</div>
+<div class="box" style="left:1082px;top:74px;width:104px;height:112px"></div>
+<div style="position:absolute;left:1082px;top:80px;width:104px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PAN</div>
+<div style="position:absolute;left:1082px;top:96px;width:104px;text-align:center;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">C</div>
+<div style="position:absolute;left:1105.0px;top:99.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 135deg,#4a0b10 135deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(0deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1100px;top:150px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">L</div>
+<div style="position:absolute;left:1160px;top:150px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">R</div>
+<div style="position:absolute;left:1082px;top:170px;width:104px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PAN</div>
+<div class="disp" style="left:812px;top:203px;width:26px;height:20px;font-size:11px;justify-content:center">A0</div>
+<div style="position:absolute;left:844px;top:207px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">KEY ZONE</div>
+<div class="disp" style="left:904px;top:203px;width:26px;height:20px;font-size:11px;justify-content:center">C8</div>
+<div class="btn" style="left:974px;top:202px;width:48px;height:22px"></div>
+<div class="disp" style="left:1030px;top:203px;width:68px;height:20px;font-size:12px;justify-content:flex-start">OCT:0</div>
+<div class="btn" style="left:1104px;top:202px;width:48px;height:22px"></div>
+<div style="position:absolute;left:842px;top:280px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">KB TOUCH</div>
+<div class="disp" style="left:840px;top:293px;width:72px;height:20px;font-size:12px;justify-content:flex-start">MEDIUM</div>
+<div style="position:absolute;left:1012px;top:226px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TIMBRE</div>
+<div class="disp" style="left:1006px;top:240px;width:68px;height:20px;font-size:12px;justify-content:flex-start">MID</div>
+<div style="position:absolute;left:1092px;top:226px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DYN COMP</div>
+<div class="disp" style="left:1090px;top:240px;width:68px;height:20px;font-size:12px;justify-content:flex-start">OFF</div>
+<div style="position:absolute;left:1006px;top:280px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ACOUSTICS</div>
+<div class="disp" style="left:1006px;top:294px;width:68px;height:20px;font-size:10px;justify-content:flex-start">STR RES</div>
+<div style="position:absolute;left:1100px;top:282px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">UNISON</div>
+<div class="disp" style="left:1090px;top:296px;width:68px;height:20px;font-size:12px;justify-content:flex-start">0</div>
+<div class="sec" style="left:8px;top:356px;width:1182px;height:362px"></div>
+<div style="position:absolute;left:22px;top:366px;text-align:left;font-size:19px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SYNTH</div>
+<div style="position:absolute;left:330px;top:370px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:378px;top:372px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:388px;top:365px;width:48px;height:22px"></div>
+<div style="position:absolute;left:478px;top:370px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SOLO</div>
+<div style="position:absolute;left:508px;top:372px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:518px;top:365px;width:48px;height:22px"></div>
+<div style="position:absolute;left:8px;top:396px;width:1182px;height:1px;background:rgba(255,255,255,.25)"></div>
+<div class="disp" style="left:828px;top:372px;width:26px;height:20px;font-size:11px;justify-content:center">A0</div>
+<div style="position:absolute;left:860px;top:376px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">KEY ZONE</div>
+<div class="disp" style="left:920px;top:372px;width:26px;height:20px;font-size:11px;justify-content:center">C8</div>
+<div class="btn" style="left:990px;top:371px;width:48px;height:22px"></div>
+<div class="disp" style="left:1046px;top:372px;width:68px;height:20px;font-size:12px;justify-content:flex-start">OCT:0</div>
+<div class="btn" style="left:1120px;top:371px;width:48px;height:22px"></div>
+<div style="position:absolute;left:47px;top:424px;text-align:left;font-size:12px;font-weight:700;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SYN A</div>
+<div class="ftrack" style="left:55px;top:446px;height:134px"></div>
+<div class="fcap" style="left:40px;top:552px"></div>
+<div style="position:absolute;left:79px;top:570px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:558px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:546px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:534px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:522px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:510px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:498px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:486px;width:12px;height:8px;border-radius:1px;background:#5dff5d;box-shadow:inset 0 0 0 1px #000,0 0 4px #5dff5d"></div>
+<div style="position:absolute;left:79px;top:474px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:462px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:450px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div class="btn" style="left:45px;top:594px;width:48px;height:22px"></div>
+<div style="position:absolute;left:31px;top:621px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:95px;top:624px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:45px;top:648px;width:48px;height:22px"></div>
+<div style="position:absolute;left:31px;top:675px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECT</div>
+<div style="position:absolute;left:95px;top:678px;width:7px;height:7px;border-radius:50%;background:#5dff5d;box-shadow:0 0 7px #5dff5d,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:122px;top:424px;text-align:left;font-size:12px;font-weight:700;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SYN B</div>
+<div class="ftrack" style="left:130px;top:446px;height:134px"></div>
+<div class="fcap" style="left:115px;top:438px"></div>
+<div style="position:absolute;left:154px;top:570px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:558px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:546px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:534px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:522px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:510px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:498px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:486px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:474px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:462px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:450px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div class="btn" style="left:120px;top:594px;width:48px;height:22px"></div>
+<div style="position:absolute;left:106px;top:621px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:170px;top:624px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:120px;top:648px;width:48px;height:22px"></div>
+<div style="position:absolute;left:106px;top:675px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECT</div>
+<div style="position:absolute;left:170px;top:678px;width:7px;height:7px;border-radius:50%;background:#123d12;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:199px;top:424px;text-align:left;font-size:12px;font-weight:700;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SYN C</div>
+<div class="ftrack" style="left:207px;top:446px;height:134px"></div>
+<div class="fcap" style="left:192px;top:438px"></div>
+<div style="position:absolute;left:231px;top:570px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:558px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:546px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:534px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:522px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:510px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:498px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:486px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:474px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:462px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:231px;top:450px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div class="btn" style="left:197px;top:594px;width:48px;height:22px"></div>
+<div style="position:absolute;left:183px;top:621px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:247px;top:624px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:197px;top:648px;width:48px;height:22px"></div>
+<div style="position:absolute;left:183px;top:675px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECT</div>
+<div style="position:absolute;left:247px;top:678px;width:7px;height:7px;border-radius:50%;background:#123d12;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="disp screen" style="left:270px;top:420px;width:272px;height:142px;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:10px 14px;gap:6px"><div style="display:flex;justify-content:space-between;font-size:17px"><span>◀</span><span>Synth Init</span><span>▶</span></div><div style="display:flex;justify-content:space-between;font-size:13px;background:#e8e8e8;color:#000;padding:1px 6px;border-radius:2px;text-shadow:none"><span>◀</span><span>Saw</span><span>▶</span></div><div style="font-size:13px">– – –</div><div style="font-size:13px">– – –</div></div>
+<div class="btn" style="left:557px;top:422px;width:48px;height:22px"></div>
+<div style="position:absolute;left:543px;top:449px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SAVE/+</div>
+<div class="btn" style="left:557px;top:472px;width:48px;height:22px"></div>
+<div style="position:absolute;left:543px;top:499px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DEL/–</div>
+<div style="position:absolute;left:558px;top:528px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MODE</div>
+<div class="disp" style="left:556px;top:542px;width:70px;height:20px;font-size:12px;justify-content:flex-start">Analog</div>
+<div class="box" style="left:664px;top:408px;width:78px;height:112px"></div>
+<div style="position:absolute;left:664px;top:414px;width:78px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PAN</div>
+<div style="position:absolute;left:664px;top:428px;width:78px;text-align:center;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">C</div>
+<div style="position:absolute;left:676.0px;top:433.0px;width:54px;height:54px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 135deg,#4a0b10 135deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:36px;height:36px;transform:rotate(0deg)"><div class="ind" style="height:12px"></div></div></div>
+<div style="position:absolute;left:664px;top:502px;width:78px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PAN</div>
+<div class="box" style="left:752px;top:410px;width:172px;height:64px"></div>
+<div style="position:absolute;left:752px;top:403px;width:172px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">VOICE</span></div>
+<div style="position:absolute;left:764px;top:422px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:764px;top:438px;width:66px;height:20px;font-size:12px;justify-content:flex-start">POLY</div>
+<div style="position:absolute;left:842px;top:422px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">GLIDE</div>
+<div class="disp" style="left:842px;top:438px;width:66px;height:20px;font-size:12px;justify-content:flex-start">0.0</div>
+<div style="position:absolute;left:844px;top:484px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">UNISON</div>
+<div class="disp" style="left:842px;top:498px;width:66px;height:20px;font-size:12px;justify-content:flex-start">OFF</div>
+<div style="position:absolute;left:852px;top:534px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">AMP ENV</div>
+<div class="btn" style="left:852px;top:548px;width:48px;height:22px"></div>
+<div class="box" style="left:936px;top:408px;width:236px;height:182px"></div>
+<div style="position:absolute;left:936px;top:401px;width:236px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">ARPEGGIATOR / GATE</span></div>
+<div style="position:absolute;left:956px;top:434px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ARP</div>
+<div style="position:absolute;left:980px;top:436px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:950px;top:450px;width:48px;height:22px"></div>
+<div style="position:absolute;left:950px;top:484px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">KB HLD</div>
+<div style="position:absolute;left:992px;top:486px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:950px;top:500px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1010px;top:434px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MODE</div>
+<div class="disp" style="left:1010px;top:448px;width:70px;height:20px;font-size:12px;justify-content:flex-start">Arp</div>
+<div style="position:absolute;left:1090px;top:434px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">RANGE</div>
+<div class="disp" style="left:1090px;top:448px;width:70px;height:20px;font-size:12px;justify-content:flex-start">1 oct</div>
+<div style="position:absolute;left:1010px;top:484px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">RATE/TIME</div>
+<div class="disp" style="left:1010px;top:498px;width:70px;height:20px;font-size:12px;justify-content:flex-start">120 bpm</div>
+<div style="position:absolute;left:1090px;top:484px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DIRECTION</div>
+<div class="disp" style="left:1090px;top:498px;width:70px;height:20px;font-size:12px;justify-content:flex-start">UP</div>
+<div style="position:absolute;left:1010px;top:534px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PATTERN</div>
+<div class="disp" style="left:1010px;top:548px;width:70px;height:20px;font-size:12px;justify-content:flex-start">– –</div>
+<div style="position:absolute;left:1090px;top:534px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PTRN LNGTH</div>
+<div class="disp" style="left:1090px;top:548px;width:70px;height:20px;font-size:12px;justify-content:flex-start">8</div>
+<div class="box" style="left:936px;top:596px;width:236px;height:114px"></div>
+<div style="position:absolute;left:936px;top:589px;width:236px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">VIBRATO</span></div>
+<div style="position:absolute;left:950px;top:612px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:992px;top:614px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:950px;top:626px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1010px;top:612px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECTOR</div>
+<div class="disp" style="left:1010px;top:626px;width:70px;height:20px;font-size:12px;justify-content:flex-start">none</div>
+<div style="position:absolute;left:1090px;top:612px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">RATE</div>
+<div class="disp" style="left:1090px;top:626px;width:70px;height:20px;font-size:12px;justify-content:flex-start">5.4 Hz</div>
+<div style="position:absolute;left:1010px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">AMOUNT</div>
+<div class="disp" style="left:1010px;top:674px;width:70px;height:20px;font-size:12px;justify-content:flex-start">5.0</div>
+<div style="position:absolute;left:1090px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DLY TIME</div>
+<div class="disp" style="left:1090px;top:674px;width:70px;height:20px;font-size:12px;justify-content:flex-start">0.2 sec</div>
+<div class="box" style="left:272px;top:596px;width:166px;height:114px"></div>
+<div style="position:absolute;left:272px;top:589px;width:166px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">LFO</span></div>
+<div style="position:absolute;left:282px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">WAVEFORM</div>
+<div class="disp" style="left:282px;top:628px;width:70px;height:20px;font-size:11px;justify-content:flex-start">triangle</div>
+<div style="position:absolute;left:358px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MOD AMT</div>
+<div class="disp" style="left:358px;top:628px;width:70px;height:20px;font-size:11px;justify-content:flex-start">0 cent</div>
+<div style="position:absolute;left:282px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">RATE/TIME</div>
+<div class="disp" style="left:282px;top:674px;width:70px;height:20px;font-size:11px;justify-content:flex-start">6.0 Hz</div>
+<div style="position:absolute;left:358px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DIRECTION</div>
+<div class="disp" style="left:358px;top:674px;width:70px;height:20px;font-size:11px;justify-content:flex-start">PITCH</div>
+<div class="box" style="left:450px;top:596px;width:232px;height:114px"></div>
+<div style="position:absolute;left:450px;top:589px;width:232px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">OSCILLATORS</span></div>
+<div style="position:absolute;left:460px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">WAVEFORM</div>
+<div class="disp" style="left:460px;top:628px;width:70px;height:20px;font-size:11px;justify-content:flex-start">Saw</div>
+<div style="position:absolute;left:538px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PITCH/SMP</div>
+<div class="disp" style="left:538px;top:628px;width:70px;height:20px;font-size:11px;justify-content:flex-start">+0 semi</div>
+<div style="position:absolute;left:460px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">OSC CTRL</div>
+<div class="disp" style="left:460px;top:674px;width:70px;height:20px;font-size:11px;justify-content:flex-start">0.0</div>
+<div style="position:absolute;left:538px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ENV AMT</div>
+<div class="disp" style="left:538px;top:674px;width:70px;height:20px;font-size:11px;justify-content:flex-start">0.0</div>
+<div style="position:absolute;left:616px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ENVELOPE</div>
+<div class="btn" style="left:618px;top:628px;width:48px;height:22px"></div>
+<div class="box" style="left:694px;top:596px;width:232px;height:114px"></div>
+<div style="position:absolute;left:694px;top:589px;width:232px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">FILTER</span></div>
+<div style="position:absolute;left:704px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:704px;top:628px;width:70px;height:20px;font-size:11px;justify-content:flex-start">LP24</div>
+<div style="position:absolute;left:782px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ENV AMT</div>
+<div class="disp" style="left:782px;top:628px;width:70px;height:20px;font-size:11px;justify-content:flex-start">0.0</div>
+<div style="position:absolute;left:704px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">CUT-OFF</div>
+<div class="disp" style="left:704px;top:674px;width:70px;height:20px;font-size:11px;justify-content:flex-start">20 kHz</div>
+<div style="position:absolute;left:782px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">RES/HP</div>
+<div class="disp" style="left:782px;top:674px;width:70px;height:20px;font-size:11px;justify-content:flex-start">0.0</div>
+<div style="position:absolute;left:860px;top:614px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ENVELOPE</div>
+<div class="btn" style="left:862px;top:628px;width:48px;height:22px"></div>
+<div style="position:absolute;left:862px;top:660px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:902px;top:662px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:862px;top:676px;width:48px;height:22px"></div>
+<div class="sec" style="left:8px;top:728px;width:1182px;height:346px"></div>
+<div style="position:absolute;left:22px;top:738px;text-align:left;font-size:19px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ORGAN</div>
+<div style="position:absolute;left:330px;top:742px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:378px;top:744px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:388px;top:737px;width:48px;height:22px"></div>
+<div style="position:absolute;left:478px;top:742px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SOLO</div>
+<div style="position:absolute;left:508px;top:744px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:518px;top:737px;width:48px;height:22px"></div>
+<div style="position:absolute;left:8px;top:768px;width:1182px;height:1px;background:rgba(255,255,255,.25)"></div>
+<div class="disp" style="left:828px;top:744px;width:26px;height:20px;font-size:11px;justify-content:center">A0</div>
+<div style="position:absolute;left:860px;top:748px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">KEY ZONE</div>
+<div class="disp" style="left:920px;top:744px;width:26px;height:20px;font-size:11px;justify-content:center">C8</div>
+<div class="btn" style="left:990px;top:743px;width:48px;height:22px"></div>
+<div class="disp" style="left:1046px;top:744px;width:68px;height:20px;font-size:12px;justify-content:flex-start">OCT:0</div>
+<div class="btn" style="left:1120px;top:743px;width:48px;height:22px"></div>
+<div style="position:absolute;left:47px;top:794px;text-align:left;font-size:12px;font-weight:700;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ORG A</div>
+<div class="ftrack" style="left:55px;top:816px;height:134px"></div>
+<div class="fcap" style="left:40px;top:925px"></div>
+<div style="position:absolute;left:79px;top:940px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:928px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:916px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:904px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:892px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:880px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:868px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:856px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:844px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:832px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:79px;top:820px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div class="btn" style="left:47px;top:964px;width:48px;height:22px"></div>
+<div style="position:absolute;left:33px;top:991px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:97px;top:994px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:47px;top:1018px;width:48px;height:22px"></div>
+<div style="position:absolute;left:33px;top:1045px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECT</div>
+<div style="position:absolute;left:97px;top:1048px;width:7px;height:7px;border-radius:50%;background:#5dff5d;box-shadow:0 0 7px #5dff5d,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:122px;top:794px;text-align:left;font-size:12px;font-weight:700;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ORG B</div>
+<div class="ftrack" style="left:130px;top:816px;height:134px"></div>
+<div class="fcap" style="left:115px;top:805px"></div>
+<div style="position:absolute;left:154px;top:940px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:928px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:916px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:904px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:892px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:880px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:868px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:856px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:844px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:832px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div style="position:absolute;left:154px;top:820px;width:12px;height:8px;border-radius:1px;background:#111;box-shadow:inset 0 0 0 1px #000"></div>
+<div class="btn" style="left:122px;top:964px;width:48px;height:22px"></div>
+<div style="position:absolute;left:108px;top:991px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:172px;top:994px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:122px;top:1018px;width:48px;height:22px"></div>
+<div style="position:absolute;left:108px;top:1045px;width:66px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SELECT</div>
+<div style="position:absolute;left:172px;top:1048px;width:7px;height:7px;border-radius:50%;background:#123d12;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="disp screen" style="left:190px;top:794px;width:238px;height:114px;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:10px 14px;gap:6px"><div style="display:flex;justify-content:space-between;font-size:17px"><span>◀</span><span>Organ Init</span><span>▶</span></div><div style="display:flex;justify-content:space-between;font-size:13px;background:#e8e8e8;color:#000;padding:1px 6px;border-radius:2px;text-shadow:none"><span>◀</span><span>B3 888000000</span><span>▶</span></div><div style="text-align:center;font-size:13px">– – –</div></div>
+<div class="btn" style="left:440px;top:796px;width:48px;height:22px"></div>
+<div style="position:absolute;left:426px;top:823px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SAVE/+</div>
+<div class="btn" style="left:440px;top:850px;width:48px;height:22px"></div>
+<div style="position:absolute;left:426px;top:877px;width:76px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DEL/–</div>
+<div style="position:absolute;left:520px;top:800px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MODEL</div>
+<div class="disp" style="left:518px;top:814px;width:68px;height:20px;font-size:12px;justify-content:flex-start">B3</div>
+<div class="box" style="left:598px;top:804px;width:78px;height:108px"></div>
+<div style="position:absolute;left:598px;top:810px;width:78px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PAN</div>
+<div style="position:absolute;left:598px;top:824px;width:78px;text-align:center;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">C</div>
+<div style="position:absolute;left:610.0px;top:829.0px;width:54px;height:54px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 135deg,#4a0b10 135deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:36px;height:36px;transform:rotate(0deg)"><div class="ind" style="height:12px"></div></div></div>
+<div style="position:absolute;left:598px;top:894px;width:78px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PAN</div>
+<div class="box" style="left:194px;top:934px;width:164px;height:124px"></div>
+<div style="position:absolute;left:194px;top:927px;width:164px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">PERCUSSION</span></div>
+<div style="position:absolute;left:204px;top:950px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:246px;top:952px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:204px;top:964px;width:48px;height:22px"></div>
+<div style="position:absolute;left:282px;top:950px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">VOLUME</div>
+<div class="disp" style="left:282px;top:964px;width:68px;height:20px;font-size:12px;justify-content:flex-start">Soft</div>
+<div style="position:absolute;left:204px;top:1004px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DECAY</div>
+<div class="disp" style="left:204px;top:1018px;width:68px;height:20px;font-size:12px;justify-content:flex-start">Fast</div>
+<div style="position:absolute;left:282px;top:1004px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">HARMONIC</div>
+<div class="disp" style="left:282px;top:1018px;width:68px;height:20px;font-size:12px;justify-content:flex-start">Second</div>
+<div class="box" style="left:362px;top:934px;width:80px;height:124px"></div>
+<div style="position:absolute;left:362px;top:927px;width:80px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">VIB/CHO</span></div>
+<div style="position:absolute;left:374px;top:950px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:416px;top:952px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:374px;top:964px;width:48px;height:22px"></div>
+<div style="position:absolute;left:374px;top:1004px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:368px;top:1018px;width:68px;height:20px;font-size:12px;justify-content:flex-start">C3</div>
+<div class="box" style="left:466px;top:926px;width:184px;height:132px"></div>
+<div style="position:absolute;left:466px;top:919px;width:184px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)"><span style="background:#b81c26;padding:0 6px;border-radius:3px">ROTARY SPEAKER</span></div>
+<div class="btn" style="left:490px;top:948px;width:48px;height:22px"></div>
+<div style="position:absolute;left:484px;top:978px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:526px;top:980px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:566px;top:946px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DRIVE</div>
+<div class="disp" style="left:564px;top:960px;width:68px;height:20px;font-size:12px;justify-content:flex-start">0.0</div>
+<div style="position:absolute;left:566px;top:1000px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TRANSITION</div>
+<div class="disp" style="left:564px;top:1014px;width:68px;height:20px;font-size:12px;justify-content:flex-start">1800 ms</div>
+<div class="btn" style="left:490px;top:1008px;width:48px;height:22px"></div>
+<div style="position:absolute;left:472px;top:1038px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SLOW</div>
+<div style="position:absolute;left:504px;top:1040px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:514px;top:1038px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">FAST</div>
+<div style="position:absolute;left:542px;top:1040px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:684px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">16'</div>
+<div class="ftrack" style="left:699px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:688px;top:820px;width:30px;height:138px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#7a4a2a;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:721px;top:828px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">1</div>
+<div style="position:absolute;left:721px;top:842px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">2</div>
+<div style="position:absolute;left:721px;top:856px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">3</div>
+<div style="position:absolute;left:721px;top:870px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">4</div>
+<div style="position:absolute;left:721px;top:884px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">5</div>
+<div style="position:absolute;left:721px;top:898px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">6</div>
+<div style="position:absolute;left:721px;top:912px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">7</div>
+<div style="position:absolute;left:721px;top:926px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">8</div>
+<div style="position:absolute;left:684px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">16'</div>
+<div style="position:absolute;left:740px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">5⅓'</div>
+<div class="ftrack" style="left:755px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:744px;top:820px;width:30px;height:138px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#7a4a2a;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:777px;top:828px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">1</div>
+<div style="position:absolute;left:777px;top:842px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">2</div>
+<div style="position:absolute;left:777px;top:856px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">3</div>
+<div style="position:absolute;left:777px;top:870px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">4</div>
+<div style="position:absolute;left:777px;top:884px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">5</div>
+<div style="position:absolute;left:777px;top:898px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">6</div>
+<div style="position:absolute;left:777px;top:912px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">7</div>
+<div style="position:absolute;left:777px;top:926px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">8</div>
+<div style="position:absolute;left:740px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">5⅓'</div>
+<div style="position:absolute;left:796px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">8'</div>
+<div class="ftrack" style="left:811px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:800px;top:820px;width:30px;height:138px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#f2f2f2;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:833px;top:828px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">1</div>
+<div style="position:absolute;left:833px;top:842px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">2</div>
+<div style="position:absolute;left:833px;top:856px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">3</div>
+<div style="position:absolute;left:833px;top:870px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">4</div>
+<div style="position:absolute;left:833px;top:884px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">5</div>
+<div style="position:absolute;left:833px;top:898px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">6</div>
+<div style="position:absolute;left:833px;top:912px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">7</div>
+<div style="position:absolute;left:833px;top:926px;width:11px;height:10px;border-radius:1px;background:#ff2a2a;box-shadow:inset 0 0 0 1px #000,0 0 4px #ff2a2a;font:8px/10px Inter;color:#fff;text-align:center">8</div>
+<div style="position:absolute;left:796px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">8'</div>
+<div style="position:absolute;left:852px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">4'</div>
+<div class="ftrack" style="left:867px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:856px;top:820px;width:30px;height:26px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#f2f2f2;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:889px;top:828px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">1</div>
+<div style="position:absolute;left:889px;top:842px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">2</div>
+<div style="position:absolute;left:889px;top:856px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">3</div>
+<div style="position:absolute;left:889px;top:870px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">4</div>
+<div style="position:absolute;left:889px;top:884px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">5</div>
+<div style="position:absolute;left:889px;top:898px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">6</div>
+<div style="position:absolute;left:889px;top:912px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">7</div>
+<div style="position:absolute;left:889px;top:926px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">8</div>
+<div style="position:absolute;left:852px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">4'</div>
+<div style="position:absolute;left:908px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">2⅔'</div>
+<div class="ftrack" style="left:923px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:912px;top:820px;width:30px;height:26px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#f2f2f2;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:945px;top:828px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">1</div>
+<div style="position:absolute;left:945px;top:842px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">2</div>
+<div style="position:absolute;left:945px;top:856px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">3</div>
+<div style="position:absolute;left:945px;top:870px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">4</div>
+<div style="position:absolute;left:945px;top:884px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">5</div>
+<div style="position:absolute;left:945px;top:898px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">6</div>
+<div style="position:absolute;left:945px;top:912px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">7</div>
+<div style="position:absolute;left:945px;top:926px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">8</div>
+<div style="position:absolute;left:908px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">2⅔'</div>
+<div style="position:absolute;left:964px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">2'</div>
+<div class="ftrack" style="left:979px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:968px;top:820px;width:30px;height:26px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#202020;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:1001px;top:828px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">1</div>
+<div style="position:absolute;left:1001px;top:842px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">2</div>
+<div style="position:absolute;left:1001px;top:856px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">3</div>
+<div style="position:absolute;left:1001px;top:870px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">4</div>
+<div style="position:absolute;left:1001px;top:884px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">5</div>
+<div style="position:absolute;left:1001px;top:898px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">6</div>
+<div style="position:absolute;left:1001px;top:912px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">7</div>
+<div style="position:absolute;left:1001px;top:926px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">8</div>
+<div style="position:absolute;left:964px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">2'</div>
+<div style="position:absolute;left:1020px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">1⅗'</div>
+<div class="ftrack" style="left:1035px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:1024px;top:820px;width:30px;height:26px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#202020;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:1057px;top:828px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">1</div>
+<div style="position:absolute;left:1057px;top:842px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">2</div>
+<div style="position:absolute;left:1057px;top:856px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">3</div>
+<div style="position:absolute;left:1057px;top:870px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">4</div>
+<div style="position:absolute;left:1057px;top:884px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">5</div>
+<div style="position:absolute;left:1057px;top:898px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">6</div>
+<div style="position:absolute;left:1057px;top:912px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">7</div>
+<div style="position:absolute;left:1057px;top:926px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">8</div>
+<div style="position:absolute;left:1020px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">1⅗'</div>
+<div style="position:absolute;left:1076px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">1⅓'</div>
+<div class="ftrack" style="left:1091px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:1080px;top:820px;width:30px;height:26px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#202020;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:1113px;top:828px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">1</div>
+<div style="position:absolute;left:1113px;top:842px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">2</div>
+<div style="position:absolute;left:1113px;top:856px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">3</div>
+<div style="position:absolute;left:1113px;top:870px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">4</div>
+<div style="position:absolute;left:1113px;top:884px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">5</div>
+<div style="position:absolute;left:1113px;top:898px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">6</div>
+<div style="position:absolute;left:1113px;top:912px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">7</div>
+<div style="position:absolute;left:1113px;top:926px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">8</div>
+<div style="position:absolute;left:1076px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">1⅓'</div>
+<div style="position:absolute;left:1132px;top:800px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">1'</div>
+<div class="ftrack" style="left:1147px;top:824px;height:216px;width:8px"></div>
+<div style="position:absolute;left:1136px;top:820px;width:30px;height:26px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),#202020;box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>
+<div style="position:absolute;left:1169px;top:828px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">1</div>
+<div style="position:absolute;left:1169px;top:842px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">2</div>
+<div style="position:absolute;left:1169px;top:856px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">3</div>
+<div style="position:absolute;left:1169px;top:870px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">4</div>
+<div style="position:absolute;left:1169px;top:884px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">5</div>
+<div style="position:absolute;left:1169px;top:898px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">6</div>
+<div style="position:absolute;left:1169px;top:912px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">7</div>
+<div style="position:absolute;left:1169px;top:926px;width:11px;height:10px;border-radius:1px;background:#160606;box-shadow:inset 0 0 0 1px #000;font:8px/10px Inter;color:#555;text-align:center">8</div>
+<div style="position:absolute;left:1132px;top:1046px;width:48px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">1'</div>
+<div class="sec" style="left:8px;top:1084px;width:1182px;height:142px"></div>
+<div style="position:absolute;left:18px;top:1098px;width:28px;height:116px;border-radius:14px;border:1px solid #000;background:repeating-linear-gradient(180deg,#2a2a2a 0 3px,#0e0e0e 3px 6px),#111;box-shadow:inset 6px 0 8px rgba(0,0,0,.8),inset -6px 0 8px rgba(0,0,0,.8),0 0 0 4px #0a0a0a"></div>
+<div style="position:absolute;left:56px;top:1098px;width:28px;height:116px;border-radius:14px;border:1px solid #000;background:repeating-linear-gradient(180deg,#2a2a2a 0 3px,#0e0e0e 3px 6px),#111;box-shadow:inset 6px 0 8px rgba(0,0,0,.8),inset -6px 0 8px rgba(0,0,0,.8),0 0 0 4px #0a0a0a"></div>
+<div style="position:absolute;left:94px;top:1092px;width:1090px;height:128px;background:#050505;border-top:6px solid #7a0c12;border-radius:3px"></div>
+<div style="position:absolute;left:96.00px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:116.88px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:137.77px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:158.65px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:179.54px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:200.42px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:221.31px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:242.19px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:263.08px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:283.96px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:304.85px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:325.73px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:346.62px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:367.50px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:388.38px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:409.27px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:430.15px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:451.04px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:471.92px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:492.81px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:513.69px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:534.58px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:555.46px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:576.35px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:597.23px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:618.12px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:639.00px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:659.88px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:680.77px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:701.65px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:722.54px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:743.42px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:764.31px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:785.19px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:806.08px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:826.96px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:847.85px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:868.73px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:889.62px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:910.50px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:931.38px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:952.27px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:973.15px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:994.04px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1014.92px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1035.81px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1056.69px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1077.58px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1098.46px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1119.35px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1140.23px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:1161.12px;top:1098px;width:19.38px;height:120px;background:linear-gradient(180deg,#d9d9d9 0%,#fff 12%,#f4f4f4 85%,#cfcfcf 100%);border-radius:0 0 3px 3px;box-shadow:inset -1px 0 0 #bbb"></div>
+<div style="position:absolute;left:110.20px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:151.97px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:172.86px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:214.62px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:235.51px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:256.39px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:298.16px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:319.05px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:360.82px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:381.70px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:402.59px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:444.36px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:465.24px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:507.01px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:527.89px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:548.78px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:590.55px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:611.43px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:653.20px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:674.09px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:694.97px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:736.74px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:757.62px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:799.39px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:820.28px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:841.16px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:882.93px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:903.82px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:945.59px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:966.47px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:987.36px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:1029.12px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:1050.01px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:1091.78px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:1112.66px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div style="position:absolute;left:1133.55px;top:1098px;width:12.95px;height:74px;background:linear-gradient(180deg,#000 0%,#2a2a2a 80%,#444 88%,#111 100%);border-radius:0 0 3px 3px;box-shadow:0 3px 4px rgba(0,0,0,.7)"></div>
+<div class="sec" style="left:1202px;top:8px;width:326px;height:1218px"></div>
+<div style="position:absolute;left:1218px;top:18px;text-align:left;font-size:19px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">EFFECTS</div>
+<div style="position:absolute;left:1398px;top:22px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:1446px;top:24px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:1460px;top:17px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1202px;top:48px;width:326px;height:1px;background:rgba(255,255,255,.25)"></div>
+<div style="position:absolute;left:1216px;top:60px;width:70px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MASTER</div>
+<div style="position:absolute;left:1247px;top:76px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:1227px;top:88px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1292px;top:60px;width:70px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">PIANO</div>
+<div style="position:absolute;left:1323px;top:76px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:1303px;top:88px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1368px;top:60px;width:70px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">SYNTH</div>
+<div style="position:absolute;left:1399px;top:76px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:1379px;top:88px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1444px;top:60px;width:70px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ORGAN</div>
+<div style="position:absolute;left:1475px;top:76px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div class="btn" style="left:1455px;top:88px;width:48px;height:22px"></div>
+<div style="position:absolute;left:1218px;top:124px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">LAYER SLCT</div>
+<div class="disp" style="left:1302px;top:120px;width:70px;height:20px;font-size:12px;justify-content:flex-start">A</div>
+<div style="position:absolute;left:1392px;top:124px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MIDI TRIG</div>
+<div class="disp" style="left:1458px;top:120px;width:56px;height:20px;font-size:12px;justify-content:flex-start">OFF</div>
+<div class="unit" style="left:1214px;top:156px;width:302px;height:158px"></div>
+<div style="position:absolute;left:1226px;top:170px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:1240px;top:166px;text-align:left;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MOD 1</div>
+<div style="position:absolute;left:1374px;top:168px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:1410px;top:164px;width:94px;height:20px;font-size:11px;justify-content:flex-start">TREM</div>
+<div class="btn" style="left:1226px;top:190px;width:40px;height:20px"></div>
+<div style="position:absolute;left:1272px;top:194px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:1266.5px;top:225.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 95deg,#4a0b10 95deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(-40deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1255.5px;top:288px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">RATE</div>
+<div style="position:absolute;left:1405.5px;top:225.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 135deg,#4a0b10 135deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(0deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1394.5px;top:288px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">AMOUNT</div>
+<div class="unit" style="left:1214px;top:334px;width:302px;height:158px"></div>
+<div style="position:absolute;left:1226px;top:348px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:1240px;top:344px;text-align:left;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MOD 2</div>
+<div style="position:absolute;left:1374px;top:346px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:1410px;top:342px;width:94px;height:20px;font-size:11px;justify-content:flex-start">CHORUS 1</div>
+<div class="btn" style="left:1226px;top:368px;width:40px;height:20px"></div>
+<div style="position:absolute;left:1272px;top:372px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:1266.5px;top:403.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 75deg,#4a0b10 75deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(-60deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1255.5px;top:466px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">RATE</div>
+<div style="position:absolute;left:1405.5px;top:403.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 155deg,#4a0b10 155deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(20deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1394.5px;top:466px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">AMOUNT</div>
+<div class="unit" style="left:1214px;top:512px;width:302px;height:158px"></div>
+<div style="position:absolute;left:1226px;top:526px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:1240px;top:522px;text-align:left;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">AMP SIM / EQ</div>
+<div style="position:absolute;left:1374px;top:524px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:1410px;top:520px;width:94px;height:20px;font-size:11px;justify-content:flex-start">SMALL</div>
+<div class="btn" style="left:1226px;top:546px;width:40px;height:20px"></div>
+<div style="position:absolute;left:1272px;top:550px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:1231.75px;top:581.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 45deg,#4a0b10 45deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(-90deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1220.75px;top:644px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DRIVE</div>
+<div style="position:absolute;left:1301.25px;top:581.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 135deg,#4a0b10 135deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(0deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1290.25px;top:644px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">BASS</div>
+<div style="position:absolute;left:1370.75px;top:581.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 135deg,#4a0b10 135deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(0deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1359.75px;top:644px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MID</div>
+<div style="position:absolute;left:1440.25px;top:581.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 135deg,#4a0b10 135deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(0deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1429.25px;top:644px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TREBLE</div>
+<div class="unit" style="left:1214px;top:690px;width:302px;height:158px"></div>
+<div style="position:absolute;left:1226px;top:704px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:1240px;top:700px;text-align:left;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">COMP</div>
+<div style="position:absolute;left:1374px;top:702px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:1410px;top:698px;width:94px;height:20px;font-size:11px;justify-content:flex-start">FAST</div>
+<div class="btn" style="left:1226px;top:724px;width:40px;height:20px"></div>
+<div style="position:absolute;left:1272px;top:728px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:1336.0px;top:759.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 105deg,#4a0b10 105deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(-30deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1325.0px;top:822px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">AMOUNT</div>
+<div class="unit" style="left:1214px;top:868px;width:302px;height:158px"></div>
+<div style="position:absolute;left:1226px;top:882px;width:7px;height:7px;border-radius:50%;background:#4a1010;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:1240px;top:878px;text-align:left;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">DELAY</div>
+<div style="position:absolute;left:1374px;top:880px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:1410px;top:876px;width:94px;height:20px;font-size:11px;justify-content:flex-start">1/8 PING</div>
+<div class="btn" style="left:1226px;top:902px;width:40px;height:20px"></div>
+<div style="position:absolute;left:1272px;top:906px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div class="btn" style="left:1362px;top:902px;width:40px;height:20px"></div>
+<div style="position:absolute;left:1408px;top:906px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TAP</div>
+<div style="position:absolute;left:1243.3333333333333px;top:937.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 145deg,#4a0b10 145deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(10deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1232.3333333333333px;top:1000px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TIME</div>
+<div style="position:absolute;left:1336.0px;top:937.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 95deg,#4a0b10 95deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(-40deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1325.0px;top:1000px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">FEEDB</div>
+<div style="position:absolute;left:1428.6666666666665px;top:937.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 55deg,#4a0b10 55deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(-80deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1417.6666666666665px;top:1000px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MIX</div>
+<div class="unit" style="left:1214px;top:1046px;width:302px;height:158px"></div>
+<div style="position:absolute;left:1226px;top:1060px;width:7px;height:7px;border-radius:50%;background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)"></div>
+<div style="position:absolute;left:1240px;top:1056px;text-align:left;font-size:13px;font-weight:800;letter-spacing:.4px;color:#fff;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">REVERB</div>
+<div style="position:absolute;left:1374px;top:1058px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TYPE</div>
+<div class="disp" style="left:1410px;top:1054px;width:94px;height:20px;font-size:11px;justify-content:flex-start">HALL 1</div>
+<div class="btn" style="left:1226px;top:1080px;width:40px;height:20px"></div>
+<div style="position:absolute;left:1272px;top:1084px;text-align:left;font-size:9px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">ON/OFF</div>
+<div style="position:absolute;left:1266.5px;top:1115.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 115deg,#4a0b10 115deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(-20deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1255.5px;top:1178px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">MIX</div>
+<div style="position:absolute;left:1405.5px;top:1115.0px;width:58px;height:58px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg 165deg,#4a0b10 165deg 270deg,transparent 270deg)"></div><div class="knob" style="left:9px;top:9px;width:40px;height:40px;transform:rotate(30deg)"><div class="ind" style="height:13px"></div></div></div>
+<div style="position:absolute;left:1394.5px;top:1178px;width:80px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.4px;color:#ffe9ea;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.35)">TONE</div>
+</div>
+</body>
+</html>
