@@ -147,9 +147,9 @@ template <int NV> struct kv_piano : public data::base
 			return;
 
 		auto& fixData = data.template as<ProcessData<2>>();
-		auto ch = fixData.toChannelData();
-		auto numSamples = (uint32_t)fixData.getNumSamples();
-		api.renderAdd(piano, ch[0].begin(), ch[1].begin(), numSamples);
+		float** chans = fixData.getRawDataPointers();
+		const uint32_t numSamples = (uint32_t)fixData.getNumSamples();
+		api.renderAdd(piano, chans[0], chans[1], numSamples);
 	}
 
 	template <typename T> void processFrame(T& data) {}
