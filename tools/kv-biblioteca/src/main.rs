@@ -66,21 +66,56 @@ fn guess_dest(text: &str) -> &'static str {
     if PIANO.iter().any(|k| t.contains(k)) { "Piano" } else { "Synth" }
 }
 
+/// Tipo de piano pelo nome das pastas ou do arquivo (o cabeçalho dos arquivos da Nord Piano Library
+/// nem sempre traz o tipo certo: muitos pianos de cauda vêm marcados como Misc).
+fn piano_type_from_text(t: &str) -> Option<PianoCategory> {
+    let t = t.to_lowercase();
+    let has = |k: &str| t.contains(k);
+    if has("upright") { return Some(PianoCategory::Upright); }
+    if has("clav") { return Some(PianoCategory::Clav); }
+    if has("electric") || has("epiano") || has("e-piano") || has("wurli") || has("rhodes") || has("cp80") || has("egrand") { return Some(PianoCategory::Electric); }
+    if has("digital") || has("digi") || has("dx7") || has("dx ") { return Some(PianoCategory::Digital); }
+    if has("tuned percussion") || has("marimba") || has("vibraphone") || has("layer") { return Some(PianoCategory::Misc); }
+    if has("grand") || has("forte") || has("steinway") || has("concert") { return Some(PianoCategory::Grand); }
+    None
+}
+
+/// Nome a partir do arquivo: tira a versão do fim ("... Lrg 5.3" -> "... Lrg") e espaços repetidos.
+fn name_from_file(p: &Path) -> String {
+    let st = stem(p);
+    let mut words: Vec<&str> = st.split_whitespace().collect();
+    if let Some(last) = words.last() {
+        if last.chars().all(|c| c.is_ascii_digit() || c == '.') && last.contains('.') { words.pop(); }
+    }
+    let joined = words.join(" ");
+    // "Broadwood XL5.3" -> "Broadwood XL"
+    let trimmed = joined.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    trimmed.trim().to_string()
+}
+
 fn npno(root: &Path, p: &Path) -> Item {
     let mut it = base(root, p, "Nord piano (.npno)", "Piano");
     it.estado = "a importar".into();
+    it.nome = name_from_file(p);
+    let folder = folder_category(root, p);
     match read_prefix(p, 0x80) {
         Ok(b) => {
-            let cat = PianoCategory::from_npno_header(&b)
-                .or_else(|| PianoCategory::from_folder(&folder_category(root, p)));
-            it.categoria = cat.map(|c| c.label().to_string()).unwrap_or_else(|| "Misc".into());
+            let header = PianoCategory::from_npno_header(&b);
+            let cat = piano_type_from_text(&folder)
+                .or_else(|| piano_type_from_text(&it.nome))
+                .or(header)
+                .unwrap_or(PianoCategory::Misc);
+            it.categoria = cat.label().to_string();
             if b.len() >= 0x68 && &b[0..4] == b"CBIN" {
-                let raw = String::from_utf8_lossy(&b[0x48..0x68]).to_string();
-                let label = PianoLabel::parse(&raw);
-                if !label.model.is_empty() {
-                    it.nome = label.row_text();
+                let raw = String::from_utf8_lossy(&b[0x48..0x68]).trim_end_matches(['\0', ' ']).to_string();
+                if raw.contains('#') {
+                    let label = PianoLabel::parse(&raw);
+                    if !label.model.is_empty() { it.nome = label.row_text(); }
+                    it.detalhes = format!("modelo: {}", raw.replace('#', " · "));
+                } else {
+                    it.detalhes = "arquivo de geração anterior (5.x)".into();
                 }
-                it.detalhes = format!("modelo: {}", raw.trim_end_matches(['\0', ' ']).replace('#', " · "));
+                if !folder.is_empty() { it.detalhes = format!("{} · pasta: {folder}", it.detalhes); }
             } else {
                 it.estado = "erro".into();
                 it.detalhes = "cabeçalho não reconhecido".into();
@@ -304,7 +339,8 @@ fn main() {
             entry.2 += mb(p);
             continue;
         }
-        if AUDIO.contains(&ext.as_str()) {
+        let hidden = rel(&root, p).split('/').any(|c| c.starts_with('.'));
+        if AUDIO.contains(&ext.as_str()) && !hidden {
             let d = p.parent().unwrap_or(&root).to_path_buf();
             let entry = audio_dirs.entry(d).or_insert((0, 0, 0.0));
             entry.0 += 1;
