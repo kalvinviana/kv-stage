@@ -1,10 +1,13 @@
 name: KV Biblioteca (Windows)
 on:
   push:
+    branches: [main]
     paths:
       - "tools/kv-biblioteca/**"
       - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -18,3 +21,16 @@ jobs:
         with:
           name: kv-biblioteca-windows
           path: tools/kv-biblioteca/target/release/kv-biblioteca.exe
+      - name: Publicar o .exe no ramo "builds"
+        shell: bash
+        run: |
+          cp tools/kv-biblioteca/target/release/kv-biblioteca.exe "$RUNNER_TEMP/"
+          git config user.name "kv-build"
+          git config user.email "kv-build@users.noreply.github.com"
+          git fetch origin builds || true
+          if git rev-parse --verify origin/builds >/dev/null 2>&1; then git checkout -B builds origin/builds; else git checkout --orphan builds; git rm -rf . >/dev/null; fi
+          mkdir -p kv-biblioteca
+          cp "$RUNNER_TEMP/kv-biblioteca.exe" kv-biblioteca/
+          git add kv-biblioteca/kv-biblioteca.exe
+          git commit -m "kv-biblioteca.exe de ${GITHUB_SHA::7}" || echo "sem mudanças"
+          git push origin builds
