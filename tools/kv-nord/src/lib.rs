@@ -4,6 +4,8 @@
 //! uma vez para a memória (comprimido, como no Nord) e cada amostra ("stroke") é decodificada
 //! quando é pedida.
 
+pub mod piano;
+
 use nord_core::cbin::{decode_npno_stroke, decode_nsmp4_strokes, NpnoInstrument};
 use std::ffi::{c_char, CStr};
 use std::path::Path;
@@ -213,6 +215,87 @@ pub unsafe extern "C" fn kvn_decode(f: *const NordFile, i: u32, left: *mut f32, 
         std::ptr::copy_nonoverlapping(src.as_ptr(), right, n.min(src.len()));
     }
     n as i64
+}
+
+
+// ---------------- motor de piano, para C ----------------
+
+/// Cria o motor de piano para a taxa de amostragem dada.
+#[no_mangle]
+pub extern "C" fn kvp_new(sample_rate: f64) -> *mut piano::KvPiano {
+    Box::into_raw(Box::new(piano::KvPiano::new(sample_rate as f32)))
+}
+
+/// # Safety
+/// `p` veio de `kvp_new` e ainda não foi liberado.
+#[no_mangle]
+pub unsafe extern "C" fn kvp_free(p: *mut piano::KvPiano) {
+    if !p.is_null() {
+        drop(Box::from_raw(p));
+    }
+}
+
+/// Pede para abrir um piano (.npno ou .sfz). Volta na hora; abre em segundo plano.
+///
+/// # Safety
+/// `p` veio de `kvp_new`; `path` é um texto C válido.
+#[no_mangle]
+pub unsafe extern "C" fn kvp_load(p: *mut piano::KvPiano, path: *const c_char) {
+    if let (Some(p), false) = (p.as_ref(), path.is_null()) {
+        let s = CStr::from_ptr(path).to_string_lossy().to_string();
+        p.load(Path::new(&s));
+    }
+}
+
+/// 0 vazio, 1 abrindo, 2 pronto, -1 erro.
+///
+/// # Safety
+/// `p` veio de `kvp_new`.
+#[no_mangle]
+pub unsafe extern "C" fn kvp_status(p: *const piano::KvPiano) -> i32 {
+    p.as_ref().map_or(piano::STATUS_ERROR, |p| p.status())
+}
+
+/// # Safety
+/// `p` veio de `kvp_new`.
+#[no_mangle]
+pub unsafe extern "C" fn kvp_note_on(p: *mut piano::KvPiano, note: u8, velocity: u8) {
+    if let Some(p) = p.as_mut() {
+        p.note_on(note, velocity);
+    }
+}
+
+/// # Safety
+/// `p` veio de `kvp_new`.
+#[no_mangle]
+pub unsafe extern "C" fn kvp_note_off(p: *mut piano::KvPiano, note: u8) {
+    if let Some(p) = p.as_mut() {
+        p.note_off(note);
+    }
+}
+
+/// # Safety
+/// `p` veio de `kvp_new`.
+#[no_mangle]
+pub unsafe extern "C" fn kvp_controller(p: *mut piano::KvPiano, number: u8, value: u8) {
+    if let Some(p) = p.as_mut() {
+        p.controller(number, value);
+    }
+}
+
+/// Soma `frames` quadros do piano em `left` e `right`.
+///
+/// # Safety
+/// `p` veio de `kvp_new`; `left` e `right` têm `frames` floats.
+#[no_mangle]
+pub unsafe extern "C" fn kvp_render_add(p: *mut piano::KvPiano, left: *mut f32, right: *mut f32, frames: u32) {
+    let Some(p) = p.as_mut() else { return };
+    if left.is_null() || right.is_null() {
+        return;
+    }
+    let l = std::slice::from_raw_parts_mut(left, frames as usize);
+    let r = std::slice::from_raw_parts_mut(right, frames as usize);
+    p.render_add(l, r);
 }
 
 #[cfg(test)]

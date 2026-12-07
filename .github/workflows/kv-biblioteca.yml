@@ -5,6 +5,7 @@ on:
     paths:
       - "tools/kv-biblioteca/**"
       - "tools/kv-nord/**"
+      - "hise/DspNetworks/**"
       - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
 permissions:
