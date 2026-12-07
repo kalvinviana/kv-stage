@@ -10,7 +10,7 @@ usando a sua biblioteca do Nord Stage 4 e o conhecimento do formato Nord do proj
 - [x] HISE 4.1.0 baixado em `C:\KV\hise410` (Intel IPP desligado, SDKs ASIO e VST3 extraídos)
 - [x] Compilar o HISE (`build/Compilar-HISE.bat`) — HISE.exe gerado sem erros
 - [x] Primeiro teste do piano: Royal Grand 3D, 30 notas x 4 intensidades (`SampleMaps/`)
-- [ ] Projeto HISE do KV Stage com o piano
+- [x] Projeto HISE do KV Stage com o piano (C:\KV\KVStage, Sampler com o mapa RoyalGrand)
 - [ ] Efeitos em tempo real
 - [ ] Leitura direta dos arquivos Nord (sem converter)
 - [ ] Synth e órgão
@@ -23,6 +23,7 @@ usando a sua biblioteca do Nord Stage 4 e o conhecimento do formato Nord do proj
 | `build/` | Script que compila o HISE no Windows |
 | `SampleMaps/` | Mapas de amostras (HISE `.xml` e `.sfz`) |
 | `tools/render-samples/` | Script que gera as amostras a partir do backup Nord com o `ns4` do ND Matrix 1 |
+| `hise/` | Cópia do projeto HISE (`project_info.xml` e `XmlPresetBackups/KVStage.xml`); o projeto de verdade fica em `C:\KV\KVStage` |
 | `docs/` | Anotações do projeto |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua
