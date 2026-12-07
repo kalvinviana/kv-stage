@@ -11,7 +11,9 @@ usando a sua biblioteca do Nord Stage 4 e o conhecimento do formato Nord do proj
 - [x] Compilar o HISE (`build/Compilar-HISE.bat`) — HISE.exe gerado sem erros
 - [x] Primeiro teste do piano: Royal Grand 3D, 30 notas x 4 intensidades (`SampleMaps/`)
 - [x] Projeto HISE do KV Stage com o piano (C:\KV\KVStage, Sampler com o mapa RoyalGrand)
-- [ ] Efeitos em tempo real
+- [x] Piano seco (sem efeitos): 44 notas x 5 intensidades (`SampleMaps/RoyalGrandDry.xml`)
+- [x] Efeitos do HISE no piano: Parametric EQ, Chorus, Delay, Simple Reverb (em tempo real)
+- [ ] Painel com botões para os efeitos
 - [ ] Leitura direta dos arquivos Nord (sem converter)
 - [ ] Synth e órgão
 - [ ] Painel, programas, favoritos e busca
