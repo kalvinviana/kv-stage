@@ -1,0 +1,14 @@
+[package]
+name = "kv-nord"
+version = "0.1.0"
+edition = "2021"
+description = "KV Stage – leitura direta dos arquivos Nord (.npno, .nsmp4) para o motor do KV Stage"
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+nord-core = { git = "https://github.com/kalvinviana/nd-4-", package = "nord-core" }
+
+[profile.release]
+opt-level = 3

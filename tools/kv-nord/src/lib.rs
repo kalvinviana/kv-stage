@@ -1,0 +1,249 @@
+//! KV Nord – abre arquivos Nord (`.npno` pianos, `.nsmp4` samples) direto, sem converter.
+//!
+//! Interface em C (para o HISE/C++) e em Rust (para as ferramentas). O arquivo original é lido
+//! uma vez para a memória (comprimido, como no Nord) e cada amostra ("stroke") é decodificada
+//! quando é pedida.
+
+use nord_core::cbin::{decode_npno_stroke, decode_nsmp4_strokes, NpnoInstrument};
+use std::ffi::{c_char, CStr};
+use std::path::Path;
+
+/// Uma amostra pronta para tocar.
+#[derive(Clone, Debug, Default)]
+pub struct Stroke {
+    pub root_key: u8,
+    pub vel_low: u8,
+    /// 0 = toque normal, 2 = som de soltar a tecla (só pianos)
+    pub kind: u8,
+    pub channels: u8,
+    pub sample_rate: u32,
+    pub frames: usize,
+    pub loop_start: i64,
+    pub loop_end: i64,
+    pub gain_db: f32,
+}
+
+pub enum Source {
+    Piano { bytes: Vec<u8>, inst: NpnoInstrument },
+    /// `.nsmp4`: o formato guarda as amostras em blocos; decodificamos todas ao abrir
+    /// (são arquivos pequenos, de 1 a 30 MB).
+    Sample { strokes: Vec<nord_core::cbin::Nsmp4DecodedStroke> },
+}
+
+pub struct NordFile {
+    pub name: String,
+    pub source: Source,
+    pub strokes: Vec<Stroke>,
+}
+
+impl NordFile {
+    pub fn open(path: &Path) -> Result<Self, String> {
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        match ext.as_str() {
+            "npno" => {
+                let inst = NpnoInstrument::parse(&bytes)?;
+                let strokes = inst
+                    .strokes
+                    .iter()
+                    .map(|s| Stroke {
+                        root_key: s.root_key,
+                        vel_low: s.vel_low,
+                        kind: s.stroke_kind,
+                        channels: s.channels as u8,
+                        sample_rate: s.sample_rate,
+                        frames: s.total_frames,
+                        loop_start: s.loop_start.map(i64::from).unwrap_or(-1),
+                        loop_end: s.loop_end.map(i64::from).unwrap_or(-1),
+                        gain_db: 0.0,
+                    })
+                    .collect();
+                Ok(Self { name, source: Source::Piano { bytes, inst }, strokes })
+            }
+            "nsmp4" | "nsmp3" | "nsmp" => {
+                let dec = decode_nsmp4_strokes(&bytes).map_err(|e| format!("{e:?}"))?;
+                let strokes = dec
+                    .iter()
+                    .map(|s| Stroke {
+                        root_key: s.root_key,
+                        vel_low: 0,
+                        kind: 0,
+                        channels: s.channels,
+                        sample_rate: u32::from(s.sample_rate),
+                        frames: s.left.len(),
+                        loop_start: s.loop_start.map(|v| v as i64).unwrap_or(-1),
+                        loop_end: s.loop_end.map(|v| v as i64).unwrap_or(-1),
+                        gain_db: s.gain_db,
+                    })
+                    .collect();
+                Ok(Self { name, source: Source::Sample { strokes: dec }, strokes })
+            }
+            _ => Err(format!("formato não suportado: .{ext}")),
+        }
+    }
+
+    /// Nota-raiz que o instrumento usa para a tecla `note` (pianos), se houver.
+    pub fn root_for_key(&self, note: u8) -> Option<u8> {
+        match &self.source {
+            Source::Piano { inst, .. } => inst.root_key_for_note(note),
+            Source::Sample { .. } => None,
+        }
+    }
+
+    /// Decodifica a amostra `i` para PCM em ponto flutuante (esquerda, direita).
+    pub fn decode(&self, i: usize) -> Result<(Vec<f32>, Option<Vec<f32>>), String> {
+        match &self.source {
+            Source::Piano { bytes, inst } => {
+                let s = inst.strokes.get(i).ok_or("amostra inexistente")?;
+                decode_npno_stroke(s, bytes)
+            }
+            Source::Sample { strokes } => {
+                let s = strokes.get(i).ok_or("amostra inexistente")?;
+                Ok((s.left.clone(), s.right.clone()))
+            }
+        }
+    }
+
+    /// Bytes que o arquivo ocupa na memória enquanto aberto (comprimido).
+    pub fn resident_bytes(&self) -> usize {
+        match &self.source {
+            Source::Piano { bytes, .. } => bytes.len(),
+            Source::Sample { strokes } => strokes
+                .iter()
+                .map(|s| 4 * (s.left.len() + s.right.as_ref().map_or(0, |r| r.len())))
+                .sum(),
+        }
+    }
+}
+
+// ---------------- interface em C ----------------
+
+/// Informação de uma amostra, para C.
+#[repr(C)]
+pub struct KvnStrokeInfo {
+    pub root_key: u8,
+    pub vel_low: u8,
+    pub kind: u8,
+    pub channels: u8,
+    pub sample_rate: u32,
+    pub frames: u64,
+    pub loop_start: i64,
+    pub loop_end: i64,
+    pub gain_db: f32,
+}
+
+/// Abre um arquivo Nord. Devolve nulo se não conseguir.
+///
+/// # Safety
+/// `path` precisa ser um texto C válido (UTF-8, terminado em zero).
+#[no_mangle]
+pub unsafe extern "C" fn kvn_open(path: *const c_char) -> *mut NordFile {
+    if path.is_null() {
+        return std::ptr::null_mut();
+    }
+    let p = CStr::from_ptr(path).to_string_lossy().to_string();
+    match NordFile::open(Path::new(&p)) {
+        Ok(f) => Box::into_raw(Box::new(f)),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// # Safety
+/// `f` veio de `kvn_open` e ainda não foi fechado.
+#[no_mangle]
+pub unsafe extern "C" fn kvn_close(f: *mut NordFile) {
+    if !f.is_null() {
+        drop(Box::from_raw(f));
+    }
+}
+
+/// # Safety
+/// `f` veio de `kvn_open`.
+#[no_mangle]
+pub unsafe extern "C" fn kvn_stroke_count(f: *const NordFile) -> u32 {
+    f.as_ref().map_or(0, |f| f.strokes.len() as u32)
+}
+
+/// # Safety
+/// `f` veio de `kvn_open`; `out` aponta para um `KvnStrokeInfo`.
+#[no_mangle]
+pub unsafe extern "C" fn kvn_stroke_info(f: *const NordFile, i: u32, out: *mut KvnStrokeInfo) -> i32 {
+    let (Some(f), Some(out)) = (f.as_ref(), out.as_mut()) else { return 0 };
+    let Some(s) = f.strokes.get(i as usize) else { return 0 };
+    *out = KvnStrokeInfo {
+        root_key: s.root_key,
+        vel_low: s.vel_low,
+        kind: s.kind,
+        channels: s.channels,
+        sample_rate: s.sample_rate,
+        frames: s.frames as u64,
+        loop_start: s.loop_start,
+        loop_end: s.loop_end,
+        gain_db: s.gain_db,
+    };
+    1
+}
+
+/// Nota-raiz da tecla `note`, ou -1.
+///
+/// # Safety
+/// `f` veio de `kvn_open`.
+#[no_mangle]
+pub unsafe extern "C" fn kvn_root_for_key(f: *const NordFile, note: u8) -> i32 {
+    f.as_ref().and_then(|f| f.root_for_key(note)).map_or(-1, i32::from)
+}
+
+/// Decodifica a amostra `i`. Escreve até `max_frames` em `left` (e `right`, se não for nulo e a
+/// amostra for estéreo; em mono a direita recebe uma cópia). Devolve os quadros escritos, ou -1.
+///
+/// # Safety
+/// `left` (e `right`, se não nulo) têm espaço para `max_frames` floats.
+#[no_mangle]
+pub unsafe extern "C" fn kvn_decode(f: *const NordFile, i: u32, left: *mut f32, right: *mut f32, max_frames: u64) -> i64 {
+    let Some(f) = f.as_ref() else { return -1 };
+    if left.is_null() {
+        return -1;
+    }
+    let Ok((l, r)) = f.decode(i as usize) else { return -1 };
+    let n = l.len().min(max_frames as usize);
+    std::ptr::copy_nonoverlapping(l.as_ptr(), left, n);
+    if !right.is_null() {
+        let src = r.as_ref().unwrap_or(&l);
+        std::ptr::copy_nonoverlapping(src.as_ptr(), right, n.min(src.len()));
+    }
+    n as i64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_unknown_extension() {
+        let dir = std::env::temp_dir().join("kvn_test.txt");
+        std::fs::write(&dir, b"x").unwrap();
+        assert!(NordFile::open(&dir).is_err());
+    }
+
+    #[test]
+    fn c_api_handles_null() {
+        unsafe {
+            assert!(kvn_open(std::ptr::null()).is_null());
+            assert_eq!(kvn_stroke_count(std::ptr::null()), 0);
+            assert_eq!(kvn_root_for_key(std::ptr::null(), 60), -1);
+            kvn_close(std::ptr::null_mut());
+        }
+    }
+
+    /// Com um piano de verdade (KVN_TEST_NPNO aponta para um .npno), abre e decodifica a 1ª amostra.
+    #[test]
+    fn decodes_real_piano_when_available() {
+        let Ok(p) = std::env::var("KVN_TEST_NPNO") else { return };
+        let f = NordFile::open(Path::new(&p)).unwrap();
+        assert!(!f.strokes.is_empty());
+        let (l, _) = f.decode(0).unwrap();
+        assert_eq!(l.len(), f.strokes[0].frames);
+        assert!(l.iter().any(|x| x.abs() > 1e-4));
+    }
+}
