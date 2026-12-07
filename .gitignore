@@ -9,3 +9,4 @@ Binaries/
 Builds/
 *.dll
 *.exe
+target/

@@ -1,0 +1,20 @@
+name: KV Biblioteca (Windows)
+on:
+  push:
+    paths:
+      - "tools/kv-biblioteca/**"
+      - ".github/workflows/kv-biblioteca.yml"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compilar
+        working-directory: tools/kv-biblioteca
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kv-biblioteca-windows
+          path: tools/kv-biblioteca/target/release/kv-biblioteca.exe
