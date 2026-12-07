@@ -39,7 +39,7 @@ dependencies = [
 [[package]]
 name = "nord-core"
 version = "0.1.8"
-source = "git+https://github.com/kalvinviana/nd-4-#26adafea101e9f65847d9a9bf515eacef9e15646"
+source = "git+https://github.com/kalvinviana/nd-4-?branch=kv-stage#15e939a1b04e80acd937a9614dfdff0ea3e1bedb"
 dependencies = [
  "miniz_oxide",
  "nord-sharc",
@@ -50,7 +50,7 @@ dependencies = [
 [[package]]
 name = "nord-sharc"
 version = "0.1.8"
-source = "git+https://github.com/kalvinviana/nd-4-#26adafea101e9f65847d9a9bf515eacef9e15646"
+source = "git+https://github.com/kalvinviana/nd-4-?branch=kv-stage#15e939a1b04e80acd937a9614dfdff0ea3e1bedb"
 
 [[package]]
 name = "proc-macro2"

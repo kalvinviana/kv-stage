@@ -6,6 +6,7 @@ on:
       - "tools/kv-biblioteca/**"
       - "tools/kv-nord/**"
       - "hise/DspNetworks/**"
+      - "hise/Scripts/**"
       - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
 permissions:
@@ -22,6 +23,9 @@ jobs:
       - name: Compilar KV Nord
         working-directory: tools/kv-nord
         run: cargo build --release
+      - name: Testar o motor KV
+        working-directory: tools/kv-nord
+        run: cargo test --release --lib
       - uses: actions/upload-artifact@v4
         with:
           name: kv-biblioteca-windows
@@ -30,7 +34,7 @@ jobs:
         shell: bash
         run: |
           cp tools/kv-biblioteca/target/release/kv-biblioteca.exe "$RUNNER_TEMP/"
-          cp tools/kv-nord/target/release/kv-nord-teste.exe tools/kv-nord/target/release/kv_nord.dll "$RUNNER_TEMP/"
+          cp tools/kv-nord/target/release/kv-nord-teste.exe tools/kv-nord/target/release/kv-engine-teste.exe tools/kv-nord/target/release/kv_nord.dll "$RUNNER_TEMP/"
           git config user.name "kv-build"
           git config user.email "kv-build@users.noreply.github.com"
           git fetch origin builds || true
@@ -38,7 +42,7 @@ jobs:
           mkdir -p kv-biblioteca
           cp "$RUNNER_TEMP/kv-biblioteca.exe" kv-biblioteca/
           mkdir -p kv-nord
-          cp "$RUNNER_TEMP/kv-nord-teste.exe" "$RUNNER_TEMP/kv_nord.dll" kv-nord/
+          cp "$RUNNER_TEMP/kv-nord-teste.exe" "$RUNNER_TEMP/kv-engine-teste.exe" "$RUNNER_TEMP/kv_nord.dll" kv-nord/
           git add kv-biblioteca/kv-biblioteca.exe kv-nord/
           git commit -m "kv-biblioteca.exe de ${GITHUB_SHA::7}" || echo "sem mudanças"
           git push origin builds

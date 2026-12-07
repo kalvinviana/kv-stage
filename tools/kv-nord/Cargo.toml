@@ -8,7 +8,7 @@ description = "KV Stage – leitura direta dos arquivos Nord (.npno, .nsmp4) par
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
-nord-core = { git = "https://github.com/kalvinviana/nd-4-", package = "nord-core" }
+nord-core = { git = "https://github.com/kalvinviana/nd-4-", branch = "kv-stage", package = "nord-core" }
 
 [profile.release]
 opt-level = 3

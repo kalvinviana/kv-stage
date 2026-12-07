@@ -1,23 +1,17 @@
 include("KVInterface.js");
-include("KVPolifonia.js");
+include("KVMotor.js");
 function onNoteOn()
 {
-	kvPolyNoteOn();
 }
- function onNoteOff()
+function onNoteOff()
 {
-	kvPolyNoteOff();
 }
- function onController()
+function onController()
 {
-	kvPolyController();
 }
- function onTimer()
+function onTimer()
 {
-	
 }
- function onControl(number, value)
+function onControl(number, value)
 {
-	
 }
- 

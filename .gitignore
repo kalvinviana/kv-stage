@@ -10,3 +10,4 @@ Builds/
 *.dll
 *.exe
 target/
+tools/kv-nord/.cargo/

@@ -4,6 +4,7 @@
 //! uma vez para a memória (comprimido, como no Nord) e cada amostra ("stroke") é decodificada
 //! quando é pedida.
 
+pub mod engine;
 pub mod piano;
 
 use nord_core::cbin::{decode_npno_stroke, decode_nsmp4_strokes, NpnoInstrument};
@@ -296,6 +297,124 @@ pub unsafe extern "C" fn kvp_render_add(p: *mut piano::KvPiano, left: *mut f32, 
     let l = std::slice::from_raw_parts_mut(left, frames as usize);
     let r = std::slice::from_raw_parts_mut(right, frames as usize);
     p.render_add(l, r);
+}
+
+// ---------------- motor completo (piano + órgão + synth + efeitos), para C ----------------
+
+/// Cria o motor completo.
+#[no_mangle]
+pub extern "C" fn kve_new(sample_rate: f64) -> *mut engine::KvEngine {
+    Box::into_raw(Box::new(engine::KvEngine::new(sample_rate as f32)))
+}
+
+/// # Safety
+/// `e` veio de `kve_new` e ainda não foi liberado.
+#[no_mangle]
+pub unsafe extern "C" fn kve_free(e: *mut engine::KvEngine) {
+    if !e.is_null() {
+        drop(Box::from_raw(e));
+    }
+}
+
+/// Quantos parâmetros o motor tem.
+#[no_mangle]
+pub extern "C" fn kve_param_count() -> u32 {
+    engine::NUM_PARAMS as u32
+}
+
+/// Muda um parâmetro (valor real: Hz, ms, dB...). Pode ser chamado de qualquer thread.
+///
+/// # Safety
+/// `e` veio de `kve_new`.
+#[no_mangle]
+pub unsafe extern "C" fn kve_set_param(e: *const engine::KvEngine, index: u32, value: f32) {
+    if let Some(e) = e.as_ref() {
+        e.set_param(index as usize, value);
+    }
+}
+
+/// Abre um piano (.npno ou .sfz) em segundo plano.
+///
+/// # Safety
+/// `e` veio de `kve_new`; `path` é um texto C válido.
+#[no_mangle]
+pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const c_char) {
+    if let (Some(e), false) = (e.as_ref(), path.is_null()) {
+        let s = CStr::from_ptr(path).to_string_lossy().to_string();
+        e.load_piano(Path::new(&s));
+    }
+}
+
+/// 0 vazio, 1 abrindo, 2 pronto, -1 erro.
+///
+/// # Safety
+/// `e` veio de `kve_new`.
+#[no_mangle]
+pub unsafe extern "C" fn kve_piano_status(e: *const engine::KvEngine) -> i32 {
+    e.as_ref().map_or(piano::STATUS_ERROR, |e| e.piano_status())
+}
+
+/// # Safety
+/// `e` veio de `kve_new`; chamar do mesmo thread do áudio.
+#[no_mangle]
+pub unsafe extern "C" fn kve_note_on(e: *mut engine::KvEngine, note: u8, velocity: u8) {
+    if let Some(e) = e.as_mut() {
+        e.note_on(note, velocity);
+    }
+}
+
+/// # Safety
+/// `e` veio de `kve_new`; chamar do mesmo thread do áudio.
+#[no_mangle]
+pub unsafe extern "C" fn kve_note_off(e: *mut engine::KvEngine, note: u8) {
+    if let Some(e) = e.as_mut() {
+        e.note_off(note);
+    }
+}
+
+/// # Safety
+/// `e` veio de `kve_new`; chamar do mesmo thread do áudio.
+#[no_mangle]
+pub unsafe extern "C" fn kve_controller(e: *mut engine::KvEngine, number: u8, value: u8) {
+    if let Some(e) = e.as_mut() {
+        e.controller(number, value);
+    }
+}
+
+/// Pitch bend de -1 a 1.
+///
+/// # Safety
+/// `e` veio de `kve_new`; chamar do mesmo thread do áudio.
+#[no_mangle]
+pub unsafe extern "C" fn kve_pitch_bend(e: *mut engine::KvEngine, value: f32) {
+    if let Some(e) = e.as_mut() {
+        e.pitch_bend(value);
+    }
+}
+
+/// # Safety
+/// `e` veio de `kve_new`; chamar do mesmo thread do áudio.
+#[no_mangle]
+pub unsafe extern "C" fn kve_set_bpm(e: *mut engine::KvEngine, bpm: f32) {
+    if let Some(e) = e.as_mut() {
+        e.set_bpm(bpm);
+    }
+}
+
+/// Passa `left`/`right` pelo motor: soma piano, órgão e synth (com os efeitos de cada um) ao que
+/// já estava no buffer e aplica a cadeia master.
+///
+/// # Safety
+/// `e` veio de `kve_new`; `left` e `right` têm `frames` floats.
+#[no_mangle]
+pub unsafe extern "C" fn kve_render(e: *mut engine::KvEngine, left: *mut f32, right: *mut f32, frames: u32) {
+    let Some(e) = e.as_mut() else { return };
+    if left.is_null() || right.is_null() {
+        return;
+    }
+    let l = std::slice::from_raw_parts_mut(left, frames as usize);
+    let r = std::slice::from_raw_parts_mut(right, frames as usize);
+    e.render_add(l, r);
 }
 
 #[cfg(test)]

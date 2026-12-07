@@ -307,99 +307,12 @@ const var Keyboard = Content.addFloatingTile("Keyboard", 94, 1098);
 Keyboard.setPosition(94, 1098, 1090, 122);
 Keyboard.set("ContentType", "Keyboard");
 
-// ---------- ligações com o som ----------
+// ---------- LEDs dos botões (o som é ligado em KVMotor.js) ----------
 const var LED_OF = {"Btn_4": "Led_1", "Btn_6": "Led_2", "Btn_7": "Led_3", "Btn_8": "Led_4", "Btn_9": "Led_5", "Btn_10": "Led_6", "Btn_11": "Led_7", "Btn_12": "Led_8", "Btn_13": "Led_9", "Btn_14": "Led_10", "Btn_15": "Led_11", "Piano_OnOff": "Piano_OnOff_Led", "Piano_Solo": "Piano_Solo_Led", "Btn_ON_OFF_1": "Led_12", "Btn_ON_OFF_2": "Led_13", "Btn_SELECT_1": "Led_14", "Btn_SELECT_2": "Led_15", "Synth_OnOff": "Synth_OnOff_Led", "Synth_Solo": "Synth_Solo_Led", "Btn_ON_OFF_3": "Led_16", "Btn_SELECT_3": "Led_17", "Btn_ON_OFF_4": "Led_18", "Btn_SELECT_4": "Led_19", "Btn_ON_OFF_5": "Led_20", "Btn_SELECT_5": "Led_21", "Btn_17": "Led_22", "Btn_18": "Led_23", "Btn_19": "Led_24", "Btn_22": "Led_25", "Organ_OnOff": "Organ_OnOff_Led", "Organ_Solo": "Organ_Solo_Led", "Btn_ON_OFF_6": "Led_26", "Btn_SELECT_6": "Led_27", "Btn_ON_OFF_7": "Led_28", "Btn_SELECT_7": "Led_29", "Btn_23": "Led_30", "Btn_24": "Led_31", "Btn_26": "Led_32", "Btn_27": "Led_35", "Focus_Master": "Focus_Master_Led", "Focus_Piano": "Focus_Piano_Led", "Focus_Synth": "Focus_Synth_Led", "Focus_Organ": "Focus_Organ_Led", "Mod1_OnOff": "Mod1_Led", "Mod2_OnOff": "Mod2_Led", "AmpEq_OnOff": "AmpEq_Led", "Comp_OnOff": "Comp_Led", "Delay_OnOff": "Delay_Led", "Reverb_OnOff": "Reverb_Led"};
-
-const var Sampler = Synth.getChildSynth("Sampler1");
-const var Chorus = Synth.getEffect("Chorus1");
-const var Delay = Synth.getEffect("Delay1");
-const var Reverb = Synth.getEffect("Simple Reverb1");
-const var Eq = Synth.getEffect("Parametriq EQ1");
-
-Delay.setAttribute(7, 0); // TempoSync desligado: tempo em ms
-
-const var FX_OF = {"Mod2_OnOff": Chorus, "Delay_OnOff": Delay, "Reverb_OnOff": Reverb, "AmpEq_OnOff": Eq};
-const var FX_LED = {"Mod1_OnOff": "Mod1_Led", "Mod2_OnOff": "Mod2_Led", "AmpEq_OnOff": "AmpEq_Led", "Comp_OnOff": "Comp_Led", "Delay_OnOff": "Delay_Led", "Reverb_OnOff": "Reverb_Led"};
-const var FOCUS = ["Focus_Master", "Focus_Piano", "Focus_Synth", "Focus_Organ"];
-
-inline function setLed(name, value)
-{
-	if (isDefined(name)) Content.getComponent(name).setValue(value);
-}
 
 inline function onKvButton(component, value)
 {
 	local id = component.get("id");
-	setLed(LED_OF[id], value);
-	setLed(FX_LED[id], value);
-	if (isDefined(FX_OF[id])) FX_OF[id].setBypassed(value < 0.5);
-	if (id == "Piano_OnOff") Sampler.setBypassed(value < 0.5);
-	if (FOCUS.contains(id))
-	{
-		for (f in FOCUS)
-		{
-			Content.getComponent(f).setValue(f == id ? 1 : 0);
-			Content.getComponent(f + "_Led").setValue(f == id ? 1 : 0);
-		}
-	}
+	if (isDefined(LED_OF[id])) Content.getComponent(LED_OF[id]).setValue(value);
 }
-
 for (id in LED_OF) Content.getComponent(id).setControlCallback(onKvButton);
-for (id in FX_LED) Content.getComponent(id).setControlCallback(onKvButton);
-for (f in FOCUS) Content.getComponent(f).setControlCallback(onKvButton);
-
-const var MasterLevel = Content.getComponent("MasterLevel");
-const var PianoA = Content.getComponent("Fader_1");
-
-inline function updatePianoGain()
-{
-	Sampler.setAttribute(0, MasterLevel.getValue() * PianoA.getValue());
-}
-
-inline function onLevel(component, value) { updatePianoGain(); }
-MasterLevel.setControlCallback(onLevel);
-PianoA.setControlCallback(onLevel);
-
-inline function onPianoPan(component, value) { Sampler.setAttribute(1, (value - 0.5) * 200.0); }
-Content.getComponent("Piano_Pan").setControlCallback(onPianoPan);
-
-inline function onChorus(component, value)
-{
-	Chorus.setAttribute(component.get("id") == "Mod2_Rate" ? 0 : 1, value);
-}
-Content.getComponent("Mod2_Rate").setControlCallback(onChorus);
-Content.getComponent("Mod2_Amount").setControlCallback(onChorus);
-
-inline function onDelayTime(component, value)
-{
-	local ms = 10 + value * 990;
-	Delay.setAttribute(0, ms);
-	Delay.setAttribute(1, ms);
-}
-inline function onDelayFeedback(component, value)
-{
-	Delay.setAttribute(2, value * 0.9);
-	Delay.setAttribute(3, value * 0.9);
-}
-inline function onDelayMix(component, value) { Delay.setAttribute(6, value); }
-Content.getComponent("Delay_Time").setControlCallback(onDelayTime);
-Content.getComponent("Delay_Feedb").setControlCallback(onDelayFeedback);
-Content.getComponent("Delay_Mix").setControlCallback(onDelayMix);
-
-inline function onReverbMix(component, value) { Reverb.setAttribute(2, value); }
-inline function onReverbTone(component, value) { Reverb.setAttribute(1, 1.0 - value); }
-Content.getComponent("Reverb_Mix").setControlCallback(onReverbMix);
-Content.getComponent("Reverb_Tone").setControlCallback(onReverbTone);
-
-// aplica os valores iniciais no som
-Sampler.setBypassed(Content.getComponent("Piano_OnOff").getValue() < 0.5);
-updatePianoGain();
-onPianoPan(0, Content.getComponent("Piano_Pan").getValue());
-for (id in FX_OF) FX_OF[id].setBypassed(Content.getComponent(id).getValue() < 0.5);
-onChorus(Content.getComponent("Mod2_Rate"), Content.getComponent("Mod2_Rate").getValue());
-onChorus(Content.getComponent("Mod2_Amount"), Content.getComponent("Mod2_Amount").getValue());
-onDelayTime(0, Content.getComponent("Delay_Time").getValue());
-onDelayFeedback(0, Content.getComponent("Delay_Feedb").getValue());
-onDelayMix(0, Content.getComponent("Delay_Mix").getValue());
-onReverbMix(0, Content.getComponent("Reverb_Mix").getValue());
-onReverbTone(0, Content.getComponent("Reverb_Tone").getValue());

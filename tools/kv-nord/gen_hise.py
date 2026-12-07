@@ -1,0 +1,235 @@
+"""Gera o módulo kv_engine.h (HISE) e o KVParams.js a partir da tabela do motor.
+Uso: cargo run --release --bin kv-params > params.json && python3 gen_hise.py params.json <pasta hise>"""
+import json, sys, re, os
+params = json.load(open(sys.argv[1]))
+hise = sys.argv[2]
+STEP_RE = re.compile(r'(On|Type|Mode|Model|Fast|Third|Soft|Shape|Dest|Waveform|Wavetable|Unison|Octave|Range|PingPong|Color|Drawbar\d)$')
+def step(p):
+    return 1.0 if STEP_RE.search(p['name']) and float(p['min']).is_integer() and float(p['max']).is_integer() else 0.0
+N = len(params)
+cases = "\n".join(f"\t\tif constexpr (P == {i+1}) set({i}, v);" for i in range(N))
+regs = []
+for i, p in enumerate(params):
+    regs.append(f'\t\t{{ parameter::data p("{p["name"]}", {{ {float(p["min"])}, {float(p["max"])}, {step(p)} }}); registerCallback<{i+1}>(p); p.setDefaultValue({float(p["def"])}); data.add(std::move(p)); }}')
+defaults = ", ".join(f"{float(p['def'])}f" for p in params)
+h = f'''// ============================================================================
+// KV Stage – kv_engine: o motor completo (piano, órgão, synth e efeitos) dentro do HISE.
+// ARQUIVO GERADO por tools/kv-nord/gen_hise.py a partir da tabela do motor. Não editar à mão.
+//
+// - O motor fica na kv_nord.dll (pasta C:\\KV\\KVStage), carregada na hora (LoadLibrary).
+// - Parâmetro 0 "CarregarPiano": o script grava o caminho do piano em
+//   C:\\KV\\KVStage\\kvnord\\piano.txt e muda este parâmetro; o piano abre em segundo plano.
+// - Parâmetros 1..{N}: os parâmetros do motor, com o valor real (Hz, ms, dB...).
+// ============================================================================
+#pragma once
+
+#include <JuceHeader.h>
+
+#if JUCE_WINDOWS
+#include <windows.h>
+#endif
+
+namespace project
+{{
+using namespace juce;
+using namespace hise;
+using namespace scriptnode;
+
+struct KvEngineApi
+{{
+	using NewFn = void* (*)(double);
+	using FreeFn = void (*)(void*);
+	using SetFn = void (*)(const void*, uint32_t, float);
+	using LoadFn = void (*)(const void*, const char*);
+	using NoteOnFn = void (*)(void*, uint8_t, uint8_t);
+	using NoteOffFn = void (*)(void*, uint8_t);
+	using CcFn = void (*)(void*, uint8_t, uint8_t);
+	using BendFn = void (*)(void*, float);
+	using RenderFn = void (*)(void*, float*, float*, uint32_t);
+	using CountFn = uint32_t (*)();
+
+	NewFn create = nullptr;
+	FreeFn destroy = nullptr;
+	SetFn setParam = nullptr;
+	LoadFn loadPiano = nullptr;
+	NoteOnFn noteOn = nullptr;
+	NoteOffFn noteOff = nullptr;
+	CcFn controller = nullptr;
+	BendFn bend = nullptr;
+	RenderFn render = nullptr;
+	CountFn count = nullptr;
+
+	bool ok() const
+	{{
+		return create && destroy && setParam && loadPiano && noteOn && noteOff && controller && bend && render
+			&& count && count() == {N};
+	}}
+
+	static KvEngineApi& get()
+	{{
+		static KvEngineApi api = open();
+		return api;
+	}}
+
+	static File folder() {{ return File("C:\\\\KV\\\\KVStage"); }}
+
+private:
+	static KvEngineApi open()
+	{{
+		KvEngineApi a;
+#if JUCE_WINDOWS
+		auto dll = folder().getChildFile("kv_nord.dll");
+		if (auto h = LoadLibraryW(dll.getFullPathName().toWideCharPointer()))
+		{{
+			a.create = (NewFn)GetProcAddress(h, "kve_new");
+			a.destroy = (FreeFn)GetProcAddress(h, "kve_free");
+			a.setParam = (SetFn)GetProcAddress(h, "kve_set_param");
+			a.loadPiano = (LoadFn)GetProcAddress(h, "kve_load_piano");
+			a.noteOn = (NoteOnFn)GetProcAddress(h, "kve_note_on");
+			a.noteOff = (NoteOffFn)GetProcAddress(h, "kve_note_off");
+			a.controller = (CcFn)GetProcAddress(h, "kve_controller");
+			a.bend = (BendFn)GetProcAddress(h, "kve_pitch_bend");
+			a.render = (RenderFn)GetProcAddress(h, "kve_render");
+			a.count = (CountFn)GetProcAddress(h, "kve_param_count");
+		}}
+#endif
+		return a;
+	}}
+}};
+
+template <int NV> struct kv_engine : public data::base
+{{
+	SNEX_NODE(kv_engine);
+
+	struct MetadataClass
+	{{
+		SN_NODE_ID("kv_engine");
+	}};
+
+	static constexpr bool isModNode() {{ return false; }};
+	static constexpr bool isPolyphonic() {{ return NV > 1; }};
+	static constexpr bool hasTail() {{ return true; }};
+	static constexpr bool isSuspendedOnSilence() {{ return false; }};
+	static constexpr int getFixChannelAmount() {{ return 2; }};
+
+	static constexpr int NumTables = 0;
+	static constexpr int NumSliderPacks = 0;
+	static constexpr int NumAudioFiles = 0;
+	static constexpr int NumFilters = 0;
+	static constexpr int NumDisplayBuffers = 0;
+	static constexpr int NumEngineParams = {N};
+
+	kv_engine()
+	{{
+		const float d[NumEngineParams] = {{ {defaults} }};
+		for (int i = 0; i < NumEngineParams; i++)
+			values[i] = d[i];
+	}}
+
+	~kv_engine()
+	{{
+		if (engine != nullptr && KvEngineApi::get().ok())
+			KvEngineApi::get().destroy(engine);
+	}}
+
+	void prepare(PrepareSpecs specs)
+	{{
+		auto& api = KvEngineApi::get();
+		if (!api.ok())
+			return;
+
+		if (engine == nullptr || specs.sampleRate != sampleRate)
+		{{
+			if (engine != nullptr)
+				api.destroy(engine);
+			sampleRate = specs.sampleRate;
+			engine = api.create(sampleRate);
+			for (int i = 0; i < NumEngineParams; i++)
+				api.setParam(engine, (uint32_t)i, values[i]);
+			if (lastPath.isNotEmpty())
+				api.loadPiano(engine, lastPath.toRawUTF8());
+		}}
+	}}
+
+	void reset() {{}}
+
+	void handleHiseEvent(HiseEvent& e)
+	{{
+		auto& api = KvEngineApi::get();
+		if (engine == nullptr || !api.ok())
+			return;
+
+		if (e.isNoteOn())
+			api.noteOn(engine, (uint8_t)e.getNoteNumber(), (uint8_t)e.getVelocity());
+		else if (e.isNoteOff())
+			api.noteOff(engine, (uint8_t)e.getNoteNumber());
+		else if (e.isController())
+			api.controller(engine, (uint8_t)e.getControllerNumber(), (uint8_t)e.getControllerValue());
+		else if (e.isPitchWheel())
+			api.bend(engine, (float)((e.getPitchWheelValue() - 8192) / 8192.0));
+	}}
+
+	template <typename T> void process(T& data)
+	{{
+		auto& api = KvEngineApi::get();
+		if (engine == nullptr || !api.ok())
+			return;
+
+		auto& fixData = data.template as<ProcessData<2>>();
+		float** chans = fixData.getRawDataPointers();
+		api.render(engine, chans[0], chans[1], (uint32_t)fixData.getNumSamples());
+	}}
+
+	template <typename T> void processFrame(T& data) {{}}
+
+	int handleModulation(double& value) {{ return 0; }}
+
+	void setExternalData(const ExternalData& data, int index) {{}}
+
+	template <int P> void setParameter(double v)
+	{{
+		if constexpr (P == 0)
+			loadFromFile();
+{cases}
+	}}
+
+	void createParameters(ParameterDataList& data)
+	{{
+		{{ parameter::data p("CarregarPiano", {{ 0.0, 1000.0, 1.0 }}); registerCallback<0>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }}
+{chr(10).join(regs)}
+	}}
+
+private:
+	void set(int i, double v)
+	{{
+		values[i] = (float)v;
+		auto& api = KvEngineApi::get();
+		if (engine != nullptr && api.ok())
+			api.setParam(engine, (uint32_t)i, (float)v);
+	}}
+
+	void loadFromFile()
+	{{
+		auto& api = KvEngineApi::get();
+		auto f = KvEngineApi::folder().getChildFile("kvnord").getChildFile("piano.txt");
+		auto path = f.loadFileAsString().trim();
+		if (path.isEmpty())
+			return;
+		lastPath = path;
+		if (engine != nullptr && api.ok())
+			api.loadPiano(engine, lastPath.toRawUTF8());
+	}}
+
+	void* engine = nullptr;
+	double sampleRate = 0.0;
+	String lastPath;
+	float values[NumEngineParams];
+}};
+}}
+'''
+open(os.path.join(hise, 'DspNetworks/ThirdParty/kv_engine.h'), 'w', newline='\r\n').write(h)
+js = "// GERADO por tools/kv-nord/gen_hise.py: índice de cada parâmetro no módulo kv_engine\n// (o índice 0 é CarregarPiano; os do motor começam em 1).\nconst var KVP = {\n"
+js += ",\n".join(f'    {p["name"]}: {i+1}' for i, p in enumerate(params)) + "\n};\n"
+js += "const var KVP_RANGE = [\n    [0, 1000, 0],\n" + ",\n".join(f'    [{p["min"]}, {p["max"]}, {p["def"]}]' for p in params) + "\n];\n"
+open(os.path.join(hise, 'Scripts/KVParams.js'), 'w', newline='\r\n').write(js)
+print("ok", N)
