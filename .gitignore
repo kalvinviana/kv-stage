@@ -1,0 +1,11 @@
+# Amostras de áudio geradas a partir da biblioteca Nord: são grandes e de uso pessoal, não vão para o Git.
+Samples/
+*.wav
+*.flac
+*.npno
+*.ns4b
+# Arquivos gerados pelo HISE / Visual Studio
+Binaries/
+Builds/
+*.dll
+*.exe
