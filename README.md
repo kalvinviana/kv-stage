@@ -8,7 +8,7 @@ usando a sua biblioteca do Nord Stage 4 e o conhecimento do formato Nord do proj
 
 - [x] Visual Studio 2022 instalado no notebook
 - [x] HISE 4.1.0 baixado em `C:\KV\hise410` (Intel IPP desligado, SDKs ASIO e VST3 extraídos)
-- [ ] Compilar o HISE (`build/Compilar-HISE.bat`)
+- [x] Compilar o HISE (`build/Compilar-HISE.bat`) — HISE.exe gerado sem erros
 - [x] Primeiro teste do piano: Royal Grand 3D, 30 notas x 4 intensidades (`SampleMaps/`)
 - [ ] Projeto HISE do KV Stage com o piano
 - [ ] Efeitos em tempo real
