@@ -19,6 +19,7 @@ inline function kvKnob(id, x, y, s, strip, frames, v)
 	k.set("max", 1.0);
 	k.set("defaultValue", v);
 	k.set("showValuePopup", "Above");
+	k.set("showTextBox", false);
 	k.setValue(v);
 	return k;
 }
@@ -26,7 +27,9 @@ inline function kvSlider(id, x, y, sw, sh, strip, frames, mn, mx, step, v)
 {
 	local k = Content.addKnob(id, x, y);
 	k.setPosition(x, y, sw, sh);
-	k.set("style", "Vertical");
+	k.set("style", "Knob");
+	k.set("dragDirection", "Vertical");
+	k.set("showTextBox", false);
 	k.set("filmstripImage", strip);
 	k.set("numStrips", frames);
 	k.set("scaleFactor", 0.5);
@@ -45,6 +48,7 @@ inline function kvButton(id, x, y, bw, bh, strip, v)
 	b.set("numStrips", 2);
 	b.set("scaleFactor", 0.5);
 	b.set("text", "");
+	b.set("saveInPreset", false);
 	b.setValue(v);
 	return b;
 }
@@ -388,6 +392,7 @@ Content.getComponent("Reverb_Mix").setControlCallback(onReverbMix);
 Content.getComponent("Reverb_Tone").setControlCallback(onReverbTone);
 
 // aplica os valores iniciais no som
+Sampler.setBypassed(Content.getComponent("Piano_OnOff").getValue() < 0.5);
 updatePianoGain();
 onPianoPan(0, Content.getComponent("Piano_Pan").getValue());
 for (id in FX_OF) FX_OF[id].setBypassed(Content.getComponent(id).getValue() < 0.5);

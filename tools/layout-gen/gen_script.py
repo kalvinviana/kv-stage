@@ -17,9 +17,9 @@ w('Background.set("fileName", "' + img('bg.png') + '");')
 w('Background.set("scale", 0.5);')
 w('Background.set("allowCallbacks", "No Callbacks");')
 w('')
-w('inline function kvKnob(id, x, y, s, strip, frames, v)\n{\n\tlocal k = Content.addKnob(id, x, y);\n\tk.setPosition(x, y, s, s);\n\tk.set("filmstripImage", strip);\n\tk.set("numStrips", frames);\n\tk.set("scaleFactor", 0.5);\n\tk.set("min", 0.0);\n\tk.set("max", 1.0);\n\tk.set("defaultValue", v);\n\tk.set("showValuePopup", "Above");\n\tk.setValue(v);\n\treturn k;\n}')
-w('inline function kvSlider(id, x, y, sw, sh, strip, frames, mn, mx, step, v)\n{\n\tlocal k = Content.addKnob(id, x, y);\n\tk.setPosition(x, y, sw, sh);\n\tk.set("style", "Vertical");\n\tk.set("filmstripImage", strip);\n\tk.set("numStrips", frames);\n\tk.set("scaleFactor", 0.5);\n\tk.set("min", mn);\n\tk.set("max", mx);\n\tk.set("stepSize", step);\n\tk.set("defaultValue", v);\n\tk.setValue(v);\n\treturn k;\n}')
-w('inline function kvButton(id, x, y, bw, bh, strip, v)\n{\n\tlocal b = Content.addButton(id, x, y);\n\tb.setPosition(x, y, bw, bh);\n\tb.set("filmstripImage", strip);\n\tb.set("numStrips", 2);\n\tb.set("scaleFactor", 0.5);\n\tb.set("text", "");\n\tb.setValue(v);\n\treturn b;\n}')
+w('inline function kvKnob(id, x, y, s, strip, frames, v)\n{\n\tlocal k = Content.addKnob(id, x, y);\n\tk.setPosition(x, y, s, s);\n\tk.set("filmstripImage", strip);\n\tk.set("numStrips", frames);\n\tk.set("scaleFactor", 0.5);\n\tk.set("min", 0.0);\n\tk.set("max", 1.0);\n\tk.set("defaultValue", v);\n\tk.set("showValuePopup", "Above");\n\tk.set("showTextBox", false);\n\tk.setValue(v);\n\treturn k;\n}')
+w('inline function kvSlider(id, x, y, sw, sh, strip, frames, mn, mx, step, v)\n{\n\tlocal k = Content.addKnob(id, x, y);\n\tk.setPosition(x, y, sw, sh);\n\tk.set("style", "Knob");\n\tk.set("dragDirection", "Vertical");\n\tk.set("showTextBox", false);\n\tk.set("filmstripImage", strip);\n\tk.set("numStrips", frames);\n\tk.set("scaleFactor", 0.5);\n\tk.set("min", mn);\n\tk.set("max", mx);\n\tk.set("stepSize", step);\n\tk.set("defaultValue", v);\n\tk.setValue(v);\n\treturn k;\n}')
+w('inline function kvButton(id, x, y, bw, bh, strip, v)\n{\n\tlocal b = Content.addButton(id, x, y);\n\tb.setPosition(x, y, bw, bh);\n\tb.set("filmstripImage", strip);\n\tb.set("numStrips", 2);\n\tb.set("scaleFactor", 0.5);\n\tb.set("text", "");\n\tb.set("saveInPreset", false);\n\tb.setValue(v);\n\treturn b;\n}')
 w('inline function kvLabel(id, x, y, lw, lh, t, size, align)\n{\n\tlocal l = Content.addLabel(id, x, y);\n\tl.setPosition(x, y, lw, lh);\n\tl.set("text", t);\n\tl.set("fontName", "Source Code Pro");\n\tl.set("fontSize", size);\n\tl.set("textColour", 0xFFF2F2F2);\n\tl.set("bgColour", 0x00000000);\n\tl.set("itemColour", 0x00000000);\n\tl.set("alignment", align);\n\tl.set("editable", false);\n\tl.set("saveInPreset", false);\n\treturn l;\n}')
 w('')
 
@@ -134,6 +134,7 @@ Content.getComponent("Reverb_Mix").setControlCallback(onReverbMix);
 Content.getComponent("Reverb_Tone").setControlCallback(onReverbTone);
 
 // aplica os valores iniciais no som
+Sampler.setBypassed(Content.getComponent("Piano_OnOff").getValue() < 0.5);
 updatePianoGain();
 onPianoPan(0, Content.getComponent("Piano_Pan").getValue());
 for (id in FX_OF) FX_OF[id].setBypassed(Content.getComponent(id).getValue() < 0.5);
