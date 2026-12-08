@@ -8,7 +8,7 @@
 // - Parâmetro 1 "CarregarFM": o script grava a lista de bancos .syx do DX7 (um caminho por linha)
 //   em C:\KV\KVStage\kvnord\fm.txt e muda este parâmetro; os nomes das vozes saem em
 //   C:\KV\KVStage\kvnord\fm-nomes.txt.
-// - Parâmetros 2..241: os parâmetros do motor, com o valor real (Hz, ms, dB...).
+// - Parâmetros 2..281: os parâmetros do motor, com o valor real (Hz, ms, dB...).
 // ============================================================================
 #pragma once
 
@@ -51,7 +51,7 @@ struct KvEngineApi
 	bool ok() const
 	{
 		return create && destroy && setParam && loadPiano && noteOn && noteOff && controller && bend && render
-			&& count && loadFm && count() == 240;
+			&& count && loadFm && count() == 280;
 	}
 
 	static KvEngineApi& get()
@@ -108,11 +108,11 @@ template <int NV> struct kv_engine : public data::base
 	static constexpr int NumAudioFiles = 0;
 	static constexpr int NumFilters = 0;
 	static constexpr int NumDisplayBuffers = 0;
-	static constexpr int NumEngineParams = 240;
+	static constexpr int NumEngineParams = 280;
 
 	kv_engine()
 	{
-		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 		for (int i = 0; i < NumEngineParams; i++)
 			values[i] = d[i];
 	}
@@ -428,6 +428,46 @@ template <int NV> struct kv_engine : public data::base
 		if constexpr (P == 239) set(237, v);
 		if constexpr (P == 240) set(238, v);
 		if constexpr (P == 241) set(239, v);
+		if constexpr (P == 242) set(240, v);
+		if constexpr (P == 243) set(241, v);
+		if constexpr (P == 244) set(242, v);
+		if constexpr (P == 245) set(243, v);
+		if constexpr (P == 246) set(244, v);
+		if constexpr (P == 247) set(245, v);
+		if constexpr (P == 248) set(246, v);
+		if constexpr (P == 249) set(247, v);
+		if constexpr (P == 250) set(248, v);
+		if constexpr (P == 251) set(249, v);
+		if constexpr (P == 252) set(250, v);
+		if constexpr (P == 253) set(251, v);
+		if constexpr (P == 254) set(252, v);
+		if constexpr (P == 255) set(253, v);
+		if constexpr (P == 256) set(254, v);
+		if constexpr (P == 257) set(255, v);
+		if constexpr (P == 258) set(256, v);
+		if constexpr (P == 259) set(257, v);
+		if constexpr (P == 260) set(258, v);
+		if constexpr (P == 261) set(259, v);
+		if constexpr (P == 262) set(260, v);
+		if constexpr (P == 263) set(261, v);
+		if constexpr (P == 264) set(262, v);
+		if constexpr (P == 265) set(263, v);
+		if constexpr (P == 266) set(264, v);
+		if constexpr (P == 267) set(265, v);
+		if constexpr (P == 268) set(266, v);
+		if constexpr (P == 269) set(267, v);
+		if constexpr (P == 270) set(268, v);
+		if constexpr (P == 271) set(269, v);
+		if constexpr (P == 272) set(270, v);
+		if constexpr (P == 273) set(271, v);
+		if constexpr (P == 274) set(272, v);
+		if constexpr (P == 275) set(273, v);
+		if constexpr (P == 276) set(274, v);
+		if constexpr (P == 277) set(275, v);
+		if constexpr (P == 278) set(276, v);
+		if constexpr (P == 279) set(277, v);
+		if constexpr (P == 280) set(278, v);
+		if constexpr (P == 281) set(279, v);
 	}
 
 	void createParameters(ParameterDataList& data)
@@ -674,6 +714,46 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("Reserved237", { 0.0, 1.0, 0.0 }); registerCallback<239>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved238", { 0.0, 1.0, 0.0 }); registerCallback<240>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved239", { 0.0, 1.0, 0.0 }); registerCallback<241>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigOn", { 0.0, 1.0, 1.0 }); registerCallback<242>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigPreType", { 0.0, 6.0, 1.0 }); registerCallback<243>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigPreDrive", { 0.0, 1.0, 0.0 }); registerCallback<244>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigPreTone", { -1.0, 1.0, 0.0 }); registerCallback<245>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigPreMix", { 0.0, 1.0, 0.0 }); registerCallback<246>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigAmpType", { 0.0, 6.0, 1.0 }); registerCallback<247>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigAmpGain", { 0.0, 1.0, 0.0 }); registerCallback<248>(p); p.setDefaultValue(0.25); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigAmpMix", { 0.0, 1.0, 0.0 }); registerCallback<249>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigMicType", { 0.0, 3.0, 1.0 }); registerCallback<250>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigMicPos", { 0.0, 1.0, 0.0 }); registerCallback<251>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigMicMix", { 0.0, 1.0, 0.0 }); registerCallback<252>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRigLevel", { -12.0, 12.0, 0.0 }); registerCallback<253>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigOn", { 0.0, 1.0, 1.0 }); registerCallback<254>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigPreType", { 0.0, 6.0, 1.0 }); registerCallback<255>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigPreDrive", { 0.0, 1.0, 0.0 }); registerCallback<256>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigPreTone", { -1.0, 1.0, 0.0 }); registerCallback<257>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigPreMix", { 0.0, 1.0, 0.0 }); registerCallback<258>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigAmpType", { 0.0, 6.0, 1.0 }); registerCallback<259>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigAmpGain", { 0.0, 1.0, 0.0 }); registerCallback<260>(p); p.setDefaultValue(0.25); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigAmpMix", { 0.0, 1.0, 0.0 }); registerCallback<261>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigMicType", { 0.0, 3.0, 1.0 }); registerCallback<262>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigMicPos", { 0.0, 1.0, 0.0 }); registerCallback<263>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigMicMix", { 0.0, 1.0, 0.0 }); registerCallback<264>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthRigLevel", { -12.0, 12.0, 0.0 }); registerCallback<265>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigOn", { 0.0, 1.0, 1.0 }); registerCallback<266>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigPreType", { 0.0, 6.0, 1.0 }); registerCallback<267>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigPreDrive", { 0.0, 1.0, 0.0 }); registerCallback<268>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigPreTone", { -1.0, 1.0, 0.0 }); registerCallback<269>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigPreMix", { 0.0, 1.0, 0.0 }); registerCallback<270>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigAmpType", { 0.0, 6.0, 1.0 }); registerCallback<271>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigAmpGain", { 0.0, 1.0, 0.0 }); registerCallback<272>(p); p.setDefaultValue(0.25); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigAmpMix", { 0.0, 1.0, 0.0 }); registerCallback<273>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigMicType", { 0.0, 3.0, 1.0 }); registerCallback<274>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigMicPos", { 0.0, 1.0, 0.0 }); registerCallback<275>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigMicMix", { 0.0, 1.0, 0.0 }); registerCallback<276>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganRigLevel", { -12.0, 12.0, 0.0 }); registerCallback<277>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved276", { 0.0, 1.0, 0.0 }); registerCallback<278>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved277", { 0.0, 1.0, 0.0 }); registerCallback<279>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved278", { 0.0, 1.0, 0.0 }); registerCallback<280>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved279", { 0.0, 1.0, 0.0 }); registerCallback<281>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 	}
 
 private:

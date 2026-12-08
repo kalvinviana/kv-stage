@@ -29,9 +29,7 @@ h = f'''// =====================================================================
 
 #include <JuceHeader.h>
 
-#if JUCE_WINDOWS
-#include <windows.h>
-#endif
+// a kv_nord.dll é aberta pelo juce::DynamicLibrary (sem <windows.h>, que conflita com juce::Rectangle)
 
 namespace project
 {{
@@ -85,19 +83,20 @@ private:
 		KvEngineApi a;
 #if JUCE_WINDOWS
 		auto dll = folder().getChildFile("kv_nord.dll");
-		if (auto h = LoadLibraryW(dll.getFullPathName().toWideCharPointer()))
+		auto* h = new juce::DynamicLibrary(); // fica aberta enquanto o programa roda
+		if (h->open(dll.getFullPathName()))
 		{{
-			a.create = (NewFn)GetProcAddress(h, "kve_new");
-			a.destroy = (FreeFn)GetProcAddress(h, "kve_free");
-			a.setParam = (SetFn)GetProcAddress(h, "kve_set_param");
-			a.loadPiano = (LoadFn)GetProcAddress(h, "kve_load_piano");
-			a.noteOn = (NoteOnFn)GetProcAddress(h, "kve_note_on");
-			a.noteOff = (NoteOffFn)GetProcAddress(h, "kve_note_off");
-			a.controller = (CcFn)GetProcAddress(h, "kve_controller");
-			a.bend = (BendFn)GetProcAddress(h, "kve_pitch_bend");
-			a.render = (RenderFn)GetProcAddress(h, "kve_render");
-			a.count = (CountFn)GetProcAddress(h, "kve_param_count");
-			a.loadFm = (FmListFn)GetProcAddress(h, "kve_load_fm_list");
+			a.create = (NewFn)h->getFunction("kve_new");
+			a.destroy = (FreeFn)h->getFunction("kve_free");
+			a.setParam = (SetFn)h->getFunction("kve_set_param");
+			a.loadPiano = (LoadFn)h->getFunction("kve_load_piano");
+			a.noteOn = (NoteOnFn)h->getFunction("kve_note_on");
+			a.noteOff = (NoteOffFn)h->getFunction("kve_note_off");
+			a.controller = (CcFn)h->getFunction("kve_controller");
+			a.bend = (BendFn)h->getFunction("kve_pitch_bend");
+			a.render = (RenderFn)h->getFunction("kve_render");
+			a.count = (CountFn)h->getFunction("kve_param_count");
+			a.loadFm = (FmListFn)h->getFunction("kve_load_fm_list");
 		}}
 #endif
 		return a;
@@ -155,6 +154,9 @@ template <int NV> struct kv_engine : public data::base
 				api.setParam(engine, (uint32_t)i, values[i]);
 			if (lastPath.isNotEmpty())
 				api.loadPiano(engine, lastPath.toRawUTF8());
+			for (auto& ep : epPaths)
+				if (ep.isNotEmpty())
+					api.loadPiano(engine, ep.toRawUTF8());
 			if (fmLoaded)
 				loadFm();
 		}}
@@ -227,9 +229,17 @@ private:
 		auto path = f.loadFileAsString().trim();
 		if (path.isEmpty())
 			return;
-		lastPath = path;
+		// "EP1|…".."EP3|…" são as gravações dos pianos elétricos: guardadas à parte
+		if (path.startsWith("EP") && path.substring(3, 4) == "|")
+		{{
+			auto n = path.substring(2, 3).getIntValue();
+			if (n >= 1 && n <= 3)
+				epPaths[n - 1] = path;
+		}}
+		else
+			lastPath = path;
 		if (engine != nullptr && api.ok())
-			api.loadPiano(engine, lastPath.toRawUTF8());
+			api.loadPiano(engine, path.toRawUTF8());
 	}}
 
 	void loadFm()
@@ -248,6 +258,7 @@ private:
 	void* engine = nullptr;
 	double sampleRate = 0.0;
 	String lastPath;
+	String epPaths[3];
 	float values[NumEngineParams];
 }};
 }}

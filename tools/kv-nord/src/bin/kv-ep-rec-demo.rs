@@ -1,6 +1,7 @@
 //! Piano elétrico pelo motor completo: gravação (.npno) ou modelo físico.
 //! Uso: kv-ep-rec-demo <1|2|3> <saida.wav> [arquivo.npno] [ajuste=valor ...]
-//! ajustes: cor rosnado captador ataque grave agudo (0..1; grave/agudo em dB)
+//! ajustes: cor rosnado captador ataque grave agudo (0..1; grave/agudo em dB);
+//! AMP: amp pre predrive pretom premix cab ganho cabmix mic micpos micmix nivel
 use kv_nord::engine::*;
 use std::path::Path;
 fn main() {
@@ -21,7 +22,11 @@ fn main() {
     for kv in a.iter().skip(3).filter(|x| x.contains('=')) {
         let (k, v) = kv.split_once('=').unwrap();
         let v: f32 = v.parse().unwrap();
-        let p = match k { "cor" => E_EP_HARD, "rosnado" => E_EP_BARK, "captador" => E_EP_PICKUP, "ataque" => E_EP_BELL, "grave" => E_EP_BASS, "agudo" => E_EP_TREBLE, _ => panic!("ajuste {k}") };
+        let p = match k { "cor" => E_EP_HARD, "rosnado" => E_EP_BARK, "captador" => E_EP_PICKUP, "ataque" => E_EP_BELL, "grave" => E_EP_BASS, "agudo" => E_EP_TREBLE,
+            "amp" => E_AMP_BASE, "pre" => E_AMP_BASE + 1, "predrive" => E_AMP_BASE + 2, "pretom" => E_AMP_BASE + 3, "premix" => E_AMP_BASE + 4,
+            "cab" => E_AMP_BASE + 5, "ganho" => E_AMP_BASE + 6, "cabmix" => E_AMP_BASE + 7, "mic" => E_AMP_BASE + 8, "micpos" => E_AMP_BASE + 9,
+            "micmix" => E_AMP_BASE + 10, "nivel" => E_AMP_BASE + 11,
+            _ => panic!("ajuste {k}") };
         e.set_param(p, v);
     }
     let mut ev: Vec<(f32, u8, u8)> = Vec::new();

@@ -823,7 +823,56 @@ const var EDIT_PAGES = {
 		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV/FITA/TRAFO", 1], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"]
 	]
 };
-const var EDIT_TITLES = {"clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
+// AMP (pré -> amplificador -> microfone) de cada seção, no conceito do Keyscape / Rhodes Vari-Amp
+const var AMP_FIELDS = [
+	["RigOn", "LIGADO", 1], ["RigPreType", "PRE", 1], ["RigPreDrive", "DRIVE PRE"], ["RigPreTone", "TOM PRE"],
+	["RigPreMix", "MISTURA PRE"], ["RigAmpType", "AMPLIFICADOR", 1], ["RigAmpGain", "GANHO AMP"], ["RigAmpMix", "MISTURA AMP"],
+	["RigMicType", "MICROFONE", 1], ["RigMicPos", "CENTRO/BORDA"], ["RigMicMix", "MISTURA MIC"], ["RigLevel", "VOLUME"]
+];
+const var AMP_PRE_NAMES = ["Desligado", "Suitcase 79", "Suitcase 82", "Palco passivo", "Hot Rod", "Valvula 12AX7", "Transistor"];
+const var AMP_CAB_NAMES = ["Desligado", "Gabinete Suitcase", "Britanico 30W", "Americano limpo", "Duo valvulado", "Combo transistor", "PA limpo"];
+const var AMP_MIC_NAMES = ["Linha (sem mic)", "Dinamico", "Condensador", "Fita"];
+// presets de fábrica: [ligado, pre, drive, tom, mistura, amp, ganho, mistura, mic, posição, mistura, volume]
+const var AMP_FACTORY = [
+	{nome: "Desligado", v: [0, 0, 0.3, 0, 1, 0, 0.25, 1, 0, 0.3, 1, 0]},
+	{nome: "Rhodes Suitcase classico", v: [1, 1, 0.35, 0, 1, 1, 0.3, 1, 1, 0.35, 1, 0]},
+	{nome: "Rhodes Suitcase quente", v: [1, 1, 0.5, -0.4, 1, 1, 0.4, 1, 3, 0.5, 1, 0]},
+	{nome: "Rhodes no Americano limpo", v: [1, 3, 0.2, 0.2, 1, 3, 0.25, 1, 2, 0.4, 1, 0]},
+	{nome: "Rhodes Hot Rod", v: [1, 4, 0.5, 0.3, 1, 3, 0.35, 1, 1, 0.3, 1, 0]},
+	{nome: "Rhodes valvulado (Duo)", v: [1, 5, 0.4, 0, 1, 4, 0.35, 1, 2, 0.5, 1, 0]},
+	{nome: "Wurli no Britanico (rock)", v: [1, 0, 0.3, 0, 1, 2, 0.55, 1, 1, 0.3, 1, 0]},
+	{nome: "Wurli combo original", v: [1, 6, 0.3, 0, 1, 5, 0.35, 1, 1, 0.4, 1, 0]},
+	{nome: "Clavinet funk (Britanico)", v: [1, 6, 0.4, 0.3, 1, 2, 0.45, 1, 1, 0.25, 1, 0]},
+	{nome: "Piano de estudio (condensador)", v: [1, 0, 0.3, 0, 1, 6, 0.1, 1, 2, 0.6, 1, 0]},
+	{nome: "Orgao valvulado", v: [1, 5, 0.45, 0, 1, 4, 0.4, 1, 2, 0.5, 1, 0]},
+	{nome: "Synth no Britanico", v: [1, 5, 0.5, 0.2, 1, 2, 0.5, 1, 1, 0.3, 1, 0]}
+];
+const var AMP_USER_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/amp-presets.json");
+const var AMP_USER = [];
+inline function ampLoadUser()
+{
+	if (!isDefined(AMP_USER_FILE) || !AMP_USER_FILE.isFile()) return;
+	local o = AMP_USER_FILE.loadAsObject();
+	if (isDefined(o) && isDefined(o.lista))
+		for (e in o.lista) AMP_USER.push(e);
+}
+ampLoadUser();
+reg ampPresetIndex = 0;
+const var AMP_SECTIONS = {"ampPiano": "Piano", "ampSynth": "Synth", "ampOrgan": "Organ"};
+const var AMP_BACK = {"piano": "ampPiano", "ep": "ampPiano", "clav": "ampPiano", "synth": "ampSynth", "organ": "ampOrgan"};
+reg ampReturnPage = "piano";
+for (k in ["ampPiano", "ampSynth", "ampOrgan"])
+{
+	var lst = [];
+	for (f in AMP_FIELDS)
+	{
+		var e = [AMP_SECTIONS[k] + f[0], f[1]];
+		if (f.length > 2) e.push(f[2]);
+		lst.push(e);
+	}
+	EDIT_PAGES[k] = lst;
+}
+const var EDIT_TITLES = {"ampPiano": "PIANO - AMP / MICROFONE", "ampSynth": "SYNTH - AMP / MICROFONE", "ampOrgan": "ORGAO - AMP / MICROFONE", "clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
 reg editPage = "";
 
 // botão EDITAR ao lado do nome de cada seção
@@ -855,6 +904,12 @@ EditPanel.setPaintRoutine(function(g)
 	g.setFont("Arial", 15);
 	g.setColour(0xFFB0B0B0);
 	g.drawAlignedText("Arraste para ajustar. Duplo clique volta ao original.", [30, 58, 900, 24], "left");
+	if (isDefined(this.data.info) && this.data.info != "")
+	{
+		g.setFont("Arial Bold", 16);
+		g.setColour(0xFFFF6A5A);
+		g.drawAlignedText(this.data.info, [30, 84, 1110, 24], "left");
+	}
 });
 EditPanel.data.title = "";
 
@@ -978,6 +1033,76 @@ D6Mute.set("visible", false);
 inline function onD6Mute(component, value) { kvSet("ClavMute", value); }
 D6Mute.setControlCallback(onD6Mute);
 
+// ---------- botões da página AMP ----------
+inline function makeEditButtonIn(id, text, x, w)
+{
+	local b = Content.addButton(id, 0, 0);
+	b.set("parentComponent", "EditPanel");
+	b.setPosition(x, 610, w, 40);
+	b.set("text", text);
+	b.set("saveInPreset", false);
+	b.set("isMomentary", true);
+	return b;
+}
+const var AmpPageBtn = makeEditButtonIn("AmpPageBtn", "AMP / MIC", 40, 170);
+const var AmpPrev = makeEditButtonIn("AmpPrev", "<", 230, 50);
+const var AmpNext = makeEditButtonIn("AmpNext", ">", 290, 50);
+const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 360, 190);
+
+inline function ampSection() { return AMP_SECTIONS[editPage]; }
+inline function ampPresetCount() { return AMP_FACTORY.length + AMP_USER.length; }
+inline function ampPreset(i) { return i < AMP_FACTORY.length ? AMP_FACTORY[i] : AMP_USER[i - AMP_FACTORY.length]; }
+// mostra os nomes do que está escolhido (os botões giram por número)
+inline function ampInfo()
+{
+	if (!isDefined(AMP_SECTIONS[editPage])) { EditPanel.data.info = ""; return; }
+	local s = ampSection();
+	local pre = AMP_PRE_NAMES[Math.round(kvGet(s + "RigPreType"))];
+	local cab = AMP_CAB_NAMES[Math.round(kvGet(s + "RigAmpType"))];
+	local mic = AMP_MIC_NAMES[Math.round(kvGet(s + "RigMicType"))];
+	local on = kvGet(s + "RigOn") > 0.5 ? "LIGADO" : "DESLIGADO";
+	EditPanel.data.info = "PRESET: " + ampPreset(ampPresetIndex).nome + "   |   " + on + "   |   PRE: " + pre + "   |   AMP: " + cab + "   |   MIC: " + mic;
+}
+inline function ampRefreshKnobs()
+{
+	local list = EDIT_PAGES[editPage];
+	local i = 0;
+	for (i = 0; i < list.length; i++) EDIT_KNOBS[i].setValue(kvGet(list[i][0]));
+	ampInfo();
+	EditPanel.repaint();
+}
+inline function ampApplyPreset(i)
+{
+	local s = ampSection();
+	local p = ampPreset(i);
+	local j = 0;
+	for (j = 0; j < AMP_FIELDS.length; j++) kvSet(s + AMP_FIELDS[j][0], p.v[j]);
+	ampRefreshKnobs();
+}
+inline function onAmpStep(component, value)
+{
+	if (value < 0.5 || !isDefined(AMP_SECTIONS[editPage])) return;
+	local n = ampPresetCount();
+	ampPresetIndex = (ampPresetIndex + (component == AmpNext ? 1 : n - 1)) % n;
+	ampApplyPreset(ampPresetIndex);
+}
+AmpPrev.setControlCallback(onAmpStep);
+AmpNext.setControlCallback(onAmpStep);
+// salva o ajuste atual como preset do usuário (kvnord\amp-presets.json)
+inline function onAmpSave(component, value)
+{
+	if (value < 0.5 || !isDefined(AMP_SECTIONS[editPage])) return;
+	local s = ampSection();
+	local v = [];
+	for (f in AMP_FIELDS) v.push(kvGet(s + f[0]));
+	AMP_USER.push({nome: "Meu preset " + (AMP_USER.length + 1), v: v});
+	AMP_USER_FILE.writeObject({lista: AMP_USER});
+	ampPresetIndex = ampPresetCount() - 1;
+	ampInfo();
+	EditPanel.repaint();
+}
+AmpSave.setControlCallback(onAmpSave);
+
 inline function editOpen(page)
 {
 	editPage = page;
@@ -1004,6 +1129,12 @@ inline function editOpen(page)
 	}
 	for (r in D6_ROCKERS) r.set("visible", page == "clav");
 	D6Mute.set("visible", page == "clav");
+	local isAmp = isDefined(AMP_SECTIONS[page]);
+	AmpPageBtn.set("text", isAmp ? "VOLTAR" : "AMP / MIC");
+	AmpPrev.set("visible", isAmp);
+	AmpNext.set("visible", isAmp);
+	AmpSave.set("visible", isAmp);
+	ampInfo();
 	if (page == "clav") { D6Mute.setValue(kvGet("ClavMute")); for (r in D6_ROCKERS) r.repaint(); }
 	EditPanel.data.title = EDIT_TITLES[page];
 	EditPanel.set("visible", true);
@@ -1015,6 +1146,7 @@ inline function onEditKnob(component, value)
 	local i = EDIT_KNOBS.indexOf(component);
 	local list = EDIT_PAGES[editPage];
 	if (i >= 0 && i < list.length) kvSet(list[i][0], value);
+	if (isDefined(AMP_SECTIONS[editPage])) { ampInfo(); EditPanel.repaint(); }
 	// TIMBRE/ACOUSTICS no painel também mostram o resultado
 	if (editPage == "piano") showDisp("Disp_10");
 }
@@ -1036,6 +1168,19 @@ inline function onEditClose(component, value)
 	editPage = "";
 }
 EditClose.setControlCallback(onEditClose);
+
+// AMP / MIC abre a página do amplificador da seção; VOLTAR volta aos ajustes do instrumento
+inline function onAmpPage(component, value)
+{
+	if (value < 0.5 || editPage == "") return;
+	if (isDefined(AMP_SECTIONS[editPage])) editOpen(ampReturnPage);
+	else
+	{
+		ampReturnPage = editPage;
+		editOpen(AMP_BACK[editPage]);
+	}
+}
+AmpPageBtn.setControlCallback(onAmpPage);
 
 
 inline function onEditButton(component, value)

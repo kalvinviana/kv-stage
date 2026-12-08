@@ -4,6 +4,7 @@
 //! uma vez para a memória (comprimido, como no Nord) e cada amostra ("stroke") é decodificada
 //! quando é pedida.
 
+pub mod ampsim;
 pub mod clav;
 pub mod engine;
 pub mod ep;

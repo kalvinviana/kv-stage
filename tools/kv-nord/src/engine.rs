@@ -8,6 +8,7 @@
 use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
 use crate::eptone::EpTone;
+use crate::ampsim::AmpSim;
 use crate::warmth::Warmth;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
@@ -186,7 +187,7 @@ pub const FX_MID_FREQ: usize = 26;
 pub const FX_REV_IR: usize = 27;
 /// Ajustes finos (páginas EDITAR) a partir de 200.
 pub const P_EDIT_BASE: usize = P_FX_BASE + 4 * FX_STRIDE;
-pub const EDIT_COUNT: usize = 40;
+pub const EDIT_COUNT: usize = 80;
 /// nível das gravações de piano elétrico em relação ao modelo físico
 const EP_REC_TRIM: f32 = 0.4;
 
@@ -227,6 +228,9 @@ pub const E_PNO_WARM_CHAR: usize = P_EDIT_BASE + 32;
 pub const E_SYN_WARM_CHAR: usize = P_EDIT_BASE + 33;
 pub const E_ORG_WARM_CHAR: usize = P_EDIT_BASE + 34;
 pub const E_PNO_BASS_MONO: usize = P_EDIT_BASE + 35;
+/// AMP (pré → amplificador → microfone) de cada seção: piano, synth, órgão, 12 parâmetros cada
+pub const E_AMP_BASE: usize = P_EDIT_BASE + 40;
+pub const AMP_STRIDE: usize = 12;
 
 const EDIT_PARAMS: [ParamInfo; 36] = [
     p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
@@ -385,6 +389,21 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
 
 const FX_PREFIX: [&str; 4] = ["Piano", "Synth", "Organ", "Master"];
 
+const AMP_PARAMS: [ParamInfo; AMP_STRIDE] = [
+    p("RigOn", 0.0, 1.0, 0.0),
+    p("RigPreType", 0.0, 6.0, 0.0), // Suitcase 79, Suitcase 82, palco passivo, Hot Rod, válvula 12AX7, transistor
+    p("RigPreDrive", 0.0, 1.0, 0.3),
+    p("RigPreTone", -1.0, 1.0, 0.0),
+    p("RigPreMix", 0.0, 1.0, 1.0),
+    p("RigAmpType", 0.0, 6.0, 0.0), // gabinete Suitcase, britânico 30W, americano limpo, Duo, combo transistor, PA
+    p("RigAmpGain", 0.0, 1.0, 0.25),
+    p("RigAmpMix", 0.0, 1.0, 1.0),
+    p("RigMicType", 0.0, 3.0, 0.0), // linha, dinâmico, condensador, fita
+    p("RigMicPos", 0.0, 1.0, 0.3),
+    p("RigMicMix", 0.0, 1.0, 1.0),
+    p("RigLevel", -12.0, 12.0, 0.0),
+];
+
 /// Informação do parâmetro `i` (nome sem o prefixo da cadeia, prefixo separado).
 pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
     if i < P_FX_BASE {
@@ -392,6 +411,10 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         Some((q.name.to_string(), q.min, q.max, q.def))
     } else if i >= P_EDIT_BASE && i < NUM_PARAMS {
         let k = i - P_EDIT_BASE;
+        if (E_AMP_BASE..E_AMP_BASE + 3 * AMP_STRIDE).contains(&i) {
+            let q = &AMP_PARAMS[(i - E_AMP_BASE) % AMP_STRIDE];
+            return Some((format!("{}{}", FX_PREFIX[(i - E_AMP_BASE) / AMP_STRIDE], q.name), q.min, q.max, q.def));
+        }
         match EDIT_PARAMS.get(k) {
             Some(q) => Some((q.name.to_string(), q.min, q.max, q.def)),
             None => Some((format!("Reserved{i}"), 0.0, 1.0, 0.0)),
@@ -531,6 +554,8 @@ pub struct KvEngine {
     master_smooth: f32,
     /// CALOR de cada seção (piano, synth, órgão) e do master
     warm: [Box<Warmth>; 4],
+    /// AMP de cada seção (piano, synth, órgão)
+    amp: [Box<AmpSim>; 3],
     pedal: bool,
     synth_pedal_held: [bool; 128],
     bpm: f32,
@@ -566,6 +591,7 @@ impl KvEngine {
             master_gain: 1.0,
             master_smooth: 1.0,
             warm: [0, 1, 2, 3].map(|_| Box::new(Warmth::new(sample_rate))),
+            amp: [0, 1, 2].map(|_| Box::new(AmpSim::new(sample_rate))),
             pedal: false,
             synth_pedal_held: [false; 128],
             bpm: 120.0,
@@ -636,6 +662,24 @@ impl KvEngine {
         let on = v >= 0.5;
         let idx = v.round() as i32;
         match i {
+            x if (E_AMP_BASE..E_AMP_BASE + 3 * AMP_STRIDE).contains(&x) => {
+                let a = &mut self.amp[(x - E_AMP_BASE) / AMP_STRIDE];
+                match (x - E_AMP_BASE) % AMP_STRIDE {
+                    0 => a.on = on,
+                    1 => a.pre = idx.clamp(0, 6) as u8,
+                    2 => a.pre_drive = v,
+                    3 => a.pre_tone = v,
+                    4 => a.pre_mix = v,
+                    5 => a.cab = idx.clamp(0, 6) as u8,
+                    6 => a.amp_gain = v,
+                    7 => a.cab_mix = v,
+                    8 => a.mic = idx.clamp(0, 3) as u8,
+                    9 => a.mic_pos = v,
+                    10 => a.mic_mix = v,
+                    _ => a.level_db = v,
+                }
+                a.update();
+            }
             P_MASTER_GAIN => self.master_gain = v,
             x if (P_SEC_BASE..P_SEC_BASE + 3 * SEC_STRIDE).contains(&x) => {
                 let s = (x - P_SEC_BASE) / SEC_STRIDE;
@@ -1290,7 +1334,9 @@ impl KvEngine {
                 }
             }
             self.clav.render_add(&mut bl[..n], &mut br[..n]);
-            // CALOR antes do volume da seção (o caráter não muda com o fader)
+            // AMP (pré → amplificador → microfone), depois o CALOR; os dois antes do volume
+            // da seção, então o caráter não muda com o fader
+            self.amp[SEC_PIANO].process(&mut bl[..n], &mut br[..n]);
             self.warm[SEC_PIANO].process(&mut bl[..n], &mut br[..n]);
             let s = &self.sec[SEC_PIANO];
             let (gl, gr) = s.gains();
@@ -1338,6 +1384,7 @@ impl KvEngine {
                 br[i] = r * trim;
             }
             if !skip {
+                self.amp[s].process(&mut bl[..n], &mut br[..n]);
                 self.warm[s].process(&mut bl[..n], &mut br[..n]);
             }
             let mut sm = self.sec[s].smooth;
