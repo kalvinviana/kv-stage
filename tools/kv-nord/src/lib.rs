@@ -305,6 +305,9 @@ pub unsafe extern "C" fn kvp_render_add(p: *mut piano::KvPiano, left: *mut f32, 
 /// Cria o motor completo.
 #[no_mangle]
 pub extern "C" fn kve_new(sample_rate: f64) -> *mut engine::KvEngine {
+    engine::diag::ENGINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord") } else { std::env::temp_dir() };
+    engine::diag::start(dir.join("diag.txt"), sample_rate as f32);
     Box::into_raw(Box::new(engine::KvEngine::new(sample_rate as f32)))
 }
 

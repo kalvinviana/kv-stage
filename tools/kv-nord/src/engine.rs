@@ -17,6 +17,62 @@ use nord_core::synth_types::{ArpMode, FilterModel, LfoDestination, LfoShape, Syn
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
+/// Diagnóstico: contadores lidos por um fio separado que grava `diag.txt` uma vez por segundo.
+pub mod diag {
+    use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
+    pub static RENDERS: AtomicU64 = AtomicU64::new(0);
+    pub static FRAMES: AtomicU64 = AtomicU64::new(0);
+    pub static NOTES_ON: AtomicU64 = AtomicU64::new(0);
+    pub static NOTES_OFF: AtomicU64 = AtomicU64::new(0);
+    pub static CCS: AtomicU64 = AtomicU64::new(0);
+    pub static PEAK_IN: AtomicU32 = AtomicU32::new(0);
+    pub static PEAK_OUT: AtomicU32 = AtomicU32::new(0);
+    pub static PIANO_STATUS: AtomicI32 = AtomicI32::new(0);
+    pub static SECTIONS: AtomicU32 = AtomicU32::new(0);
+    pub static LAST_NOTE: AtomicU32 = AtomicU32::new(0);
+    pub static ENGINES: AtomicU32 = AtomicU32::new(0);
+
+    pub fn peak(a: &AtomicU32, v: f32) {
+        let old = f32::from_bits(a.load(Ordering::Relaxed));
+        if v > old {
+            a.store(v.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    pub fn start(path: std::path::PathBuf, sample_rate: f32) {
+        static STARTED: std::sync::Once = std::sync::Once::new();
+        STARTED.call_once(move || {
+            std::thread::spawn(move || {
+                let t0 = std::time::Instant::now();
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                    let pin = f32::from_bits(PEAK_IN.swap(0, Ordering::Relaxed));
+                    let pout = f32::from_bits(PEAK_OUT.swap(0, Ordering::Relaxed));
+                    let sec = SECTIONS.load(Ordering::Relaxed);
+                    let txt = format!(
+                        "KV Stage diagnostico ({:.0} s)\r\nmotores criados: {}\r\ntaxa: {} Hz\r\nblocos de audio recebidos: {}\r\namostras: {}\r\nnotas ligadas: {} (ultima {})\r\nnotas soltas: {}\r\ncontroles MIDI: {}\r\npico de entrada no ultimo segundo: {:.4}\r\npico de saida no ultimo segundo: {:.4}\r\npiano: {} (0 vazio, 1 abrindo, 2 pronto, -1 erro)\r\nsecoes ligadas: piano {} synth {} orgao {}\r\nsecoes dormindo: piano {} synth {} orgao {}\r\n",
+                        t0.elapsed().as_secs_f32(),
+                        ENGINES.load(Ordering::Relaxed),
+                        sample_rate,
+                        RENDERS.load(Ordering::Relaxed),
+                        FRAMES.load(Ordering::Relaxed),
+                        NOTES_ON.load(Ordering::Relaxed),
+                        LAST_NOTE.load(Ordering::Relaxed),
+                        NOTES_OFF.load(Ordering::Relaxed),
+                        CCS.load(Ordering::Relaxed),
+                        pin,
+                        pout,
+                        PIANO_STATUS.load(Ordering::Relaxed),
+                        sec & 1, (sec >> 1) & 1, (sec >> 2) & 1,
+                        (sec >> 3) & 1, (sec >> 4) & 1, (sec >> 5) & 1,
+                    );
+                    let _ = std::fs::write(&path, txt);
+                }
+            });
+        });
+    }
+}
+
 pub struct ParamInfo {
     pub name: &'static str,
     pub min: f32,
@@ -783,6 +839,8 @@ impl KvEngine {
     }
 
     pub fn note_on(&mut self, key: u8, velocity: u8) {
+        diag::NOTES_ON.fetch_add(1, Ordering::Relaxed);
+        diag::LAST_NOTE.store(key as u32, Ordering::Relaxed);
         if velocity == 0 {
             return self.note_off(key);
         }
@@ -819,6 +877,7 @@ impl KvEngine {
     }
 
     pub fn note_off(&mut self, key: u8) {
+        diag::NOTES_OFF.fetch_add(1, Ordering::Relaxed);
         let k = key as usize & 127;
         for s in 0..3 {
             let n = self.sec[s].held[k];
@@ -831,6 +890,7 @@ impl KvEngine {
     }
 
     pub fn controller(&mut self, number: u8, value: u8) {
+        diag::CCS.fetch_add(1, Ordering::Relaxed);
         match number {
             64 => {
                 let down = value >= 64;
@@ -871,12 +931,23 @@ impl KvEngine {
     pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
         self.apply_params();
         let n = left.len().min(right.len());
+        diag::RENDERS.fetch_add(1, Ordering::Relaxed);
+        diag::FRAMES.fetch_add(n as u64, Ordering::Relaxed);
+        diag::peak(&diag::PEAK_IN, left[..n].iter().fold(0.0f32, |a, x| a.max(x.abs())));
         let mut done = 0;
         while done < n {
             let m = (n - done).min(self.buf[0].len());
             self.render_block(&mut left[done..done + m], &mut right[done..done + m]);
             done += m;
         }
+        diag::peak(&diag::PEAK_OUT, left[..n].iter().chain(&right[..n]).fold(0.0f32, |a, x| a.max(x.abs())));
+        diag::PIANO_STATUS.store(self.piano.status(), Ordering::Relaxed);
+        let mut bits = 0u32;
+        for i in 0..3 {
+            bits |= (self.sec[i].on as u32) << i;
+            bits |= (self.sec[i].sleeping as u32) << (3 + i);
+        }
+        diag::SECTIONS.store(bits, Ordering::Relaxed);
     }
 
     fn render_block(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
