@@ -26,6 +26,10 @@ fn main() {
                 e.set_param(fx(FX_REV_IR), 1.0);
             }
         }
+        "piano_seco" => {
+            e.set_param(E_PNO_RELEASE, 0.1);
+            e.set_param(E_PNO_SUSTAIN, 0.35);
+        }
         "trem" => {
             e.set_param(fx(FX_MOD1_ON), 1.0);
             e.set_param(fx(FX_MOD1_RATE), 4.5);
