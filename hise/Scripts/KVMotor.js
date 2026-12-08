@@ -1078,6 +1078,9 @@ const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 360, 190);
 const var MasterBtn = makeEditButtonIn("MasterBtn", "MASTER", 570, 190);
 const var VocoderBtn = makeEditButtonIn("VocoderBtn", "VOCODER", 780, 190);
 const var PianoDirBtn = makeEditButtonIn("PianoDirBtn", "PASTA NORD", 780, 190);
+// uma fileira acima de RESTAURAR / FECHAR
+VocoderBtn.setPosition(780, 560, 170, 40);
+PianoDirBtn.setPosition(780, 560, 170, 40);
 
 inline function ampSection() { return AMP_SECTIONS[editPage]; }
 inline function ampPresetCount() { return AMP_FACTORY.length + AMP_USER.length; }
