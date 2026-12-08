@@ -17,6 +17,8 @@ pub enum EpModel {
     RhodesMk1,
     /// Rhodes Mark II / Suitcase (martelo mais duro, pré-amplificador)
     RhodesSuitcase,
+    /// Wurlitzer 200A: palheta de aço e captador eletrostático
+    Wurlitzer,
 }
 
 const NMODES: usize = 4;
@@ -71,6 +73,8 @@ struct Voice {
     prev_flux: f32,
     env: f32,
     quiet: u32,
+    /// palheta do Wurlitzer (captador eletrostático, sem derivada)
+    wurli: bool,
     noise: f32,
     noise_mul: f32,
 }
@@ -96,6 +100,7 @@ pub struct KvEp {
     pk_x: [f32; 2],
     pre_lo: [f32; 2],
     pre_lo_s: [f32; 2],
+    dc: [f32; 2],
     pre_hi_s: [f32; 2],
     /// 0..1: quanto a haste está alinhada para "rosnar" (0 = limpo, 1 = muito sujo)
     pub bark: f32,
@@ -128,6 +133,7 @@ impl KvEp {
             pk_x: [0.0; 2],
             pre_lo: [0.0; 2],
             pre_lo_s: [0.0; 2],
+            dc: [0.0; 2],
             pre_hi_s: [0.0; 2],
             bark: 0.5,
             hardness: 0.5,
@@ -152,6 +158,7 @@ impl KvEp {
         let (fc, q) = match m {
             EpModel::RhodesMk1 => (5200.0, 1.1),
             EpModel::RhodesSuitcase => (6800.0, 0.9),
+            EpModel::Wurlitzer => (6000.0, 0.8),
         };
         let w = TAU * fc / self.sr;
         let al = w.sin() / (2.0 * q);
@@ -209,15 +216,27 @@ impl KvEp {
         let bell_ratio = 6.3 + 0.9 * t + 0.25 * var * key_rand(k, 2);
         let beat = 2.0 * self.beat;
         let freqs = [f0, f0 * (1.0 + 0.0011 * beat * (0.6 + 0.4 * var * key_rand(k, 3))), f0 * bell_ratio, f0 * 17.4];
-        let fund_t60 = 11.0 * (1.1f32 / 11.0).powf(t.powf(0.85)) * 2.5f32.powf((self.sustain - 0.5) * 2.0);
-        let t60 = [fund_t60 * 0.55, fund_t60 * 1.25, (0.55 - 0.4 * t).max(0.08), 0.06];
+        let wurli = self.model == EpModel::Wurlitzer;
+        let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0);
+        let fund_t60 = 11.0 * (1.1f32 / 11.0).powf(t.powf(0.85)) * sus;
+        let mut t60 = [fund_t60 * 0.55, fund_t60 * 1.25, (0.55 - 0.4 * t).max(0.08), 0.06];
         let hard = (self.hardness + if suitcase { 0.2 } else { 0.0 }).min(1.0);
-        let gain = [
+        let mut gain = [
             1.0,
             0.55 * (0.4 + 1.2 * self.beat),
             (0.22 + 0.25 * hard) * (1.0 - 0.45 * t) * 2.0 * self.bell,
             0.05 + 0.08 * hard,
         ];
+        let mut freqs = freqs;
+        if wurli {
+            // palheta (viga engastada): 2º modo ~6,3x com a solda de afinação, 3º ~17,5x;
+            // decai mais depressa que o Rhodes e não tem barra de tom
+            let r2 = 6.27 + 0.5 * t + 0.2 * var * key_rand(k, 5);
+            freqs = [f0, f0 * (1.0 + 0.0004 * beat), f0 * r2, f0 * 17.55];
+            let ft = 5.5 * (0.7f32 / 5.5).powf(t.powf(0.9)) * sus;
+            t60 = [ft, ft * 0.7, (0.3 - 0.2 * t).max(0.06), 0.04];
+            gain = [1.0, 0.12 * self.beat * 2.0, (0.12 + 0.2 * hard) * 2.0 * self.bell, 0.03 + 0.05 * hard];
+        }
         let vc = &mut self.voices[key as usize];
         let was_active = vc.active;
         if !was_active {
@@ -247,6 +266,12 @@ impl KvEp {
         vc.h = 0.42 - 0.12 * self.bark * mid;
         // captador mais perto: mais sinal e mais saturação
         vc.drive = 0.6 + 0.8 * self.pickup;
+        vc.wurli = wurli;
+        if wurli {
+            // capacitor variável: saída ~ x/(1 - k·x), assimétrica; forte = "rosnado" do Wurli
+            vc.h = 0.3 + 0.5 * self.bark * (0.7 + 0.3 * mid);
+            vc.off = 0.0;
+        }
         if !was_active {
             // fluxo com a haste parada: sem degrau no começo
             let u = vc.off;
@@ -255,7 +280,11 @@ impl KvEp {
         // a tensão é proporcional à velocidade (cresce com a frequência): compensa para a
         // fundamental ter volume parecido no teclado, deixando o grave um pouco mais cheio
         let w0 = TAU * f0 / sr;
-        vc.out_gain = 0.022 / w0.sin() / vc.h * (220.0 / f0).powf(0.12) / vc.drive.powf(0.6);
+        vc.out_gain = if wurli {
+            0.22 * (220.0 / f0).powf(0.15) / vc.drive.powf(0.6)
+        } else {
+            0.022 / w0.sin() / vc.h * (220.0 / f0).powf(0.12) / vc.drive.powf(0.6)
+        };
         vc.quiet = 0;
         // batida do martelo (ruído mecânico curto)
         vc.noise = 0.015 * v * v * 2.0 * self.noise_level;
@@ -358,11 +387,18 @@ impl KvEp {
                         x += v.modes[m].run(force * v.gain[m]);
                     }
                     // captador magnético: fluxo não linear na posição da haste
-                    let u = x * v.drive + v.off;
-                    let flux = u / (u * u + v.h * v.h).sqrt();
-                    let vel = flux - v.prev_flux;
-                    v.prev_flux = flux;
-                    let mut y = vel * v.out_gain;
+                    let mut y = if v.wurli {
+                        // a palheta entra e sai entre os dentes do captador: a capacitância
+                        // "achata" nas pontas (ímpares) e é assimétrica (pares)
+                        let u = (x * v.drive * v.h * 8.5).tanh();
+                        (u + 0.55 * u * u) * v.out_gain / (v.h * 8.5).min(3.2)
+                    } else {
+                        let u = x * v.drive + v.off;
+                        let flux = u / (u * u + v.h * v.h).sqrt();
+                        let vel = flux - v.prev_flux;
+                        v.prev_flux = flux;
+                        vel * v.out_gain
+                    };
                     if v.noise > 1e-6 {
                         y += nz[i] * v.noise;
                         v.noise *= v.noise_mul;
@@ -392,6 +428,12 @@ impl KvEp {
                 self.pre_lo[1] = self.pre_lo[0];
                 self.pre_lo[0] = if y.abs() < 1e-20 { 0.0 } else { y };
                 let mut o = y;
+                if self.model == EpModel::Wurlitzer {
+                    // pré transistorizado do 200A: corta graves, satura de leve
+                    let hp = o - self.dc[0] + 0.995 * self.dc[1];
+                    self.dc = [o, if hp.abs() < 1e-20 { 0.0 } else { hp }];
+                    o = (hp * 1.4).tanh() / 1.4;
+                }
                 if suitcase {
                     // EQ do Suitcase (graves e agudos um pouco realçados) e válvula leve
                     self.pre_lo_s[0] = o + (self.pre_lo_s[0] - o) * a_lo;
@@ -533,7 +575,7 @@ mod tests {
 
     #[test]
     fn repeated_note_keeps_ringing_and_models_are_finite() {
-        for m in [EpModel::RhodesMk1, EpModel::RhodesSuitcase] {
+        for m in [EpModel::RhodesMk1, EpModel::RhodesSuitcase, EpModel::Wurlitzer] {
             let mut e = KvEp::new(SR);
             e.set_model(m);
             for _ in 0..5 {
@@ -547,5 +589,25 @@ mod tests {
             assert!(x.iter().all(|v| v.is_finite()));
             assert!(x.iter().fold(0f32, |a, v| a.max(v.abs())) < 3.0);
         }
+    }
+}
+#[cfg(test)]
+mod probe_w {
+    use super::*;
+    #[test]
+    #[ignore]
+    fn wurli_harmonics() {
+        for m in [EpModel::RhodesMk1, EpModel::Wurlitzer] {
+        for vel in [40u8, 90, 127] {
+            let mut e = KvEp::new(48_000.0);
+            e.set_model(m);
+            e.note_on(57, vel);
+            let (mut l, mut r) = (vec![0f32; 24_000], vec![0f32; 24_000]);
+            e.render_add(&mut l, &mut r);
+            let seg = &l[4800..19_200];
+            let h = |k: f32| { let (mut s, mut c) = (0f32, 0f32); for (i, v) in seg.iter().enumerate() { let p = TAU * 220.0 * k * i as f32 / 48_000.0; s += v * p.sin(); c += v * p.cos(); } (s * s + c * c).sqrt() };
+            let h1 = h(1.0);
+            eprintln!("{m:?} vel {vel}: h1 {:.4} h2 {:.1} h3 {:.1} h4 {:.1} h5 {:.1} h7 {:.1}", h1 / seg.len() as f32, 20.0*(h(2.0)/h1).log10(), 20.0*(h(3.0)/h1).log10(), 20.0*(h(4.0)/h1).log10(), 20.0*(h(5.0)/h1).log10(), 20.0*(h(7.0)/h1).log10());
+        }}
     }
 }

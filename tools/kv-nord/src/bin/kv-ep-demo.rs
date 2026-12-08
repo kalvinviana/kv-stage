@@ -5,7 +5,7 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let sr = 48_000usize;
     let mut e = KvEp::new(sr as f32);
-    e.set_model(if a.get(2).map(String::as_str) == Some("suitcase") { EpModel::RhodesSuitcase } else { EpModel::RhodesMk1 });
+    e.set_model(match a.get(2).map(String::as_str) { Some("suitcase") => EpModel::RhodesSuitcase, Some("wurli") => EpModel::Wurlitzer, _ => EpModel::RhodesMk1 });
     let mut fx = KvFx::new(sr as f32);
     if a.get(3).map(String::as_str) == Some("trem") {
         fx.mod1 = Mod1::AutoPan;
@@ -51,7 +51,7 @@ fn main() {
         fx.process_block(&mut l[c..c + m], &mut r[c..c + m], 120.0);
     }
     let peak = l.iter().chain(&r).fold(0f32, |m, x| m.max(x.abs()));
-    let g = 0.9 / peak.max(1e-9);
+    let g = if std::env::var("KV_RAW").is_ok() { 1.0 } else { 0.9 / peak.max(1e-9) };
     for v in l.iter_mut().chain(r.iter_mut()) { *v *= g; }
     kv_nord::wav::write_pcm(std::path::Path::new(&a[1]), 48_000, 16, &[&l, &r], None).unwrap();
     let rms = (l.iter().map(|v| v * v).sum::<f32>() / l.len() as f32).sqrt() / g;

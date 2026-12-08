@@ -9,6 +9,7 @@ use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, Scanner};
+use crate::clav::KvClav;
 use crate::ep::{EpModel, KvEp};
 use std::sync::Mutex;
 use crate::kvfx::{Amp, Color, KvFx, Mod1, Mod2, Reverb};
@@ -348,7 +349,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("PianoUnison", 0.0, 3.0, 0.0),
     p("PianoPedalNoise", 0.0, 1.0, 0.5),
     p("PianoResonance", 0.0, 1.0, 0.5),
-    p("PianoModel", 0.0, 4.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase (modelados)
+    p("PianoModel", 0.0, 4.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet (modelados)
     p("Reserved77", 0.0, 1.0, 0.0),
     p("Reserved78", 0.0, 1.0, 0.0),
     p("Reserved79", 0.0, 1.0, 0.0),
@@ -492,6 +493,7 @@ pub struct KvEngine {
     sample_rate: f32,
     piano: KvPiano,
     ep: Box<KvEp>,
+    clav: Box<KvClav>,
     /// 0 = amostras (Nord/SFZ); 1.. = piano elétrico modelado
     piano_model: u8,
     organ: Box<OrganLayer>,
@@ -528,6 +530,7 @@ impl KvEngine {
             sample_rate,
             piano: KvPiano::new(sample_rate),
             ep: Box::new(KvEp::new(sample_rate)),
+            clav: Box::new(KvClav::new(sample_rate)),
             piano_model: 0,
             organ,
             b3: Box::new(KvOrgan::new(sample_rate)),
@@ -913,8 +916,12 @@ impl KvEngine {
                 self.apply_ep_voicing();
             }
             P_PNO_MODEL => {
-                self.piano_model = idx.clamp(0, 2) as u8;
-                self.ep.set_model(if self.piano_model == 2 { EpModel::RhodesSuitcase } else { EpModel::RhodesMk1 });
+                self.piano_model = idx.clamp(0, 4) as u8;
+                self.ep.set_model(match self.piano_model {
+                    2 => EpModel::RhodesSuitcase,
+                    3 => EpModel::Wurlitzer,
+                    _ => EpModel::RhodesMk1,
+                });
                 self.apply_ep_voicing();
             }
             P_PNO_DYNCOMP => self.piano.dyn_comp = idx.clamp(0, 3) as u8,
@@ -946,10 +953,19 @@ impl KvEngine {
             E_EP_HARD | E_EP_BARK => self.apply_ep_voicing(),
             E_EP_PICKUP => self.ep.pickup = v,
             E_EP_BELL => self.ep.bell = v,
-            E_EP_SUSTAIN => self.ep.sustain = v,
+            E_EP_SUSTAIN => {
+                self.ep.sustain = v;
+                self.clav.sustain = v;
+            }
             E_EP_BEAT => self.ep.beat = v,
-            E_EP_DAMPER => self.ep.damper = v,
-            E_EP_NOISE => self.ep.noise_level = v,
+            E_EP_DAMPER => {
+                self.ep.damper = v;
+                self.clav.damper = v;
+            }
+            E_EP_NOISE => {
+                self.ep.noise_level = v;
+                self.clav.noise_level = v;
+            }
             E_EP_BASS | E_EP_TREBLE => self.ep.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE)),
             E_EP_VARIATION => self.ep.variation = v,
             E_ORG_LEAK => self.b3.leak = v,
@@ -1093,6 +1109,16 @@ impl KvEngine {
         };
         self.ep.hardness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
         self.ep.bark = (self.shared.get(E_EP_BARK) + db).clamp(0.0, 1.0);
+        // Clavinet: TIMBRE escolhe os captadores (SOFT braço, MID os dois, BRIGHT cavalete,
+        // DYNO fora de fase); MARTELO = brilho da ponta, ROSNADO = saturação
+        self.clav.pickup = match t {
+            0 => 0,
+            2 => 1,
+            3 | 4 => 3,
+            _ => 2,
+        };
+        self.clav.brightness = (self.shared.get(E_EP_HARD) + if t == 4 { 0.3 } else { 0.0 }).clamp(0.0, 1.0);
+        self.clav.drive = self.shared.get(E_EP_BARK) * 0.6;
     }
 
     fn section_note_off(&mut self, s: usize, n: u8) {
@@ -1100,6 +1126,7 @@ impl KvEngine {
             SEC_PIANO => {
                 self.piano.note_off(n);
                 self.ep.note_off(n);
+                self.clav.note_off(n);
             }
             SEC_SYNTH if self.fm_mode => self.fm.note_off(n),
             SEC_SYNTH => {
@@ -1144,6 +1171,7 @@ impl KvEngine {
             self.sec[s].sleeping = false;
             self.sec[s].quiet_frames = 0;
             match s {
+                SEC_PIANO if self.piano_model == 4 => self.clav.note_on(n, velocity),
                 SEC_PIANO if self.piano_model > 0 => self.ep.note_on(n, velocity),
                 SEC_PIANO => self.piano.note_on(n, velocity),
                 SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
@@ -1191,6 +1219,7 @@ impl KvEngine {
                 }
                 self.piano.controller(number, value);
                 self.ep.controller(number, value);
+                self.clav.controller(number, value);
                 self.fm.set_sustain(down);
             }
             1 => {
@@ -1206,6 +1235,7 @@ impl KvEngine {
             _ => {
                 self.piano.controller(number, value);
                 self.ep.controller(number, value);
+                self.clav.controller(number, value);
             }
         }
     }
@@ -1256,6 +1286,7 @@ impl KvEngine {
             br[..n].fill(0.0);
             self.piano.render_add(&mut bl[..n], &mut br[..n]);
             self.ep.render_add(&mut bl[..n], &mut br[..n]);
+            self.clav.render_add(&mut bl[..n], &mut br[..n]);
             let (gl, gr) = s.gains();
             let mut sm = s.smooth;
             for i in 0..n {

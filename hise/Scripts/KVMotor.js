@@ -567,7 +567,9 @@ reg pianoIndex = -1;
 // pianos elétricos modelados (sem arquivo): vêm primeiro na lista
 const var MODELS = [
 	{nome: "Rhodes Mk1 Stage", cat: "EP modelado", model: 1, path: ""},
-	{nome: "Rhodes Suitcase", cat: "EP modelado", model: 2, path: ""}
+	{nome: "Rhodes Suitcase", cat: "EP modelado", model: 2, path: ""},
+	{nome: "Wurlitzer 200A", cat: "EP modelado", model: 3, path: ""},
+	{nome: "Clavinet D6", cat: "EP modelado", model: 4, path: ""}
 ];
 inline function loadLibrary()
 {

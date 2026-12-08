@@ -1,0 +1,356 @@
+//! Clavinet D6 modelado (guia de onda), sem amostras.
+//!
+//! A tecla aperta uma ponta de borracha contra a corda, sobre uma bigorna: a corda soa entre
+//! a ponta e o cavalete enquanto a tecla está abaixada. Ao soltar, a parte da corda com lã
+//! abafa o som quase na hora ("tchk" característico). Dois captadores magnéticos perto do
+//! cavalete; a posição deles define o timbre (o seletor do D6: só um, os dois, fora de fase).
+
+use std::f32::consts::TAU;
+
+const MAX_VOICES: usize = 24;
+
+#[derive(Clone, Default)]
+struct Voice {
+    active: bool,
+    key: u8,
+    held: bool,
+    sustained: bool,
+    buf: Vec<f32>,
+    w: usize,
+    len: usize,
+    frac_ap: f32,
+    ap_x1: f32,
+    ap_y1: f32,
+    lp: f32,
+    lp_a: f32,
+    g: f32,
+    g_damped: f32,
+    damping: bool,
+    /// captadores: atraso (amostras) entre os dois pontos de leitura
+    pick_a: usize,
+    pick_b: usize,
+    quiet: u32,
+    age: u64,
+    click: f32,
+    click_mul: f32,
+}
+
+pub struct KvClav {
+    sr: f32,
+    voices: Vec<Voice>,
+    pedal: bool,
+    clock: u64,
+    rng: u32,
+    /// 0..1 brilho da ponta de borracha
+    pub brightness: f32,
+    /// 0 = captador do braço, 1 = do cavalete, 2 = os dois, 3 = os dois fora de fase
+    pub pickup: u8,
+    /// tempo do abafamento ao soltar (0,5 = original)
+    pub damper: f32,
+    /// sustentação da corda (0,5 = original)
+    pub sustain: f32,
+    /// ruído da tecla (0,5 = original)
+    pub noise_level: f32,
+    pub drive: f32,
+    hp: [f32; 2],
+}
+
+impl KvClav {
+    pub fn new(sample_rate: f32) -> Self {
+        Self {
+            sr: sample_rate,
+            voices: (0..MAX_VOICES).map(|_| Voice::default()).collect(),
+            pedal: false,
+            clock: 0,
+            rng: 0xC1A7_0001,
+            brightness: 0.5,
+            pickup: 2,
+            damper: 0.5,
+            sustain: 0.5,
+            noise_level: 0.5,
+            drive: 0.3,
+            hp: [0.0; 2],
+        }
+    }
+
+    fn rand(&mut self) -> f32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        (self.rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+    }
+
+    pub fn active_voices(&self) -> usize {
+        self.voices.iter().filter(|v| v.active).count()
+    }
+
+    pub fn note_on(&mut self, key: u8, velocity: u8) {
+        if velocity == 0 {
+            return self.note_off(key);
+        }
+        let sr = self.sr;
+        let v = f32::from(velocity.min(127)) / 127.0;
+        let kf = f32::from(key.clamp(24, 108));
+        let t = (kf - 24.0) / 84.0;
+        let f0 = 440.0 * 2f32.powf((kf - 69.0) / 12.0);
+        // filtro do laço: brilho cai do grave ao agudo; mais forte = mais brilho na excitação
+        let lp_a = (0.07 + 0.3 * t - 0.1 * self.brightness).clamp(0.01, 0.8);
+        // atraso total = comprimento + atraso do filtro (a/(1-a)) + passa-tudo fracionário
+        let total = sr / f0 - lp_a / (1.0 - lp_a);
+        let fl = total.floor().max(4.0);
+        let (len, d) = if total - fl >= 0.5 { (fl as usize, total - fl) } else { (fl as usize - 1, total - fl + 1.0) };
+        let frac_ap = (1.0 - d) / (1.0 + d);
+        let t60 = (6.0 * (0.9f32 / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0);
+        let g = 10f32.powf(-3.0 / (t60 * f0));
+        let td = 0.05 * 3f32.powf((self.damper - 0.5) * 2.0);
+        let g_damped = 10f32.powf(-3.0 / (td * f0));
+        // voz: a mesma tecla, senão livre, senão a mais antiga
+        let idx = self
+            .voices
+            .iter()
+            .position(|x| x.active && x.key == key)
+            .or_else(|| self.voices.iter().position(|x| !x.active))
+            .unwrap_or_else(|| self.voices.iter().enumerate().min_by_key(|(_, x)| x.age).map(|(i, _)| i).unwrap_or(0));
+        self.clock += 1;
+        // excitação: a ponta bate e prende a corda: pulso curto e brilhante, mais forte = mais curto
+        let mut buf = vec![0f32; len + 2];
+        let width = ((1.0 - 0.6 * v) * 0.18 + 0.02) * len as f32;
+        let pos = 0.12 * len as f32;
+        for (i, b) in buf.iter_mut().enumerate().take(len) {
+            let x = (i as f32 - pos) / width.max(1.0);
+            *b = (-x * x).exp() * v.powf(1.3) * 0.9;
+        }
+        // um pouco de ruído (ataque "duro" do Clavinet)
+        let mut nz = Vec::with_capacity(len);
+        for _ in 0..len {
+            nz.push(self.rand());
+        }
+        for (i, b) in buf.iter_mut().enumerate().take(len) {
+            *b += nz[i] * 0.05 * v * (0.5 + self.brightness);
+        }
+        let (pa, pb) = ((len as f32 * 0.07) as usize, (len as f32 * 0.16) as usize);
+        let nl = self.noise_level;
+        let vc = &mut self.voices[idx];
+        *vc = Voice {
+            active: true,
+            key,
+            held: true,
+            sustained: false,
+            buf,
+            w: 0,
+            len,
+            frac_ap,
+            lp_a,
+            g,
+            g_damped,
+            pick_a: pa.max(1),
+            pick_b: pb.max(2),
+            age: self.clock,
+            click: 0.02 * v * 2.0 * nl,
+            click_mul: (-1.0 / (0.002 * sr)).exp(),
+            ..Default::default()
+        };
+    }
+
+    fn damp(&mut self, i: usize) {
+        let nl = self.noise_level;
+        let sr = self.sr;
+        let v = &mut self.voices[i];
+        v.damping = true;
+        v.held = false;
+        v.sustained = false;
+        // soltura: a lã encosta (som curto)
+        v.click = v.click.max(0.006 * 2.0 * nl);
+        v.click_mul = (-1.0 / (0.004 * sr)).exp();
+    }
+
+    pub fn note_off(&mut self, key: u8) {
+        for i in 0..self.voices.len() {
+            if self.voices[i].active && self.voices[i].key == key && self.voices[i].held {
+                if self.pedal {
+                    self.voices[i].held = false;
+                    self.voices[i].sustained = true;
+                } else {
+                    self.damp(i);
+                }
+            }
+        }
+    }
+
+    pub fn controller(&mut self, number: u8, value: u8) {
+        match number {
+            64 => {
+                let down = value >= 64;
+                if self.pedal && !down {
+                    for i in 0..self.voices.len() {
+                        if self.voices[i].sustained {
+                            self.damp(i);
+                        }
+                    }
+                }
+                self.pedal = down;
+            }
+            120 | 123 => {
+                for i in 0..self.voices.len() {
+                    if self.voices[i].active {
+                        self.damp(i);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
+        let n = left.len().min(right.len());
+        if !self.voices.iter().any(|v| v.active) && self.hp[1].abs() < 1e-9 {
+            return;
+        }
+        let mut done = 0;
+        while done < n {
+            let m = (n - done).min(256);
+            let mut bus = [0f32; 256];
+            self.render_chunk(&mut bus[..m]);
+            for i in 0..m {
+                left[done + i] += bus[i];
+                right[done + i] += bus[i];
+            }
+            done += m;
+        }
+    }
+
+    fn render_chunk(&mut self, out: &mut [f32]) {
+        let n = out.len();
+        let mut nz = [0f32; 256];
+        for x in nz[..n].iter_mut() {
+            *x = self.rand();
+        }
+        let pickup = self.pickup;
+        let drive = 1.0 + 6.0 * self.drive;
+        for v in self.voices.iter_mut().filter(|v| v.active) {
+            let len = v.len;
+            let blen = v.buf.len();
+            let mut peak = 0f32;
+            for i in 0..n {
+                // laço: leitura no fim da corda, passa-baixas, passa-tudo (afinação fina), ganho
+                let r = (v.w + blen - len) % blen;
+                let x = v.buf[r];
+                v.lp = x + (v.lp - x) * v.lp_a;
+                let ap = v.frac_ap * v.lp + v.ap_x1 - v.frac_ap * v.ap_y1;
+                v.ap_x1 = v.lp;
+                v.ap_y1 = ap;
+                let g = if v.damping { v.g_damped } else { v.g };
+                let y = ap * g;
+                v.buf[v.w] = if y.abs() < 1e-20 { 0.0 } else { y };
+                // captadores perto do cavalete: diferença entre dois pontos da corda
+                let at = |d: usize| v.buf[(v.w + blen - d.min(blen - 1)) % blen];
+                let a = y - at(v.pick_a);
+                let b = y - at(v.pick_b);
+                let mut o = match pickup {
+                    0 => b,
+                    1 => a * 1.6,
+                    3 => (b - a) * 1.4,
+                    _ => a + b,
+                };
+                v.w = (v.w + 1) % blen;
+                if v.click > 1e-6 {
+                    o += nz[i] * v.click;
+                    v.click *= v.click_mul;
+                }
+                // captador magnético: leve saturação
+                out[i] += (o * drive).tanh() / drive * 0.6;
+                peak = peak.max(y.abs());
+            }
+            if peak < 1e-5 && v.click < 1e-6 {
+                v.quiet += 1;
+                if v.quiet > 3 {
+                    v.active = false;
+                }
+            } else {
+                v.quiet = 0;
+            }
+        }
+        // corta graves abaixo de ~40 Hz (como a saída do D6)
+        let k = 1.0 - TAU * 40.0 / self.sr;
+        for o in out.iter_mut() {
+            let x = *o;
+            let y = x - self.hp[0] + k * self.hp[1];
+            self.hp = [x, if y.abs() < 1e-20 { 0.0 } else { y }];
+            *o = y;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const SR: f32 = 48_000.0;
+
+    fn render(c: &mut KvClav, n: usize) -> Vec<f32> {
+        let (mut l, mut r) = (vec![0f32; n], vec![0f32; n]);
+        for s in (0..n).step_by(256) {
+            let e = (s + 256).min(n);
+            c.render_add(&mut l[s..e], &mut r[s..e]);
+        }
+        l
+    }
+    fn rms(x: &[f32]) -> f32 {
+        (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt()
+    }
+    fn mag(x: &[f32], f: f32) -> f32 {
+        let (mut a, mut b) = (0f32, 0f32);
+        for (i, v) in x.iter().enumerate() {
+            let p = TAU * f * i as f32 / SR;
+            a += v * p.sin();
+            b += v * p.cos();
+        }
+        (a * a + b * b).sqrt() / x.len() as f32
+    }
+
+    #[test]
+    fn in_tune_and_bright() {
+        for key in [36u8, 48, 60, 72, 84] {
+            let mut c = KvClav::new(SR);
+            c.note_on(key, 100);
+            let x = render(&mut c, 24_000);
+            let f0 = 440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0);
+            let seg = &x[2400..];
+            let at = mag(seg, f0) + mag(seg, 2.0 * f0);
+            let off = mag(seg, f0 * 2f32.powf(0.5 / 12.0)) + mag(seg, 2.0 * f0 * 2f32.powf(0.5 / 12.0));
+            assert!(at > off * 5.0, "{key}: {at} {off}");
+            assert!(x.iter().all(|v| v.is_finite()));
+        }
+    }
+
+    #[test]
+    fn release_mutes_fast() {
+        let mut c = KvClav::new(SR);
+        c.note_on(60, 110);
+        render(&mut c, 9600);
+        let held = rms(&render(&mut c, 2400));
+        c.note_off(60);
+        render(&mut c, 4800);
+        let after = rms(&render(&mut c, 2400));
+        assert!(held > 0.005 && after < held * 0.05, "{held} {after}");
+        render(&mut c, 24_000);
+        assert_eq!(c.active_voices(), 0);
+    }
+
+    #[test]
+    fn pickups_change_tone_and_stay_finite() {
+        let mut lv = vec![];
+        for p in 0..4u8 {
+            let mut c = KvClav::new(SR);
+            c.pickup = p;
+            for k in [40u8, 52, 59, 64, 71] {
+                c.note_on(k, 127);
+            }
+            let x = render(&mut c, 12_000);
+            assert!(x.iter().all(|v| v.is_finite()));
+            let pk = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+            assert!(pk < 3.0 && pk > 0.01, "{p}: {pk}");
+            lv.push(rms(&x));
+        }
+        assert!((lv[0] - lv[3]).abs() > 1e-4);
+    }
+}
