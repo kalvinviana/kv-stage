@@ -739,6 +739,11 @@ const var EDIT_PAGES = {
 		["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"], ["EpBeat", "BATIMENTO"], ["EpNoise", "RUIDO MEC."],
 		["EpBass", "GRAVES"], ["EpTreble", "AGUDOS"], ["EpVariation", "VARIACAO"]
 	],
+	"clav": [
+		["ClavPickup", "CAPTADORES", 1], ["ClavBrilliant", "BRILLIANT", 1], ["ClavTreble", "TREBLE", 1], ["ClavMedium", "MEDIUM", 1],
+		["ClavSoft", "SOFT", 1], ["ClavMute", "MUTE"], ["EpHardness", "PONTA"], ["EpBark", "SATURACAO"],
+		["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"], ["EpNoise", "RUIDO MEC."]
+	],
 	"organ": [
 		["OrganClick", "CLIQUE"], ["OrganLeak", "VAZAMENTO"], ["OrganPercLevel", "PERC VOLUME"], ["OrganPercDecay", "PERC DECAY"],
 		["RotaryDrive", "SATURACAO"], ["OrganWarmth", "CALOR"], ["LeslieSlow", "LESLIE LENTO"], ["LeslieFast", "LESLIE RAPIDO"],
@@ -748,7 +753,7 @@ const var EDIT_PAGES = {
 		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"]
 	]
 };
-const var EDIT_TITLES = {"piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
+const var EDIT_TITLES = {"clav": "CLAVINET D6 - CHAVES E AJUSTES (captadores: 0 inferior, 1 superior, 2 os dois, 3 fora de fase)", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
 reg editPage = "";
 
 // botão EDITAR ao lado do nome de cada seção
@@ -826,7 +831,7 @@ inline function editOpen(page)
 			k.set("min", r[0]);
 			k.set("max", r[1]);
 			k.set("defaultValue", r[2]);
-			k.set("stepSize", (r[1] - r[0]) > 20 ? 1 : 0.01);
+			k.set("stepSize", list[i].length > 2 ? list[i][2] : ((r[1] - r[0]) > 20 ? 1 : 0.01));
 			k.setValue(kvGet(list[i][0]));
 			k.set("visible", true);
 		}
@@ -867,7 +872,11 @@ inline function onEditButton(component, value)
 {
 	if (value < 0.5) return;
 	local id = component.get("id");
-	if (id == "EditPiano") editOpen(kvGet("PianoModel") > 0.5 ? "ep" : "piano");
+	if (id == "EditPiano")
+	{
+		local pm = Math.round(kvGet("PianoModel"));
+		editOpen(pm == 4 ? "clav" : (pm > 0 ? "ep" : "piano"));
+	}
 	else if (id == "EditOrgan") editOpen("organ");
 	else editOpen("synth");
 }

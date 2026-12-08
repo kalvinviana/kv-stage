@@ -52,6 +52,12 @@ pub struct KvClav {
     /// ruído da tecla (0,5 = original)
     pub noise_level: f32,
     pub drive: f32,
+    /// chaves de tom do D6: [Brilliant, Treble, Medium, Soft] (combináveis)
+    pub tone: [bool; 4],
+    /// régua de abafamento (mute) do D6: 0 solta .. 1 encostada
+    pub mute: f32,
+    tone_f: [[f32; 5]; 4],
+    tone_z: [[f32; 2]; 4],
     hp: [f32; 2],
 }
 
@@ -69,8 +75,26 @@ impl KvClav {
             sustain: 0.5,
             noise_level: 0.5,
             drive: 0.3,
+            tone: [false; 4],
+            mute: 0.0,
+            tone_f: Self::tone_filters(sample_rate),
+            tone_z: [[0.0; 2]; 4],
             hp: [0.0; 2],
         }
+    }
+
+    /// Os 4 filtros das chaves de tom (circuitos RC do D6, em biquads):
+    /// Brilliant = passa-altas alto, Treble = passa-altas baixo, Medium = passa-baixas médio,
+    /// Soft = passa-baixas forte.
+    fn tone_filters(sr: f32) -> [[f32; 5]; 4] {
+        let make = |f: f32, q: f32, high: bool| -> [f32; 5] {
+            let w = TAU * f / sr;
+            let (c, al) = (w.cos(), w.sin() / (2.0 * q));
+            let a0 = 1.0 + al;
+            let (b0, b1, b2) = if high { ((1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0) } else { ((1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0) };
+            [b0 / a0, b1 / a0, b2 / a0, -2.0 * c / a0, (1.0 - al) / a0]
+        };
+        [make(900.0, 0.9, true), make(260.0, 0.7, true), make(2600.0, 0.8, false), make(850.0, 0.7, false)]
     }
 
     fn rand(&mut self) -> f32 {
@@ -95,12 +119,15 @@ impl KvClav {
         let f0 = 440.0 * 2f32.powf((kf - 69.0) / 12.0);
         // filtro do laço: brilho cai do grave ao agudo; mais forte = mais brilho na excitação
         let lp_a = (0.07 + 0.3 * t - 0.1 * self.brightness).clamp(0.01, 0.8);
+        // MUTE: a régua de feltro encurta o som e tira o brilho
+        let mute = self.mute.clamp(0.0, 1.0);
+        let lp_a = (lp_a + 0.45 * mute).min(0.92);
         // atraso total = comprimento + atraso do filtro (a/(1-a)) + passa-tudo fracionário
         let total = sr / f0 - lp_a / (1.0 - lp_a);
         let fl = total.floor().max(4.0);
         let (len, d) = if total - fl >= 0.5 { (fl as usize, total - fl) } else { (fl as usize - 1, total - fl + 1.0) };
         let frac_ap = (1.0 - d) / (1.0 + d);
-        let t60 = (6.0 * (0.9f32 / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0);
+        let t60 = (6.0 * (0.9f32 / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute);
         let g = 10f32.powf(-3.0 / (t60 * f0));
         let td = 0.05 * 3f32.powf((self.damper - 0.5) * 2.0);
         let g_damped = 10f32.powf(-3.0 / (td * f0));
@@ -276,6 +303,19 @@ impl KvClav {
             let x = *o;
             let y = x - self.hp[0] + k * self.hp[1];
             self.hp = [x, if y.abs() < 1e-20 { 0.0 } else { y }];
+            let mut y = y;
+            // chaves de tom (em série, como no D6)
+            for k in 0..4 {
+                if !self.tone[k] {
+                    continue;
+                }
+                let c = self.tone_f[k];
+                let z = &mut self.tone_z[k];
+                let v = c[0] * y + z[0];
+                z[0] = c[1] * y - c[3] * v + z[1];
+                z[1] = c[2] * y - c[4] * v;
+                y = v * if k == 0 { 1.6 } else { 1.0 };
+            }
             *o = y;
         }
     }
@@ -353,4 +393,24 @@ mod tests {
         }
         assert!((lv[0] - lv[3]).abs() > 1e-4);
     }
+
+    #[test]
+    fn tone_switches_and_mute() {
+        let hf = |tone: [bool; 4], mute: f32| {
+            let mut c = KvClav::new(SR);
+            c.tone = tone;
+            c.mute = mute;
+            c.note_on(48, 110);
+            let x = render(&mut c, 24_000);
+            let d: f32 = x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>();
+            (d.sqrt() / rms(&x).max(1e-9) / x.len() as f32, rms(&x[12_000..]))
+        };
+        let (open, tail) = hf([false; 4], 0.0);
+        let (soft, _) = hf([false, false, false, true], 0.0);
+        let (brill, _) = hf([true, false, false, false], 0.0);
+        let (_, muted) = hf([false; 4], 1.0);
+        assert!(soft < open * 0.8 && brill > open * 1.1, "{soft} {open} {brill}");
+        assert!(muted < tail * 0.3, "{muted} {tail}");
+    }
+
 }
