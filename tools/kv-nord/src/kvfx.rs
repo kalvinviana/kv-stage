@@ -21,6 +21,8 @@ pub enum Mod1 {
     Wah,
     AutoWah,
     Pump,
+    /// vibrato do Rhodes Suitcase (pré Peterson): duas lâmpadas em oposição iluminando fotocélulas
+    Lamp,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -349,10 +351,14 @@ struct Effect1 {
     svf: [Svf; 2],
     env: f32,
     pos: f32,
+    /// temperatura do filamento de cada lâmpada (0..1)
+    lamp_t: [f32; 2],
+    /// condutância de cada fotocélula (0..1)
+    ldr: [f32; 2],
 }
 impl Effect1 {
     fn new() -> Self {
-        Self { lfo: Lfo::default(), ring: Lfo::default(), svf: [Svf::default(); 2], env: 0.0, pos: 0.0 }
+        Self { lfo: Lfo::default(), ring: Lfo::default(), svf: [Svf::default(); 2], env: 0.0, pos: 0.0, lamp_t: [0.5; 2], ldr: [0.5; 2] }
     }
     #[inline]
     fn run(&mut self, t: Mod1, x: [f32; 2], rate: f32, amt: f32, bpm: f32, sr: f32) -> [f32; 2] {
@@ -394,6 +400,32 @@ impl Effect1 {
                 for c in 0..2 {
                     let (_, bp, _) = self.svf[c].run(x[c], f, 5.0, sr);
                     out[c] = bp * 1.9 + x[c] * 0.15;
+                }
+                out
+            }
+            Mod1::Lamp => {
+                // Peterson: o oscilador acende uma lâmpada em cada meio ciclo; o filamento
+                // aquece rápido e esfria devagar, a luz cresce ~ T³, e a fotocélula (LDR)
+                // clareia rápido e "lembra" o escuro devagar. Resultado: tremolo macio,
+                // lados opostos ("olho de gato") e perde profundidade acima de ~10 Hz.
+                let p = self.lfo.tick(rate, sr);
+                let s = sin1(p);
+                let drive = [0.5 + 0.5 * s, 0.5 - 0.5 * s];
+                let k_heat = 1.0 - pole(sr, 1.0 / (TAU * 0.012));
+                let k_cool = 1.0 - pole(sr, 1.0 / (TAU * 0.040));
+                let k_on = 1.0 - pole(sr, 1.0 / (TAU * 0.006));
+                let k_off = 1.0 - pole(sr, 1.0 / (TAU * 0.035));
+                let mut out = [0.0; 2];
+                for c in 0..2 {
+                    let target = drive[c] * drive[c];
+                    let k = if target > self.lamp_t[c] { k_heat } else { k_cool };
+                    self.lamp_t[c] += (target - self.lamp_t[c]) * k;
+                    let light = self.lamp_t[c].clamp(0.0, 1.0).powf(1.5);
+                    let k = if light > self.ldr[c] { k_on } else { k_off };
+                    self.ldr[c] += (light - self.ldr[c]) * k;
+                    // compensação: a fotocélula só atenua; o volume médio fica igual ao seco
+                    let g = (1.0 - amt * (1.0 - self.ldr[c])) / (1.0 - 0.45 * amt);
+                    out[c] = x[c] * g;
                 }
                 out
             }
@@ -1461,6 +1493,60 @@ mod tests {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt()
     }
 
+    /// ganho do vibrato Suitcase ao longo do tempo (entrada constante) nos dois lados
+    fn lamp_gains(rate: f32, secs: f32) -> (Vec<f32>, Vec<f32>) {
+        let mut fx = KvFx::new(SR);
+        fx.mod1 = Mod1::Lamp;
+        fx.mod1_rate = rate;
+        fx.mod1_amount = 1.0;
+        let n = (SR * secs) as usize;
+        let x = vec![0.5f32; n];
+        let (a, b) = run(&mut fx, &x, &x);
+        let skip = (SR * 1.0) as usize; // deixa as lâmpadas esquentarem
+        (a[skip..].iter().map(|v| v / 0.5).collect(), b[skip..].iter().map(|v| v / 0.5).collect())
+    }
+    fn depth(g: &[f32]) -> f32 {
+        let mx = g.iter().cloned().fold(f32::MIN, f32::max);
+        let mn = g.iter().cloned().fold(f32::MAX, f32::min);
+        (mx - mn) / mx
+    }
+
+    #[test]
+    fn lamp_vibrato_loses_depth_above_10_hz() {
+        // fontes: fotocélulas são lentas; acima de ~10 Hz o efeito cai muito (uso típico 3–7 Hz)
+        let d5 = depth(&lamp_gains(5.0, 3.0).0);
+        let d15 = depth(&lamp_gains(15.0, 3.0).0);
+        assert!(d5 > 0.5, "a 5 Hz o vibrato tem de ser fundo: {d5}");
+        assert!(d15 < 0.5 * d5, "5 Hz {d5:.2} vs 15 Hz {d15:.2}");
+    }
+
+    #[test]
+    fn lamp_vibrato_sides_are_opposite() {
+        // "olho de gato": quando um lado sobe o outro desce
+        let (l, r) = lamp_gains(4.0, 3.0);
+        let ml = l.iter().sum::<f32>() / l.len() as f32;
+        let mr = r.iter().sum::<f32>() / r.len() as f32;
+        let cov: f32 = l.iter().zip(&r).map(|(a, b)| (a - ml) * (b - mr)).sum::<f32>();
+        assert!(cov < 0.0);
+    }
+
+    #[test]
+    fn lamp_vibrato_rises_faster_than_it_falls() {
+        // lâmpada aquece/fotocélula clareia rápido; esfria/escurece devagar
+        let (l, _) = lamp_gains(3.0, 3.0);
+        let mx = l.iter().cloned().fold(f32::MIN, f32::max);
+        let mn = l.iter().cloned().fold(f32::MAX, f32::min);
+        let lo = mn + 0.2 * (mx - mn);
+        let hi = mn + 0.8 * (mx - mn);
+        // mede um ciclo: tempo subindo de lo a hi e descendo de hi a lo
+        let (mut up, mut down) = (0usize, 0usize);
+        for w in l.windows(2).take((SR / 3.0) as usize * 2) {
+            if w[1] > w[0] && w[0] > lo && w[0] < hi { up += 1; }
+            if w[1] < w[0] && w[0] > lo && w[0] < hi { down += 1; }
+        }
+        assert!(up < down, "subida {up} amostras, descida {down}");
+    }
+
     #[test]
     fn all_off_is_bit_exact() {
         let mut fx = KvFx::new(SR);
@@ -1474,7 +1560,7 @@ mod tests {
     fn every_effect_is_finite_and_sane() {
         let x: Vec<f32> = noise(48_000, 7).iter().map(|v| v * 0.3).collect();
         let in_rms = rms(&x);
-        let mods1 = [Mod1::Tremolo, Mod1::AutoPan, Mod1::RingMod, Mod1::Wah, Mod1::AutoWah, Mod1::Pump];
+        let mods1 = [Mod1::Tremolo, Mod1::AutoPan, Mod1::RingMod, Mod1::Wah, Mod1::AutoWah, Mod1::Lamp];
         let mods2 = [Mod2::Chorus, Mod2::Flanger, Mod2::Phaser, Mod2::Vibe, Mod2::Detune, Mod2::Ensemble];
         let amps = [Amp::Small, Amp::Jc, Amp::Twin, Amp::Rotary, Amp::LowPass, Amp::HighPass];
         let revs = [Reverb::Booth, Reverb::Room, Reverb::Stage, Reverb::Spring, Reverb::Hall, Reverb::Cathedral];

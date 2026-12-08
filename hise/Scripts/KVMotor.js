@@ -79,7 +79,7 @@ const var LISTS = {
 	percDecay: ["Slow", "Fast"],
 	percHarm: ["Second", "Third"],
 	vibType: ["V1", "V2", "V3", "C1", "C2", "C3"],
-	mod1: ["TREM", "PAN", "RING", "WAH", "A-WAH", "PUMP"],
+	mod1: ["TREM", "PAN", "RING", "WAH", "A-WAH", "PUMP", "SUITCASE"],
 	mod2: ["CHORUS", "FLANGER", "PHASER", "VIBE", "SPIN", "ENSEMBLE", "DETUNE"],
 	amp: ["SMALL", "JC", "TWIN", "ROTARY", "LP FILT", "HP FILT"],
 	comp: ["SLOW", "FAST"],
@@ -872,7 +872,12 @@ for (k in ["ampPiano", "ampSynth", "ampOrgan"])
 	}
 	EDIT_PAGES[k] = lst;
 }
-const var EDIT_TITLES = {"ampPiano": "PIANO - AMP / MICROFONE", "ampSynth": "SYNTH - AMP / MICROFONE", "ampOrgan": "ORGAO - AMP / MICROFONE", "clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
+// MASTER: fita (estilo Studer/Ampex), transformador estilo Neve e o CALOR do master
+EDIT_PAGES["master"] = [
+	["TapeOn", "FITA", 1], ["TapeSpeedMode", "15 / 30 IPS", 1], ["TapeDrive", "NIVEL NA FITA"], ["TapeMix", "MISTURA FITA"],
+	["TrafoOn", "TRAFO NEVE", 1], ["TrafoDrive", "DRIVE TRAFO"], ["MasterWarmth", "CALOR MASTER"]
+];
+const var EDIT_TITLES = {"master": "MASTER - FITA / TRANSFORMADOR / CALOR", "ampPiano": "PIANO - AMP / MICROFONE", "ampSynth": "SYNTH - AMP / MICROFONE", "ampOrgan": "ORGAO - AMP / MICROFONE", "clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
 reg editPage = "";
 
 // botão EDITAR ao lado do nome de cada seção
@@ -1048,6 +1053,7 @@ const var AmpPageBtn = makeEditButtonIn("AmpPageBtn", "AMP / MIC", 40, 170);
 const var AmpPrev = makeEditButtonIn("AmpPrev", "<", 230, 50);
 const var AmpNext = makeEditButtonIn("AmpNext", ">", 290, 50);
 const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 360, 190);
+const var MasterBtn = makeEditButtonIn("MasterBtn", "MASTER", 570, 190);
 
 inline function ampSection() { return AMP_SECTIONS[editPage]; }
 inline function ampPresetCount() { return AMP_FACTORY.length + AMP_USER.length; }
@@ -1130,7 +1136,8 @@ inline function editOpen(page)
 	for (r in D6_ROCKERS) r.set("visible", page == "clav");
 	D6Mute.set("visible", page == "clav");
 	local isAmp = isDefined(AMP_SECTIONS[page]);
-	AmpPageBtn.set("text", isAmp ? "VOLTAR" : "AMP / MIC");
+	AmpPageBtn.set("text", (isAmp || page == "master") ? "VOLTAR" : "AMP / MIC");
+	MasterBtn.set("visible", !isAmp && page != "master");
 	AmpPrev.set("visible", isAmp);
 	AmpNext.set("visible", isAmp);
 	AmpSave.set("visible", isAmp);
@@ -1173,7 +1180,7 @@ EditClose.setControlCallback(onEditClose);
 inline function onAmpPage(component, value)
 {
 	if (value < 0.5 || editPage == "") return;
-	if (isDefined(AMP_SECTIONS[editPage])) editOpen(ampReturnPage);
+	if (isDefined(AMP_SECTIONS[editPage]) || editPage == "master") editOpen(ampReturnPage);
 	else
 	{
 		ampReturnPage = editPage;
@@ -1181,6 +1188,13 @@ inline function onAmpPage(component, value)
 	}
 }
 AmpPageBtn.setControlCallback(onAmpPage);
+inline function onMasterPage(component, value)
+{
+	if (value < 0.5 || editPage == "" || editPage == "master") return;
+	ampReturnPage = editPage;
+	editOpen("master");
+}
+MasterBtn.setControlCallback(onMasterPage);
 
 
 inline function onEditButton(component, value)

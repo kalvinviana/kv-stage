@@ -26,7 +26,8 @@ fn main() {
             "amp" => E_AMP_BASE, "pre" => E_AMP_BASE + 1, "predrive" => E_AMP_BASE + 2, "pretom" => E_AMP_BASE + 3, "premix" => E_AMP_BASE + 4,
             "cab" => E_AMP_BASE + 5, "ganho" => E_AMP_BASE + 6, "cabmix" => E_AMP_BASE + 7, "mic" => E_AMP_BASE + 8, "micpos" => E_AMP_BASE + 9,
             "micmix" => E_AMP_BASE + 10, "nivel" => E_AMP_BASE + 11,
-            _ => panic!("ajuste {k}") };
+            // qualquer parâmetro do motor pelo nome (ex.: PianoMod1Type=6)
+            other => (0..NUM_PARAMS).find(|&i| param_info(i).map(|q| q.0 == other).unwrap_or(false)).unwrap_or_else(|| panic!("ajuste {k}")) };
         e.set_param(p, v);
     }
     let mut ev: Vec<(f32, u8, u8)> = Vec::new();

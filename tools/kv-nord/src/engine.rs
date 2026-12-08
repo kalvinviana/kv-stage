@@ -9,6 +9,8 @@ use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
 use crate::eptone::EpTone;
 use crate::ampsim::AmpSim;
+use crate::tape::Tape;
+use crate::trafo::Trafo;
 use crate::warmth::Warmth;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
@@ -231,8 +233,14 @@ pub const E_PNO_BASS_MONO: usize = P_EDIT_BASE + 35;
 /// AMP (pré → amplificador → microfone) de cada seção: piano, synth, órgão, 12 parâmetros cada
 pub const E_AMP_BASE: usize = P_EDIT_BASE + 40;
 pub const AMP_STRIDE: usize = 12;
+pub const E_TAPE_ON: usize = P_EDIT_BASE + 36;
+pub const E_TAPE_SPEED: usize = P_EDIT_BASE + 37;
+pub const E_TAPE_DRIVE: usize = P_EDIT_BASE + 38;
+pub const E_TAPE_MIX: usize = P_EDIT_BASE + 39;
+pub const E_TRAFO_ON: usize = P_EDIT_BASE + 76;
+pub const E_TRAFO_DRIVE: usize = P_EDIT_BASE + 77;
 
-const EDIT_PARAMS: [ParamInfo; 36] = [
+const EDIT_PARAMS: [ParamInfo; 40] = [
     p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
     p("PianoReleaseNoise", 0.0, 1.0, 0.5), // som de soltar a tecla
     p("PianoSustain", 0.0, 1.0, 1.0),     // cauda com a tecla segura: curta (0) .. natural (1)
@@ -269,11 +277,21 @@ const EDIT_PARAMS: [ParamInfo; 36] = [
     p("SynthWarmthChar", 0.0, 2.0, 0.0),
     p("OrganWarmthChar", 0.0, 2.0, 2.0),
     p("PianoBassMono", 0.0, 1.0, 1.0),   // graves do piano no centro
+    p("TapeOn", 0.0, 1.0, 0.0),          // FITA no master
+    p("TapeSpeedMode", 0.0, 1.0, 0.0),   // 15 IPS (0) ou 30 IPS (1)
+    p("TapeDrive", -12.0, 12.0, 0.0),    // nível de gravação (dB sobre o nível de operação)
+    p("TapeMix", 0.0, 1.0, 1.0),
+];
+
+/// TRANSFORMADOR estilo Neve no master (depois do AMP de cada seção, nas posições 76..79)
+const TRAFO_PARAMS: [ParamInfo; 2] = [
+    p("TrafoOn", 0.0, 1.0, 0.0),
+    p("TrafoDrive", -12.0, 12.0, 0.0),
 ];
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
     p("Mod1On", 0.0, 1.0, 0.0),
-    p("Mod1Type", 0.0, 5.0, 0.0), // Trem, AutoPan, RingMod, Wah, AutoWah, Pump
+    p("Mod1Type", 0.0, 6.0, 0.0), // Trem, AutoPan, RingMod, Wah, AutoWah, Pump, Suitcase (lâmpada)
     p("Mod1Rate", 0.05, 12.0, 4.0),
     p("Mod1Amount", 0.0, 1.0, 0.4),
     p("Mod2On", 0.0, 1.0, 0.0),
@@ -411,6 +429,10 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         Some((q.name.to_string(), q.min, q.max, q.def))
     } else if i >= P_EDIT_BASE && i < NUM_PARAMS {
         let k = i - P_EDIT_BASE;
+        if (E_TRAFO_ON..E_TRAFO_ON + TRAFO_PARAMS.len()).contains(&i) {
+            let q = &TRAFO_PARAMS[i - E_TRAFO_ON];
+            return Some((q.name.to_string(), q.min, q.max, q.def));
+        }
         if (E_AMP_BASE..E_AMP_BASE + 3 * AMP_STRIDE).contains(&i) {
             let q = &AMP_PARAMS[(i - E_AMP_BASE) % AMP_STRIDE];
             return Some((format!("{}{}", FX_PREFIX[(i - E_AMP_BASE) / AMP_STRIDE], q.name), q.min, q.max, q.def));
@@ -556,6 +578,9 @@ pub struct KvEngine {
     warm: [Box<Warmth>; 4],
     /// AMP de cada seção (piano, synth, órgão)
     amp: [Box<AmpSim>; 3],
+    /// FITA e TRANSFORMADOR no master
+    tape: Box<Tape>,
+    trafo: Box<Trafo>,
     pedal: bool,
     synth_pedal_held: [bool; 128],
     bpm: f32,
@@ -592,6 +617,8 @@ impl KvEngine {
             master_smooth: 1.0,
             warm: [0, 1, 2, 3].map(|_| Box::new(Warmth::new(sample_rate))),
             amp: [0, 1, 2].map(|_| Box::new(AmpSim::new(sample_rate))),
+            tape: Box::new(Tape::new(sample_rate)),
+            trafo: Box::new(Trafo::new(sample_rate)),
             pedal: false,
             synth_pedal_held: [false; 128],
             bpm: 120.0,
@@ -679,6 +706,21 @@ impl KvEngine {
                     _ => a.level_db = v,
                 }
                 a.update();
+            }
+            E_TAPE_ON => self.tape.on = on,
+            E_TAPE_SPEED => {
+                self.tape.ips30 = on;
+                self.tape.update();
+            }
+            E_TAPE_DRIVE => {
+                self.tape.drive_db = v;
+                self.tape.update();
+            }
+            E_TAPE_MIX => self.tape.mix = v,
+            E_TRAFO_ON => self.trafo.on = on,
+            E_TRAFO_DRIVE => {
+                self.trafo.drive_db = v;
+                self.trafo.update();
             }
             P_MASTER_GAIN => self.master_gain = v,
             x if (P_SEC_BASE..P_SEC_BASE + 3 * SEC_STRIDE).contains(&x) => {
@@ -1041,6 +1083,7 @@ impl KvEngine {
                         3 => Mod1::Wah,
                         4 => Mod1::AutoWah,
                         5 => Mod1::Pump,
+                        6 => Mod1::Lamp,
                         _ => Mod1::Tremolo,
                     }
                 }
@@ -1408,7 +1451,10 @@ impl KvEngine {
         // ---- master ----
         let target = self.master_gain;
         let mut sm = self.master_smooth;
+        // mixagem -> transformador (console) -> efeitos do master -> fita -> CALOR do master
+        self.trafo.process(&mut out_l[..n], &mut out_r[..n]);
         self.fx[FX_MASTER].process_block(&mut out_l[..n], &mut out_r[..n], self.bpm);
+        self.tape.process(&mut out_l[..n], &mut out_r[..n]);
         self.warm[FX_MASTER].process(&mut out_l[..n], &mut out_r[..n]);
         for i in 0..n {
             sm += (target - sm) * k_smooth;

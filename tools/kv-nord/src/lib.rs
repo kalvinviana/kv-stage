@@ -15,6 +15,8 @@ pub mod nordfile;
 pub mod organ;
 pub mod piano;
 pub mod synth;
+pub mod tape;
+pub mod trafo;
 pub mod synth_engines;
 pub mod warmth;
 pub mod wav;

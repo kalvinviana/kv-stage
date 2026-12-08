@@ -112,7 +112,7 @@ template <int NV> struct kv_engine : public data::base
 
 	kv_engine()
 	{
-		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 		for (int i = 0; i < NumEngineParams; i++)
 			values[i] = d[i];
 	}
@@ -555,7 +555,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("Reserved78", { 0.0, 1.0, 0.0 }); registerCallback<80>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved79", { 0.0, 1.0, 0.0 }); registerCallback<81>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoMod1On", { 0.0, 1.0, 1.0 }); registerCallback<82>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("PianoMod1Type", { 0.0, 5.0, 1.0 }); registerCallback<83>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoMod1Type", { 0.0, 6.0, 1.0 }); registerCallback<83>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoMod1Rate", { 0.05, 12.0, 0.0 }); registerCallback<84>(p); p.setDefaultValue(4.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoMod1Amount", { 0.0, 1.0, 0.0 }); registerCallback<85>(p); p.setDefaultValue(0.4); data.add(std::move(p)); }
 		{ parameter::data p("PianoMod2On", { 0.0, 1.0, 1.0 }); registerCallback<86>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -585,7 +585,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("PianoReserved28", { 0.0, 1.0, 0.0 }); registerCallback<110>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoReserved29", { 0.0, 1.0, 0.0 }); registerCallback<111>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynthMod1On", { 0.0, 1.0, 1.0 }); registerCallback<112>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("SynthMod1Type", { 0.0, 5.0, 1.0 }); registerCallback<113>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthMod1Type", { 0.0, 6.0, 1.0 }); registerCallback<113>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynthMod1Rate", { 0.05, 12.0, 0.0 }); registerCallback<114>(p); p.setDefaultValue(4.0); data.add(std::move(p)); }
 		{ parameter::data p("SynthMod1Amount", { 0.0, 1.0, 0.0 }); registerCallback<115>(p); p.setDefaultValue(0.4); data.add(std::move(p)); }
 		{ parameter::data p("SynthMod2On", { 0.0, 1.0, 1.0 }); registerCallback<116>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -615,7 +615,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("SynthReserved28", { 0.0, 1.0, 0.0 }); registerCallback<140>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynthReserved29", { 0.0, 1.0, 0.0 }); registerCallback<141>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganMod1On", { 0.0, 1.0, 1.0 }); registerCallback<142>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("OrganMod1Type", { 0.0, 5.0, 1.0 }); registerCallback<143>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OrganMod1Type", { 0.0, 6.0, 1.0 }); registerCallback<143>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganMod1Rate", { 0.05, 12.0, 0.0 }); registerCallback<144>(p); p.setDefaultValue(4.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganMod1Amount", { 0.0, 1.0, 0.0 }); registerCallback<145>(p); p.setDefaultValue(0.4); data.add(std::move(p)); }
 		{ parameter::data p("OrganMod2On", { 0.0, 1.0, 1.0 }); registerCallback<146>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -645,7 +645,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("OrganReserved28", { 0.0, 1.0, 0.0 }); registerCallback<170>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganReserved29", { 0.0, 1.0, 0.0 }); registerCallback<171>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterMod1On", { 0.0, 1.0, 1.0 }); registerCallback<172>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("MasterMod1Type", { 0.0, 5.0, 1.0 }); registerCallback<173>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("MasterMod1Type", { 0.0, 6.0, 1.0 }); registerCallback<173>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterMod1Rate", { 0.05, 12.0, 0.0 }); registerCallback<174>(p); p.setDefaultValue(4.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterMod1Amount", { 0.0, 1.0, 0.0 }); registerCallback<175>(p); p.setDefaultValue(0.4); data.add(std::move(p)); }
 		{ parameter::data p("MasterMod2On", { 0.0, 1.0, 1.0 }); registerCallback<176>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -710,10 +710,10 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("SynthWarmthChar", { 0.0, 2.0, 0.0 }); registerCallback<235>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganWarmthChar", { 0.0, 2.0, 0.0 }); registerCallback<236>(p); p.setDefaultValue(2.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoBassMono", { 0.0, 1.0, 0.0 }); registerCallback<237>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved236", { 0.0, 1.0, 0.0 }); registerCallback<238>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved237", { 0.0, 1.0, 0.0 }); registerCallback<239>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved238", { 0.0, 1.0, 0.0 }); registerCallback<240>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved239", { 0.0, 1.0, 0.0 }); registerCallback<241>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("TapeOn", { 0.0, 1.0, 1.0 }); registerCallback<238>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("TapeSpeedMode", { 0.0, 1.0, 1.0 }); registerCallback<239>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("TapeDrive", { -12.0, 12.0, 0.0 }); registerCallback<240>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("TapeMix", { 0.0, 1.0, 0.0 }); registerCallback<241>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoRigOn", { 0.0, 1.0, 1.0 }); registerCallback<242>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoRigPreType", { 0.0, 6.0, 1.0 }); registerCallback<243>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoRigPreDrive", { 0.0, 1.0, 0.0 }); registerCallback<244>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
@@ -750,8 +750,8 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("OrganRigMicPos", { 0.0, 1.0, 0.0 }); registerCallback<275>(p); p.setDefaultValue(0.3); data.add(std::move(p)); }
 		{ parameter::data p("OrganRigMicMix", { 0.0, 1.0, 0.0 }); registerCallback<276>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganRigLevel", { -12.0, 12.0, 0.0 }); registerCallback<277>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved276", { 0.0, 1.0, 0.0 }); registerCallback<278>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved277", { 0.0, 1.0, 0.0 }); registerCallback<279>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("TrafoOn", { 0.0, 1.0, 1.0 }); registerCallback<278>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("TrafoDrive", { -12.0, 12.0, 0.0 }); registerCallback<279>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved278", { 0.0, 1.0, 0.0 }); registerCallback<280>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved279", { 0.0, 1.0, 0.0 }); registerCallback<281>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 	}
