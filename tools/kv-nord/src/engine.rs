@@ -269,15 +269,15 @@ pub const E_TEMPO: usize = P_EDIT_BASE + 101;
 pub const E_LAYER_ON: usize = P_EDIT_BASE + 102;
 pub const E_LAYER_GAIN: usize = P_EDIT_BASE + 111;
 /// parâmetros próprios das camadas B e C do synth e B do órgão (os da camada A são os principais)
-pub const SYN_LAYER_IDX: [usize; 32] = [
-    33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
-    64, 65, 66, 67,
+pub const SYN_LAYER_IDX: [usize; 33] = [
+    32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59,
+    60, 64, 65, 66, 67,
 ];
 /// (a Leslie é uma só para as duas camadas do órgão, como no Nord)
 pub const ORG_LAYER_IDX: [usize; 17] = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 62];
 pub const E_SYN_B: usize = P_EDIT_BASE + 120;
-pub const E_SYN_C: usize = P_EDIT_BASE + 152;
-pub const E_ORG_B: usize = P_EDIT_BASE + 184;
+pub const E_SYN_C: usize = P_EDIT_BASE + 153;
+pub const E_ORG_B: usize = P_EDIT_BASE + 186;
 const LAYER_NAMES: [&str; 3] = ["A", "B", "C"];
 
 const EDIT_PARAMS: [ParamInfo; 40] = [
@@ -2301,5 +2301,15 @@ mod tests {
         e.set_param(E_PANIC, 1.0);
         render(&mut e, 0.01);
         assert_eq!(e.sec[SEC_ORGAN].keys_down, 0);
+    }
+
+    #[test]
+    fn blocos_das_camadas_tem_os_parametros_certos() {
+        assert_eq!(MAIN_PARAMS[SYN_LAYER_IDX[0]].name, "OscMode");
+        assert_eq!(MAIN_PARAMS[*SYN_LAYER_IDX.last().unwrap()].name, "FmAlgorithm");
+        assert_eq!(MAIN_PARAMS[ORG_LAYER_IDX[0]].name, "OrganModel");
+        assert_eq!(MAIN_PARAMS[ORG_LAYER_IDX[16]].name, "OrganClick");
+        assert!(E_ORG_B + ORG_LAYER_IDX.len() <= NUM_PARAMS);
+        assert!(E_SYN_C >= E_SYN_B + SYN_LAYER_IDX.len() && E_ORG_B >= E_SYN_C + SYN_LAYER_IDX.len());
     }
 }
