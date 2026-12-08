@@ -105,6 +105,16 @@ pub struct KvOrgan {
     pub drive: f32,
     /// 0..1 clique das teclas
     pub click: f32,
+    /// EDITAR (0,5 = original)
+    pub leak: f32,
+    pub perc_level: f32,
+    pub perc_decay: f32,
+    /// Leslie: velocidades (Hz), aceleração, corneta x tambor, microfones (abertura)
+    pub leslie_slow: f32,
+    pub leslie_fast: f32,
+    pub leslie_accel: f32,
+    pub leslie_balance: f32,
+    pub leslie_mics: f32,
     perc_env: f32,
     perc_mul: f32,
     keys_down: usize,
@@ -158,6 +168,14 @@ impl KvOrgan {
             rotary_fast: false,
             drive: 0.2,
             click: 1.0,
+            leak: 0.5,
+            perc_level: 0.5,
+            perc_decay: 0.5,
+            leslie_slow: 0.83,
+            leslie_fast: 6.7,
+            leslie_accel: 0.5,
+            leslie_balance: 0.5,
+            leslie_mics: 0.5,
             perc_env: 0.0,
             perc_mul: 1.0,
             keys_down: 0,
@@ -252,7 +270,7 @@ impl KvOrgan {
         // em todas as teclas abaixadas enquanto decai (como no B3)
         if self.percussion && first {
             self.perc_env = if self.perc_soft { 0.5 } else { 1.0 };
-            let t = if self.perc_fast { 0.25 } else { 1.0 };
+            let t = if self.perc_fast { 0.25 } else { 1.0 } * 2f32.powf((self.perc_decay - 0.5) * 2.0);
             self.perc_mul = (-6.9 / (t * self.sr)).exp();
         }
     }
@@ -352,11 +370,12 @@ impl KvOrgan {
                     let w = c.wheel as usize;
                     self.bus[w] += g;
                     // vazamento das rodas vizinhas no mesmo conjunto
+                    let lk = g * 2.0 * self.leak;
                     if w + 12 < WHEELS {
-                        self.bus[w + 12] += g * 0.006;
+                        self.bus[w + 12] += lk * 0.006;
                     }
                     if w >= 7 {
-                        self.bus[w - 7] += g * 0.004;
+                        self.bus[w - 7] += lk * 0.004;
                     }
                 }
             }
@@ -368,7 +387,7 @@ impl KvOrgan {
         // ---- percussão: 2ª (4') ou 3ª (2 2/3') harmônica das teclas da vez ----
         if self.percussion && self.perc_env > 1e-4 {
             let bar = if self.perc_third { 4 } else { 3 };
-            let lvl = self.perc_env * 0.9;
+            let lvl = self.perc_env * 0.9 * 2.0 * self.perc_level;
             for n in 0..128usize {
                 if self.keys[n].down {
                     let w = Self::wheel_for((n as i32).clamp(LOW_KEY - 12, LOW_KEY + 72), bar);
@@ -403,7 +422,7 @@ impl KvOrgan {
         }
         // ruído de fundo bem baixo (vazamento geral das rodas) com teclas abaixadas
         if self.keys_down > 0 {
-            x += (self.noise() - 0.5) * 0.0004;
+            x += (self.noise() - 0.5) * 0.0008 * self.leak;
         }
         x *= 0.138;
         // ---- scanner (vibrato / chorus) ----
@@ -446,8 +465,13 @@ impl KvOrgan {
     fn leslie(&mut self, x: f32) -> [f32; 2] {
         let sr = self.sr;
         // velocidades: corneta acelera depressa, tambor devagar
-        let (ht, dt) = if self.rotary_fast { (6.7, 5.9) } else { (0.83, 0.68) };
-        let ka = |tau: f32| 1.0 - (-1.0 / (tau * sr)).exp();
+        let (ht, dt) = if self.rotary_fast {
+            (self.leslie_fast, self.leslie_fast * 0.88)
+        } else {
+            (self.leslie_slow, self.leslie_slow * 0.82)
+        };
+        let acc = 3f32.powf((0.5 - self.leslie_accel) * 2.0);
+        let ka = |tau: f32| 1.0 - (-1.0 / (tau * acc * sr)).exp();
         let hk = if ht > self.horn_speed { ka(0.65) } else { ka(0.9) };
         let dk = if dt > self.drum_speed { ka(3.5) } else { ka(4.5) };
         self.horn_speed += (ht - self.horn_speed) * hk;
@@ -472,7 +496,9 @@ impl KvOrgan {
         };
         let ms = sr / 1000.0;
         let mut out = [0f32; 2];
-        for (c, mic) in [0.0f32, 0.5].iter().enumerate() {
+        let spread = 0.5 * (2.0 * self.leslie_mics).min(1.0);
+        let (hg, dg) = (1.15 * (2.0 * self.leslie_balance).sqrt(), (2.0 * (1.0 - self.leslie_balance)).sqrt());
+        for (c, mic) in [0.0f32, spread].iter().enumerate() {
             // corneta: Doppler (~±0,3 ms), volume e brilho conforme aponta para o microfone
             let hp = (self.horn_ph + mic) * TAU;
             let toward = 0.5 + 0.5 * hp.cos();
@@ -484,7 +510,7 @@ impl KvOrgan {
             let dp = (self.drum_ph + mic) * TAU;
             let dd = read(&self.drum_buf, self.lw, 1.0 * ms + 0.12 * ms * dp.sin());
             let drum = dd * (0.7 + 0.3 * (0.5 + 0.5 * dp.cos()));
-            out[c] = horn * 1.15 + drum;
+            out[c] = horn * hg + drum * dg;
         }
         self.lw = (self.lw + 1) % len;
         // reflexões da caixa/sala (curtas)
@@ -492,8 +518,9 @@ impl KvOrgan {
         let mono = 0.5 * (out[0] + out[1]);
         self.refl[self.rw] = mono;
         let tap = |d: f32| self.refl[(self.rw + rl - (d * ms) as usize) % rl];
-        let r1 = tap(7.3) * 0.18 + tap(13.1) * 0.12;
-        let r2 = tap(9.7) * 0.18 + tap(17.9) * 0.1;
+        let room = 0.5 + self.leslie_mics;
+        let r1 = (tap(7.3) * 0.18 + tap(13.1) * 0.12) * room;
+        let r2 = (tap(9.7) * 0.18 + tap(17.9) * 0.1) * room;
         self.rw = (self.rw + 1) % rl;
         [out[0] + r1, out[1] + r2]
     }

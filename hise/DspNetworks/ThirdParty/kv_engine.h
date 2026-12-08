@@ -8,7 +8,7 @@
 // - Parâmetro 1 "CarregarFM": o script grava a lista de bancos .syx do DX7 (um caminho por linha)
 //   em C:\KV\KVStage\kvnord\fm.txt e muda este parâmetro; os nomes das vozes saem em
 //   C:\KV\KVStage\kvnord\fm-nomes.txt.
-// - Parâmetros 2..201: os parâmetros do motor, com o valor real (Hz, ms, dB...).
+// - Parâmetros 2..241: os parâmetros do motor, com o valor real (Hz, ms, dB...).
 // ============================================================================
 #pragma once
 
@@ -53,7 +53,7 @@ struct KvEngineApi
 	bool ok() const
 	{
 		return create && destroy && setParam && loadPiano && noteOn && noteOff && controller && bend && render
-			&& count && loadFm && count() == 200;
+			&& count && loadFm && count() == 240;
 	}
 
 	static KvEngineApi& get()
@@ -109,11 +109,11 @@ template <int NV> struct kv_engine : public data::base
 	static constexpr int NumAudioFiles = 0;
 	static constexpr int NumFilters = 0;
 	static constexpr int NumDisplayBuffers = 0;
-	static constexpr int NumEngineParams = 200;
+	static constexpr int NumEngineParams = 240;
 
 	kv_engine()
 	{
-		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.3f, 1.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f };
+		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.3f, 1.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 		for (int i = 0; i < NumEngineParams; i++)
 			values[i] = d[i];
 	}
@@ -386,6 +386,46 @@ template <int NV> struct kv_engine : public data::base
 		if constexpr (P == 199) set(197, v);
 		if constexpr (P == 200) set(198, v);
 		if constexpr (P == 201) set(199, v);
+		if constexpr (P == 202) set(200, v);
+		if constexpr (P == 203) set(201, v);
+		if constexpr (P == 204) set(202, v);
+		if constexpr (P == 205) set(203, v);
+		if constexpr (P == 206) set(204, v);
+		if constexpr (P == 207) set(205, v);
+		if constexpr (P == 208) set(206, v);
+		if constexpr (P == 209) set(207, v);
+		if constexpr (P == 210) set(208, v);
+		if constexpr (P == 211) set(209, v);
+		if constexpr (P == 212) set(210, v);
+		if constexpr (P == 213) set(211, v);
+		if constexpr (P == 214) set(212, v);
+		if constexpr (P == 215) set(213, v);
+		if constexpr (P == 216) set(214, v);
+		if constexpr (P == 217) set(215, v);
+		if constexpr (P == 218) set(216, v);
+		if constexpr (P == 219) set(217, v);
+		if constexpr (P == 220) set(218, v);
+		if constexpr (P == 221) set(219, v);
+		if constexpr (P == 222) set(220, v);
+		if constexpr (P == 223) set(221, v);
+		if constexpr (P == 224) set(222, v);
+		if constexpr (P == 225) set(223, v);
+		if constexpr (P == 226) set(224, v);
+		if constexpr (P == 227) set(225, v);
+		if constexpr (P == 228) set(226, v);
+		if constexpr (P == 229) set(227, v);
+		if constexpr (P == 230) set(228, v);
+		if constexpr (P == 231) set(229, v);
+		if constexpr (P == 232) set(230, v);
+		if constexpr (P == 233) set(231, v);
+		if constexpr (P == 234) set(232, v);
+		if constexpr (P == 235) set(233, v);
+		if constexpr (P == 236) set(234, v);
+		if constexpr (P == 237) set(235, v);
+		if constexpr (P == 238) set(236, v);
+		if constexpr (P == 239) set(237, v);
+		if constexpr (P == 240) set(238, v);
+		if constexpr (P == 241) set(239, v);
 	}
 
 	void createParameters(ParameterDataList& data)
@@ -592,6 +632,46 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("MasterReverbIR", { 0.0, 999.0, 0.0 }); registerCallback<199>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterReserved28", { 0.0, 1.0, 0.0 }); registerCallback<200>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterReserved29", { 0.0, 1.0, 0.0 }); registerCallback<201>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoRelease", { 0.0, 1.0, 0.0 }); registerCallback<202>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("PianoReleaseNoise", { 0.0, 1.0, 0.0 }); registerCallback<203>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("PianoSustain", { 0.0, 1.0, 0.0 }); registerCallback<204>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoWidth", { 0.0, 1.0, 0.0 }); registerCallback<205>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("EpHardness", { 0.0, 1.0, 0.0 }); registerCallback<206>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpBark", { 0.0, 1.0, 0.0 }); registerCallback<207>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpPickup", { 0.0, 1.0, 0.0 }); registerCallback<208>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpBell", { 0.0, 1.0, 0.0 }); registerCallback<209>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpSustain", { 0.0, 1.0, 0.0 }); registerCallback<210>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpBeat", { 0.0, 1.0, 0.0 }); registerCallback<211>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpDamper", { 0.0, 1.0, 0.0 }); registerCallback<212>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpNoise", { 0.0, 1.0, 0.0 }); registerCallback<213>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("EpBass", { -12.0, 12.0, 0.0 }); registerCallback<214>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("EpTreble", { -12.0, 12.0, 0.0 }); registerCallback<215>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("EpVariation", { 0.0, 1.0, 0.0 }); registerCallback<216>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("OrganLeak", { 0.0, 1.0, 0.0 }); registerCallback<217>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("OrganPercLevel", { 0.0, 1.0, 0.0 }); registerCallback<218>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("OrganPercDecay", { 0.0, 1.0, 0.0 }); registerCallback<219>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("LeslieSlow", { 0.3, 1.5, 0.0 }); registerCallback<220>(p); p.setDefaultValue(0.83); data.add(std::move(p)); }
+		{ parameter::data p("LeslieFast", { 4.0, 8.0, 1.0 }); registerCallback<221>(p); p.setDefaultValue(6.7); data.add(std::move(p)); }
+		{ parameter::data p("LeslieAccel", { 0.0, 1.0, 0.0 }); registerCallback<222>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("LeslieBalance", { 0.0, 1.0, 0.0 }); registerCallback<223>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("LeslieMics", { 0.0, 1.0, 0.0 }); registerCallback<224>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
+		{ parameter::data p("Reserved223", { 0.0, 1.0, 0.0 }); registerCallback<225>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved224", { 0.0, 1.0, 0.0 }); registerCallback<226>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved225", { 0.0, 1.0, 0.0 }); registerCallback<227>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved226", { 0.0, 1.0, 0.0 }); registerCallback<228>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved227", { 0.0, 1.0, 0.0 }); registerCallback<229>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved228", { 0.0, 1.0, 0.0 }); registerCallback<230>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved229", { 0.0, 1.0, 0.0 }); registerCallback<231>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved230", { 0.0, 1.0, 0.0 }); registerCallback<232>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved231", { 0.0, 1.0, 0.0 }); registerCallback<233>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved232", { 0.0, 1.0, 0.0 }); registerCallback<234>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved233", { 0.0, 1.0, 0.0 }); registerCallback<235>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved234", { 0.0, 1.0, 0.0 }); registerCallback<236>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved235", { 0.0, 1.0, 0.0 }); registerCallback<237>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved236", { 0.0, 1.0, 0.0 }); registerCallback<238>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved237", { 0.0, 1.0, 0.0 }); registerCallback<239>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved238", { 0.0, 1.0, 0.0 }); registerCallback<240>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Reserved239", { 0.0, 1.0, 0.0 }); registerCallback<241>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 	}
 
 private:

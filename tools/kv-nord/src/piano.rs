@@ -537,6 +537,9 @@ struct Voice {
     note_amp: f32,
     loudness: f32,
     age: u64,
+    /// cauda encurtada pelo ajuste SUSTAIN (1 = natural)
+    extra: f32,
+    extra_mul: f32,
 }
 
 // ---------------- filtros do timbre e efeitos internos ----------------
@@ -639,6 +642,14 @@ pub struct KvPiano {
     pub pedal_noise: f32,
     /// ressonância das cordas soltas (0..1), com STR RES ligado
     pub resonance: f32,
+    /// EDITAR: soltura (0 seca .. 0,5 natural .. 1 longa)
+    pub release: f32,
+    /// EDITAR: volume do som de soltar a tecla (0,5 = natural)
+    pub release_noise: f32,
+    /// EDITAR: cauda com a tecla segura (1 = natural, menor = mais curta)
+    pub sustain: f32,
+    /// EDITAR: abertura estéreo (1 = natural, 0 = mono)
+    pub width: f32,
     keys_held: [bool; 128],
     noise: PedalNoise,
     res: Vec<Resonator>,
@@ -804,6 +815,10 @@ impl KvPiano {
             uni_phase: 0.0,
             pedal_noise: 0.5,
             resonance: 0.5,
+            release: 0.5,
+            release_noise: 0.5,
+            sustain: 1.0,
+            width: 1.0,
             keys_held: [false; 128],
             noise: PedalNoise::default(),
             res: make_resonators(sample_rate),
@@ -874,6 +889,8 @@ impl KvPiano {
         }
         let k = f32::from(key.clamp(21, 88));
         let t = 0.55 - (k - 21.0) / (88.0 - 21.0) * 0.42; // 0,55 s no grave .. 0,13 s no agudo
+        // RELEASE (EDITAR): 0,3x (seco) .. 1x .. 3x
+        let t = t * 3f32.powf((self.release - 0.5) * 2.0);
         Some(if self.soft_release { t * 2.8 } else { t })
     }
 
@@ -904,6 +921,13 @@ impl KvPiano {
         let semis = f64::from(key) - f64::from(root) + f64::from(cents) / 100.0;
         let inc = f64::from(s.sr) / f64::from(self.sr) * 2f64.powf(semis / 12.0);
         let loop_mul = (-s.loop_x * LOOP_UPDATES_PER_SECOND / f64::from(self.sr)).exp() as f32;
+        // SUSTAIN: 1 natural; 0 = a nota some em ~0,6 s mesmo segurando
+        let extra_mul = if self.sustain >= 0.999 || is_release {
+            1.0
+        } else {
+            let t60 = 0.6 * 40f32.powf(self.sustain);
+            (-6.907_755 / (t60 * self.sr)).exp()
+        };
         let i = self.free_voice();
         self.clock += 1;
         self.voices[i] = Voice {
@@ -925,6 +949,8 @@ impl KvPiano {
             note_amp: amp,
             loudness: loud,
             age: self.clock,
+            extra: 1.0,
+            extra_mul,
         };
     }
 
@@ -997,7 +1023,10 @@ impl KvPiano {
         }
         let Some(root) = km.root else { return };
         let [(s, w), _] = Self::layers(&km.release, &bank.strokes, loud * 0.85);
-        let level = if self.soft_release { 0.45 } else { 0.8 };
+        let level = if self.soft_release { 0.45 } else { 0.8 } * 2.0 * self.release_noise;
+        if level <= 0.001 {
+            return;
+        }
         self.start(s, key, km.cents, root, amp * w * level, loud, true);
     }
 
@@ -1132,7 +1161,8 @@ impl KvPiano {
                         }
                     }
                 }
-                let g = scale * v.rel_gain * v.loop_gain;
+                let g = scale * v.rel_gain * v.loop_gain * v.extra;
+                v.extra *= v.extra_mul;
                 out_l[i] += l * g;
                 out_r[i] += r * g;
                 v.pos += v.inc;
@@ -1151,7 +1181,7 @@ impl KvPiano {
                         break;
                     }
                 }
-                if v.loop_gain < 1e-4 {
+                if v.loop_gain < 1e-4 || v.extra < 1e-3 {
                     v.active = false;
                     break;
                 }
@@ -1219,6 +1249,16 @@ impl KvPiano {
     }
 
     fn post(&mut self, l: &mut [f32], r: &mut [f32]) {
+        // abertura estéreo (meio/lados)
+        if self.width < 0.999 {
+            let w = self.width.max(0.0);
+            for i in 0..l.len() {
+                let m = 0.5 * (l[i] + r[i]);
+                let sd = 0.5 * (l[i] - r[i]) * w;
+                l[i] = m + sd;
+                r[i] = m - sd;
+            }
+        }
         // TIMBRE
         if self.timbre != 1 {
             for i in 0..l.len() {
@@ -1524,6 +1564,29 @@ mod tests {
         assert!(with > 2e-4 && with < 0.05, "{with}");
         // com o pedal solto só as cordas sem abafador (agudas) respondem: bem menos
         assert!(up < with * 0.5, "{up} {with}");
+    }
+
+
+    #[test]
+    fn release_and_sustain_edits_make_it_drier() {
+        let tail = |release: f32, sustain: f32| {
+            let mut p = with_bank();
+            p.pedal_noise = 0.0;
+            p.resonance = 0.0;
+            p.release = release;
+            p.sustain = sustain;
+            p.note_on(60, 100);
+            let held = rms(&render(&mut p, 24_000)[19_200..]);
+            p.note_off(60);
+            render(&mut p, 4800);
+            (held, rms(&render(&mut p, 4800)))
+        };
+        let (h_nat, dry) = tail(0.0, 1.0);
+        let (_, nat) = tail(0.5, 1.0);
+        let (_, long) = tail(1.0, 1.0);
+        assert!(dry < nat * 0.5 && nat < long * 0.8, "{dry} {nat} {long}");
+        let (h_short, _) = tail(0.5, 0.0);
+        assert!(h_short < h_nat * 0.2, "{h_short} {h_nat}");
     }
 
 }

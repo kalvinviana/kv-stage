@@ -184,7 +184,59 @@ pub const FX_REV_COLOR: usize = 25;
 pub const FX_MID_FREQ: usize = 26;
 /// 0 = reverb algorítmico; 1.. = arquivo de IR (lista em kvnord\\irs.txt)
 pub const FX_REV_IR: usize = 27;
-pub const NUM_PARAMS: usize = P_FX_BASE + 4 * FX_STRIDE;
+/// Ajustes finos (páginas EDITAR) a partir de 200.
+pub const P_EDIT_BASE: usize = P_FX_BASE + 4 * FX_STRIDE;
+pub const EDIT_COUNT: usize = 40;
+pub const NUM_PARAMS: usize = P_EDIT_BASE + EDIT_COUNT;
+pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
+pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
+pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;
+pub const E_PNO_WIDTH: usize = P_EDIT_BASE + 3;
+pub const E_EP_HARD: usize = P_EDIT_BASE + 4;
+pub const E_EP_BARK: usize = P_EDIT_BASE + 5;
+pub const E_EP_PICKUP: usize = P_EDIT_BASE + 6;
+pub const E_EP_BELL: usize = P_EDIT_BASE + 7;
+pub const E_EP_SUSTAIN: usize = P_EDIT_BASE + 8;
+pub const E_EP_BEAT: usize = P_EDIT_BASE + 9;
+pub const E_EP_DAMPER: usize = P_EDIT_BASE + 10;
+pub const E_EP_NOISE: usize = P_EDIT_BASE + 11;
+pub const E_EP_BASS: usize = P_EDIT_BASE + 12;
+pub const E_EP_TREBLE: usize = P_EDIT_BASE + 13;
+pub const E_EP_VARIATION: usize = P_EDIT_BASE + 14;
+pub const E_ORG_LEAK: usize = P_EDIT_BASE + 15;
+pub const E_ORG_PERC_LEVEL: usize = P_EDIT_BASE + 16;
+pub const E_ORG_PERC_DECAY: usize = P_EDIT_BASE + 17;
+pub const E_LES_SLOW: usize = P_EDIT_BASE + 18;
+pub const E_LES_FAST: usize = P_EDIT_BASE + 19;
+pub const E_LES_ACCEL: usize = P_EDIT_BASE + 20;
+pub const E_LES_BALANCE: usize = P_EDIT_BASE + 21;
+pub const E_LES_MICS: usize = P_EDIT_BASE + 22;
+
+const EDIT_PARAMS: [ParamInfo; 23] = [
+    p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
+    p("PianoReleaseNoise", 0.0, 1.0, 0.5), // som de soltar a tecla
+    p("PianoSustain", 0.0, 1.0, 1.0),     // cauda com a tecla segura: curta (0) .. natural (1)
+    p("PianoWidth", 0.0, 1.0, 1.0),       // abertura estéreo
+    p("EpHardness", 0.0, 1.0, 0.5),
+    p("EpBark", 0.0, 1.0, 0.5),
+    p("EpPickup", 0.0, 1.0, 0.5),
+    p("EpBell", 0.0, 1.0, 0.5),
+    p("EpSustain", 0.0, 1.0, 0.5),
+    p("EpBeat", 0.0, 1.0, 0.5),
+    p("EpDamper", 0.0, 1.0, 0.5),
+    p("EpNoise", 0.0, 1.0, 0.5),
+    p("EpBass", -12.0, 12.0, 0.0),
+    p("EpTreble", -12.0, 12.0, 0.0),
+    p("EpVariation", 0.0, 1.0, 0.5),
+    p("OrganLeak", 0.0, 1.0, 0.5),
+    p("OrganPercLevel", 0.0, 1.0, 0.5),
+    p("OrganPercDecay", 0.0, 1.0, 0.5),
+    p("LeslieSlow", 0.3, 1.5, 0.83),
+    p("LeslieFast", 4.0, 8.0, 6.7),
+    p("LeslieAccel", 0.0, 1.0, 0.5),
+    p("LeslieBalance", 0.0, 1.0, 0.5),
+    p("LeslieMics", 0.0, 1.0, 0.5),
+];
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
     p("Mod1On", 0.0, 1.0, 0.0),
@@ -309,7 +361,13 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
     if i < P_FX_BASE {
         let q = &MAIN_PARAMS[i];
         Some((q.name.to_string(), q.min, q.max, q.def))
-    } else if i < NUM_PARAMS {
+    } else if i >= P_EDIT_BASE && i < NUM_PARAMS {
+        let k = i - P_EDIT_BASE;
+        match EDIT_PARAMS.get(k) {
+            Some(q) => Some((q.name.to_string(), q.min, q.max, q.def)),
+            None => Some((format!("Reserved{i}"), 0.0, 1.0, 0.0)),
+        }
+    } else if i < P_EDIT_BASE {
         let chain = (i - P_FX_BASE) / FX_STRIDE;
         let q = &FX_PARAMS[(i - P_FX_BASE) % FX_STRIDE];
         Some((format!("{}{}", FX_PREFIX[chain], q.name), q.min, q.max, q.def))
@@ -881,7 +939,28 @@ impl KvEngine {
                 self.fm.update_algo();
             }
             P_SYN_WARMTH => self.synth_warmth = v,
-            x if (P_FX_BASE..NUM_PARAMS).contains(&x) => {
+            E_PNO_RELEASE => self.piano.release = v,
+            E_PNO_REL_NOISE => self.piano.release_noise = v,
+            E_PNO_SUSTAIN => self.piano.sustain = v,
+            E_PNO_WIDTH => self.piano.width = v,
+            E_EP_HARD | E_EP_BARK => self.apply_ep_voicing(),
+            E_EP_PICKUP => self.ep.pickup = v,
+            E_EP_BELL => self.ep.bell = v,
+            E_EP_SUSTAIN => self.ep.sustain = v,
+            E_EP_BEAT => self.ep.beat = v,
+            E_EP_DAMPER => self.ep.damper = v,
+            E_EP_NOISE => self.ep.noise_level = v,
+            E_EP_BASS | E_EP_TREBLE => self.ep.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE)),
+            E_EP_VARIATION => self.ep.variation = v,
+            E_ORG_LEAK => self.b3.leak = v,
+            E_ORG_PERC_LEVEL => self.b3.perc_level = v,
+            E_ORG_PERC_DECAY => self.b3.perc_decay = v,
+            E_LES_SLOW => self.b3.leslie_slow = v,
+            E_LES_FAST => self.b3.leslie_fast = v,
+            E_LES_ACCEL => self.b3.leslie_accel = v,
+            E_LES_BALANCE => self.b3.leslie_balance = v,
+            E_LES_MICS => self.b3.leslie_mics = v,
+            x if (P_FX_BASE..P_EDIT_BASE).contains(&x) => {
                 let c = (x - P_FX_BASE) / FX_STRIDE;
                 self.apply_fx(c, (x - P_FX_BASE) % FX_STRIDE);
             }
@@ -1003,16 +1082,17 @@ impl KvEngine {
 
     /// TIMBRE no piano elétrico: dureza do martelo e o quanto o captador "rosna".
     fn apply_ep_voicing(&mut self) {
+        // TIMBRE desloca os ajustes finos (EDITAR) da dureza do martelo e do rosnado
         let t = self.shared.get(P_PNO_TIMBRE).round() as i32;
-        let (hard, bark) = match t {
-            0 => (0.15, 0.3),
-            2 => (0.85, 0.55),
-            3 => (0.6, 0.85),
-            4 => (0.8, 1.0),
-            _ => (0.5, 0.5),
+        let (dh, db) = match t {
+            0 => (-0.35, -0.2),
+            2 => (0.35, 0.05),
+            3 => (0.1, 0.35),
+            4 => (0.3, 0.5),
+            _ => (0.0, 0.0),
         };
-        self.ep.hardness = hard;
-        self.ep.bark = bark;
+        self.ep.hardness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
+        self.ep.bark = (self.shared.get(E_EP_BARK) + db).clamp(0.0, 1.0);
     }
 
     fn section_note_off(&mut self, s: usize, n: u8) {

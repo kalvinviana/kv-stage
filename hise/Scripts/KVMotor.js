@@ -651,9 +651,10 @@ inline function initFromPanel()
 
 inline function onState(component, value)
 {
-	if (!isDefined(value) || !Array.isArray(value) || value.length != KV_N) return;
+	if (!isDefined(value) || !Array.isArray(value) || value.length < 200) return;
 	local j = 0;
-	for (j = 0; j < KV_N; j++) kvValues[j] = value[j];
+	// presets antigos (200 valores): os ajustes finos novos ficam no padrão
+	for (j = 0; j < KV_N; j++) kvValues[j] = j < value.length ? value[j] : KVP_RANGE[j + KVP_OFFSET][2];
 	pushAll();
 	refreshDisplays();
 	refreshFx();
@@ -709,6 +710,154 @@ inline function loadFmBanks()
 	KV.setAttribute(1, Math.randInt(1, 999));
 	FmNamesTimer.startTimer(400);
 }
+
+// ---------- EDITAR: ajustes finos de cada seção (o painel continua igual) ----------
+// Uma página por cima das seções, com os botões do modelo escolhido; tudo fica salvo no preset.
+const var EDIT_PAGES = {
+	"piano": [
+		["PianoRelease", "RELEASE"], ["PianoSustain", "CAUDA"], ["PianoReleaseNoise", "SOM SOLTURA"],
+		["PianoResonance", "RESSONANCIA"], ["PianoPedalNoise", "RUIDO PEDAL"], ["PianoWidth", "ESTEREO"]
+	],
+	"ep": [
+		["EpHardness", "MARTELO"], ["EpBark", "ROSNADO"], ["EpPickup", "CAPTADOR"], ["EpBell", "SINO"],
+		["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"], ["EpBeat", "BATIMENTO"], ["EpNoise", "RUIDO MEC."],
+		["EpBass", "GRAVES"], ["EpTreble", "AGUDOS"], ["EpVariation", "VARIACAO"]
+	],
+	"organ": [
+		["OrganClick", "CLIQUE"], ["OrganLeak", "VAZAMENTO"], ["OrganPercLevel", "PERC VOLUME"], ["OrganPercDecay", "PERC DECAY"],
+		["RotaryDrive", "SATURACAO"], ["OrganWarmth", "CALOR"], ["LeslieSlow", "LESLIE LENTO"], ["LeslieFast", "LESLIE RAPIDO"],
+		["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA/TAMBOR"], ["LeslieMics", "MICROFONES"]
+	],
+	"synth": [
+		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"]
+	]
+};
+const var EDIT_TITLES = {"piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
+reg editPage = "";
+
+// botão EDITAR ao lado do nome de cada seção
+inline function makeEditButton(id, x, y)
+{
+	local b = Content.addButton(id, x, y);
+	b.setPosition(x, y, 74, 24);
+	b.set("text", "EDITAR");
+	b.set("saveInPreset", false);
+	b.set("isMomentary", true);
+	return b;
+}
+const var EditPiano = makeEditButton("EditPiano", 680, 16);
+const var EditSynth = makeEditButton("EditSynth", 112, 364);
+const var EditOrgan = makeEditButton("EditOrgan", 112, 736);
+const var EditPanel = Content.addPanel("EditPanel", 10, 10);
+EditPanel.setPosition(10, 10, 1170, 700);
+EditPanel.set("saveInPreset", false);
+EditPanel.set("allowCallbacks", "Clicks Only");
+EditPanel.set("visible", false);
+EditPanel.setPaintRoutine(function(g)
+{
+	g.fillAll(0xF0161616);
+	g.setColour(0xFFD52B2B);
+	g.drawRect([0, 0, this.getWidth(), this.getHeight()], 2);
+	g.setFont("Arial Bold", 26);
+	g.setColour(0xFFFFFFFF);
+	g.drawAlignedText(this.data.title, [30, 20, 900, 40], "left");
+	g.setFont("Arial", 15);
+	g.setColour(0xFFB0B0B0);
+	g.drawAlignedText("Arraste para ajustar. Duplo clique volta ao original.", [30, 58, 900, 24], "left");
+});
+EditPanel.data.title = "";
+
+const var EDIT_KNOBS = [];
+inline function makeEditKnob(n)
+{
+	local k = Content.addKnob("EditKnob" + n, 0, 0);
+	k.set("parentComponent", "EditPanel");
+	k.setPosition(40 + (n % 6) * 185, 120 + Math.floor(n / 6) * 220, 150, 150);
+	k.set("saveInPreset", false);
+	k.set("showValuePopup", "Above");
+	k.set("itemColour", 0xFFD52B2B);
+	k.set("itemColour2", 0xFF808080);
+	k.set("textColour", 0xFFFFFFFF);
+	k.set("visible", false);
+	EDIT_KNOBS.push(k);
+}
+for (i = 0; i < 12; i++) makeEditKnob(i);
+const var EditRestore = Content.addButton("EditRestore", 0, 0);
+EditRestore.set("parentComponent", "EditPanel");
+EditRestore.setPosition(780, 610, 170, 40);
+EditRestore.set("text", "RESTAURAR ORIGINAL");
+EditRestore.set("saveInPreset", false);
+EditRestore.set("isMomentary", true);
+const var EditClose = Content.addButton("EditClose", 0, 0);
+EditClose.setPosition(970, 610, 160, 40);
+EditClose.set("parentComponent", "EditPanel");
+EditClose.set("text", "FECHAR");
+EditClose.set("saveInPreset", false);
+EditClose.set("isMomentary", true);
+
+inline function editOpen(page)
+{
+	editPage = page;
+	local list = EDIT_PAGES[page];
+	local i = 0;
+	for (i = 0; i < EDIT_KNOBS.length; i++)
+	{
+		local k = EDIT_KNOBS[i];
+		if (i < list.length)
+		{
+			local r = KVP_RANGE[KVP[list[i][0]]];
+			k.set("text", list[i][1]);
+			k.set("min", r[0]);
+			k.set("max", r[1]);
+			k.set("defaultValue", r[2]);
+			k.set("stepSize", (r[1] - r[0]) > 20 ? 1 : 0.01);
+			k.setValue(kvGet(list[i][0]));
+			k.set("visible", true);
+		}
+		else k.set("visible", false);
+	}
+	EditPanel.data.title = EDIT_TITLES[page];
+	EditPanel.set("visible", true);
+	EditPanel.repaint();
+}
+
+inline function onEditKnob(component, value)
+{
+	local i = EDIT_KNOBS.indexOf(component);
+	local list = EDIT_PAGES[editPage];
+	if (i >= 0 && i < list.length) kvSet(list[i][0], value);
+	// TIMBRE/ACOUSTICS no painel também mostram o resultado
+	if (editPage == "piano") showDisp("Disp_10");
+}
+for (k in EDIT_KNOBS) k.setControlCallback(onEditKnob);
+
+inline function onEditRestore(component, value)
+{
+	if (value < 0.5 || editPage == "") return;
+	for (e in EDIT_PAGES[editPage]) kvSet(e[0], KVP_RANGE[KVP[e[0]]][2]);
+	editOpen(editPage);
+}
+EditRestore.setControlCallback(onEditRestore);
+inline function onEditClose(component, value)
+{
+	if (value < 0.5) return;
+	EditPanel.set("visible", false);
+	editPage = "";
+}
+EditClose.setControlCallback(onEditClose);
+
+
+inline function onEditButton(component, value)
+{
+	if (value < 0.5) return;
+	local id = component.get("id");
+	if (id == "EditPiano") editOpen(kvGet("PianoModel") > 0.5 ? "ep" : "piano");
+	else if (id == "EditOrgan") editOpen("organ");
+	else editOpen("synth");
+}
+EditPiano.setControlCallback(onEditButton);
+EditSynth.setControlCallback(onEditButton);
+EditOrgan.setControlCallback(onEditButton);
 
 initFromPanel();
 loadFmBanks();

@@ -101,6 +101,18 @@ pub struct KvEp {
     pub bark: f32,
     /// 0..1: dureza do martelo (brilho do ataque)
     pub hardness: f32,
+    /// EDITAR (0,5 = original): distância do captador, nível do sino, sustentação,
+    /// batimento da barra de tom, tempo do abafador, ruídos mecânicos, variação entre teclas
+    pub pickup: f32,
+    pub bell: f32,
+    pub sustain: f32,
+    pub beat: f32,
+    pub damper: f32,
+    pub noise_level: f32,
+    pub variation: f32,
+    eq: [[f32; 5]; 2],
+    eq_z: [[f32; 2]; 2],
+    eq_on: bool,
 }
 
 impl KvEp {
@@ -119,6 +131,16 @@ impl KvEp {
             pre_hi_s: [0.0; 2],
             bark: 0.5,
             hardness: 0.5,
+            pickup: 0.5,
+            bell: 0.5,
+            sustain: 0.5,
+            beat: 0.5,
+            damper: 0.5,
+            noise_level: 0.5,
+            variation: 0.5,
+            eq: [[1.0, 0.0, 0.0, 0.0, 0.0]; 2],
+            eq_z: [[0.0; 2]; 2],
+            eq_on: false,
         };
         e.set_model(EpModel::RhodesMk1);
         e
@@ -139,6 +161,27 @@ impl KvEp {
         self.pk_b = (1.0 - c) / 2.0 / a0;
     }
 
+    /// Graves (200 Hz) e agudos (3 kHz) em dB.
+    pub fn set_eq(&mut self, bass: f32, treble: f32) {
+        let sr = self.sr as f64;
+        let shelf = |f: f64, db: f64, high: bool| -> [f32; 5] {
+            let a = 10f64.powf(db / 40.0);
+            let w = 2.0 * std::f64::consts::PI * f / sr;
+            let c = w.cos();
+            let sa = 2.0 * a.sqrt() * w.sin() / 2.0 * std::f64::consts::SQRT_2;
+            let (b0, b1, b2, a0, a1, a2) = if high {
+                (a * ((a + 1.0) + (a - 1.0) * c + sa), -2.0 * a * ((a - 1.0) + (a + 1.0) * c), a * ((a + 1.0) + (a - 1.0) * c - sa),
+                 (a + 1.0) - (a - 1.0) * c + sa, 2.0 * ((a - 1.0) - (a + 1.0) * c), (a + 1.0) - (a - 1.0) * c - sa)
+            } else {
+                (a * ((a + 1.0) - (a - 1.0) * c + sa), 2.0 * a * ((a - 1.0) - (a + 1.0) * c), a * ((a + 1.0) - (a - 1.0) * c - sa),
+                 (a + 1.0) + (a - 1.0) * c + sa, -2.0 * ((a - 1.0) + (a + 1.0) * c), (a + 1.0) + (a - 1.0) * c - sa)
+            };
+            [(b0 / a0) as f32, (b1 / a0) as f32, (b2 / a0) as f32, (a1 / a0) as f32, (a2 / a0) as f32]
+        };
+        self.eq = [shelf(200.0, f64::from(bass), false), shelf(3000.0, f64::from(treble), true)];
+        self.eq_on = bass.abs() > 0.05 || treble.abs() > 0.05;
+    }
+
     fn noise(&mut self) -> f32 {
         self.rng ^= self.rng << 13;
         self.rng ^= self.rng >> 17;
@@ -157,20 +200,22 @@ impl KvEp {
         let sr = self.sr;
         let k = key.clamp(21, 108);
         let kf = f32::from(k);
-        let f0 = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0009 * key_rand(k, 1));
+        let var = 2.0 * self.variation;
+        let f0 = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0009 * var * key_rand(k, 1));
         let t = (kf - 21.0) / 87.0; // 0 grave .. 1 agudo
         let v = f32::from(velocity.clamp(1, 127)) / 127.0;
         let suitcase = self.model == EpModel::RhodesSuitcase;
         // modos: [haste fundamental, barra de tom, "sino" da haste, 3º modo]
-        let bell_ratio = 6.3 + 0.9 * t + 0.25 * key_rand(k, 2);
-        let freqs = [f0, f0 * (1.0 + 0.0011 * (0.6 + 0.4 * key_rand(k, 3))), f0 * bell_ratio, f0 * 17.4];
-        let fund_t60 = 11.0 * (1.1f32 / 11.0).powf(t.powf(0.85));
+        let bell_ratio = 6.3 + 0.9 * t + 0.25 * var * key_rand(k, 2);
+        let beat = 2.0 * self.beat;
+        let freqs = [f0, f0 * (1.0 + 0.0011 * beat * (0.6 + 0.4 * var * key_rand(k, 3))), f0 * bell_ratio, f0 * 17.4];
+        let fund_t60 = 11.0 * (1.1f32 / 11.0).powf(t.powf(0.85)) * 2.5f32.powf((self.sustain - 0.5) * 2.0);
         let t60 = [fund_t60 * 0.55, fund_t60 * 1.25, (0.55 - 0.4 * t).max(0.08), 0.06];
         let hard = (self.hardness + if suitcase { 0.2 } else { 0.0 }).min(1.0);
         let gain = [
             1.0,
-            0.55,
-            (0.22 + 0.25 * hard) * (1.0 - 0.45 * t),
+            0.55 * (0.4 + 1.2 * self.beat),
+            (0.22 + 0.25 * hard) * (1.0 - 0.45 * t) * 2.0 * self.bell,
             0.05 + 0.08 * hard,
         ];
         let vc = &mut self.voices[key as usize];
@@ -198,9 +243,10 @@ impl KvEp {
         vc.pulse_amp = disp;
         // captador: deslocamento da haste (voicing) e distância; os médios "rosnam" mais
         let mid = 1.0 - ((t - 0.42) * 2.0).powi(2).min(1.0);
-        vc.off = 0.12 + 0.28 * self.bark * (0.6 + 0.4 * mid) + 0.03 * key_rand(k, 4);
+        vc.off = 0.12 + 0.28 * self.bark * (0.6 + 0.4 * mid) + 0.03 * var * key_rand(k, 4);
         vc.h = 0.42 - 0.12 * self.bark * mid;
-        vc.drive = 1.0;
+        // captador mais perto: mais sinal e mais saturação
+        vc.drive = 0.6 + 0.8 * self.pickup;
         if !was_active {
             // fluxo com a haste parada: sem degrau no começo
             let u = vc.off;
@@ -209,10 +255,10 @@ impl KvEp {
         // a tensão é proporcional à velocidade (cresce com a frequência): compensa para a
         // fundamental ter volume parecido no teclado, deixando o grave um pouco mais cheio
         let w0 = TAU * f0 / sr;
-        vc.out_gain = 0.022 / w0.sin() / vc.h * (220.0 / f0).powf(0.12);
+        vc.out_gain = 0.022 / w0.sin() / vc.h * (220.0 / f0).powf(0.12) / vc.drive.powf(0.6);
         vc.quiet = 0;
         // batida do martelo (ruído mecânico curto)
-        vc.noise = 0.015 * v * v;
+        vc.noise = 0.015 * v * v * 2.0 * self.noise_level;
         vc.noise_mul = (-1.0 / (0.004 * sr)).exp();
     }
 
@@ -228,12 +274,13 @@ impl KvEp {
         vc.held = false;
         vc.sustained = false;
         // feltro do abafador: o grave demora um pouco mais; o topo quase não tem abafador
-        let td = if k >= 96.0 { 0.9 } else { 0.32 - 0.22 * t };
+        let td = if k >= 96.0 { 0.9 } else { 0.32 - 0.22 * t } * 3f32.powf((self.damper - 0.5) * 2.0);
+        let nl = self.noise_level;
         for i in 0..NMODES {
             vc.modes[i].tune(vc.freq[i], td.min(vc.t60[i]), sr);
         }
         // som do feltro encostando
-        vc.noise = vc.noise.max(0.002);
+        vc.noise = vc.noise.max(0.004 * nl);
         vc.noise_mul = (-1.0 / (0.012 * sr)).exp();
     }
 
@@ -353,6 +400,16 @@ impl KvEp {
                     o = o + 0.35 * self.pre_lo_s[0] + 0.25 * hi;
                     // +2,5 dB: soa com o mesmo volume do Mk1 ao trocar de modelo (comparado de ouvido)
                     o = (o * 1.6).tanh() / 1.6 * 1.4;
+                }
+                if self.eq_on {
+                    for b in 0..2 {
+                        let c = self.eq[b];
+                        let z = &mut self.eq_z[b];
+                        let y = c[0] * o + z[0];
+                        z[0] = c[1] * o - c[3] * y + z[1];
+                        z[1] = c[2] * o - c[4] * y;
+                        o = y;
+                    }
                 }
                 left[done + i] += o;
                 right[done + i] += o;
