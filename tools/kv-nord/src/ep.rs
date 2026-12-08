@@ -71,6 +71,7 @@ struct Voice {
     drive: f32,
     out_gain: f32,
     prev_flux: f32,
+    bell_mix: f32,
     env: f32,
     quiet: u32,
     /// palheta do Wurlitzer (captador eletrostático, sem derivada)
@@ -218,8 +219,10 @@ impl KvEp {
         let freqs = [f0, f0 * (1.0 + 0.0011 * beat * (0.6 + 0.4 * var * key_rand(k, 3))), f0 * bell_ratio, f0 * 17.4];
         let wurli = self.model == EpModel::Wurlitzer;
         let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0);
-        let fund_t60 = 11.0 * (1.1f32 / 11.0).powf(t.powf(0.85)) * sus;
-        let mut t60 = [fund_t60 * 0.55, fund_t60 * 1.25, (0.55 - 0.4 * t).max(0.08), 0.06];
+        // haste do Rhodes sustenta muito (medido nas gravações: o grave quase não cai em 2–3 s);
+        // o brilho é que morre depressa, porque vem da saturação do captador
+        let fund_t60 = 30.0 * (6.0f32 / 30.0).powf(t.powf(1.5)) * sus;
+        let mut t60 = [fund_t60, fund_t60 * 1.25, (0.55 - 0.4 * t).max(0.08), 0.06];
         let hard = (self.hardness + if suitcase { 0.2 } else { 0.0 }).min(1.0);
         let mut gain = [
             1.0,
@@ -258,12 +261,17 @@ impl KvEp {
         vc.pulse_len = (contact_ms.max(0.25) * sr / 1000.0).max(2.0);
         vc.pulse_pos = 0.0;
         // amplitude da haste: fraco quase senoidal, forte entra na curva do captador
-        let disp = 0.03 + 0.95 * v.powf(1.8);
+        // (ajustado contra gravações de Rhodes Mk1 e Suitcase: harmônicos por tecla e força)
+        let (ds, kt) = if suitcase { (1.0, 0.7) } else { (0.6, 1.0) };
+        let disp = (0.03 + ds * v.powf(1.5)) * (1.0 - kt * t);
         vc.pulse_amp = disp;
         // captador: deslocamento da haste (voicing) e distância; os médios "rosnam" mais
         let mid = 1.0 - ((t - 0.42) * 2.0).powi(2).min(1.0);
-        vc.off = 0.12 + 0.28 * self.bark * (0.6 + 0.4 * mid) + 0.03 * var * key_rand(k, 4);
-        vc.h = 0.42 - 0.12 * self.bark * mid;
+        vc.off = 0.12 * self.bark * (0.6 + 0.4 * mid) + 0.03 * var * key_rand(k, 4);
+        vc.h = 0.3 - 0.12 * self.bark * mid;
+        // o fluxo também tem uma parte "em sino" (máximo com a haste no centro do polo):
+        // é ela que dá o 2º harmônico forte e o rosnado do Rhodes
+        vc.bell_mix = if suitcase { 0.35 } else { 0.2 };
         // captador mais perto: mais sinal e mais saturação
         vc.drive = 0.6 + 0.8 * self.pickup;
         vc.wurli = wurli;
@@ -275,7 +283,7 @@ impl KvEp {
         if !was_active {
             // fluxo com a haste parada: sem degrau no começo
             let u = vc.off;
-            vc.prev_flux = u / (u * u + vc.h * vc.h).sqrt();
+            vc.prev_flux = (u * (1.0 - vc.bell_mix) + vc.h * vc.bell_mix) / (u * u + vc.h * vc.h).sqrt();
         }
         // a tensão é proporcional à velocidade (cresce com a frequência): compensa para a
         // fundamental ter volume parecido no teclado, deixando o grave um pouco mais cheio
@@ -283,7 +291,11 @@ impl KvEp {
         vc.out_gain = if wurli {
             0.22 * (220.0 / f0).powf(0.15) / vc.drive.powf(0.6)
         } else {
-            0.022 / w0.sin() / vc.h * (220.0 / f0).powf(0.12) / vc.drive.powf(0.6)
+            // nível casado com a versão anterior tocando forte; v^0,57 devolve a dinâmica
+            // e, no Mk1, os agudos sobem um pouco (a haste curta mexe menos)
+            let (g, tilt_db) = if suitcase { (0.48, 0.0) } else { (0.62, 5.6) };
+            let tilt = 10f32.powf(tilt_db * ((t - 0.45) / 0.3).clamp(0.0, 1.3) / 20.0);
+            g * tilt * v.powf(0.57) * 0.022 / w0.sin() / vc.h * (220.0 / f0).powf(0.12) / vc.drive.powf(0.6)
         };
         vc.quiet = 0;
         // batida do martelo (ruído mecânico curto)
@@ -394,7 +406,8 @@ impl KvEp {
                         (u + 0.55 * u * u) * v.out_gain / (v.h * 8.5).min(3.2)
                     } else {
                         let u = x * v.drive + v.off;
-                        let flux = u / (u * u + v.h * v.h).sqrt();
+                        let r = 1.0 / (u * u + v.h * v.h).sqrt();
+                        let flux = (u * (1.0 - v.bell_mix) + v.h * v.bell_mix) * r;
                         let vel = flux - v.prev_flux;
                         v.prev_flux = flux;
                         vel * v.out_gain

@@ -87,35 +87,44 @@ impl Npno {
         if &b[8..12] != b"npno" {
             return Err(format!("não é um piano (.npno): tipo '{}'", String::from_utf8_lossy(&b[8..12])));
         }
-        if &b[0x2C..0x30] != b"CNSP" {
-            return Err(format!("formato de piano ainda não conhecido (versão {version}, sem CNSP em 0x2C)"));
+        // 6.x: bloco CNSP em 0x2C; 5.x: o mesmo conteúdo, com o cabeçalho 20 bytes menor (0x18)
+        let base = if &b[0x2C..0x30] == b"CNSP" {
+            0x2C
+        } else if &b[0x18..0x1C] == b"CNSP" {
+            0x18
+        } else {
+            return Err(format!("formato de piano ainda não conhecido (versão {version}, sem CNSP)"));
+        };
+        let o = |x: usize| x + base - CNSP_BASE;
+        if b.len() < o(STROKES_AT) {
+            return Err("arquivo .npno curto demais".into());
         }
         let mut key_map = [0u8; 128];
-        key_map.copy_from_slice(&b[0xB8..0x138]);
+        key_map.copy_from_slice(&b[o(0xB8)..o(0x138)]);
         let mut cents = [0i8; 128];
-        for (i, c) in b[0x1B8..0x238].iter().enumerate() {
+        for (i, c) in b[o(0x1B8)..o(0x238)].iter().enumerate() {
             cents[i] = *c as i8;
         }
-        let channels = match be16(b, 0x064A) {
+        let channels = match be16(b, o(0x064A)) {
             2 => 2,
             _ => 1,
         };
-        let count = be16(b, 0x064C) as usize;
+        let count = be16(b, o(0x064C)) as usize;
         // as amostras vêm em ordem de tecla: a tabela diz quantas há para cada tecla
         let mut root_of = Vec::with_capacity(count);
         for key in 0..128 {
-            for _ in 0..be16(b, KEY_COUNTS + key * 2) {
+            for _ in 0..be16(b, o(KEY_COUNTS) + key * 2) {
                 root_of.push(key as u8);
             }
         }
         let mut strokes = Vec::with_capacity(count);
         for k in 0..count {
-            let r = STROKES_AT + k * STROKE_SIZE;
+            let r = o(STROKES_AT) + k * STROKE_SIZE;
             if r + STROKE_SIZE > b.len() {
                 break;
             }
             let rec = &b[r..r + STROKE_SIZE];
-            let offset = CNSP_BASE + be32(rec, 8) as usize;
+            let offset = base + be32(rec, 8) as usize;
             let flags = be16(rec, 12);
             let frames = be32(rec, 14) as usize;
             let pages = be16(rec, 18) as usize;
@@ -147,8 +156,8 @@ impl Npno {
             return Err("o piano não tem amostras".into());
         }
         Ok(Self {
-            name: text(&b[0x48..0x68]),
-            long_name: text(&b[0x68..0x88]),
+            name: text(&b[o(0x48)..o(0x68)]),
+            long_name: text(&b[o(0x68)..o(0x88)]),
             version,
             channels,
             key_map,

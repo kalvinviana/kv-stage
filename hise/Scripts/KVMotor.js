@@ -627,7 +627,7 @@ inline function loadLibrary()
 	local lib = f.loadAsObject();
 	local base = lib.pasta.replace("\\", "/");
 	for (it in lib.itens)
-		if (it.destino == "Piano" && (it.formato.indexOf(".npno") != -1 || it.formato.indexOf(".sfz") != -1) && it.detalhes.indexOf("5.x") == -1)
+		if (it.destino == "Piano" && (it.formato.indexOf(".npno") != -1 || it.formato.indexOf(".sfz") != -1))
 			PIANOS.push({nome: it.nome, cat: it.categoria, model: 0, path: base + "/" + it.caminho});
 }
 loadLibrary();
