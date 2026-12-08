@@ -33,7 +33,7 @@ const MAX_VOICES: usize = 160;
 /// Atualizações por segundo do decaimento do loop (firmware da Nord: metade de 43402,34375 Hz).
 const LOOP_UPDATES_PER_SECOND: f64 = 43_402.343_75 / 2.0;
 /// Nível geral do piano (as amostras vêm com pico perto de 0,65).
-const MASTER: f32 = 0.9;
+const MASTER: f32 = 0.5;
 
 // ---------------- reamostragem ----------------
 
