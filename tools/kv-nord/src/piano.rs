@@ -426,10 +426,12 @@ impl KvPiano {
     /// Força tocada (1..127) -> 0..1 conforme o KB TOUCH.
     fn loudness(&self, velocity: u8) -> f32 {
         let v = f32::from(velocity.clamp(1, 127)) / 127.0;
+        // escolhe a camada: no MEDIUM, força 83 cai na camada gravada para força média; as
+        // camadas brilhantes só entram tocando forte (como no piano de verdade)
         match self.touch {
-            0 => v.powf(0.65),
-            2 => v.powf(1.3),
-            _ => v.powf(0.9),
+            0 => v.powf(1.1),
+            2 => v.powf(2.2),
+            _ => v.powf(1.6),
         }
     }
 
@@ -527,7 +529,8 @@ impl KvPiano {
         }
         let loud = self.loudness(velocity);
         // volume pela força (as camadas já trazem o timbre); de ~-30 dB a 0 dB
-        let amp = MASTER * (0.03 + 0.97 * loud.powf(1.7));
+        let vn = f32::from(velocity.clamp(1, 127)) / 127.0;
+        let amp = MASTER * (0.03 + 0.97 * vn.powf(1.5));
         let list = if self.pedal_down && self.str_res && !km.damper.is_empty() { &km.damper } else { &km.normal };
         for (stroke, w) in Self::layers(list, &bank.strokes, loud) {
             if w > 0.02 {
