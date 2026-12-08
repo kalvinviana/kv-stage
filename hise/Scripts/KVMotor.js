@@ -619,9 +619,24 @@ const var MODELS = [
 	{nome: "Wurlitzer 200A", cat: "EP modelado", model: 3, path: ""},
 	{nome: "Clavinet D6", cat: "EP modelado", model: 4, path: ""}
 ];
+// pasta dos pianos escolhida no botão PASTA NORD (fica salva em kvnord\pasta-pianos.txt);
+// sem ela, usa a lista do kv-biblioteca
+const var PIANO_DIR_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/pasta-pianos.txt");
+inline function scanPianoDir(dir)
+{
+	for (w in ["*.npno", "*.sfz"])
+		for (f in FileSystem.findFiles(dir, w, true))
+			PIANOS.push({nome: f.toString(1), cat: "Nord", model: 0, path: f.toString(0).replace("\\", "/")});
+}
 inline function loadLibrary()
 {
+	PIANOS.clear();
 	for (m in MODELS) PIANOS.push(m);
+	if (isDefined(PIANO_DIR_FILE) && PIANO_DIR_FILE.isFile())
+	{
+		local d = FileSystem.fromAbsolutePath(PIANO_DIR_FILE.loadAsString().trim());
+		if (isDefined(d) && d.isDirectory()) { scanPianoDir(d); return; }
+	}
 	local f = FileSystem.fromAbsolutePath("C:/KV/Biblioteca/biblioteca.json");
 	if (!isDefined(f) || !f.isFile()) return;
 	local lib = f.loadAsObject();
@@ -639,6 +654,7 @@ const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre",
 inline function findEpFiles()
 {
 	local m = 1;
+	for (m = 1; m <= 3; m++) EP_FILE[m] = "";
 	for (m = 1; m <= 3; m++)
 	{
 		for (k in EP_KEYS[m])
@@ -1061,6 +1077,7 @@ const var AmpNext = makeEditButtonIn("AmpNext", ">", 290, 50);
 const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 360, 190);
 const var MasterBtn = makeEditButtonIn("MasterBtn", "MASTER", 570, 190);
 const var VocoderBtn = makeEditButtonIn("VocoderBtn", "VOCODER", 780, 190);
+const var PianoDirBtn = makeEditButtonIn("PianoDirBtn", "PASTA NORD", 780, 190);
 
 inline function ampSection() { return AMP_SECTIONS[editPage]; }
 inline function ampPresetCount() { return AMP_FACTORY.length + AMP_USER.length; }
@@ -1146,6 +1163,7 @@ inline function editOpen(page)
 	AmpPageBtn.set("text", (isAmp || page == "master" || page == "vocoder") ? "VOLTAR" : "AMP / MIC");
 	MasterBtn.set("visible", !isAmp && page != "master" && page != "vocoder");
 	VocoderBtn.set("visible", page == "synth");
+	PianoDirBtn.set("visible", page == "piano" || page == "ep");
 	AmpPrev.set("visible", isAmp);
 	AmpNext.set("visible", isAmp);
 	AmpSave.set("visible", isAmp);
@@ -1210,6 +1228,22 @@ inline function onVocoderPage(component, value)
 	editOpen("vocoder");
 }
 VocoderBtn.setControlCallback(onVocoderPage);
+// PASTA NORD: escolhe a pasta com os pianos (.npno / .sfz, procura nas subpastas também)
+inline function onPianoDir(component, value)
+{
+	if (value < 0.5) return;
+	FileSystem.browseForDirectory(FileSystem.fromAbsolutePath("C:/Users"), function(dir)
+	{
+		if (!isDefined(dir) || !dir.isDirectory()) return;
+		PIANO_DIR_FILE.writeString(dir.toString(0));
+		loadLibrary();
+		findEpFiles();
+		epLoadStep = 0;
+		EpLoadTimer.startTimer(1500);
+		Content.getComponent("Screen_1_L4").set("text", "Pianos: " + (PIANOS.length - MODELS.length) + " na pasta");
+	});
+}
+PianoDirBtn.setControlCallback(onPianoDir);
 
 
 inline function onEditButton(component, value)
