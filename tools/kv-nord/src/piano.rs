@@ -12,7 +12,7 @@
 //! - TIMBRE, DYN COMP, KB TOUCH, ACOUSTICS (STR RES, SOFT REL) e UNISON.
 //! - Carrega em segundo plano e troca de piano sem cortar as notas que estão soando.
 
-use nord_core::cbin::{decode_npno_stroke, NpnoInstrument};
+use crate::nordfile::{Npno, NPNO_RATE};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -109,7 +109,7 @@ pub struct Bank {
 
 impl Bank {
     pub fn from_npno_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let inst = NpnoInstrument::parse(bytes)?;
+        let inst = Npno::parse(bytes)?;
         let n = inst.strokes.len();
         // decodifica em paralelo
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16);
@@ -121,7 +121,7 @@ impl Bank {
                 sc.spawn(move || {
                     for (j, slot) in out.iter_mut().enumerate() {
                         let s = &inst.strokes[ci * chunk + j];
-                        *slot = Some(decode_npno_stroke(s, bytes).map(|(l, r)| {
+                        *slot = Some(inst.decode(s, bytes).map(|(l, r)| {
                             let frames = l.len();
                             let r = r.as_deref().unwrap_or(&l);
                             let mut pcm = vec![0i16; (frames + PAD) * 2];
@@ -136,8 +136,8 @@ impl Bank {
                                 _ => None,
                             };
                             Stroke {
-                                att: s.vel_low,
-                                sr: s.sample_rate as f32,
+                                att: s.att,
+                                sr: NPNO_RATE as f32,
                                 frames,
                                 pcm: pcm.into_boxed_slice(),
                                 looping,
@@ -154,12 +154,12 @@ impl Bank {
         let mut meta = Vec::with_capacity(n);
         for (i, slot) in slots.into_iter().enumerate() {
             let s = slot.ok_or("amostra não decodificada")??;
-            meta.push((inst.strokes[i].root_key, inst.strokes[i].stroke_kind, s.att));
+            meta.push((inst.strokes[i].root, inst.strokes[i].kind, s.att));
             strokes.push(s);
         }
         let mut keys = vec![KeyMap::default(); 128];
         for note in 0..128u8 {
-            let Some(root) = inst.root_key_for_note(note) else { continue };
+            let Some(root) = inst.root_for(note) else { continue };
             let pick = |kind: u8| {
                 let mut v: Vec<(u8, u16)> = meta
                     .iter()
@@ -177,7 +177,7 @@ impl Bank {
             }
             keys[note as usize] = KeyMap {
                 root: Some(root),
-                cents: f32::from(inst.cents_detune_for_note(note)),
+                cents: f32::from(inst.cents[note as usize]),
                 normal,
                 damper,
                 release: pick(KIND_RELEASE),

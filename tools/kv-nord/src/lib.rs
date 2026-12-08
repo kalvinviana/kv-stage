@@ -9,13 +9,14 @@ pub mod engine;
 pub mod ep;
 pub mod fm;
 pub mod kvfx;
+pub mod nordfile;
 pub mod organ;
 pub mod piano;
 pub mod synth;
 pub mod synth_engines;
 pub mod wav;
 
-use nord_core::cbin::{decode_npno_stroke, decode_nsmp4_strokes, NpnoInstrument};
+use nordfile::{Npno, Nsmp, NsmpStroke};
 use std::ffi::{c_char, CStr};
 use std::path::Path;
 
@@ -35,10 +36,10 @@ pub struct Stroke {
 }
 
 pub enum Source {
-    Piano { bytes: Vec<u8>, inst: NpnoInstrument },
+    Piano { bytes: Vec<u8>, inst: Npno },
     /// `.nsmp4`: o formato guarda as amostras em blocos; decodificamos todas ao abrir
     /// (são arquivos pequenos, de 1 a 30 MB).
-    Sample { strokes: Vec<nord_core::cbin::Nsmp4DecodedStroke> },
+    Sample { strokes: Vec<NsmpStroke> },
 }
 
 pub struct NordFile {
@@ -54,17 +55,18 @@ impl NordFile {
         let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         match ext.as_str() {
             "npno" => {
-                let inst = NpnoInstrument::parse(&bytes)?;
+                let inst = Npno::parse(&bytes)?;
+                let ch = inst.channels as u8;
                 let strokes = inst
                     .strokes
                     .iter()
                     .map(|s| Stroke {
-                        root_key: s.root_key,
-                        vel_low: s.vel_low,
-                        kind: s.stroke_kind,
-                        channels: s.channels as u8,
-                        sample_rate: s.sample_rate,
-                        frames: s.total_frames,
+                        root_key: s.root,
+                        vel_low: s.att,
+                        kind: s.kind,
+                        channels: ch,
+                        sample_rate: nordfile::NPNO_RATE,
+                        frames: s.frames,
                         loop_start: s.loop_start.map(i64::from).unwrap_or(-1),
                         loop_end: s.loop_end.map(i64::from).unwrap_or(-1),
                         gain_db: 0.0,
@@ -73,18 +75,18 @@ impl NordFile {
                 Ok(Self { name, source: Source::Piano { bytes, inst }, strokes })
             }
             "nsmp4" | "nsmp3" | "nsmp" => {
-                let dec = decode_nsmp4_strokes(&bytes).map_err(|e| format!("{e:?}"))?;
+                let dec = Nsmp::parse(&bytes)?.strokes;
                 let strokes = dec
                     .iter()
                     .map(|s| Stroke {
-                        root_key: s.root_key,
+                        root_key: s.root,
                         vel_low: 0,
                         kind: 0,
-                        channels: s.channels,
-                        sample_rate: u32::from(s.sample_rate),
+                        channels: if s.right.is_some() { 2 } else { 1 },
+                        sample_rate: s.rate,
                         frames: s.left.len(),
                         loop_start: s.loop_start.map(|v| v as i64).unwrap_or(-1),
-                        loop_end: s.loop_end.map(|v| v as i64).unwrap_or(-1),
+                        loop_end: s.loop_start.map(|_| s.left.len() as i64).unwrap_or(-1),
                         gain_db: s.gain_db,
                     })
                     .collect();
@@ -97,7 +99,7 @@ impl NordFile {
     /// Nota-raiz que o instrumento usa para a tecla `note` (pianos), se houver.
     pub fn root_for_key(&self, note: u8) -> Option<u8> {
         match &self.source {
-            Source::Piano { inst, .. } => inst.root_key_for_note(note),
+            Source::Piano { inst, .. } => inst.root_for(note),
             Source::Sample { .. } => None,
         }
     }
@@ -107,7 +109,7 @@ impl NordFile {
         match &self.source {
             Source::Piano { bytes, inst } => {
                 let s = inst.strokes.get(i).ok_or("amostra inexistente")?;
-                decode_npno_stroke(s, bytes)
+                inst.decode(s, bytes)
             }
             Source::Sample { strokes } => {
                 let s = strokes.get(i).ok_or("amostra inexistente")?;
