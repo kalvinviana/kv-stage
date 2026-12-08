@@ -12,6 +12,7 @@ pub mod kvfx;
 pub mod organ;
 pub mod piano;
 pub mod synth;
+pub mod synth_engines;
 pub mod wav;
 
 use nord_core::cbin::{decode_npno_stroke, decode_nsmp4_strokes, NpnoInstrument};

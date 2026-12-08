@@ -305,7 +305,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("RotaryOn", 0.0, 1.0, 1.0),
     p("RotaryFast", 0.0, 1.0, 0.0),
     p("RotaryDrive", 0.0, 1.0, 0.2),
-    p("OscMode", 0.0, 3.0, 0.0), // Analog, Wavetable, FM (ND), FM-X 8 operadores (KV)
+    p("OscMode", 0.0, 7.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico
     p("Waveform", 0.0, 4.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine
     p("Wavetable", 0.0, 63.0, 0.0),
     p("OscCtrl", 0.0, 1.0, 0.0),
@@ -711,14 +711,21 @@ impl KvEngine {
                     self.fm.all_notes_off();
                     self.fm_mode = fm;
                 }
-                let va = idx == 0;
-                if va != self.va_mode {
+                // todos os motores do synth agora são próprios (o 3 é o FM-X de 8 operadores)
+                let eng = match idx {
+                    1 => ksyn::Engine::Wavetable,
+                    2 => ksyn::Engine::Fm,
+                    4 => ksyn::Engine::PhaseDist,
+                    5 => ksyn::Engine::Additive,
+                    6 => ksyn::Engine::Granular,
+                    7 => ksyn::Engine::Physical,
+                    _ => ksyn::Engine::Analog,
+                };
+                if eng != self.va.engine {
                     self.va.all_notes_off();
-                    for n in 0..128u8 {
-                        self.synth.note_off(n);
-                    }
                 }
-                self.va_mode = va;
+                self.va.engine = eng;
+                self.va_mode = true;
                 self.synth.osc_mode = match idx {
                     1 => SynthOscMode::Wavetable,
                     2 => SynthOscMode::Fm,
@@ -741,7 +748,10 @@ impl KvEngine {
                     _ => ksyn::Wave::Saw,
                 };
             }
-            P_SYN_WAVETABLE => self.synth.wavetable_index = idx.clamp(0, 63) as u8,
+            P_SYN_WAVETABLE => {
+                self.synth.wavetable_index = idx.clamp(0, 63) as u8;
+                self.va.table = idx.clamp(0, 63) as usize;
+            }
             P_SYN_OSC_CTRL => {
                 // um botão, quatro funções, como o OSC CTRL do Nord
                 self.synth.pulse_width = 0.5 - 0.45 * v;

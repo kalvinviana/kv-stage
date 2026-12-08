@@ -56,7 +56,13 @@ inline function fxKey(k) { return FX_CHAIN[focus] + k; }
 // ---------- visores ----------
 // e: p = parâmetro (ou função de efeito com fx=true), list = opções, ou min/max/curve/fmt
 const var LISTS = {
-	osc: ["ANALOG", "WAVETBL", "FM", "FM-X 8OP"],
+	osc: ["ANALOG", "WAVETBL", "FM 2OP", "FM-X 8OP", "PHASE DIST", "ADITIVO", "GRANULAR", "FISICO"],
+	// o que o seletor de forma de onda escolhe em cada motor
+	sub4: ["Serra", "Quadrada", "Pulso", "Seno duplo", "Resson."],
+	sub5: ["Todos", "Impares", "Orgao", "Sino", "Coral"],
+	sub6: ["Vozes", "Vidro", "Cordas", "Ar", "Arquivo"],
+	sub7: ["Corda", "Arco", "Flauta", "Metal", "Marimba"],
+	sub2: ["1:1", "1:2", "1:3", "1:0.5", "Sino"],
 	wave: ["Saw", "SuperSaw", "Pulse", "Triangle", "Sine"],
 	voice: ["POLY", "MONO", "LEGATO"],
 	unison: ["OFF", "1", "2", "3"],
@@ -225,7 +231,14 @@ inline function showDisp(id)
 		if (t == "wave")
 		{
 			if (fmMode()) { c.set("text", "Voz " + fmtNum(kvGet("FmPatch") + 1, 0)); showFmName(); }
-			else c.set("text", kvGet("OscMode") == 1 ? "Table " + fmtNum(kvGet("Wavetable") + 1, 0) : LISTS.wave[Math.round(kvGet("Waveform"))]);
+			else
+			{
+				local om = Math.round(kvGet("OscMode"));
+				local wv = Math.round(kvGet("Waveform"));
+				if (om == 1) c.set("text", "Table " + fmtNum(kvGet("Wavetable") + 1, 0));
+				else if (om == 0) c.set("text", LISTS.wave[wv]);
+				else c.set("text", LISTS["sub" + om][wv]);
+			}
 		}
 		else if (t == "vibSel") c.set("text", LISTS.vibSel[vibSel]);
 		else if (t == "arpMode") c.set("text", LISTS.arpMode[arpMode]);

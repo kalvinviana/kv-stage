@@ -464,7 +464,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("RotaryOn", { 0.0, 1.0, 1.0 }); registerCallback<31>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("RotaryFast", { 0.0, 1.0, 1.0 }); registerCallback<32>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("RotaryDrive", { 0.0, 1.0, 0.0 }); registerCallback<33>(p); p.setDefaultValue(0.2); data.add(std::move(p)); }
-		{ parameter::data p("OscMode", { 0.0, 3.0, 1.0 }); registerCallback<34>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OscMode", { 0.0, 7.0, 1.0 }); registerCallback<34>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Waveform", { 0.0, 4.0, 1.0 }); registerCallback<35>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Wavetable", { 0.0, 63.0, 1.0 }); registerCallback<36>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<37>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }

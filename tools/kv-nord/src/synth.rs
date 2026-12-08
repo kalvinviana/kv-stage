@@ -9,6 +9,8 @@
 //! os osciladores de verdade.
 
 use std::f32::consts::{PI, TAU};
+pub use crate::synth_engines::Engine;
+use crate::synth_engines::ExtVoice;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Wave {
@@ -158,6 +160,11 @@ struct Voice {
 pub struct KvSynth {
     sr: f32,
     voices: [Voice; MAX_VOICES],
+    ext: Vec<ExtVoice>,
+    /// motor de som (ANALOG usa os osciladores abaixo; os outros, `synth_engines`)
+    pub engine: Engine,
+    /// tabela do WAVETABLE (0..63)
+    pub table: usize,
     clock: u64,
     rng: u32,
     pub wave: Wave,
@@ -206,9 +213,13 @@ pub struct KvSynth {
 
 impl KvSynth {
     pub fn new(sample_rate: f32) -> Self {
+        crate::synth_engines::warm_up();
         Self {
             sr: sample_rate,
             voices: [Voice::default(); MAX_VOICES],
+            ext: (0..MAX_VOICES).map(|_| ExtVoice::default()).collect(),
+            engine: Engine::Analog,
+            table: 0,
             clock: 0,
             rng: 0x5EED_1234,
             wave: Wave::Saw,
@@ -309,6 +320,21 @@ impl KvSynth {
             rng: (r[0] * 1e9) as u32 | 1,
             ..Default::default()
         };
+        if self.engine != Engine::Analog {
+            let sub = self.sub();
+            let seed = (r[1] * 1e9) as u32;
+            self.ext[i].start(self.engine, sub, f, vel, self.sr, seed);
+        }
+    }
+
+    fn sub(&self) -> u8 {
+        match self.wave {
+            Wave::Saw => 0,
+            Wave::SuperSaw => 1,
+            Wave::Pulse => 2,
+            Wave::Triangle => 3,
+            Wave::Sine => 4,
+        }
     }
 
     fn voice_on(&mut self, note: u8, vel: f32) {
@@ -562,6 +588,7 @@ impl KvSynth {
         let glide_k = if self.glide > 0.0 { 1.0 - (-1.0 / (self.glide * sr * 0.3)).exp() } else { 1.0 };
         let (a, d, s, r) = (self.attack, self.decay, self.sustain, self.release);
         let bend = 2f32.powf(self.bend_cents / 1200.0);
+        let sub = self.sub();
         for vi in 0..MAX_VOICES {
             if !self.voices[vi].active {
                 continue;
@@ -603,113 +630,121 @@ impl KvSynth {
             }
             let f = v.freq * bend * 2f32.powf(cents / 1200.0);
             // ---- osciladores ----
-            let mut l = 0f32;
-            let mut rr = 0f32;
-            let n_osc = if self.wave == Wave::SuperSaw { MAX_OSC.min(7) } else { uni };
-            for k in 0..n_osc {
-                // espalhamento: unison (ou as 7 serras do super-saw)
-                let (det, pan) = if self.wave == Wave::SuperSaw {
-                    const D: [f32; 7] = [0.0, -0.11, 0.11, -0.063, 0.063, -0.019, 0.019];
-                    (D[k] * (0.05 + 0.95 * ctrl) * (1.0 + 0.2 * (uni as f32 - 1.0)), (k as f32 / 6.0) * 2.0 - 1.0)
-                } else if n_osc > 1 {
-                    let x = k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0;
-                    (x * 0.012 * (1.0 + self.unison as f32 * 0.5), x)
-                } else {
-                    (0.0, 0.0)
-                };
-                let fk = f * (1.0 + det);
-                let dt = (fk / sr).min(0.45);
-                let o = &mut v.osc[k];
-                let y = match self.wave {
-                    Wave::Saw => {
-                        if ctrl < 0.02 {
+            let (l, rr) = if self.engine != Engine::Analog {
+                let ex = &mut self.ext[vi];
+                ex.set_held(v.gate);
+                let y = ex.tick(self.engine, sub, self.table, f, ctrl, fe.max(amp * 0.5), sr);
+                (y, y)
+            } else {
+                let mut l = 0f32;
+                let mut rr = 0f32;
+                let n_osc = if self.wave == Wave::SuperSaw { MAX_OSC.min(7) } else { uni };
+                for k in 0..n_osc {
+                    // espalhamento: unison (ou as 7 serras do super-saw)
+                    let (det, pan) = if self.wave == Wave::SuperSaw {
+                        const D: [f32; 7] = [0.0, -0.11, 0.11, -0.063, 0.063, -0.019, 0.019];
+                        (D[k] * (0.05 + 0.95 * ctrl) * (1.0 + 0.2 * (uni as f32 - 1.0)), (k as f32 / 6.0) * 2.0 - 1.0)
+                    } else if n_osc > 1 {
+                        let x = k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0;
+                        (x * 0.012 * (1.0 + self.unison as f32 * 0.5), x)
+                    } else {
+                        (0.0, 0.0)
+                    };
+                    let fk = f * (1.0 + det);
+                    let dt = (fk / sr).min(0.45);
+                    let o = &mut v.osc[k];
+                    let y = match self.wave {
+                        Wave::Saw => {
+                            if ctrl < 0.02 {
+                                let y = 2.0 * o.ph - 1.0 - blep(o.ph, dt);
+                                o.ph += dt;
+                                if o.ph >= 1.0 {
+                                    o.ph -= 1.0;
+                                }
+                                y
+                            } else {
+                                // sync: escravo 1..5x mais agudo, zerado pelo mestre
+                                let ratio = 1.0 + 4.0 * ctrl;
+                                let sdt = (dt * ratio).min(0.45);
+                                o.ph += dt;
+                                if o.ph >= 1.0 {
+                                    o.ph -= 1.0;
+                                    o.slave = o.ph * ratio;
+                                }
+                                let y = 2.0 * o.slave - 1.0 - blep(o.slave, sdt);
+                                o.slave += sdt;
+                                if o.slave >= 1.0 {
+                                    o.slave -= 1.0;
+                                }
+                                y
+                            }
+                        }
+                        Wave::SuperSaw => {
                             let y = 2.0 * o.ph - 1.0 - blep(o.ph, dt);
                             o.ph += dt;
                             if o.ph >= 1.0 {
                                 o.ph -= 1.0;
                             }
-                            y
-                        } else {
-                            // sync: escravo 1..5x mais agudo, zerado pelo mestre
-                            let ratio = 1.0 + 4.0 * ctrl;
-                            let sdt = (dt * ratio).min(0.45);
+                            // a do centro fica, as de lado entram com OSC CTRL
+                            if k == 0 {
+                                y
+                            } else {
+                                y * (0.25 + 0.6 * ctrl)
+                            }
+                        }
+                        Wave::Pulse => {
+                            let pw = 0.5 - 0.45 * ctrl;
+                            let mut y = if o.ph < pw { 1.0 } else { -1.0 };
+                            y += blep(o.ph, dt);
+                            let mut t2 = o.ph - pw;
+                            if t2 < 0.0 {
+                                t2 += 1.0;
+                            }
+                            y -= blep(t2, dt);
                             o.ph += dt;
                             if o.ph >= 1.0 {
                                 o.ph -= 1.0;
-                                o.slave = o.ph * ratio;
-                            }
-                            let y = 2.0 * o.slave - 1.0 - blep(o.slave, sdt);
-                            o.slave += sdt;
-                            if o.slave >= 1.0 {
-                                o.slave -= 1.0;
                             }
                             y
                         }
-                    }
-                    Wave::SuperSaw => {
-                        let y = 2.0 * o.ph - 1.0 - blep(o.ph, dt);
-                        o.ph += dt;
-                        if o.ph >= 1.0 {
-                            o.ph -= 1.0;
+                        Wave::Triangle => {
+                            // quadrado integrado (com polyBLEP) = triângulo sem serrilhado
+                            let mut sq = if o.ph < 0.5 { 1.0 } else { -1.0 };
+                            sq += blep(o.ph, dt);
+                            let mut t2 = o.ph - 0.5;
+                            if t2 < 0.0 {
+                                t2 += 1.0;
+                            }
+                            sq -= blep(t2, dt);
+                            o.tri = o.tri * 0.9995 + sq * 4.0 * dt;
+                            o.ph += dt;
+                            if o.ph >= 1.0 {
+                                o.ph -= 1.0;
+                            }
+                            // OSC CTRL dobra a onda (mais harmônicos)
+                            let g = 1.0 + 3.0 * ctrl;
+                            (o.tri * g * PI * 0.5).sin()
                         }
-                        // a do centro fica, as de lado entram com OSC CTRL
-                        if k == 0 {
+                        Wave::Sine => {
+                            // OSC CTRL = realimentação (de senoide até quase serra)
+                            let y = (TAU * o.ph + o.fb * ctrl * 1.6).sin();
+                            o.fb = 0.5 * (o.fb + y);
+                            o.ph += dt;
+                            if o.ph >= 1.0 {
+                                o.ph -= 1.0;
+                            }
                             y
-                        } else {
-                            y * (0.25 + 0.6 * ctrl)
                         }
-                    }
-                    Wave::Pulse => {
-                        let pw = 0.5 - 0.45 * ctrl;
-                        let mut y = if o.ph < pw { 1.0 } else { -1.0 };
-                        y += blep(o.ph, dt);
-                        let mut t2 = o.ph - pw;
-                        if t2 < 0.0 {
-                            t2 += 1.0;
-                        }
-                        y -= blep(t2, dt);
-                        o.ph += dt;
-                        if o.ph >= 1.0 {
-                            o.ph -= 1.0;
-                        }
-                        y
-                    }
-                    Wave::Triangle => {
-                        // quadrado integrado (com polyBLEP) = triângulo sem serrilhado
-                        let mut sq = if o.ph < 0.5 { 1.0 } else { -1.0 };
-                        sq += blep(o.ph, dt);
-                        let mut t2 = o.ph - 0.5;
-                        if t2 < 0.0 {
-                            t2 += 1.0;
-                        }
-                        sq -= blep(t2, dt);
-                        o.tri = o.tri * 0.9995 + sq * 4.0 * dt;
-                        o.ph += dt;
-                        if o.ph >= 1.0 {
-                            o.ph -= 1.0;
-                        }
-                        // OSC CTRL dobra a onda (mais harmônicos)
-                        let g = 1.0 + 3.0 * ctrl;
-                        (o.tri * g * PI * 0.5).sin()
-                    }
-                    Wave::Sine => {
-                        // OSC CTRL = realimentação (de senoide até quase serra)
-                        let y = (TAU * o.ph + o.fb * ctrl * 1.6).sin();
-                        o.fb = 0.5 * (o.fb + y);
-                        o.ph += dt;
-                        if o.ph >= 1.0 {
-                            o.ph -= 1.0;
-                        }
-                        y
-                    }
-                };
-                let pa = (pan * 0.7 + 1.0) * std::f32::consts::FRAC_PI_4;
-                l += y * pa.cos();
-                rr += y * pa.sin();
-            }
-            let norm = if self.wave == Wave::SuperSaw { 0.5 } else { 1.0 / (n_osc as f32).sqrt() };
-            l *= norm * std::f32::consts::SQRT_2;
-            rr *= norm * std::f32::consts::SQRT_2;
+                    };
+                    let pa = (pan * 0.7 + 1.0) * std::f32::consts::FRAC_PI_4;
+                    l += y * pa.cos();
+                    rr += y * pa.sin();
+                }
+                let norm = if self.wave == Wave::SuperSaw { 0.5 } else { 1.0 / (n_osc as f32).sqrt() };
+                l *= norm * std::f32::consts::SQRT_2;
+                rr *= norm * std::f32::consts::SQRT_2;
+                (l, rr)
+            };
             // ---- filtro ----
             let (l, rr) = if self.filter_on {
                 let keytrack = (f / 261.6).powf(0.5);

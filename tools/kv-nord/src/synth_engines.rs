@@ -1,0 +1,755 @@
+//! Motores extras do sintetizador do KV (todos próprios):
+//! - WAVETABLE: 64 tabelas geradas pelo KV (8 famílias x 8), 8 quadros cada, sem serrilhado
+//!   (uma versão por oitava); OSC CTRL percorre os quadros.
+//! - FM 2 operadores: razão escolhida pela forma, OSC CTRL = índice.
+//! - PHASE DIST (Casio CZ): serra, quadrada, pulso, senoide dupla, ressonante; OSC CTRL = DCW.
+//! - ADITIVO: 32 parciais (todos, ímpares, órgão, sino, coral); OSC CTRL = brilho.
+//! - GRANULAR: nuvem de grãos de fontes internas (vozes, vidro, cordas, ar) ou de
+//!   C:\KV\KVStage\kvnord\granular.wav; OSC CTRL = espalhamento.
+//! - FÍSICO: corda dedilhada, corda friccionada, flauta, metal (lábios), marimba;
+//!   OSC CTRL = brilho/posição.
+
+use std::f32::consts::{PI, TAU};
+use std::sync::OnceLock;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Engine {
+    Analog,
+    Wavetable,
+    Fm,
+    PhaseDist,
+    Additive,
+    Granular,
+    Physical,
+}
+
+/// Prepara as tabelas e as fontes do granular fora do áudio (chamar uma vez ao criar o motor).
+pub fn warm_up() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::thread::spawn(|| {
+            Wavetables::get();
+            GrainSources::get();
+        });
+    });
+}
+
+pub const TABLES: usize = 64;
+const FRAMES: usize = 8;
+const N: usize = 1024;
+const MIPS: usize = 8;
+
+// ---------------------------------------------------------------- FFT (para gerar tabelas)
+
+fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
+    let n = re.len();
+    let bits = n.trailing_zeros();
+    for i in 0..n {
+        let j = i.reverse_bits() >> (usize::BITS - bits);
+        if j > i {
+            re.swap(i, j);
+            im.swap(i, j);
+        }
+    }
+    let mut len = 2;
+    while len <= n {
+        let ang = if inverse { TAU } else { -TAU } / len as f32;
+        for s in (0..n).step_by(len) {
+            for k in 0..len / 2 {
+                let (c, si) = ((ang * k as f32).cos(), (ang * k as f32).sin());
+                let (a, b) = (s + k, s + k + len / 2);
+                let tr = re[b] * c - im[b] * si;
+                let ti = re[b] * si + im[b] * c;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+        len *= 2;
+    }
+}
+
+/// Amplitude do harmônico `h` (1..) na tabela `t`, posição `x` (0..1).
+fn spectrum(t: usize, x: f32, h: usize) -> f32 {
+    let hf = h as f32;
+    let fam = t / 8;
+    let var = (t % 8) as f32 / 7.0;
+    match fam {
+        // serra -> quadrada, brilho pela variação
+        0 => {
+            let saw = 1.0 / hf;
+            let sq = if h % 2 == 1 { 1.0 / hf } else { 0.0 };
+            ((1.0 - x) * saw + x * sq) * (-(hf - 1.0) * 0.02 * var).exp()
+        }
+        // largura de pulso
+        1 => {
+            let pw = 0.5 - 0.47 * x * (0.5 + 0.5 * var);
+            (PI * hf * pw).sin().abs() / hf * 1.6
+        }
+        // vogais (formantes): A E I O U
+        2 => {
+            const F: [[f32; 2]; 5] = [[730.0, 1090.0], [530.0, 1840.0], [270.0, 2290.0], [570.0, 840.0], [300.0, 870.0]];
+            let p = x * 4.0;
+            let i = (p as usize).min(3);
+            let fr = p - i as f32;
+            let base = 110.0 * (1.0 + var);
+            let f = hf * base;
+            let mut a = 0.0;
+            for k in 0..2 {
+                let c = F[i][k] * (1.0 - fr) + F[i + 1][k] * fr;
+                a += (-((f - c) / (90.0 + 40.0 * k as f32)).powi(2)).exp() * if k == 0 { 1.0 } else { 0.6 };
+            }
+            a / hf.sqrt() + 0.02 / hf
+        }
+        // sync: espectro de serra sincronizada (pico na razão)
+        3 => {
+            let ratio = 1.0 + x * (3.0 + 6.0 * var);
+            let d = hf - ratio;
+            ((PI * d).sin() / (PI * d).max(1e-3).copysign(d)).abs().min(1.0) / hf.sqrt() * 0.9
+        }
+        // órgão: drawbars que mudam com a posição
+        4 => {
+            const H: [usize; 9] = [1, 2, 3, 4, 6, 8, 10, 12, 16];
+            match H.iter().position(|&q| q == h) {
+                Some(k) => {
+                    let on = ((x * 9.0) as usize >= k) as i32 as f32;
+                    (0.5 + 0.5 * on) * (1.0 - 0.05 * k as f32 * var) / (1.0 + k as f32 * 0.15)
+                }
+                None => 0.0,
+            }
+        }
+        // metálico: picos que andam pelo espectro
+        5 => {
+            let c = 3.0 + x * (25.0 + 20.0 * var);
+            let a = (-((hf - c) / (2.0 + 4.0 * var)).powi(2)).exp();
+            a + 0.4 / hf * (h == 1) as i32 as f32 + 0.15 / hf
+        }
+        // filtro ressonante varrendo uma serra
+        6 => {
+            let c = 2.0 + x * (40.0 + 30.0 * var);
+            let lp = 1.0 / (1.0 + (hf / c).powi(4));
+            let res = 2.5 * (-((hf - c) / (1.0 + 0.1 * c)).powi(2)).exp();
+            (lp + res) / hf
+        }
+        // digital: degraus pseudoaleatórios (estilo PPG)
+        _ => {
+            let seed = (t as u32).wrapping_mul(2_654_435_761) ^ (h as u32).wrapping_mul(0x85EB_CA6B) ^ ((x * 7.99) as u32).wrapping_mul(0x9E37_79B9);
+            let mut z = seed;
+            z ^= z >> 15;
+            z = z.wrapping_mul(0x2C1B_3C6D);
+            z ^= z >> 12;
+            let r = z as f32 / u32::MAX as f32;
+            if r < 0.35 + 0.3 * var { r / hf.powf(0.7) } else { 0.0 }
+        }
+    }
+}
+
+pub struct Wavetables {
+    /// [tabela][quadro][mip][N]
+    data: Vec<f32>,
+}
+
+impl Wavetables {
+    fn idx(t: usize, f: usize, m: usize) -> usize {
+        ((t * FRAMES + f) * MIPS + m) * N
+    }
+
+    fn build() -> Self {
+        let mut data = vec![0f32; TABLES * FRAMES * MIPS * N];
+        let mut re = vec![0f32; N];
+        let mut im = vec![0f32; N];
+        for t in 0..TABLES {
+            for f in 0..FRAMES {
+                let x = f as f32 / (FRAMES - 1) as f32;
+                let amps: Vec<f32> = (1..N / 2).map(|h| spectrum(t, x, h)).collect();
+                for m in 0..MIPS {
+                    let maxh = (N / 2 - 1) >> m;
+                    re.fill(0.0);
+                    im.fill(0.0);
+                    for h in 1..=maxh.min(N / 2 - 1) {
+                        // senos: X[h] = -i·a/2, X[N-h] = +i·a/2
+                        let a = amps[h - 1];
+                        im[h] = -a * 0.5;
+                        im[N - h] = a * 0.5;
+                    }
+                    fft(&mut re, &mut im, true);
+                    let o = Self::idx(t, f, m);
+                    data[o..o + N].copy_from_slice(&re);
+                }
+                // normaliza o quadro pelo pico do mip 0
+                let o0 = Self::idx(t, f, 0);
+                let pk = data[o0..o0 + N].iter().fold(0f32, |a, v| a.max(v.abs())).max(1e-6);
+                for m in 0..MIPS {
+                    let o = Self::idx(t, f, m);
+                    for v in &mut data[o..o + N] {
+                        *v /= pk;
+                    }
+                }
+            }
+        }
+        Self { data }
+    }
+
+    pub fn get() -> &'static Wavetables {
+        static W: OnceLock<Wavetables> = OnceLock::new();
+        W.get_or_init(Wavetables::build)
+    }
+
+    #[inline]
+    pub fn sample(&self, t: usize, pos: f32, phase: f32, dt: f32) -> f32 {
+        let t = t.min(TABLES - 1);
+        // mip: harmônicos que cabem abaixo de ~0,45 da taxa
+        let maxh = (0.45 / dt.max(1e-6)).max(1.0);
+        let m = ((511.0 / maxh).log2().ceil().max(0.0) as usize).min(MIPS - 1);
+        let p = pos.clamp(0.0, 1.0) * (FRAMES - 1) as f32;
+        let f0 = (p as usize).min(FRAMES - 2);
+        let fr = p - f0 as f32;
+        let ph = phase * N as f32;
+        let i = ph as usize % N;
+        let j = (i + 1) % N;
+        let a = ph - ph.floor();
+        let rd = |f: usize| {
+            let o = Self::idx(t, f, m);
+            self.data[o + i] * (1.0 - a) + self.data[o + j] * a
+        };
+        rd(f0) * (1.0 - fr) + rd(f0 + 1) * fr
+    }
+}
+
+// ---------------------------------------------------------------- fontes do granular
+
+struct GrainSources {
+    /// fontes internas a 48 kHz, nota base C4
+    src: Vec<Vec<f32>>,
+}
+
+const GRAIN_BASE: f32 = 261.63;
+const GRAIN_SR: f32 = 48_000.0;
+
+impl GrainSources {
+    fn get() -> &'static GrainSources {
+        static G: OnceLock<GrainSources> = OnceLock::new();
+        G.get_or_init(|| {
+            let n = (GRAIN_SR * 2.0) as usize;
+            let mut rng = 0x1357_9BDFu32;
+            let mut rnd = move || {
+                rng ^= rng << 13;
+                rng ^= rng >> 17;
+                rng ^= rng << 5;
+                (rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+            };
+            let mut src = Vec::new();
+            // 0 vozes: pulsos glotais por formantes que mudam devagar
+            let mut v = vec![0f32; n];
+            let (mut s1, mut s2, mut s3, mut s4) = (0f32, 0f32, 0f32, 0f32);
+            for (i, x) in v.iter_mut().enumerate() {
+                let t = i as f32 / GRAIN_SR;
+                let p = (GRAIN_BASE * t).fract();
+                let g = if p < 0.4 { (PI * p / 0.4).sin().powi(2) } else { 0.0 };
+                let f1 = 500.0 + 250.0 * (TAU * 0.3 * t).sin();
+                let f2 = 1400.0 + 500.0 * (TAU * 0.21 * t).cos();
+                let (k1, k2) = ((PI * f1 / GRAIN_SR).tan(), (PI * f2 / GRAIN_SR).tan());
+                // dois passa-banda em paralelo
+                let bp = |x: f32, k: f32, a: &mut f32, b: &mut f32| {
+                    let q = 0.12;
+                    let a1 = 1.0 / (1.0 + k * (k + q));
+                    let v3 = x - *b;
+                    let v1 = a1 * *a + k * a1 * v3;
+                    let v2 = *b + k * v1;
+                    *a = 2.0 * v1 - *a;
+                    *b = 2.0 * v2 - *b;
+                    v1
+                };
+                *x = bp(g + 0.02 * rnd(), k1, &mut s1, &mut s2) + 0.6 * bp(g, k2, &mut s3, &mut s4);
+            }
+            src.push(v);
+            // 1 vidro: parciais de sino
+            let mut v = vec![0f32; n];
+            for (i, x) in v.iter_mut().enumerate() {
+                let t = i as f32 / GRAIN_SR;
+                for (k, r) in [1.0f32, 2.76, 5.40, 8.93, 13.34].iter().enumerate() {
+                    *x += (TAU * GRAIN_BASE * r * t).sin() / (1.0 + k as f32) * (0.6 + 0.4 * (TAU * 0.5 * t * (k + 1) as f32).sin());
+                }
+            }
+            src.push(v);
+            // 2 cordas: serras desafinadas
+            let mut v = vec![0f32; n];
+            for (i, x) in v.iter_mut().enumerate() {
+                let t = i as f32 / GRAIN_SR;
+                for d in [-0.006f32, 0.0, 0.005, 0.011] {
+                    *x += 2.0 * (GRAIN_BASE * (1.0 + d) * t).fract() - 1.0;
+                }
+                *x *= 0.25;
+            }
+            src.push(v);
+            // 3 ar: ruído soprado com ressonância no tom
+            let mut v = vec![0f32; n];
+            let (mut a, mut b) = (0f32, 0f32);
+            let k = (PI * GRAIN_BASE / GRAIN_SR).tan();
+            for x in v.iter_mut() {
+                let q = 0.02;
+                let a1 = 1.0 / (1.0 + k * (k + q));
+                let v3 = rnd() - b;
+                let v1 = a1 * a + k * a1 * v3;
+                let v2 = b + k * v1;
+                a = 2.0 * v1 - a;
+                b = 2.0 * v2 - b;
+                *x = v1 * 0.2;
+            }
+            src.push(v);
+            // 4 arquivo do usuário (se existir)
+            let user = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord\\granular.wav") } else { std::env::temp_dir().join("kv-granular.wav") };
+            let w = crate::wav::read(&user).ok().and_then(|w| {
+                let mono: Vec<f32> = (0..w.frames()).map(|i| w.channels.iter().map(|c| c[i]).sum::<f32>() / w.channels.len() as f32).collect();
+                let r = crate::wav::resample(&mono, w.sample_rate, GRAIN_SR as u32);
+                (r.len() > 4800).then_some(r)
+            });
+            src.push(w.unwrap_or_else(|| src[0].clone()));
+            for s in src.iter_mut() {
+                let pk = s.iter().fold(0f32, |a, v| a.max(v.abs())).max(1e-6);
+                for v in s.iter_mut() {
+                    *v /= pk;
+                }
+            }
+            GrainSources { src }
+        })
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Grain {
+    on: bool,
+    pos: f32,
+    inc: f32,
+    age: f32,
+    len: f32,
+    pan: f32,
+}
+
+// ---------------------------------------------------------------- voz
+
+pub struct ExtVoice {
+    buf: Vec<f32>,
+    buf2: Vec<f32>,
+    w: usize,
+    w2: usize,
+    lp: f32,
+    lp2: f32,
+    ap: [f32; 2],
+    re: [f32; 32],
+    im: [f32; 32],
+    pamp: [f32; 32],
+    pdec: [f32; 32],
+    ph: f32,
+    ph2: f32,
+    fb: f32,
+    grains: [Grain; 12],
+    gclock: f32,
+    gscan: f32,
+    rng: u32,
+    excite: f32,
+    modes: [[f32; 4]; 4],
+    held: bool,
+    t: f32,
+}
+
+impl Default for ExtVoice {
+    fn default() -> Self {
+        Self {
+            buf: vec![0.0; 4096],
+            buf2: vec![0.0; 4096],
+            w: 0,
+            w2: 0,
+            lp: 0.0,
+            lp2: 0.0,
+            ap: [0.0; 2],
+            re: [0.0; 32],
+            im: [0.0; 32],
+            pamp: [0.0; 32],
+            pdec: [1.0; 32],
+            ph: 0.0,
+            ph2: 0.0,
+            fb: 0.0,
+            grains: [Grain::default(); 12],
+            gclock: 0.0,
+            gscan: 0.0,
+            rng: 0x2468_ACE1,
+            excite: 0.0,
+            modes: [[0.0; 4]; 4],
+            held: false,
+            t: 0.0,
+        }
+    }
+}
+
+const BELL: [f32; 8] = [1.0, 2.76, 5.40, 8.93, 13.34, 18.64, 24.84, 31.87];
+const MARIMBA: [f32; 4] = [1.0, 3.99, 10.65, 20.3];
+
+impl ExtVoice {
+    fn rnd(&mut self) -> f32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        (self.rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+    }
+
+    pub fn start(&mut self, eng: Engine, sub: u8, f: f32, vel: f32, sr: f32, seed: u32) {
+        self.rng = seed | 1;
+        self.t = 0.0;
+        self.held = true;
+        self.fb = 0.0;
+        match eng {
+            Engine::Additive => {
+                for k in 0..32 {
+                    let r = if sub == 3 { BELL[k % 8] * (1 + k / 8) as f32 } else { (k + 1) as f32 };
+                    let w = TAU * (f * r).min(sr * 0.45) / sr;
+                    let p = self.rnd() * PI;
+                    self.re[k] = p.cos();
+                    self.im[k] = p.sin();
+                    self.pamp[k] = if f * r < sr * 0.45 { 1.0 } else { 0.0 };
+                    // parciais altos decaem mais depressa (como cordas e sinos)
+                    let t60 = if sub == 3 { 6.0 / (1.0 + k as f32 * 0.6) } else { 60.0 / (1.0 + k as f32 * 0.15) };
+                    self.pdec[k] = (-6.9 / (t60 * sr)).exp();
+                    self.ap[0] = w; // reaproveitado: não usado depois
+                }
+            }
+            Engine::Physical => {
+                self.buf.iter_mut().for_each(|x| *x = 0.0);
+                self.buf2.iter_mut().for_each(|x| *x = 0.0);
+                self.lp = 0.0;
+                self.lp2 = 0.0;
+                self.ap = [0.0; 2];
+                self.w = 0;
+                self.w2 = 0;
+                self.excite = vel;
+                if sub == 0 {
+                    // dedilhado: ruído filtrado (força = brilho) na corda inteira
+                    let len = ((sr / f) as usize).clamp(2, 4000);
+                    let mut s = 0.0;
+                    for i in 0..len {
+                        let x = self.rnd();
+                        s += (x - s) * (0.2 + 0.7 * vel);
+                        self.buf[i] = s * vel;
+                    }
+                    self.w = len;
+                }
+                if sub == 4 {
+                    self.modes = [[0.0; 4]; 4];
+                }
+            }
+            Engine::Granular => {
+                self.grains = [Grain::default(); 12];
+                self.gclock = 1.0;
+                self.gscan = self.rnd().abs() * 0.5;
+            }
+            _ => {
+                self.ph = 0.0;
+                self.ph2 = 0.0;
+            }
+        }
+    }
+
+    pub fn release(&mut self) {
+        self.held = false;
+    }
+
+    pub fn set_held(&mut self, h: bool) {
+        self.held = h;
+    }
+
+    /// Uma amostra (mono) do motor.
+    #[allow(clippy::too_many_arguments)]
+    #[inline]
+    pub fn tick(&mut self, eng: Engine, sub: u8, table: usize, f: f32, ctrl: f32, env: f32, sr: f32) -> f32 {
+        let dt = (f / sr).min(0.45);
+        self.t += 1.0 / sr;
+        match eng {
+            Engine::Analog => 0.0,
+            Engine::Wavetable => {
+                let y = Wavetables::get().sample(table, ctrl, self.ph, dt);
+                self.ph = (self.ph + dt).fract();
+                y * 1.3
+            }
+            Engine::Fm => {
+                const R: [f32; 5] = [1.0, 2.0, 3.0, 0.5, 3.5];
+                let r = R[(sub as usize).min(4)];
+                let idx = ctrl * 8.0 * (0.4 + 0.6 * env);
+                let m = (TAU * self.ph2).sin();
+                let y = (TAU * self.ph + idx * m).sin();
+                self.ph = (self.ph + dt).fract();
+                self.ph2 = (self.ph2 + (dt * r).min(0.45)).fract();
+                y
+            }
+            Engine::PhaseDist => {
+                let d = 0.5 - 0.49 * ctrl.clamp(0.0, 1.0);
+                let p = self.ph;
+                let y = match sub {
+                    // serra
+                    0 => {
+                        let ph = if p < d { 0.5 * p / d } else { 0.5 + 0.5 * (p - d) / (1.0 - d) };
+                        -(TAU * ph).cos()
+                    }
+                    // quadrada
+                    1 => {
+                        let q = (p * 2.0).fract();
+                        let ph = if q < d { 0.5 * q / d } else { 0.5 };
+                        let s = if p < 0.5 { 1.0 } else { -1.0 };
+                        -(TAU * ph).cos() * s
+                    }
+                    // pulso
+                    2 => {
+                        let ph = if p < d { p / d } else { 1.0 };
+                        -(TAU * ph).cos()
+                    }
+                    // senoide dupla
+                    3 => {
+                        let ph = if p < 0.5 { (p * 2.0).powf(1.0 + 3.0 * ctrl) * 0.5 } else { 0.5 + ((p - 0.5) * 2.0) * 0.5 };
+                        -(2.0 * TAU * ph).cos()
+                    }
+                    // ressonante (CZ "reso"): seno rápido dentro de uma janela
+                    _ => {
+                        let k = 1.0 + 14.0 * ctrl;
+                        (1.0 - p) * (TAU * p * k).sin() * 1.3
+                    }
+                };
+                self.ph = (self.ph + dt).fract();
+                y
+            }
+            Engine::Additive => {
+                let mut y = 0f32;
+                let tilt = 2.0 - 1.8 * ctrl;
+                for k in 0..32 {
+                    if self.pamp[k] == 0.0 {
+                        continue;
+                    }
+                    let r = if sub == 3 { BELL[k % 8] * (1 + k / 8) as f32 } else { (k + 1) as f32 };
+                    let amp = match sub {
+                        0 => 1.0 / (k as f32 + 1.0).powf(tilt * 0.6),
+                        1 => if k % 2 == 0 { 1.0 / (k as f32 + 1.0).powf(tilt * 0.6) } else { 0.0 },
+                        2 => match k + 1 {
+                            1 | 2 | 3 | 4 | 6 | 8 => 1.0 / (1.0 + k as f32 * (0.3 - 0.25 * ctrl)),
+                            _ => 0.0,
+                        },
+                        3 => 1.0 / (1.0 + k as f32 * (1.5 - ctrl)),
+                        _ => {
+                            let fr = f * r;
+                            let a = (-((fr - 650.0) / 220.0).powi(2)).exp() + 0.7 * (-((fr - 1100.0) / 260.0).powi(2)).exp() + 0.3 * (-((fr - 2600.0) / 400.0).powi(2)).exp();
+                            a * (0.4 + ctrl) + 0.15 / (k as f32 + 1.0)
+                        }
+                    };
+                    if amp == 0.0 {
+                        continue;
+                    }
+                    let w = TAU * (f * r) / sr;
+                    let (c, s) = (w.cos(), w.sin());
+                    let (a, b) = (self.re[k], self.im[k]);
+                    self.re[k] = a * c - b * s;
+                    self.im[k] = a * s + b * c;
+                    y += self.im[k] * amp * self.pamp[k];
+                    self.pamp[k] *= self.pdec[k];
+                }
+                if (self.t * sr) as u32 % 2048 == 0 {
+                    for k in 0..32 {
+                        let m = (self.re[k] * self.re[k] + self.im[k] * self.im[k]).sqrt().max(1e-9);
+                        self.re[k] /= m;
+                        self.im[k] /= m;
+                    }
+                }
+                y * 0.65
+            }
+            Engine::Granular => {
+                let gs = GrainSources::get();
+                let src = &gs.src[(sub as usize).min(gs.src.len() - 1)];
+                let ratio = f / GRAIN_BASE;
+                // ~30 grãos por segundo, 50-150 ms, posição andando devagar + espalhamento
+                self.gclock += 30.0 / sr;
+                if self.gclock >= 1.0 {
+                    self.gclock -= 1.0;
+                    if let Some(g) = self.grains.iter().position(|g| !g.on) {
+                        let spray = ctrl * 0.4 * self.rnd();
+                        self.gscan = (self.gscan + 0.013).fract();
+                        let len = (0.05 + 0.1 * (0.5 + 0.5 * self.rnd())) * sr;
+                        let pos = ((self.gscan + spray).rem_euclid(1.0)) * (src.len() as f32 - len * ratio - 2.0).max(1.0);
+                        let det = 1.0 + ctrl * 0.01 * self.rnd();
+                        let pan = self.rnd() * ctrl;
+                        self.grains[g] = Grain { on: true, pos, inc: ratio * det * GRAIN_SR / sr, age: 0.0, len, pan };
+                    }
+                }
+                let mut y = 0f32;
+                for g in self.grains.iter_mut().filter(|g| g.on) {
+                    let i = g.pos as usize;
+                    if i + 1 >= src.len() || g.age >= g.len {
+                        g.on = false;
+                        continue;
+                    }
+                    let fr = g.pos - i as f32;
+                    let v = src[i] * (1.0 - fr) + src[i + 1] * fr;
+                    let wdw = (PI * g.age / g.len).sin();
+                    y += v * wdw * wdw * (1.0 - 0.3 * g.pan.abs());
+                    g.pos += g.inc;
+                    g.age += 1.0;
+                }
+                y * 1.0
+            }
+            Engine::Physical => self.physical(sub, f, ctrl, sr),
+        }
+    }
+
+    fn physical(&mut self, sub: u8, f: f32, ctrl: f32, sr: f32) -> f32 {
+        let blen = self.buf.len();
+        let total = (sr / f).clamp(2.0, (blen - 4) as f32);
+        match sub {
+            // corda dedilhada / friccionada (Karplus-Strong com passa-tudo fracionário)
+            0 | 1 => {
+                let a = 0.1 + 0.6 * (1.0 - ctrl);
+                let tl = total - a / (1.0 - a);
+                let len = tl.floor().max(2.0) as usize;
+                let d = tl - len as f32;
+                let c = (1.0 - d) / (1.0 + d);
+                let r = (self.w + blen - len) % blen;
+                let x = self.buf[r];
+                self.lp = x + (self.lp - x) * a;
+                let ap = c * self.lp + self.ap[0] - c * self.ap[1];
+                self.ap = [self.lp, ap];
+                let g = if self.held { if sub == 0 { 0.9985 } else { 0.9995 } } else { 0.97 };
+                let mut y = ap * g;
+                if sub == 1 && self.held {
+                    // arco: o atrito (pega-solta) empurra a corda no tom dela a cada ciclo;
+                    // a entrada cresce devagar como uma arcada
+                    let swell = 1.0 - (-self.t * 6.0).exp();
+                    self.ph = (self.ph + f / sr).fract();
+                    let stick = 2.0 * self.ph - 1.0;
+                    y += (0.012 * stick + 0.003 * self.rnd()) * self.excite * swell;
+                }
+                self.buf[self.w] = if y.abs() < 1e-20 { 0.0 } else { y };
+                self.w = (self.w + 1) % blen;
+                y * if sub == 0 { 4.0 } else { 5.0 }
+            }
+            // flauta (modelo de jato e tubo, como o da STK): o sopro passa por um atraso de
+            // jato, uma curva não linear e excita o tubo
+            2 => {
+                let bore_len = (total - 1.0).max(2.0) as usize;
+                let jet_len = ((total * (0.32 + 0.1 * (0.5 - ctrl))).max(1.0)) as usize;
+                let bore_out = self.buf[(self.w + blen - bore_len) % blen];
+                // filtro do tubo e bloqueio de corrente contínua
+                self.lp = -(0.3 * bore_out + 0.7 * self.lp);
+                let dc = self.lp - self.lp2 + 0.995 * self.fb;
+                self.lp2 = self.lp;
+                self.fb = dc;
+                let attack = 1.0 - (-self.t * 25.0).exp();
+                let breath = if self.held { (0.65 + 0.3 * self.excite) * attack } else { 0.0 };
+                let noise = 0.04 * self.rnd() * breath * (0.5 + ctrl);
+                let pd = breath + noise - 0.5 * dc;
+                self.buf2[self.w2] = pd;
+                let jet = self.buf2[(self.w2 + blen - jet_len) % blen];
+                self.w2 = (self.w2 + 1) % blen;
+                let jt = (jet * (jet * jet - 1.0)).clamp(-1.0, 1.0);
+                let v = jt + 0.5 * dc;
+                self.buf[self.w] = v;
+                self.w = (self.w + 1) % blen;
+                bore_out * 1.8
+            }
+            // metal: lábios (reflexão saturada) + tubo
+            3 => {
+                let len = (total * 0.5).max(2.0) as usize;
+                let back = self.buf[(self.w + blen - len) % blen];
+                let press = if self.held { (0.4 + 0.6 * self.excite) * (1.0 - (-self.t * 30.0).exp()) } else { 0.0 };
+                let lip = (press - back) * (0.8 + 1.2 * ctrl);
+                let open = (lip * 3.0).tanh().max(0.0);
+                let y = open * press + back * (1.0 - open) * -0.97;
+                self.lp = y + (self.lp - y) * (0.2 + 0.4 * (1.0 - ctrl));
+                self.buf[self.w] = self.lp.clamp(-2.0, 2.0);
+                self.w = (self.w + 1) % blen;
+                self.fb = self.fb * 0.995 + (self.lp - self.fb) * 0.005;
+                (self.lp - self.fb) * 0.8
+            }
+            // marimba: 4 modos ressonantes batidos
+            _ => {
+                let strike = if self.excite > 0.0 {
+                    let e = self.excite;
+                    self.excite = 0.0;
+                    e
+                } else {
+                    0.0
+                };
+                let mut y = 0.0;
+                for (k, r) in MARIMBA.iter().enumerate() {
+                    let fk = (f * r).min(sr * 0.45);
+                    let t60 = if k == 0 { 1.6 } else { 0.5 / k as f32 } * (440.0 / f).powf(0.3);
+                    let rr = (-6.9 / (t60 * sr)).exp();
+                    let w = TAU * fk / sr;
+                    let m = &mut self.modes[k];
+                    let amp = [1.0, 0.35 * (0.3 + ctrl), 0.12 * ctrl, 0.05 * ctrl][k];
+                    let v = 2.0 * rr * w.cos() * m[0] - rr * rr * m[1] + strike * amp * w.sin();
+                    m[1] = m[0];
+                    m[0] = v;
+                    y += v;
+                }
+                y * 1.8
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const SR: f32 = 48_000.0;
+
+    fn mag(x: &[f32], f: f32) -> f32 {
+        let (mut a, mut b) = (0f32, 0f32);
+        for (i, v) in x.iter().enumerate() {
+            let p = TAU * f * i as f32 / SR;
+            a += v * p.sin();
+            b += v * p.cos();
+        }
+        (a * a + b * b).sqrt() / x.len() as f32
+    }
+
+    #[test]
+    fn every_engine_plays_in_tune_and_finite() {
+        let engines = [Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical];
+        for e in engines {
+            for sub in 0..5u8 {
+                let mut v = ExtVoice::default();
+                let f = 220.0;
+                v.start(e, sub, f, 0.9, SR, 77);
+                let x: Vec<f32> = (0..24_000).map(|_| v.tick(e, sub, (sub as usize) * 9, f, 0.5, 0.7, SR)).collect();
+                assert!(x.iter().all(|s| s.is_finite()), "{e:?} {sub}");
+                let pk = x.iter().fold(0f32, |a, s| a.max(s.abs()));
+                assert!(pk > 0.01 && pk < 4.0, "{e:?} {sub}: {pk}");
+                // afinação: os que têm altura definida (sino/metal podem ter parciais fora)
+                if !(e == Engine::Additive && sub == 3) && e != Engine::Granular {
+                    let seg = &x[4800..];
+                    let at = mag(seg, f) + mag(seg, 2.0 * f);
+                    let off = mag(seg, f * 2f32.powf(0.5 / 12.0)) + mag(seg, 2.0 * f * 2f32.powf(0.5 / 12.0));
+                    assert!(at > off * 3.0, "{e:?} {sub}: {at} {off}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wavetable_has_no_aliasing_up_high() {
+        let mut v = ExtVoice::default();
+        let f = 3000.0;
+        v.start(Engine::Wavetable, 0, f, 1.0, SR, 3);
+        let x: Vec<f32> = (0..24_000).map(|_| v.tick(Engine::Wavetable, 0, 0, f, 0.0, 1.0, SR)).collect();
+        let alias = mag(&x, 48_000.0 - 3.0 * 3000.0 - 3000.0 * 4.0 + 700.0) + mag(&x, 5100.0);
+        assert!(alias < mag(&x, f) * 0.02, "{alias}");
+    }
+}
+#[cfg(test)]
+mod timing {
+    #[test]
+    #[ignore]
+    fn build_time() {
+        let t = std::time::Instant::now();
+        super::Wavetables::get();
+        eprintln!("tabelas: {:?}", t.elapsed());
+        let t = std::time::Instant::now();
+        super::GrainSources::get();
+        eprintln!("granular: {:?}", t.elapsed());
+    }
+}
