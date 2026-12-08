@@ -7,6 +7,7 @@
 
 use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
+use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, Scanner};
 use crate::ep::{EpModel, KvEp};
 use std::sync::Mutex;
@@ -440,6 +441,9 @@ pub struct KvEngine {
     /// modelo 0 (B3) usa o órgão próprio do KV
     b3_mode: bool,
     synth: Box<SynthLayer>,
+    va: Box<KvSynth>,
+    /// modo ANALOG usa o sintetizador próprio do KV
+    va_mode: bool,
     fm: Box<KvFm>,
     fm_mode: bool,
     fx: [Box<KvFx>; 4],
@@ -471,6 +475,8 @@ impl KvEngine {
             b3: Box::new(KvOrgan::new(sample_rate)),
             b3_mode: true,
             synth,
+            va: Box::new(KvSynth::new(sample_rate)),
+            va_mode: true,
             fm: Box::new(KvFm::new(sample_rate)),
             fm_mode: false,
             fx,
@@ -637,6 +643,14 @@ impl KvEngine {
                     self.fm.all_notes_off();
                     self.fm_mode = fm;
                 }
+                let va = idx == 0;
+                if va != self.va_mode {
+                    self.va.all_notes_off();
+                    for n in 0..128u8 {
+                        self.synth.note_off(n);
+                    }
+                }
+                self.va_mode = va;
                 self.synth.osc_mode = match idx {
                     1 => SynthOscMode::Wavetable,
                     2 => SynthOscMode::Fm,
@@ -650,7 +664,14 @@ impl KvEngine {
                     3 => VaWaveform::Triangle,
                     4 => VaWaveform::Sine,
                     _ => VaWaveform::Saw,
-                }
+                };
+                self.va.wave = match idx {
+                    1 => ksyn::Wave::SuperSaw,
+                    2 => ksyn::Wave::Pulse,
+                    3 => ksyn::Wave::Triangle,
+                    4 => ksyn::Wave::Sine,
+                    _ => ksyn::Wave::Saw,
+                };
             }
             P_SYN_WAVETABLE => self.synth.wavetable_index = idx.clamp(0, 63) as u8,
             P_SYN_OSC_CTRL => {
@@ -659,10 +680,20 @@ impl KvEngine {
                 self.synth.supersaw_detune = v;
                 self.synth.wavetable_position = v;
                 self.synth.fm_amount = v;
+                self.va.osc_ctrl = v;
             }
-            P_SYN_PITCH => self.synth.pitch_cents = v * 100.0,
-            P_SYN_OSC_ENV => self.synth.osc_env_amount = v,
-            P_SYN_FILTER_ON => self.synth.filter_on = on,
+            P_SYN_PITCH => {
+                self.synth.pitch_cents = v * 100.0;
+                self.va.pitch_semis = v;
+            }
+            P_SYN_OSC_ENV => {
+                self.synth.osc_env_amount = v;
+                self.va.osc_env = v;
+            }
+            P_SYN_FILTER_ON => {
+                self.synth.filter_on = on;
+                self.va.filter_on = on;
+            }
             P_SYN_FILTER_TYPE => {
                 self.synth.filter_model = match idx {
                     0 => FilterModel::Lp12,
@@ -670,21 +701,57 @@ impl KvEngine {
                     3 => FilterModel::BandPass,
                     4 => FilterModel::HighPass,
                     _ => FilterModel::Lp24,
-                }
+                };
+                self.va.filter = match idx {
+                    0 => ksyn::Filter::Lp12,
+                    2 => ksyn::Filter::Ladder,
+                    3 => ksyn::Filter::BandPass,
+                    4 => ksyn::Filter::HighPass,
+                    _ => ksyn::Filter::Lp24,
+                };
             }
-            P_SYN_CUTOFF => self.synth.cutoff_hz = v,
-            P_SYN_RES => self.synth.resonance = v,
-            P_SYN_FENV => self.synth.filter_env_amount = v,
-            P_SYN_ATTACK => self.synth.attack_sec = v,
-            P_SYN_DECAY => self.synth.decay_sec = v,
-            P_SYN_SUSTAIN => self.synth.sustain_level = v,
-            P_SYN_RELEASE => self.synth.release_sec = v,
+            P_SYN_CUTOFF => {
+                self.synth.cutoff_hz = v;
+                self.va.cutoff = v;
+            }
+            P_SYN_RES => {
+                self.synth.resonance = v;
+                self.va.resonance = v;
+            }
+            P_SYN_FENV => {
+                self.synth.filter_env_amount = v;
+                self.va.filter_env = v;
+            }
+            P_SYN_ATTACK => {
+                self.synth.attack_sec = v;
+                self.va.attack = v;
+            }
+            P_SYN_DECAY => {
+                self.synth.decay_sec = v;
+                self.va.decay = v;
+            }
+            P_SYN_SUSTAIN => {
+                self.synth.sustain_level = v;
+                self.va.sustain = v;
+            }
+            P_SYN_RELEASE => {
+                self.synth.release_sec = v;
+                self.va.release = v;
+            }
             P_SYN_VOICE => {
                 self.synth.mono = idx >= 1;
                 self.synth.legato = idx >= 2;
+                self.va.mono = idx >= 1;
+                self.va.legato = idx >= 2;
             }
-            P_SYN_GLIDE => self.synth.glide_sec = v,
-            P_SYN_UNISON => self.synth.unison = idx.clamp(0, 3) as u8,
+            P_SYN_GLIDE => {
+                self.synth.glide_sec = v;
+                self.va.glide = v;
+            }
+            P_SYN_UNISON => {
+                self.synth.unison = idx.clamp(0, 3) as u8;
+                self.va.unison = idx.clamp(0, 3) as u8;
+            }
             P_SYN_LFO_SHAPE => {
                 self.synth.lfo_shape = match idx {
                     1 => LfoShape::Saw,
@@ -692,17 +759,36 @@ impl KvEngine {
                     3 => LfoShape::SampleAndHold,
                     4 => LfoShape::SawDown,
                     _ => LfoShape::Triangle,
-                }
+                };
+                self.va.lfo_shape = match idx {
+                    1 => ksyn::LfoShape::SawUp,
+                    2 => ksyn::LfoShape::Square,
+                    3 => ksyn::LfoShape::SampleHold,
+                    4 => ksyn::LfoShape::SawDown,
+                    _ => ksyn::LfoShape::Triangle,
+                };
             }
-            P_SYN_LFO_RATE => self.synth.lfo_rate_hz = v,
-            P_SYN_LFO_AMT => self.synth.lfo_amount = v,
+            P_SYN_LFO_RATE => {
+                self.synth.lfo_rate_hz = v;
+                self.va.lfo_rate = v;
+            }
+            P_SYN_LFO_AMT => {
+                self.synth.lfo_amount = v;
+                self.va.lfo_amount = v;
+            }
             P_SYN_LFO_DEST => {
                 self.synth.lfo_dest = match idx {
                     0 => LfoDestination::FilterCutoff,
                     1 => LfoDestination::OscPitch,
                     2 => LfoDestination::OscCtrl,
                     _ => LfoDestination::Off,
-                }
+                };
+                self.va.lfo_dest = match idx {
+                    0 => ksyn::LfoDest::Cutoff,
+                    1 => ksyn::LfoDest::Pitch,
+                    2 => ksyn::LfoDest::OscCtrl,
+                    _ => ksyn::LfoDest::Off,
+                };
             }
             P_SYN_VIB_MODE => {
                 self.synth.vibrato_mode = match idx {
@@ -712,10 +798,22 @@ impl KvEngine {
                     4 => VibratoMode::Aftertouch,
                     5 => VibratoMode::Pedal,
                     _ => VibratoMode::Off,
-                }
+                };
+                self.va.vibrato = match idx {
+                    1 => ksyn::Vibrato::On,
+                    2 => ksyn::Vibrato::Delay,
+                    3..=5 => ksyn::Vibrato::Ctrl,
+                    _ => ksyn::Vibrato::Off,
+                };
             }
-            P_SYN_VIB_RATE => self.synth.vibrato_rate_hz = v,
-            P_SYN_VIB_DEPTH => self.synth.vibrato_depth_cents = v,
+            P_SYN_VIB_RATE => {
+                self.synth.vibrato_rate_hz = v;
+                self.va.vib_rate = v;
+            }
+            P_SYN_VIB_DEPTH => {
+                self.synth.vibrato_depth_cents = v;
+                self.va.vib_depth = v;
+            }
             P_SYN_ARP_MODE => {
                 self.synth.arp_mode = match idx {
                     1 => ArpMode::Up,
@@ -725,11 +823,33 @@ impl KvEngine {
                     5 => ArpMode::Poly,
                     6 => ArpMode::Gate,
                     _ => ArpMode::Off,
+                };
+                let a = match idx {
+                    1 => ksyn::Arp::Up,
+                    2 => ksyn::Arp::Down,
+                    3 => ksyn::Arp::UpDown,
+                    4 => ksyn::Arp::Random,
+                    5 => ksyn::Arp::Poly,
+                    6 => ksyn::Arp::Gate,
+                    _ => ksyn::Arp::Off,
+                };
+                if a != self.va.arp {
+                    self.va.all_notes_off();
                 }
+                self.va.arp = a;
             }
-            P_SYN_ARP_RANGE => self.synth.arp_octave_range = idx.clamp(1, 4) as u8,
-            P_SYN_ARP_RATE => self.synth.arp_rate_bpm = v,
-            P_SYN_ANALOG => self.synth.analog_drift = v,
+            P_SYN_ARP_RANGE => {
+                self.synth.arp_octave_range = idx.clamp(1, 4) as u8;
+                self.va.arp_range = idx.clamp(1, 4) as u8;
+            }
+            P_SYN_ARP_RATE => {
+                self.synth.arp_rate_bpm = v;
+                self.va.arp_bpm = v;
+            }
+            P_SYN_ANALOG => {
+                self.synth.analog_drift = v;
+                self.va.analog = v;
+            }
             P_PNO_TIMBRE => {
                 self.piano.set_timbre(idx.clamp(0, 4) as u8);
                 self.apply_ep_voicing();
@@ -906,7 +1026,8 @@ impl KvEngine {
                 if self.pedal {
                     self.synth_pedal_held[n as usize] = true;
                 } else {
-                    self.synth.note_off(n)
+                    self.synth.note_off(n);
+                    self.va.note_off(n);
                 }
             }
             _ => {
@@ -948,7 +1069,11 @@ impl KvEngine {
                 SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
                 SEC_SYNTH => {
                     self.synth_pedal_held[n as usize] = false;
-                    self.synth.note_on(n, velocity)
+                    if self.va_mode {
+                        self.va.note_on(n, velocity)
+                    } else {
+                        self.synth.note_on(n, velocity)
+                    }
                 }
                 _ if self.b3_mode => self.b3.note_on(n),
                 _ => self.organ.note_on(n),
@@ -980,6 +1105,7 @@ impl KvEngine {
                         if self.synth_pedal_held[n] {
                             self.synth_pedal_held[n] = false;
                             self.synth.note_off(n as u8);
+                            self.va.note_off(n as u8);
                         }
                     }
                 }
@@ -989,6 +1115,7 @@ impl KvEngine {
             }
             1 => {
                 self.synth.vibrato_ctrl = value as f32 / 127.0;
+                self.va.vibrato_ctrl = value as f32 / 127.0;
                 self.fm.mod_wheel = value as f32 / 127.0;
             }
             120 | 123 => {
@@ -1007,6 +1134,7 @@ impl KvEngine {
     pub fn pitch_bend(&mut self, value: f32) {
         let c = value.clamp(-1.0, 1.0) * 200.0;
         self.synth.bend_cents = c;
+        self.va.bend_cents = c;
         self.fm.bend_semis = c / 100.0;
         self.organ.set_bend_cents(c);
         self.b3.set_bend_cents(c);
@@ -1082,6 +1210,8 @@ impl KvEngine {
                     [0.0, 0.0]
                 } else if s == SEC_SYNTH && self.fm_mode {
                     self.fm.render_frame()
+                } else if s == SEC_SYNTH && self.va_mode {
+                    self.va.render_frame()
                 } else if s == SEC_SYNTH {
                     self.synth.render_frame()
                 } else if self.b3_mode {
