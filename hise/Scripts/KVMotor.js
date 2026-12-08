@@ -76,7 +76,11 @@ const var LISTS = {
 	amp: ["SMALL", "JC", "TWIN", "ROTARY", "LP FILT", "HP FILT"],
 	comp: ["SLOW", "FAST"],
 	delay: ["NORMAL", "PING"],
-	reverb: ["BOOTH", "ROOM", "STAGE", "SPRING", "HALL", "CATHEDRL"]
+	reverb: ["BOOTH", "ROOM", "STAGE", "SPRING", "HALL", "CATHEDRL"],
+	touch: ["LIGHT", "MEDIUM", "HEAVY"],
+	timbre: ["SOFT", "MID", "BRIGHT", "DYNO 1", "DYNO 2"],
+	level3: ["OFF", "1", "2", "3"],
+	acoustics: ["OFF", "STR RES", "SOFT REL", "STR+SOFT"]
 };
 
 const var DISP = {
@@ -110,14 +114,19 @@ const var DISP = {
 	"Disp_55": {fx: "AmpType", list: "amp"},
 	"Disp_56": {fx: "CompFast", list: "comp"},
 	"Disp_57": {fx: "DelayPingPong", list: "delay"},
-	"Disp_58": {fx: "ReverbType", list: "reverb"}
+	"Disp_58": {fx: "ReverbType", list: "reverb"},
+	"Disp_7": {p: "PianoTouch", list: "touch"},
+	"Disp_8": {p: "PianoTimbre", list: "timbre"},
+	"Disp_9": {p: "PianoDynComp", list: "level3"},
+	"Disp_11": {p: "PianoUnison", list: "level3"}
 };
 // visores com função combinada (seletor + botão de liga)
 const var SPECIAL = {
 	"Disp_33": "wave",     // forma de onda / número da wavetable
 	"Disp_25": "vibSel",   // seletor do vibrato (none = desligado)
 	"Disp_19": "arpMode",  // Arp / Poly / Gate
-	"Disp_22": "arpDir"    // direção do arpejo
+	"Disp_22": "arpDir",   // direção do arpejo
+	"Disp_10": "acoustics" // STR RES / SOFT REL
 };
 // página do envelope de amplitude (botão AMP ENV): os 4 visores do filtro mostram A, D, S, R
 const var ENV_PAGE = {
@@ -194,6 +203,7 @@ inline function showDisp(id)
 		}
 		else if (t == "vibSel") c.set("text", LISTS.vibSel[vibSel]);
 		else if (t == "arpMode") c.set("text", LISTS.arpMode[arpMode]);
+		else if (t == "acoustics") c.set("text", LISTS.acoustics[(kvGet("PianoStrRes") > 0.5 ? 1 : 0) + (kvGet("PianoSoftRel") > 0.5 ? 2 : 0)]);
 		else c.set("text", LISTS.arpDir[arpDir]);
 		return;
 	}
@@ -239,6 +249,12 @@ inline function stepDisp(id, dir)
 		}
 		else if (t == "vibSel") { vibSel = (vibSel + dir + 6) % 6; applyVib(); }
 		else if (t == "arpMode") { arpMode = (arpMode + dir + 3) % 3; applyArp(); }
+		else if (t == "acoustics")
+		{
+			local a = ((kvGet("PianoStrRes") > 0.5 ? 1 : 0) + (kvGet("PianoSoftRel") > 0.5 ? 2 : 0) + dir + 4) % 4;
+			kvSet("PianoStrRes", a % 2);
+			kvSet("PianoSoftRel", a >= 2 ? 1 : 0);
+		}
 		else { arpDir = (arpDir + dir + 4) % 4; applyArp(); }
 		showDisp(id);
 		return;

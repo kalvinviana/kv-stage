@@ -142,6 +142,12 @@ pub const P_FM_PATCH: usize = 64;
 pub const P_FM_BRIGHT: usize = 65;
 pub const P_FM_GRAIN: usize = 66;
 pub const P_FM_ALGO: usize = 67;
+pub const P_PNO_TIMBRE: usize = 68;
+pub const P_PNO_DYNCOMP: usize = 69;
+pub const P_PNO_TOUCH: usize = 70;
+pub const P_PNO_STRRES: usize = 71;
+pub const P_PNO_SOFTREL: usize = 72;
+pub const P_PNO_UNISON: usize = 73;
 /// 4 cadeias (piano, synth, órgão, master) a partir de 80, 30 parâmetros cada.
 pub const P_FX_BASE: usize = 80;
 pub const FX_STRIDE: usize = 30;
@@ -276,12 +282,12 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("FmBright", -24.0, 24.0, 0.0),
     p("FmGrain", 0.0, 1.0, 0.0),
     p("FmAlgorithm", 0.0, 40.0, 0.0),
-    p("Reserved68", 0.0, 1.0, 0.0),
-    p("Reserved69", 0.0, 1.0, 0.0),
-    p("Reserved70", 0.0, 1.0, 0.0),
-    p("Reserved71", 0.0, 1.0, 0.0),
-    p("Reserved72", 0.0, 1.0, 0.0),
-    p("Reserved73", 0.0, 1.0, 0.0),
+    p("PianoTimbre", 0.0, 4.0, 1.0), // Soft, Mid, Bright, Dyno1, Dyno2
+    p("PianoDynComp", 0.0, 3.0, 0.0),
+    p("PianoTouch", 0.0, 2.0, 1.0), // Light, Medium, Heavy
+    p("PianoStrRes", 0.0, 1.0, 1.0),
+    p("PianoSoftRel", 0.0, 1.0, 0.0),
+    p("PianoUnison", 0.0, 3.0, 0.0),
     p("Reserved74", 0.0, 1.0, 0.0),
     p("Reserved75", 0.0, 1.0, 0.0),
     p("Reserved76", 0.0, 1.0, 0.0),
@@ -675,6 +681,12 @@ impl KvEngine {
             P_SYN_ARP_RANGE => self.synth.arp_octave_range = idx.clamp(1, 4) as u8,
             P_SYN_ARP_RATE => self.synth.arp_rate_bpm = v,
             P_SYN_ANALOG => self.synth.analog_drift = v,
+            P_PNO_TIMBRE => self.piano.set_timbre(idx.clamp(0, 4) as u8),
+            P_PNO_DYNCOMP => self.piano.dyn_comp = idx.clamp(0, 3) as u8,
+            P_PNO_TOUCH => self.piano.touch = idx.clamp(0, 2) as u8,
+            P_PNO_STRRES => self.piano.str_res = on,
+            P_PNO_SOFTREL => self.piano.soft_release = on,
+            P_PNO_UNISON => self.piano.set_unison(idx.clamp(0, 3) as u8),
             P_FM_PATCH => match self.shared.fm_bank.try_lock() {
                 Ok(g) => {
                     if let Some(p) = g.get(idx.max(0) as usize).or_else(|| g.first()) {
