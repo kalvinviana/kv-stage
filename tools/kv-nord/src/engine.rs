@@ -251,6 +251,15 @@ pub const E_VOC_SIB: usize = E_VOC_BASE + 5;
 pub const E_VOC_RESPONSE: usize = E_VOC_BASE + 6;
 pub const E_VOC_MIX: usize = E_VOC_BASE + 7;
 pub const E_SYN_POLY: usize = E_VOC_BASE + 8;
+/// SETTINGS: MIDI por seção (canais) e o que aceitar do teclado (89..96)
+pub const E_MIDI_MULTI: usize = E_VOC_BASE + 9;
+pub const E_MIDI_CH_BASE: usize = E_VOC_BASE + 10; // piano, synth, órgão
+pub const E_ACCEPT_SUS: usize = E_VOC_BASE + 13;
+pub const E_ACCEPT_PBMOD: usize = E_VOC_BASE + 14;
+pub const E_ACCEPT_AT: usize = E_VOC_BASE + 15;
+pub const E_ACCEPT_EXPR: usize = E_VOC_BASE + 16;
+/// número interno (fora dos CCs) que o nó usa para mandar o aftertouch
+pub const CC_AFTERTOUCH: u8 = 128;
 
 const EDIT_PARAMS: [ParamInfo; 40] = [
     p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
@@ -301,7 +310,7 @@ const TRAFO_PARAMS: [ParamInfo; 2] = [
     p("TrafoDrive", -12.0, 12.0, 0.0),
 ];
 
-const VOC_PARAMS: [ParamInfo; 9] = [
+const VOC_PARAMS: [ParamInfo; 17] = [
     p("VocOn", 0.0, 1.0, 0.0),
     p("VocSourceMode", 0.0, 1.0, 0.0), // 0 = vogais (sem microfone), 1 = microfone
     p("VocVowel", 0.0, 1.0, 0.0),      // A .. E .. I .. O .. U
@@ -311,6 +320,14 @@ const VOC_PARAMS: [ParamInfo; 9] = [
     p("VocResponse", 0.0, 1.0, 0.3),
     p("VocMix", 0.0, 1.0, 1.0),
     p("SynthPolyphony", 1.0, 16.0, 12.0),
+    p("MidiMulti", 0.0, 1.0, 0.0),      // MIDI por seção: cada seção escuta o seu canal
+    p("MidiChPiano", 1.0, 16.0, 1.0),
+    p("MidiChSynth", 1.0, 16.0, 2.0),
+    p("MidiChOrgan", 1.0, 16.0, 3.0),
+    p("AcceptSustain", 0.0, 1.0, 1.0),  // aceitar do teclado: pedal de sustain
+    p("AcceptPbMod", 0.0, 1.0, 1.0),    // pitch bend e roda de modulação
+    p("AcceptAftertouch", 0.0, 1.0, 1.0),
+    p("AcceptExpression", 0.0, 1.0, 1.0), // pedal de expressão (CC 11) no volume geral
 ];
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
@@ -602,6 +619,13 @@ pub struct KvEngine {
     sec: [Section; 3],
     master_gain: f32,
     master_smooth: f32,
+    /// SETTINGS de MIDI
+    midi_multi: bool,
+    midi_ch: [u8; 3],
+    /// canal do evento atual (1..16; 0 = desconhecido, todas as seções escutam)
+    event_ch: u8,
+    accept: [bool; 4],
+    expression: f32,
     /// CALOR de cada seção (piano, synth, órgão) e do master
     warm: [Box<Warmth>; 4],
     /// AMP de cada seção (piano, synth, órgão)
@@ -647,6 +671,11 @@ impl KvEngine {
             sec: [Section::new(), Section::new(), Section::new()],
             master_gain: 1.0,
             master_smooth: 1.0,
+            midi_multi: false,
+            midi_ch: [1, 2, 3],
+            event_ch: 0,
+            accept: [true; 4],
+            expression: 1.0,
             warm: [0, 1, 2, 3].map(|_| Box::new(Warmth::new(sample_rate))),
             amp: [0, 1, 2].map(|_| Box::new(AmpSim::new(sample_rate))),
             tape: Box::new(Tape::new(sample_rate)),
@@ -770,6 +799,14 @@ impl KvEngine {
                 let n = idx.clamp(1, 16) as usize;
                 self.va.max_voices = n;
                 self.fm.max_voices = n;
+            }
+            E_MIDI_MULTI => self.midi_multi = on,
+            x if (E_MIDI_CH_BASE..E_MIDI_CH_BASE + 3).contains(&x) => self.midi_ch[x - E_MIDI_CH_BASE] = idx.clamp(1, 16) as u8,
+            x if (E_ACCEPT_SUS..=E_ACCEPT_EXPR).contains(&x) => {
+                self.accept[x - E_ACCEPT_SUS] = on;
+                if x == E_ACCEPT_EXPR && !on {
+                    self.expression = 1.0;
+                }
             }
             E_TRAFO_ON => self.trafo.on = on,
             E_TRAFO_DRIVE => {
@@ -1282,7 +1319,7 @@ impl KvEngine {
         }
         self.apply_params();
         for s in 0..3 {
-            if !self.sec[s].on {
+            if !self.sec[s].on || !self.hears(s) {
                 continue;
             }
             let n = key as i32 + 12 * self.sec[s].octave;
@@ -1330,8 +1367,40 @@ impl KvEngine {
         }
     }
 
+    /// Canal MIDI (1..16) dos próximos eventos; 0 = sem canal (todas as seções escutam).
+    pub fn set_channel(&mut self, ch: u8) {
+        self.event_ch = ch.min(16);
+    }
+
+    /// A seção `s` escuta o evento atual? (MIDI por seção ligado = só o canal dela)
+    fn hears(&self, s: usize) -> bool {
+        !self.midi_multi || self.event_ch == 0 || self.midi_ch[s] == self.event_ch
+    }
+
     pub fn controller(&mut self, number: u8, value: u8) {
         diag::CCS.fetch_add(1, Ordering::Relaxed);
+        self.apply_params();
+        let [sus, pbmod, at, expr] = self.accept;
+        match number {
+            64 if !sus => return,
+            1 if !pbmod => return,
+            CC_AFTERTOUCH => {
+                // aftertouch: vibrato do synth, como a roda
+                if at {
+                    let v = value as f32 / 127.0;
+                    self.va.vibrato_ctrl = v;
+                    self.fm.mod_wheel = v;
+                }
+                return;
+            }
+            11 => {
+                if expr {
+                    self.expression = value as f32 / 127.0;
+                }
+                return;
+            }
+            _ => {}
+        }
         match number {
             64 => {
                 let down = value >= 64;
@@ -1375,6 +1444,9 @@ impl KvEngine {
 
     /// `value` de -1 a 1 (ponta a ponta); 2 semitons, como no Nord.
     pub fn pitch_bend(&mut self, value: f32) {
+        if !self.accept[1] {
+            return;
+        }
         let c = value.clamp(-1.0, 1.0) * 200.0;
         self.va.bend_cents = c;
         self.fm.bend_semis = c / 100.0;
@@ -1533,7 +1605,7 @@ impl KvEngine {
             }
         }
         // ---- master ----
-        let target = self.master_gain;
+        let target = self.master_gain * self.expression;
         let mut sm = self.master_smooth;
         // mixagem -> transformador (console) -> efeitos do master -> fita -> CALOR do master
         self.trafo.process(&mut out_l[..n], &mut out_r[..n]);
@@ -1816,5 +1888,27 @@ mod tests {
         render(&mut e, 0.1);
         let ativas = e.va.active_voices();
         assert!(ativas <= 2, "{ativas} vozes tocando com POLIFONIA 2");
+    }
+
+    #[test]
+    fn midi_por_secao_e_aceitar() {
+        let mut e = KvEngine::new(SR);
+        for sec in 0..3 {
+            e.set_param(P_SEC_BASE + sec * SEC_STRIDE, 1.0);
+        }
+        e.set_param(E_MIDI_MULTI, 1.0);
+        render(&mut e, 0.01);
+        e.set_channel(2); // canal do synth
+        e.note_on(60, 100);
+        assert!(e.sec[SEC_SYNTH].keys_down == 1 && e.sec[SEC_PIANO].keys_down == 0 && e.sec[SEC_ORGAN].keys_down == 0);
+        e.note_off(60);
+        // pedal desligado nas entradas aceitas: CC64 ignorado
+        e.set_param(E_ACCEPT_SUS, 0.0);
+        render(&mut e, 0.01);
+        e.controller(64, 127);
+        assert!(!e.pedal);
+        // expressão baixa o volume geral
+        e.controller(11, 0);
+        assert_eq!(e.expression, 0.0);
     }
 }

@@ -47,6 +47,7 @@ struct KvEngineApi
 	using NoteOffFn = void (*)(void*, uint8_t);
 	using CcFn = void (*)(void*, uint8_t, uint8_t);
 	using BendFn = void (*)(void*, float);
+	using ChanFn = void (*)(void*, uint8_t);
 	using RenderFn = void (*)(void*, float*, float*, uint32_t);
 	using CountFn = uint32_t (*)();
 	using FmListFn = int32_t (*)(const void*, const char*, const char*);
@@ -59,6 +60,7 @@ struct KvEngineApi
 	NoteOffFn noteOff = nullptr;
 	CcFn controller = nullptr;
 	BendFn bend = nullptr;
+	ChanFn setChannel = nullptr; // opcional (motores antigos não têm)
 	RenderFn render = nullptr;
 	CountFn count = nullptr;
 	FmListFn loadFm = nullptr;
@@ -94,6 +96,7 @@ private:
 			a.noteOff = (NoteOffFn)h->getFunction("kve_note_off");
 			a.controller = (CcFn)h->getFunction("kve_controller");
 			a.bend = (BendFn)h->getFunction("kve_pitch_bend");
+			a.setChannel = (ChanFn)h->getFunction("kve_set_channel");
 			// com microfone (VOCODER) quando o motor tem; senão o render comum
 			a.render = (RenderFn)h->getFunction("kve_render_input");
 			if (a.render == nullptr)
@@ -173,6 +176,9 @@ template <int NV> struct kv_engine : public data::base
 		if (engine == nullptr || !api.ok())
 			return;
 
+		// canal do evento: o motor decide quais seções escutam (MIDI por seção, em SETTINGS)
+		if (api.setChannel != nullptr)
+			api.setChannel(engine, (uint8_t)e.getChannel());
 		if (e.isNoteOn())
 			api.noteOn(engine, (uint8_t)e.getNoteNumber(), (uint8_t)e.getVelocity());
 		else if (e.isNoteOff())
@@ -181,6 +187,8 @@ template <int NV> struct kv_engine : public data::base
 			api.controller(engine, (uint8_t)e.getControllerNumber(), (uint8_t)e.getControllerValue());
 		else if (e.isPitchWheel())
 			api.bend(engine, (float)((e.getPitchWheelValue() - 8192) / 8192.0));
+		else if (e.isChannelPressure())
+			api.controller(engine, 128, (uint8_t)e.getChannelPressureValue()); // aftertouch
 	}}
 
 	template <typename T> void process(T& data)

@@ -1232,19 +1232,76 @@ inline function onVocoderPage(component, value)
 }
 VocoderBtn.setControlCallback(onVocoderPage);
 // PASTA NORD: escolhe a pasta com os pianos (.npno / .sfz, procura nas subpastas também)
-inline function onPianoDir(component, value)
+// SETTINGS (o painel; os controles ficam no fim do script)
+inline function pianoFolderText()
 {
-	if (value < 0.5) return;
+	if (isDefined(PIANO_DIR_FILE) && PIANO_DIR_FILE.isFile()) return PIANO_DIR_FILE.loadAsString().trim();
+	return "(lista do kv-biblioteca)";
+}
+
+const var SettingsPanel = Content.addPanel("SettingsPanel", 220, 170);
+SettingsPanel.setPosition(220, 170, 1100, 760);
+SettingsPanel.set("saveInPreset", false);
+SettingsPanel.set("allowCallbacks", "Clicks Only");
+SettingsPanel.set("visible", false);
+SettingsPanel.setPaintRoutine(function(g)
+{
+	g.fillAll(0xF8161616);
+	g.setColour(0xFFD52B2B);
+	g.drawRect([0, 0, this.getWidth(), this.getHeight()], 2);
+	g.setFont("Arial Bold", 26);
+	g.setColour(0xFFFFFFFF);
+	g.drawAlignedText("SETTINGS", [30, 16, 600, 36], "left");
+	// títulos dos blocos
+	g.setFont("Arial Bold", 17);
+	g.setColour(0xFFFF6A5A);
+	g.drawAlignedText("AUDIO", [30, 66, 300, 24], "left");
+	g.drawAlignedText("ENTRADAS MIDI", [500, 66, 300, 24], "left");
+	g.drawAlignedText("BIBLIOTECA DE PIANOS", [790, 66, 300, 24], "left");
+	g.drawAlignedText("ACEITAR DO TECLADO", [30, 590, 400, 24], "left");
+	g.setColour(0x40FFFFFF);
+	g.drawLine(480, 480, 66, 570, 1);
+	g.drawLine(770, 770, 66, 570, 1);
+	g.drawLine(20, 1080, 580, 580, 1);
+	// biblioteca: pasta atual e quantos pianos achou
+	g.setFont("Arial", 14);
+	g.setColour(0xFFB0B0B0);
+	g.drawAlignedText("Pasta atual:", [790, 96, 290, 20], "left");
+	g.setColour(0xFFFFFFFF);
+	g.drawMultiLineText(pianoFolderText(), [790, 132], 290, "left", 2);
+	g.setColour(0xFFB0B0B0);
+	g.drawAlignedText("Pianos encontrados: " + (PIANOS.length - MODELS.length), [790, 190, 290, 20], "left");
+	// MIDI por seção
+	g.setColour(0xFFB0B0B0);
+	g.drawAlignedText("Canal de cada secao:", [500, 400, 260, 20], "left");
+	g.drawAlignedText("PIANO", [500, 430, 80, 24], "left");
+	g.drawAlignedText("SYNTH", [500, 466, 80, 24], "left");
+	g.drawAlignedText("ORGAO", [500, 502, 80, 24], "left");
+});
+
+// relê a lista de pianos e as gravações dos pianos elétricos
+inline function rescanPianos()
+{
+	loadLibrary();
+	findEpFiles();
+	epLoadStep = 0;
+	EpLoadTimer.startTimer(1500);
+	Content.getComponent("Screen_1_L4").set("text", "Pianos: " + (PIANOS.length - MODELS.length) + " encontrados");
+}
+inline function choosePianoFolder()
+{
 	FileSystem.browseForDirectory(FileSystem.fromAbsolutePath("C:/Users"), function(dir)
 	{
 		if (!isDefined(dir) || !dir.isDirectory()) return;
 		PIANO_DIR_FILE.writeString(dir.toString(0));
-		loadLibrary();
-		findEpFiles();
-		epLoadStep = 0;
-		EpLoadTimer.startTimer(1500);
-		Content.getComponent("Screen_1_L4").set("text", "Pianos: " + (PIANOS.length - MODELS.length) + " na pasta");
+		rescanPianos();
+		SettingsPanel.repaint();
 	});
+}
+inline function onPianoDir(component, value)
+{
+	if (value < 0.5) return;
+	choosePianoFolder();
 }
 PianoDirBtn.setControlCallback(onPianoDir);
 
@@ -1355,3 +1412,138 @@ onFocus(Content.getComponent("Focus_Piano"), 1);
 showProgram("");
 refreshDisplays();
 pushAll();
+
+
+// ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
+// (tudo aqui funciona; as escolhas ficam em kvnord\settings.json e voltam ao abrir)
+const var SETTINGS_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/settings.json");
+const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
+inline function settingsSave()
+{
+	local o = {};
+	for (k in SET_PARAMS) o[k] = kvGet(k);
+	SETTINGS_FILE.writeObject(o);
+}
+inline function settingsLoad()
+{
+	if (!isDefined(SETTINGS_FILE) || !SETTINGS_FILE.isFile()) return;
+	local o = SETTINGS_FILE.loadAsObject();
+	if (!isDefined(o)) return;
+	for (k in SET_PARAMS)
+		if (isDefined(o[k])) kvSet(k, o[k]);
+}
+settingsLoad();
+
+const var SetAudio = Content.addFloatingTile("SetAudio", 0, 0);
+SetAudio.set("parentComponent", "SettingsPanel");
+SetAudio.setPosition(20, 96, 440, 470);
+SetAudio.set("ContentType", "CustomSettings");
+SetAudio.setContentData({
+	"Type": "CustomSettings", "FontSize": 15,
+	"ColourData": {"textColour": "0xFFFFFFFF", "bgColour": "0x00000000", "itemColour1": "0xFFD52B2B"},
+	"Driver": true, "Device": true, "Output": true, "BufferSize": true, "SampleRate": true,
+	"ScaleFactor": true, "GlobalBPM": false, "StreamingMode": false, "GraphicRendering": false,
+	"SustainCC": false, "VoiceAmountMultiplier": false, "ClearMidiCC": false, "SampleLocation": false,
+	"DebugMode": false, "UseOpenGL": false
+});
+const var SetMidi = Content.addFloatingTile("SetMidi", 0, 0);
+SetMidi.set("parentComponent", "SettingsPanel");
+SetMidi.setPosition(500, 96, 260, 250);
+SetMidi.set("ContentType", "MidiSources");
+SetMidi.setContentData({"Type": "MidiSources", "FontSize": 15,
+	"ColourData": {"textColour": "0xFFFFFFFF", "bgColour": "0x00000000", "itemColour1": "0xFFD52B2B"}});
+
+inline function setButton(id, text, x, y, w, toggle)
+{
+	local b = Content.addButton(id, 0, 0);
+	b.set("parentComponent", "SettingsPanel");
+	b.setPosition(x, y, w, 32);
+	b.set("text", text);
+	b.set("saveInPreset", false);
+	b.set("isMomentary", !toggle);
+	return b;
+}
+// MIDI por seção
+const var SetMulti = setButton("SetMulti", "MIDI POR SECAO", 500, 356, 260, true);
+const var SET_CH = [];
+for (i = 0; i < 3; i++)
+{
+	var c = Content.addComboBox("SetCh" + i, 0, 0);
+	c.set("parentComponent", "SettingsPanel");
+	c.setPosition(590, 428 + i * 36, 170, 28);
+	c.set("items", "Canal 1\nCanal 2\nCanal 3\nCanal 4\nCanal 5\nCanal 6\nCanal 7\nCanal 8\nCanal 9\nCanal 10\nCanal 11\nCanal 12\nCanal 13\nCanal 14\nCanal 15\nCanal 16");
+	c.set("saveInPreset", false);
+	SET_CH.push(c);
+}
+// biblioteca
+const var SetFolder = setButton("SetFolder", "ESCOLHER PASTA", 790, 230, 290, false);
+const var SetScan = setButton("SetScan", "PROCURAR PIANOS DE NOVO", 790, 272, 290, false);
+// aceitar do teclado
+const var SET_ACCEPT = [
+	setButton("SetSus", "PEDAL SUSTAIN", 30, 626, 240, true),
+	setButton("SetPbMod", "PITCH BEND / MOD", 290, 626, 240, true),
+	setButton("SetAt", "AFTERTOUCH", 550, 626, 240, true),
+	setButton("SetExpr", "PEDAL EXPRESSAO", 810, 626, 240, true)
+];
+const var SET_ACCEPT_P = ["AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
+const var SetClose = setButton("SetClose", "FECHAR", 900, 700, 180, false);
+
+inline function settingsShow()
+{
+	SetMulti.setValue(kvGet("MidiMulti"));
+	for (i = 0; i < 3; i++)
+	{
+		SET_CH[i].setValue(kvGet(["MidiChPiano", "MidiChSynth", "MidiChOrgan"][i]));
+		SET_CH[i].set("enabled", kvGet("MidiMulti") >= 0.5);
+	}
+	for (i = 0; i < 4; i++) SET_ACCEPT[i].setValue(kvGet(SET_ACCEPT_P[i]));
+	SettingsPanel.set("visible", true);
+	SettingsPanel.repaint();
+}
+inline function onSetMulti(component, value)
+{
+	kvSet("MidiMulti", value);
+	for (c in SET_CH) c.set("enabled", value >= 0.5);
+	settingsSave();
+}
+SetMulti.setControlCallback(onSetMulti);
+inline function onSetCh(component, value)
+{
+	local i = SET_CH.indexOf(component);
+	kvSet(["MidiChPiano", "MidiChSynth", "MidiChOrgan"][i], value);
+	settingsSave();
+}
+for (c in SET_CH) c.setControlCallback(onSetCh);
+inline function onSetAccept(component, value)
+{
+	kvSet(SET_ACCEPT_P[SET_ACCEPT.indexOf(component)], value);
+	settingsSave();
+}
+for (b in SET_ACCEPT) b.setControlCallback(onSetAccept);
+inline function onSetFolder(component, value)
+{
+	if (value < 0.5) return;
+	choosePianoFolder();
+}
+SetFolder.setControlCallback(onSetFolder);
+inline function onSetScan(component, value)
+{
+	if (value < 0.5) return;
+	rescanPianos();
+	SettingsPanel.repaint();
+}
+SetScan.setControlCallback(onSetScan);
+inline function onSetClose(component, value)
+{
+	if (value < 0.5) return;
+	SettingsPanel.set("visible", false);
+}
+SetClose.setControlCallback(onSetClose);
+inline function onSettingsBtn(component, value)
+{
+	if (value < 0.5) return;
+	if (SettingsPanel.get("visible")) SettingsPanel.set("visible", false);
+	else settingsShow();
+}
+Content.getComponent("Btn_SETTINGS_1").set("isMomentary", true);
+Content.getComponent("Btn_SETTINGS_1").setControlCallback(onSettingsBtn);

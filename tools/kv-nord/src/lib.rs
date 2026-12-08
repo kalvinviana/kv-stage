@@ -442,6 +442,17 @@ pub unsafe extern "C" fn kve_controller(e: *mut engine::KvEngine, number: u8, va
     }
 }
 
+/// Canal MIDI (1..16) dos próximos eventos, para o MIDI por seção; 0 = sem canal.
+///
+/// # Safety
+/// `e` veio de `kve_new`; chamar do mesmo thread do áudio.
+#[no_mangle]
+pub unsafe extern "C" fn kve_set_channel(e: *mut engine::KvEngine, ch: u8) {
+    if let Some(e) = e.as_mut() {
+        e.set_channel(ch);
+    }
+}
+
 /// Pitch bend de -1 a 1.
 ///
 /// # Safety
