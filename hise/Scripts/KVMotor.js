@@ -731,7 +731,8 @@ inline function loadFmBanks()
 const var EDIT_PAGES = {
 	"piano": [
 		["PianoRelease", "RELEASE"], ["PianoSustain", "CAUDA"], ["PianoReleaseNoise", "SOM SOLTURA"],
-		["PianoResonance", "RESSONANCIA"], ["PianoPedalNoise", "RUIDO PEDAL"], ["PianoWidth", "ESTEREO"]
+		["PianoResonance", "RESSONANCIA"], ["PianoPedalNoise", "RUIDO PEDAL"], ["PianoWidth", "ESTEREO"],
+		["PianoSoundboard", "TAMPO"]
 	],
 	"ep": [
 		["EpHardness", "MARTELO"], ["EpBark", "ROSNADO"], ["EpPickup", "CAPTADOR"], ["EpBell", "SINO"],
@@ -874,6 +875,85 @@ EditPiano.setControlCallback(onEditButton);
 EditSynth.setControlCallback(onEditButton);
 EditOrgan.setControlCallback(onEditButton);
 
+// ---------- PROGRAMAS: 8 bancos (A-H) x 10 programas, nos botões do painel ----------
+// 1-10 escolhe; STORE e depois o número grava ali; SAVE PROG grava no programa atual;
+// LOAD desfaz as mudanças (abre de novo); YES/+ e NO/- trocam o banco (NO cancela o STORE).
+// Cada programa é um preset do HISE (pasta UserPresets): A01, A02 ... H10.
+const var BANKS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const var PROG_BTN = ["Btn_6", "Btn_7", "Btn_8", "Btn_9", "Btn_10", "Btn_11", "Btn_12", "Btn_13", "Btn_14", "Btn_15"];
+const var PROG_LED = ["Led_2", "Led_3", "Led_4", "Led_5", "Led_6", "Led_7", "Led_8", "Led_9", "Led_10", "Led_11"];
+reg bank = 0;
+reg program = -1;
+reg storeArmed = false;
+
+inline function progName(b, n) { return BANKS[b] + (n < 9 ? "0" : "") + fmtNum(n + 1, 0); }
+inline function progFile(b, n)
+{
+	return FileSystem.getFolder(FileSystem.UserPresets).getChildFile(progName(b, n) + ".preset");
+}
+inline function showProgram(msg)
+{
+	Content.getComponent("Screen_1_L1").set("text", "<  Banco " + BANKS[bank] + "  >");
+	local t = "- -";
+	if (program >= 0) t = progName(bank, program) + (progFile(bank, program).isFile() ? "" : "  (vazio)");
+	Content.getComponent("Screen_1_L2").set("text", "<  " + t + "  >");
+	Content.getComponent("Screen_1_L6").set("text", msg);
+	local i = 0;
+	for (i = 0; i < 10; i++) Content.getComponent(PROG_LED[i]).setValue(i == program ? 1 : 0);
+}
+inline function onProgram(component, value)
+{
+	if (value < 0.5) return;
+	local n = PROG_BTN.indexOf(component.get("id"));
+	program = n;
+	if (storeArmed)
+	{
+		storeArmed = false;
+		Engine.saveUserPreset(progName(bank, n));
+		showProgram("gravado em " + progName(bank, n));
+		return;
+	}
+	local f = progFile(bank, n);
+	if (f.isFile())
+	{
+		Engine.loadUserPreset(f);
+		showProgram("");
+	}
+	else showProgram("vazio: use STORE para gravar aqui");
+}
+for (b in PROG_BTN)
+{
+	Content.getComponent(b).set("isMomentary", true);
+	Content.getComponent(b).setControlCallback(onProgram);
+}
+inline function onProgramCmd(component, value)
+{
+	if (value < 0.5) return;
+	local id = component.get("id");
+	if (id == "Btn_STORE_1") { storeArmed = !storeArmed; showProgram(storeArmed ? "GRAVAR: escolha o numero (NO cancela)" : ""); }
+	else if (id == "Btn_SAVE_PROG_1")
+	{
+		if (program >= 0) { Engine.saveUserPreset(progName(bank, program)); showProgram("gravado em " + progName(bank, program)); }
+		else { storeArmed = true; showProgram("GRAVAR: escolha o numero (NO cancela)"); }
+	}
+	else if (id == "Btn_LOAD_1")
+	{
+		if (program >= 0 && progFile(bank, program).isFile()) { Engine.loadUserPreset(progFile(bank, program)); showProgram("aberto de novo"); }
+	}
+	else if (id == "Btn_YES_1") { bank = (bank + 1) % 8; program = -1; showProgram(""); }
+	else if (id == "Btn_NO_1")
+	{
+		if (storeArmed) { storeArmed = false; showProgram("cancelado"); }
+		else { bank = (bank + 7) % 8; program = -1; showProgram(""); }
+	}
+}
+for (b in ["Btn_STORE_1", "Btn_SAVE_PROG_1", "Btn_LOAD_1", "Btn_YES_1", "Btn_NO_1"])
+{
+	Content.getComponent(b).set("isMomentary", true);
+	Content.getComponent(b).set("saveInPreset", false);
+	Content.getComponent(b).setControlCallback(onProgramCmd);
+}
+
 initFromPanel();
 loadFmBanks();
 loadIrNames();
@@ -882,5 +962,6 @@ loadIrNames();
 KV.setAttribute(0, Math.randInt(1, 999));
 Content.getComponent("Screen_1_L4").set("text", "Piano: abrindo...");
 onFocus(Content.getComponent("Focus_Piano"), 1);
+showProgram("");
 refreshDisplays();
 pushAll();

@@ -212,8 +212,9 @@ pub const E_LES_FAST: usize = P_EDIT_BASE + 19;
 pub const E_LES_ACCEL: usize = P_EDIT_BASE + 20;
 pub const E_LES_BALANCE: usize = P_EDIT_BASE + 21;
 pub const E_LES_MICS: usize = P_EDIT_BASE + 22;
+pub const E_PNO_BOARD: usize = P_EDIT_BASE + 23;
 
-const EDIT_PARAMS: [ParamInfo; 23] = [
+const EDIT_PARAMS: [ParamInfo; 24] = [
     p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
     p("PianoReleaseNoise", 0.0, 1.0, 0.5), // som de soltar a tecla
     p("PianoSustain", 0.0, 1.0, 1.0),     // cauda com a tecla segura: curta (0) .. natural (1)
@@ -237,6 +238,7 @@ const EDIT_PARAMS: [ParamInfo; 23] = [
     p("LeslieAccel", 0.0, 1.0, 0.5),
     p("LeslieBalance", 0.0, 1.0, 0.5),
     p("LeslieMics", 0.0, 1.0, 0.5),
+    p("PianoSoundboard", 0.0, 1.0, 0.3), // ressonância do tampo/caixa
 ];
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
@@ -967,6 +969,7 @@ impl KvEngine {
             E_PNO_REL_NOISE => self.piano.release_noise = v,
             E_PNO_SUSTAIN => self.piano.sustain = v,
             E_PNO_WIDTH => self.piano.width = v,
+            E_PNO_BOARD => self.piano.soundboard = v,
             E_EP_HARD | E_EP_BARK => self.apply_ep_voicing(),
             E_EP_PICKUP => self.ep.pickup = v,
             E_EP_BELL => self.ep.bell = v,

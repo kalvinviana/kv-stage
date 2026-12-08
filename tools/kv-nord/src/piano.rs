@@ -650,6 +650,13 @@ pub struct KvPiano {
     pub sustain: f32,
     /// EDITAR: abertura estéreo (1 = natural, 0 = mono)
     pub width: f32,
+    /// EDITAR: ressonância do tampo/caixa (0..1)
+    pub soundboard: f32,
+    /// pedal de sustentação contínuo: 0 solto .. 1 no fundo (meio pedal no meio)
+    pedal_level: f32,
+    board: [Vec<f32>; 4],
+    board_w: usize,
+    board_lp: [f32; 4],
     keys_held: [bool; 128],
     noise: PedalNoise,
     res: Vec<Resonator>,
@@ -819,6 +826,16 @@ impl KvPiano {
             release_noise: 0.5,
             sustain: 1.0,
             width: 1.0,
+            soundboard: 0.3,
+            pedal_level: 0.0,
+            board: [
+                vec![0.0; (sample_rate * 0.0071) as usize + 2],
+                vec![0.0; (sample_rate * 0.0113) as usize + 2],
+                vec![0.0; (sample_rate * 0.0167) as usize + 2],
+                vec![0.0; (sample_rate * 0.0229) as usize + 2],
+            ],
+            board_w: 0,
+            board_lp: [0.0; 4],
             keys_held: [false; 128],
             noise: PedalNoise::default(),
             res: make_resonators(sample_rate),
@@ -989,7 +1006,9 @@ impl KvPiano {
             v.releasing = true;
             v.held = false;
             v.sustained = false;
-            v.rel_mul = v.rel_mul.min((-1.0 / (0.08 * self.sr)).exp());
+            // a corda ainda vibra quando o martelo bate de novo: some mais devagar com o pedal
+            let t = if self.pedal_down { 0.3 } else { 0.12 };
+            v.rel_mul = v.rel_mul.min((-1.0 / (t * self.sr)).exp());
         }
         let loud = self.loudness(velocity);
         // volume pela força (as camadas já trazem o timbre); de ~-30 dB a 0 dB
@@ -1053,7 +1072,30 @@ impl KvPiano {
     pub fn controller(&mut self, number: u8, value: u8) {
         match number {
             64 => {
-                let down = value >= 64;
+                // pedal contínuo: abaixo de ~20 solto; entre 20 e 100 meio pedal (os abafadores
+                // encostam de leve); pedais de liga/desliga mandam só 0 ou 127
+                let h = ((f32::from(value) - 20.0) / 80.0).clamp(0.0, 1.0);
+                self.pedal_level = h;
+                let down = value > 20;
+                if down && self.pedal_down && h < 0.97 {
+                    let sr = self.sr;
+                    for i in 0..self.voices.len() {
+                        let v = self.voices[i];
+                        if v.active && v.sustained {
+                            if let Some(t) = self.release_seconds(v.key) {
+                                let t = t * (1.0 + 25.0 * h * h * h);
+                                let vm = &mut self.voices[i];
+                                vm.releasing = true;
+                                vm.rel_mul = (-(1000f32.ln()) / (t * sr)).exp();
+                            }
+                        }
+                    }
+                } else if down && h >= 0.97 {
+                    // pedal no fundo de novo: as notas seguras voltam a soar livres
+                    for v in self.voices.iter_mut().filter(|v| v.active && v.sustained) {
+                        v.releasing = false;
+                    }
+                }
                 if down != self.pedal_down {
                     self.noise.trigger(down, self.pedal_noise, self.sr);
                 }
@@ -1110,6 +1152,9 @@ impl KvPiano {
             }
             if self.str_res && self.resonance > 0.0 {
                 self.resonate(&mut bus_l[..m], &mut bus_r[..m]);
+            }
+            if self.soundboard > 0.0 {
+                self.board(&mut bus_l[..m], &mut bus_r[..m]);
             }
             self.post(&mut bus_l[..m], &mut bus_r[..m]);
             for i in 0..m {
@@ -1208,12 +1253,13 @@ impl KvPiano {
         for (j, s) in self.res.iter_mut().enumerate() {
             let key = 21 + j;
             let open = pedal || self.keys_held[key] || key >= 89;
+            let lift = if self.keys_held[key] || key >= 89 { 1.0 } else { self.pedal_level.max(0.05) };
             let target = if !open {
                 0.0
             } else if sounding[key] {
-                0.15
+                0.15 * lift
             } else {
-                1.0
+                lift
             };
             if s.gin == 0.0 && target == 0.0 && s.level < 1e-7 {
                 continue;
@@ -1245,6 +1291,32 @@ impl KvPiano {
             }
             s.gin = target;
             s.level = peak;
+        }
+    }
+
+    /// Tampo/caixa: quatro linhas curtas realimentadas (corpo de madeira, ~0,2 s), mistura leve.
+    fn board(&mut self, l: &mut [f32], r: &mut [f32]) {
+        let g = 0.72;
+        let mix = self.soundboard * 0.35;
+        for i in 0..l.len() {
+            let x = 0.5 * (l[i] + r[i]);
+            let mut o = [0f32; 4];
+            for (k, line) in self.board.iter().enumerate() {
+                let n = line.len();
+                o[k] = line[(self.board_w + 1) % n];
+            }
+            // Hadamard 4x4
+            let h = [o[0] + o[1] + o[2] + o[3], o[0] - o[1] + o[2] - o[3], o[0] + o[1] - o[2] - o[3], o[0] - o[1] - o[2] + o[3]];
+            for k in 0..4 {
+                let n = self.board[k].len();
+                let v = h[k] * 0.5 * g + x * 0.5;
+                self.board_lp[k] += (v - self.board_lp[k]) * 0.45;
+                let y = self.board_lp[k];
+                self.board[k][self.board_w % n] = if y.abs() < 1e-20 { 0.0 } else { y };
+            }
+            l[i] += (o[0] - o[2]) * mix;
+            r[i] += (o[1] - o[3]) * mix;
+            self.board_w = self.board_w.wrapping_add(1);
         }
     }
 
@@ -1543,6 +1615,7 @@ mod tests {
         let level = |res: f32, pedal: bool| {
             let mut p = with_bank();
             p.pedal_noise = 0.0;
+            p.soundboard = 0.0;
             p.resonance = res;
             if pedal {
                 p.controller(64, 127);
@@ -1587,6 +1660,26 @@ mod tests {
         assert!(dry < nat * 0.5 && nat < long * 0.8, "{dry} {nat} {long}");
         let (h_short, _) = tail(0.5, 0.0);
         assert!(h_short < h_nat * 0.2, "{h_short} {h_nat}");
+    }
+
+
+    #[test]
+    fn half_pedal_damps_partially() {
+        let tail = |pedal: u8| {
+            let mut p = with_bank();
+            p.pedal_noise = 0.0;
+            p.resonance = 0.0;
+            p.soundboard = 0.0;
+            p.controller(64, 127);
+            p.note_on(60, 100);
+            render(&mut p, 9600);
+            p.note_off(60);
+            p.controller(64, pedal);
+            render(&mut p, 24_000);
+            rms(&render(&mut p, 4800))
+        };
+        let (full, half, up) = (tail(127), tail(60), tail(0));
+        assert!(full > half * 1.5 && half > up * 1.5, "{full} {half} {up}");
     }
 
 }
