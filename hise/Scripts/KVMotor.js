@@ -513,7 +513,7 @@ inline function loadLibrary()
 	local lib = f.loadAsObject();
 	local base = lib.pasta.replace("\\", "/");
 	for (it in lib.itens)
-		if (it.destino == "Piano" && it.estado == "ok" && it.formato.indexOf(".npno") != -1)
+		if (it.destino == "Piano" && it.formato.indexOf(".npno") != -1 && it.detalhes.indexOf("5.x") == -1)
 			PIANOS.push({nome: it.nome, cat: it.categoria, path: base + "/" + it.caminho});
 }
 loadLibrary();
