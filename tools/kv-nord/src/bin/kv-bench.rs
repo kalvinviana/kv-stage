@@ -63,6 +63,11 @@ fn main() {
         sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
         on(e, "VocOn", 1.0); on(e, "VocBands", 20.0); on(e, "SynthPolyphony", 16.0);
     }, 16);
+    run("TUDO + todas as camadas (piano B, synth B/C, órgão B)", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+        for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "OrganLayerBOn"] { on(e, n, 1.0); }
+        on(e, "SynBUnison", 3.0); on(e, "SynCUnison", 3.0);
+    }, 12);
     run("TUDO com 20 notas", &|e| {
         sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
     }, 20);

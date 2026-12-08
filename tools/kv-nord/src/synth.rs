@@ -174,6 +174,11 @@ pub struct KvSynth {
     pub osc_ctrl: f32,
     pub pitch_semis: f32,
     pub osc_env: f32,
+    /// ENVELOPE dos osciladores ligado (desligado = sem modulação do envelope no pitch)
+    pub osc_env_on: bool,
+    /// KB HOLD: o arpejo continua depois de soltar as teclas (um acorde novo troca o anterior)
+    pub arp_hold: bool,
+    keys_down: usize,
     pub filter_on: bool,
     pub filter: Filter,
     pub cutoff: f32,
@@ -231,6 +236,9 @@ impl KvSynth {
             osc_ctrl: 0.0,
             pitch_semis: 0.0,
             osc_env: 0.0,
+            osc_env_on: true,
+            arp_hold: false,
+            keys_down: 0,
             filter_on: true,
             filter: Filter::Lp24,
             cutoff: 20000.0,
@@ -420,6 +428,11 @@ impl KvSynth {
             return self.note_off(note);
         }
         let vel = f32::from(velocity.min(127)) / 127.0;
+        // KB HOLD: o primeiro toque depois de soltar tudo começa um acorde novo
+        if self.arp != Arp::Off && self.arp_hold && self.keys_down == 0 {
+            self.held.clear();
+        }
+        self.keys_down += 1;
         self.held.retain(|x| x.0 != note);
         self.held.push((note, vel));
         if self.arp != Arp::Off {
@@ -435,6 +448,10 @@ impl KvSynth {
     }
 
     pub fn note_off(&mut self, note: u8) {
+        self.keys_down = self.keys_down.saturating_sub(1);
+        if self.arp != Arp::Off && self.arp_hold {
+            return;
+        }
         self.held.retain(|x| x.0 != note);
         if self.arp != Arp::Off {
             if self.held.is_empty() {
@@ -461,7 +478,17 @@ impl KvSynth {
         }
     }
 
+    /// Liga/desliga o KB HOLD; ao desligar sem teclas seguras, o arpejo para.
+    pub fn set_arp_hold(&mut self, on: bool) {
+        self.arp_hold = on;
+        if !on && self.keys_down == 0 {
+            self.held.clear();
+            self.arp_stop();
+        }
+    }
+
     pub fn all_notes_off(&mut self) {
+        self.keys_down = 0;
         self.held.clear();
         self.arp_note = None;
         for v in self.voices.iter_mut() {
@@ -628,7 +655,7 @@ impl KvSynth {
                 Vibrato::Delay => ((v.vib_time - 0.4) / 0.6).clamp(0.0, 1.0),
                 Vibrato::Ctrl => self.vibrato_ctrl,
             };
-            let mut cents = self.analog * 4.0 * v.drift + vib_amt * self.vib_depth * vib_wave + self.osc_env * fe * 1200.0;
+            let mut cents = self.analog * 4.0 * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
             let mut ctrl = self.osc_ctrl;
             let mut cut_oct = 0.0;
             match self.lfo_dest {

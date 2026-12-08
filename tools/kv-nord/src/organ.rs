@@ -304,6 +304,13 @@ impl KvOrgan {
         }
     }
 
+    /// Solta todas as notas.
+    pub fn all_notes_off(&mut self) {
+        for n in 0..128 {
+            self.note_off(n);
+        }
+    }
+
     pub fn note_off(&mut self, note: u8) {
         let key = &mut self.keys[note as usize & 127];
         if !key.down {

@@ -1073,6 +1073,14 @@ impl KvPiano {
         self.start(s, key, km.cents, root, amp * w * level, loud, true);
     }
 
+    /// Solta todas as notas (e o pedal).
+    pub fn all_notes_off(&mut self) {
+        self.controller(64, 0);
+        for n in 0..128 {
+            self.note_off(n);
+        }
+    }
+
     pub fn note_off(&mut self, note: u8) {
         self.keys_held[note as usize & 127] = false;
         let mut released: Option<(f32, f32)> = None;

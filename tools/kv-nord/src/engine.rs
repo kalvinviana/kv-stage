@@ -190,7 +190,7 @@ pub const FX_MID_FREQ: usize = 26;
 pub const FX_REV_IR: usize = 27;
 /// Ajustes finos (páginas EDITAR) a partir de 200.
 pub const P_EDIT_BASE: usize = P_FX_BASE + 4 * FX_STRIDE;
-pub const EDIT_COUNT: usize = 100;
+pub const EDIT_COUNT: usize = 210;
 /// nível das gravações de piano elétrico em relação ao modelo físico
 const EP_REC_TRIM: f32 = 0.4;
 
@@ -260,6 +260,25 @@ pub const E_ACCEPT_AT: usize = E_VOC_BASE + 15;
 pub const E_ACCEPT_EXPR: usize = E_VOC_BASE + 16;
 /// número interno (fora dos CCs) que o nó usa para mandar o aftertouch
 pub const CC_AFTERTOUCH: u8 = 128;
+pub const E_FX_ALL_ON: usize = E_VOC_BASE + 17; // EFFECTS ON/OFF: todos os efeitos
+pub const E_ARP_HOLD: usize = E_VOC_BASE + 18;  // KB HOLD do arpejador
+pub const E_OSC_ENV_ON: usize = E_VOC_BASE + 19; // ENVELOPE dos osciladores
+pub const E_PANIC: usize = P_EDIT_BASE + 100;    // qualquer mudança solta todas as notas
+pub const E_TEMPO: usize = P_EDIT_BASE + 101;
+/// CAMADAS: liga e volume de cada uma, grade [seção][camada] (piano A B, synth A B C, órgão A B)
+pub const E_LAYER_ON: usize = P_EDIT_BASE + 102;
+pub const E_LAYER_GAIN: usize = P_EDIT_BASE + 111;
+/// parâmetros próprios das camadas B e C do synth e B do órgão (os da camada A são os principais)
+pub const SYN_LAYER_IDX: [usize; 32] = [
+    33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+    64, 65, 66, 67,
+];
+/// (a Leslie é uma só para as duas camadas do órgão, como no Nord)
+pub const ORG_LAYER_IDX: [usize; 17] = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 62];
+pub const E_SYN_B: usize = P_EDIT_BASE + 120;
+pub const E_SYN_C: usize = P_EDIT_BASE + 152;
+pub const E_ORG_B: usize = P_EDIT_BASE + 184;
+const LAYER_NAMES: [&str; 3] = ["A", "B", "C"];
 
 const EDIT_PARAMS: [ParamInfo; 40] = [
     p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
@@ -310,7 +329,7 @@ const TRAFO_PARAMS: [ParamInfo; 2] = [
     p("TrafoDrive", -12.0, 12.0, 0.0),
 ];
 
-const VOC_PARAMS: [ParamInfo; 17] = [
+const VOC_PARAMS: [ParamInfo; 20] = [
     p("VocOn", 0.0, 1.0, 0.0),
     p("VocSourceMode", 0.0, 1.0, 0.0), // 0 = vogais (sem microfone), 1 = microfone
     p("VocVowel", 0.0, 1.0, 0.0),      // A .. E .. I .. O .. U
@@ -328,6 +347,9 @@ const VOC_PARAMS: [ParamInfo; 17] = [
     p("AcceptPbMod", 0.0, 1.0, 1.0),    // pitch bend e roda de modulação
     p("AcceptAftertouch", 0.0, 1.0, 1.0),
     p("AcceptExpression", 0.0, 1.0, 1.0), // pedal de expressão (CC 11) no volume geral
+    p("EffectsOn", 0.0, 1.0, 1.0),
+    p("ArpHold", 0.0, 1.0, 0.0),
+    p("OscEnvOn", 0.0, 1.0, 1.0),
 ];
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
@@ -441,10 +463,13 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("PianoPedalNoise", 0.0, 1.0, 0.5),
     p("PianoResonance", 0.0, 1.0, 0.5),
     p("PianoModel", 0.0, 4.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet (modelados)
-    p("Reserved77", 0.0, 1.0, 0.0),
-    p("Reserved78", 0.0, 1.0, 0.0),
-    p("Reserved79", 0.0, 1.0, 0.0),
+    p("Transpose", -12.0, 12.0, 0.0),  // TRANSPOSE geral (semitons)
+    p("SoloMask", 0.0, 7.0, 0.0),      // SOLO: bit 0 piano, 1 synth, 2 órgão (0 = ninguém em solo)
+    p("MasterFxOn", 0.0, 1.0, 1.0),    // M. EFX: efeitos do master
 ];
+pub const P_TRANSPOSE: usize = 77;
+pub const P_SOLO: usize = 78;
+pub const P_MASTER_FX_ON: usize = 79;
 
 const FX_PREFIX: [&str; 4] = ["Piano", "Synth", "Organ", "Master"];
 
@@ -473,6 +498,25 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         if (E_TRAFO_ON..E_TRAFO_ON + TRAFO_PARAMS.len()).contains(&i) {
             let q = &TRAFO_PARAMS[i - E_TRAFO_ON];
             return Some((q.name.to_string(), q.min, q.max, q.def));
+        }
+        if i == E_PANIC {
+            return Some(("Panic".into(), 0.0, 1000.0, 0.0));
+        }
+        if i == E_TEMPO {
+            return Some(("TempoBpm".into(), 30.0, 300.0, 120.0));
+        }
+        if (E_LAYER_ON..E_LAYER_GAIN + 9).contains(&i) {
+            let gain = i >= E_LAYER_GAIN;
+            let k = i - if gain { E_LAYER_GAIN } else { E_LAYER_ON };
+            let (sec, l) = (k / 3, k % 3);
+            let name = format!("{}Layer{}{}", FX_PREFIX[sec], LAYER_NAMES[l], if gain { "Gain" } else { "On" });
+            return Some(if gain { (name, 0.0, 1.5, 1.0) } else { (name, 0.0, 1.0, if l == 0 { 1.0 } else { 0.0 }) });
+        }
+        for (base, pre, list) in [(E_SYN_B, "SynB", &SYN_LAYER_IDX[..]), (E_SYN_C, "SynC", &SYN_LAYER_IDX[..]), (E_ORG_B, "OrgB", &ORG_LAYER_IDX[..])] {
+            if (base..base + list.len()).contains(&i) {
+                let q = &MAIN_PARAMS[list[i - base]];
+                return Some((format!("{pre}{}", q.name), q.min, q.max, q.def));
+            }
         }
         if (E_VOC_BASE..E_VOC_BASE + VOC_PARAMS.len()).contains(&i) {
             let q = &VOC_PARAMS[i - E_VOC_BASE];
@@ -612,6 +656,22 @@ pub struct KvEngine {
     b3: Box<KvOrgan>,
     /// modelo 0 (B3) usa o órgão próprio do KV
     va: Box<KvSynth>,
+    /// CAMADAS B e C do synth, B do órgão e B do piano (amostras)
+    syn_l: [Box<KvSynth>; 2],
+    fm_l: [Box<KvFm>; 2],
+    fm_mode_l: [bool; 2],
+    b3_b: Box<KvOrgan>,
+    piano_b: KvPiano,
+    layer_on: [[bool; 3]; 3],
+    layer_gain: [[f32; 3]; 3],
+    layer_smooth: [[f32; 3]; 3],
+    lbuf: [Vec<f32>; 2],
+    transpose: i32,
+    solo: u8,
+    master_fx_on: bool,
+    fx_all_on: bool,
+    org_ctx_b: bool,
+    panic_seen: f32,
     /// modo ANALOG usa o sintetizador próprio do KV
     fm: Box<KvFm>,
     fm_mode: bool,
@@ -665,6 +725,21 @@ impl KvEngine {
             piano_model: 0,
             b3: Box::new(KvOrgan::new(sample_rate)),
             va: Box::new(KvSynth::new(sample_rate)),
+            syn_l: [0, 1].map(|_| Box::new(KvSynth::new(sample_rate))),
+            fm_l: [0, 1].map(|_| Box::new(KvFm::new(sample_rate))),
+            fm_mode_l: [false; 2],
+            b3_b: Box::new(KvOrgan::new(sample_rate)),
+            piano_b: KvPiano::new(sample_rate),
+            layer_on: [[true, false, false]; 3],
+            layer_gain: [[1.0; 3]; 3],
+            layer_smooth: [[1.0, 0.0, 0.0]; 3],
+            lbuf: [vec![0.0; 4096], vec![0.0; 4096]],
+            transpose: 0,
+            solo: 0,
+            master_fx_on: true,
+            fx_all_on: true,
+            org_ctx_b: false,
+            panic_seen: 0.0,
             fm: Box::new(KvFm::new(sample_rate)),
             fm_mode: false,
             fx,
@@ -696,6 +771,10 @@ impl KvEngine {
     /// Rhodes Mk1, Suitcase ou Wurlitzer.
     pub fn load_piano(&self, path: &Path) {
         let s = path.to_string_lossy();
+        if let Some(rest) = s.strip_prefix("PB|") {
+            self.piano_b.load(Path::new(rest));
+            return;
+        }
         for (i, tag) in ["EP1|", "EP2|", "EP3|"].iter().enumerate() {
             if let Some(rest) = s.strip_prefix(tag) {
                 self.ep_rec[i].load(Path::new(rest));
@@ -749,7 +828,61 @@ impl KvEngine {
         let _ = any;
     }
 
+    fn swap_syn(&mut self, l: usize) {
+        std::mem::swap(&mut self.va, &mut self.syn_l[l]);
+        std::mem::swap(&mut self.fm, &mut self.fm_l[l]);
+        std::mem::swap(&mut self.fm_mode, &mut self.fm_mode_l[l]);
+    }
+
+    /// Valor de um parâmetro do órgão na camada em edição (A = principal, B = bloco OrgB).
+    fn org_get(&self, main: usize) -> f32 {
+        if self.org_ctx_b {
+            if let Some(k) = ORG_LAYER_IDX.iter().position(|&x| x == main) {
+                return self.shared.get(E_ORG_B + k);
+            }
+        }
+        self.shared.get(main)
+    }
+
     fn apply(&mut self, i: usize, v: f32) {
+        // camadas B/C do synth: o mesmo código da camada A, com a camada trocada de lugar
+        for (l, base) in [(0usize, E_SYN_B), (1, E_SYN_C)] {
+            if (base..base + SYN_LAYER_IDX.len()).contains(&i) {
+                self.swap_syn(l);
+                self.apply_one(SYN_LAYER_IDX[i - base], v);
+                self.swap_syn(l);
+                return;
+            }
+        }
+        if (E_ORG_B..E_ORG_B + ORG_LAYER_IDX.len()).contains(&i) {
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+            self.org_ctx_b = true;
+            self.apply_one(ORG_LAYER_IDX[i - E_ORG_B], v);
+            self.org_ctx_b = false;
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+            return;
+        }
+        self.apply_one(i, v);
+        // o que vale para as duas camadas: Leslie e ajustes do órgão, toque e ajustes do piano,
+        // e o synth inteiro para KB HOLD / ENVELOPE dos osciladores / roda
+        let org_shared = matches!(i, P_ORG_ROT_ON | P_ORG_ROT_FAST | P_ORG_ROT_DRIVE)
+            || matches!(i, E_LES_SLOW | E_LES_FAST | E_LES_ACCEL | E_LES_BALANCE | E_LES_MICS)
+            || matches!(i, E_ORG_LEAK | E_ORG_PERC_LEVEL | E_ORG_PERC_DECAY);
+        if org_shared {
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+            self.apply_one(i, v);
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+        }
+        let pno_shared = (P_PNO_DYNCOMP..=P_PNO_RESONANCE).contains(&i)
+            || matches!(i, E_PNO_RELEASE | E_PNO_REL_NOISE | E_PNO_SUSTAIN | E_PNO_WIDTH | E_PNO_BOARD);
+        if pno_shared {
+            std::mem::swap(&mut self.piano, &mut self.piano_b);
+            self.apply_one(i, v);
+            std::mem::swap(&mut self.piano, &mut self.piano_b);
+        }
+    }
+
+    fn apply_one(&mut self, i: usize, v: f32) {
         let on = v >= 0.5;
         let idx = v.round() as i32;
         match i {
@@ -801,6 +934,52 @@ impl KvEngine {
                 self.fm.max_voices = n;
             }
             E_MIDI_MULTI => self.midi_multi = on,
+            P_TRANSPOSE => self.transpose = idx.clamp(-12, 12),
+            P_SOLO => {
+                self.solo = idx.clamp(0, 7) as u8;
+                for s in 0..3 {
+                    if !self.audible(s) {
+                        self.all_notes_off(s);
+                    } else {
+                        self.sec[s].sleeping = false;
+                    }
+                }
+            }
+            P_MASTER_FX_ON => self.master_fx_on = on,
+            E_FX_ALL_ON => self.fx_all_on = on,
+            E_ARP_HOLD => {
+                self.va.set_arp_hold(on);
+                for l in self.syn_l.iter_mut() {
+                    l.set_arp_hold(on);
+                }
+            }
+            E_OSC_ENV_ON => {
+                self.va.osc_env_on = on;
+                for l in self.syn_l.iter_mut() {
+                    l.osc_env_on = on;
+                }
+            }
+            E_PANIC => {
+                if v != self.panic_seen {
+                    self.panic_seen = v;
+                    self.panic();
+                }
+            }
+            E_TEMPO => self.bpm = v.clamp(30.0, 300.0),
+            x if (E_LAYER_ON..E_LAYER_ON + 9).contains(&x) => {
+                let (s, l) = ((x - E_LAYER_ON) / 3, (x - E_LAYER_ON) % 3);
+                if self.layer_on[s][l] && !on {
+                    self.layer_notes_off(s, l);
+                }
+                self.layer_on[s][l] = on;
+                if on {
+                    self.sec[s].sleeping = false;
+                    self.sec[s].quiet_frames = 0;
+                }
+            }
+            x if (E_LAYER_GAIN..E_LAYER_GAIN + 9).contains(&x) => {
+                self.layer_gain[(x - E_LAYER_GAIN) / 3][(x - E_LAYER_GAIN) % 3] = v.clamp(0.0, 1.5);
+            }
             x if (E_MIDI_CH_BASE..E_MIDI_CH_BASE + 3).contains(&x) => self.midi_ch[x - E_MIDI_CH_BASE] = idx.clamp(1, 16) as u8,
             x if (E_ACCEPT_SUS..=E_ACCEPT_EXPR).contains(&x) => {
                 self.accept[x - E_ACCEPT_SUS] = on;
@@ -862,8 +1041,8 @@ impl KvEngine {
                 self.b3.perc_soft = on;
             }
             P_ORG_VIB_ON | P_ORG_VIB_TYPE => {
-                let on = self.shared.get(P_ORG_VIB_ON) >= 0.5;
-                let t = self.shared.get(P_ORG_VIB_TYPE).round() as i32;
+                let on = self.org_get(P_ORG_VIB_ON) >= 0.5;
+                let t = self.org_get(P_ORG_VIB_TYPE).round() as i32;
                 self.b3.scanner = if !on {
                     Scanner::Off
                 } else {
@@ -1297,18 +1476,73 @@ impl KvEngine {
                 }
                 self.clav.note_off(n);
             }
-            SEC_SYNTH if self.fm_mode => self.fm.note_off(n),
             SEC_SYNTH => {
+                if self.fm_mode {
+                    self.fm.note_off(n);
+                }
+                for l in 0..2 {
+                    if self.fm_mode_l[l] {
+                        self.fm_l[l].note_off(n);
+                    }
+                }
                 if self.pedal {
                     self.synth_pedal_held[n as usize] = true;
                 } else {
-                    self.va.note_off(n);
+                    self.syn_va_off(n);
                 }
             }
             _ => {
                 self.b3.note_off(n);
+                self.b3_b.note_off(n);
             }
         }
+        if s == SEC_PIANO {
+            self.piano_b.note_off(n);
+        }
+    }
+
+    /// Solta a nota nas camadas do synth que estão no modo analógico (não FM).
+    fn syn_va_off(&mut self, n: u8) {
+        if !self.fm_mode {
+            self.va.note_off(n);
+        }
+        for l in 0..2 {
+            if !self.fm_mode_l[l] {
+                self.syn_l[l].note_off(n);
+            }
+        }
+    }
+
+    /// A seção soa? (SOLO: só as que estão em solo)
+    fn audible(&self, s: usize) -> bool {
+        self.solo == 0 || self.solo & (1 << s) != 0
+    }
+
+    /// Camada desligada: solta o que ela estava tocando.
+    fn layer_notes_off(&mut self, s: usize, l: usize) {
+        match (s, l) {
+            (SEC_PIANO, 1) => self.piano_b.all_notes_off(),
+            (SEC_SYNTH, 1 | 2) => {
+                self.syn_l[l - 1].all_notes_off();
+                self.fm_l[l - 1].all_notes_off();
+            }
+            (SEC_ORGAN, 1) => self.b3_b.all_notes_off(),
+            _ => self.all_notes_off(s),
+        }
+    }
+
+    /// PANIC: solta todas as notas de todas as seções e camadas.
+    pub fn panic(&mut self) {
+        for s in 0..3 {
+            self.all_notes_off(s);
+        }
+        self.piano_b.all_notes_off();
+        for l in 0..2 {
+            self.syn_l[l].all_notes_off();
+            self.fm_l[l].all_notes_off();
+        }
+        self.b3_b.all_notes_off();
+        self.synth_pedal_held = [false; 128];
     }
 
     pub fn note_on(&mut self, key: u8, velocity: u8) {
@@ -1319,10 +1553,10 @@ impl KvEngine {
         }
         self.apply_params();
         for s in 0..3 {
-            if !self.sec[s].on || !self.hears(s) {
+            if !self.sec[s].on || !self.hears(s) || !self.audible(s) {
                 continue;
             }
-            let n = key as i32 + 12 * self.sec[s].octave;
+            let n = key as i32 + 12 * self.sec[s].octave + self.transpose;
             if !(0..=127).contains(&n) {
                 continue;
             }
@@ -1337,6 +1571,28 @@ impl KvEngine {
             self.sec[s].held[k] = n as i16;
             self.sec[s].sleeping = false;
             self.sec[s].quiet_frames = 0;
+            let lon = self.layer_on[s];
+            if s == SEC_PIANO && lon[1] {
+                self.piano_b.note_on(n, velocity);
+            }
+            if s == SEC_SYNTH {
+                self.synth_pedal_held[n as usize] = false;
+                for l in 0..2 {
+                    if lon[l + 1] {
+                        if self.fm_mode_l[l] {
+                            self.fm_l[l].note_on(n, velocity);
+                        } else {
+                            self.syn_l[l].note_on(n, velocity);
+                        }
+                    }
+                }
+            }
+            if s == SEC_ORGAN && lon[1] {
+                self.b3_b.note_on(n);
+            }
+            if !lon[0] {
+                continue;
+            }
             match s {
                 SEC_PIANO if self.piano_model == 4 => self.clav.note_on(n, velocity),
                 SEC_PIANO if self.piano_model > 0 => match self.ep_rec_index() {
@@ -1390,6 +1646,10 @@ impl KvEngine {
                     let v = value as f32 / 127.0;
                     self.va.vibrato_ctrl = v;
                     self.fm.mod_wheel = v;
+                    for l in 0..2 {
+                        self.syn_l[l].vibrato_ctrl = v;
+                        self.fm_l[l].mod_wheel = v;
+                    }
                 }
                 return;
             }
@@ -1409,7 +1669,7 @@ impl KvEngine {
                     for n in 0..128 {
                         if self.synth_pedal_held[n] {
                             self.synth_pedal_held[n] = false;
-                            self.va.note_off(n as u8);
+                            self.syn_va_off(n as u8);
                         }
                     }
                 }
@@ -1420,11 +1680,19 @@ impl KvEngine {
                 }
                 self.clav.controller(number, value);
                 self.fm.set_sustain(down);
+                for l in 0..2 {
+                    self.fm_l[l].set_sustain(down);
+                }
+                self.piano_b.controller(number, value);
             }
             1 => {
                 self.va.vibrato_ctrl = value as f32 / 127.0;
                 self.fm.mod_wheel = value as f32 / 127.0;
                 self.vocoder.wheel = value as f32 / 127.0;
+                for l in 0..2 {
+                    self.syn_l[l].vibrato_ctrl = value as f32 / 127.0;
+                    self.fm_l[l].mod_wheel = value as f32 / 127.0;
+                }
             }
             120 | 123 => {
                 for s in 0..3 {
@@ -1438,6 +1706,7 @@ impl KvEngine {
                     r.controller(number, value);
                 }
                 self.clav.controller(number, value);
+                self.piano_b.controller(number, value);
             }
         }
     }
@@ -1451,6 +1720,11 @@ impl KvEngine {
         self.va.bend_cents = c;
         self.fm.bend_semis = c / 100.0;
         self.b3.set_bend_cents(c);
+        self.b3_b.set_bend_cents(c);
+        for l in 0..2 {
+            self.syn_l[l].bend_cents = c;
+            self.fm_l[l].bend_semis = c / 100.0;
+        }
     }
 
     /// Como `render_add`, mas o que chega em `left`/`right` é a entrada de áudio (microfone para
@@ -1506,10 +1780,22 @@ impl KvEngine {
         let quiet_limit = (self.sample_rate * QUIET_SECONDS) as usize;
         let k_smooth = 1.0 - (-1.0 / (0.01 * self.sample_rate)).exp();
         let [bl, br] = &mut self.buf;
+        // volume de cada camada (rampa curta ao mexer no fader / ligar e desligar)
+        let mut lg = [[(0.0f32, 0.0f32); 3]; 3];
+        for s in 0..3 {
+            for l in 0..3 {
+                let t = if self.layer_on[s][l] { self.layer_gain[s][l] } else { 0.0 };
+                let a = self.layer_smooth[s][l];
+                let b = a + (t - a) * (1.0 - (-(n as f32) / (0.01 * self.sample_rate)).exp());
+                self.layer_smooth[s][l] = b;
+                lg[s][l] = (a, b);
+            }
+        }
+        let ramp = |g: (f32, f32), i: usize| g.0 + (g.1 - g.0) * (i as f32 + 1.0) / n as f32;
         // ---- piano ----
         {
             let s = &self.sec[SEC_PIANO];
-            let target = if s.on { s.gain * PIANO_TRIM } else { 0.0 };
+            let target = if s.on && (self.solo == 0 || self.solo & 1 != 0) { s.gain * PIANO_TRIM } else { 0.0 };
             bl[..n].fill(0.0);
             br[..n].fill(0.0);
             self.piano.render_add(&mut bl[..n], &mut br[..n]);
@@ -1529,6 +1815,20 @@ impl KvEngine {
                 }
             }
             self.clav.render_add(&mut bl[..n], &mut br[..n]);
+            // camadas: A (o que foi acima) e B (outro piano de amostras)
+            {
+                let [ll, lr] = &mut self.lbuf;
+                ll[..n].fill(0.0);
+                lr[..n].fill(0.0);
+                if lg[SEC_PIANO][1].0 > 1e-5 || lg[SEC_PIANO][1].1 > 1e-5 {
+                    self.piano_b.render_add(&mut ll[..n], &mut lr[..n]);
+                }
+                for i in 0..n {
+                    let (ga, gb) = (ramp(lg[SEC_PIANO][0], i), ramp(lg[SEC_PIANO][1], i));
+                    bl[i] = bl[i] * ga + ll[i] * gb;
+                    br[i] = br[i] * ga + lr[i] * gb;
+                }
+            }
             // AMP (pré → amplificador → microfone), depois o CALOR; os dois antes do volume
             // da seção, então o caráter não muda com o fader
             self.amp[SEC_PIANO].process(&mut bl[..n], &mut br[..n]);
@@ -1541,7 +1841,9 @@ impl KvEngine {
                 bl[i] *= sm * gl;
                 br[i] *= sm * gr;
             }
-            self.fx[SEC_PIANO].process_block(&mut bl[..n], &mut br[..n], self.bpm);
+            if self.fx_all_on {
+                self.fx[SEC_PIANO].process_block(&mut bl[..n], &mut br[..n], self.bpm);
+            }
             for i in 0..n {
                 out_l[i] += bl[i];
                 out_r[i] += br[i];
@@ -1551,22 +1853,58 @@ impl KvEngine {
         // ---- synth e órgão: deixam de ser calculados quando ficam em silêncio sem teclas ----
         for s in [SEC_SYNTH, SEC_ORGAN] {
             let sec = &self.sec[s];
-            let target = if sec.on { sec.gain } else { 0.0 };
+            let target = if sec.on && (self.solo == 0 || self.solo & (1 << s) != 0) { sec.gain } else { 0.0 };
             let skip = sec.sleeping;
             let (gl, gr) = sec.gains();
             let mut quiet = sec.quiet_frames;
             let keys = sec.keys_down;
             let trim = if s == SEC_SYNTH { SYNTH_TRIM } else { ORGAN_TRIM };
+            let g = lg[s];
+            let live = |k: usize| g[k].0 > 1e-5 || g[k].1 > 1e-5;
+            let (on_a, on_b, on_c) = (live(0), live(1), live(2));
             for i in 0..n {
                 let [l, r] = if skip {
                     [0.0, 0.0]
-                } else if s == SEC_SYNTH && self.fm_mode {
-                    let [a, b] = self.fm.render_frame();
-                    self.va.post_filter(a, b)
                 } else if s == SEC_SYNTH {
-                    self.va.render_frame()
+                    let mut acc = [0.0f32; 2];
+                    if on_a {
+                        let [a, b] = if self.fm_mode {
+                            let [a, b] = self.fm.render_frame();
+                            self.va.post_filter(a, b)
+                        } else {
+                            self.va.render_frame()
+                        };
+                        let k = ramp(g[0], i);
+                        acc = [a * k, b * k];
+                    }
+                    for (li, live_l) in [(0usize, on_b), (1, on_c)] {
+                        if live_l {
+                            let [a, b] = if self.fm_mode_l[li] {
+                                let [a, b] = self.fm_l[li].render_frame();
+                                self.syn_l[li].post_filter(a, b)
+                            } else {
+                                self.syn_l[li].render_frame()
+                            };
+                            let k = ramp(g[li + 1], i);
+                            acc[0] += a * k;
+                            acc[1] += b * k;
+                        }
+                    }
+                    acc
                 } else {
-                    self.b3.render_frame()
+                    let mut acc = [0.0f32; 2];
+                    if on_a {
+                        let [a, b] = self.b3.render_frame();
+                        let k = ramp(g[0], i);
+                        acc = [a * k, b * k];
+                    }
+                    if on_b {
+                        let [a, b] = self.b3_b.render_frame();
+                        let k = ramp(g[1], i);
+                        acc[0] += a * k;
+                        acc[1] += b * k;
+                    }
+                    acc
                 };
                 if !skip {
                     if keys == 0 && l.abs() < QUIET_LEVEL && r.abs() < QUIET_LEVEL {
@@ -1592,7 +1930,9 @@ impl KvEngine {
                 bl[i] *= sm * gl;
                 br[i] *= sm * gr;
             }
-            self.fx[s].process_block(&mut bl[..n], &mut br[..n], self.bpm);
+            if self.fx_all_on {
+                self.fx[s].process_block(&mut bl[..n], &mut br[..n], self.bpm);
+            }
             for i in 0..n {
                 out_l[i] += bl[i];
                 out_r[i] += br[i];
@@ -1609,7 +1949,9 @@ impl KvEngine {
         let mut sm = self.master_smooth;
         // mixagem -> transformador (console) -> efeitos do master -> fita -> CALOR do master
         self.trafo.process(&mut out_l[..n], &mut out_r[..n]);
-        self.fx[FX_MASTER].process_block(&mut out_l[..n], &mut out_r[..n], self.bpm);
+        if self.fx_all_on && self.master_fx_on {
+            self.fx[FX_MASTER].process_block(&mut out_l[..n], &mut out_r[..n], self.bpm);
+        }
         self.tape.process(&mut out_l[..n], &mut out_r[..n]);
         self.warm[FX_MASTER].process(&mut out_l[..n], &mut out_r[..n]);
         for i in 0..n {
@@ -1910,5 +2252,54 @@ mod tests {
         // expressão baixa o volume geral
         e.controller(11, 0);
         assert_eq!(e.expression, 0.0);
+    }
+
+    fn idx(name: &str) -> usize {
+        (0..NUM_PARAMS).find(|&i| param_info(i).unwrap().0 == name).unwrap_or_else(|| panic!("{name}"))
+    }
+
+    #[test]
+    fn camadas_do_synth_somam_e_tem_parametros_proprios() {
+        let mut e = only(SEC_SYNTH);
+        e.note_on(57, 100);
+        let (a, _) = render(&mut e, 0.3);
+        let ra = rms(&a[4800..]);
+        // liga a camada B com outra forma de onda: soa mais (soma) e o timbre muda
+        e.set_param(idx("SynthLayerBOn"), 1.0);
+        e.set_param(idx("SynBWaveform"), 4.0); // seno
+        e.note_off(57);
+        render(&mut e, 0.5);
+        e.note_on(57, 100);
+        let (b, _) = render(&mut e, 0.3);
+        assert!(rms(&b[4800..]) > ra * 1.1, "camada B não somou");
+        // só a B (A desligada): seno é bem mais escuro que a serra da A
+        e.set_param(idx("SynthLayerAOn"), 0.0);
+        let (c, _) = render(&mut e, 0.3);
+        assert!(brightness(&c[9600..]) < 0.5 * brightness(&a[4800..]));
+        assert!(param_info(NUM_PARAMS - 1).is_some());
+    }
+
+    #[test]
+    fn orgao_b_piano_b_solo_transpose_panic() {
+        let mut e = only(SEC_ORGAN);
+        e.set_param(idx("OrganLayerAOn"), 0.0);
+        e.set_param(idx("OrganLayerBOn"), 1.0);
+        e.note_on(60, 100);
+        let (a, _) = render(&mut e, 0.3);
+        assert!(rms(&a[4800..]) > 1e-3, "órgão B mudo");
+        // SOLO no piano cala o órgão
+        e.set_param(P_SOLO, 1.0);
+        let (b, _) = render(&mut e, 0.3);
+        assert!(rms(&b[9600..]) < 1e-4);
+        e.set_param(P_SOLO, 0.0);
+        // TRANSPOSE: a tecla 60 vira 62
+        e.set_param(P_TRANSPOSE, 2.0);
+        render(&mut e, 0.01);
+        e.note_on(64, 100);
+        assert_eq!(e.sec[SEC_ORGAN].held[64], 66);
+        // PANIC solta tudo
+        e.set_param(E_PANIC, 1.0);
+        render(&mut e, 0.01);
+        assert_eq!(e.sec[SEC_ORGAN].keys_down, 0);
     }
 }
