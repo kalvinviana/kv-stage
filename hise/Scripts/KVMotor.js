@@ -564,15 +564,21 @@ Content.getComponent("Delay_Tap").setControlCallback(onTap);
 // ---------- piano: escolha pela biblioteca (botões SAVE/+ e DEL/– do piano) ----------
 const var PIANOS = [];
 reg pianoIndex = -1;
+// pianos elétricos modelados (sem arquivo): vêm primeiro na lista
+const var MODELS = [
+	{nome: "Rhodes Mk1 Stage", cat: "EP modelado", model: 1, path: ""},
+	{nome: "Rhodes Suitcase", cat: "EP modelado", model: 2, path: ""}
+];
 inline function loadLibrary()
 {
+	for (m in MODELS) PIANOS.push(m);
 	local f = FileSystem.fromAbsolutePath("C:/KV/Biblioteca/biblioteca.json");
 	if (!isDefined(f) || !f.isFile()) return;
 	local lib = f.loadAsObject();
 	local base = lib.pasta.replace("\\", "/");
 	for (it in lib.itens)
-		if (it.destino == "Piano" && it.formato.indexOf(".npno") != -1 && it.detalhes.indexOf("5.x") == -1)
-			PIANOS.push({nome: it.nome, cat: it.categoria, path: base + "/" + it.caminho});
+		if (it.destino == "Piano" && (it.formato.indexOf(".npno") != -1 || it.formato.indexOf(".sfz") != -1) && it.detalhes.indexOf("5.x") == -1)
+			PIANOS.push({nome: it.nome, cat: it.categoria, model: 0, path: base + "/" + it.caminho});
 }
 loadLibrary();
 
@@ -598,7 +604,11 @@ const var PianoTimer = Engine.createTimerObject();
 PianoTimer.setTimerCallback(function()
 {
 	this.stopTimer();
-	if (pianoIndex >= 0) loadPianoPath(PIANOS[pianoIndex].path);
+	if (pianoIndex < 0) return;
+	var p = PIANOS[pianoIndex];
+	kvSet("PianoModel", p.model);
+	if (p.model == 0) loadPianoPath(p.path);
+	else Content.getComponent("Screen_1_L4").set("text", "Piano: " + p.nome);
 });
 
 inline function pianoStep(dir)

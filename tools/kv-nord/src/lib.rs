@@ -5,6 +5,7 @@
 //! quando é pedida.
 
 pub mod engine;
+pub mod ep;
 pub mod fm;
 pub mod kvfx;
 pub mod piano;
