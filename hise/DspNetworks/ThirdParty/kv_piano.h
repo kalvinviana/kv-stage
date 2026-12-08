@@ -14,9 +14,7 @@
 
 #include <JuceHeader.h>
 
-#if JUCE_WINDOWS
-#include <windows.h>
-#endif
+// a kv_nord.dll é aberta pelo juce::DynamicLibrary (sem <windows.h>, que conflita com juce::Rectangle)
 
 namespace project
 {
@@ -64,16 +62,17 @@ private:
 		KvNordApi a;
 #if JUCE_WINDOWS
 		auto dll = folder().getChildFile("kv_nord.dll");
-		if (auto h = LoadLibraryW(dll.getFullPathName().toWideCharPointer()))
+		auto* h = new juce::DynamicLibrary(); // fica aberta enquanto o programa roda
+		if (h->open(dll.getFullPathName()))
 		{
-			a.newPiano = (NewFn)GetProcAddress(h, "kvp_new");
-			a.freePiano = (FreeFn)GetProcAddress(h, "kvp_free");
-			a.load = (LoadFn)GetProcAddress(h, "kvp_load");
-			a.status = (StatusFn)GetProcAddress(h, "kvp_status");
-			a.noteOn = (NoteOnFn)GetProcAddress(h, "kvp_note_on");
-			a.noteOff = (NoteOffFn)GetProcAddress(h, "kvp_note_off");
-			a.controller = (CcFn)GetProcAddress(h, "kvp_controller");
-			a.renderAdd = (RenderFn)GetProcAddress(h, "kvp_render_add");
+			a.newPiano = (NewFn)h->getFunction("kvp_new");
+			a.freePiano = (FreeFn)h->getFunction("kvp_free");
+			a.load = (LoadFn)h->getFunction("kvp_load");
+			a.status = (StatusFn)h->getFunction("kvp_status");
+			a.noteOn = (NoteOnFn)h->getFunction("kvp_note_on");
+			a.noteOff = (NoteOffFn)h->getFunction("kvp_note_off");
+			a.controller = (CcFn)h->getFunction("kvp_controller");
+			a.renderAdd = (RenderFn)h->getFunction("kvp_render_add");
 		}
 #endif
 		return a;
