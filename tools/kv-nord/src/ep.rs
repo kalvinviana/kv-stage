@@ -351,7 +351,8 @@ impl KvEp {
                     self.pre_hi_s[0] = o + (self.pre_hi_s[0] - o) * a_hi;
                     let hi = o - self.pre_hi_s[0];
                     o = o + 0.35 * self.pre_lo_s[0] + 0.25 * hi;
-                    o = (o * 1.6).tanh() / 1.6 * 1.05;
+                    // +2,5 dB: soa com o mesmo volume do Mk1 ao trocar de modelo (comparado de ouvido)
+                    o = (o * 1.6).tanh() / 1.6 * 1.4;
                 }
                 left[done + i] += o;
                 right[done + i] += o;

@@ -54,5 +54,6 @@ fn main() {
     let g = 0.9 / peak.max(1e-9);
     for v in l.iter_mut().chain(r.iter_mut()) { *v *= g; }
     kv_nord::wav::write_pcm(std::path::Path::new(&a[1]), 48_000, 16, &[&l, &r], None).unwrap();
-    println!("pico {peak:.3}");
+    let rms = (l.iter().map(|v| v * v).sum::<f32>() / l.len() as f32).sqrt() / g;
+    println!("pico {peak:.3} rms {:.4}", rms);
 }
