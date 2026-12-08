@@ -12,6 +12,7 @@ include("KVParams.js");
 const var KV = Synth.getEffect("HardcodedMasterFX1");
 const var KV_N = KVP_RANGE.length - KVP_OFFSET; // parâmetros do motor
 const var kvValues = [];
+const var KV_BULK = {on: true}; // true durante a abertura do script
 reg i = 0;
 reg k = 0;
 for (i = 0; i < KV_N; i++) kvValues.push(KVP_RANGE[i + KVP_OFFSET][2]);
@@ -56,7 +57,9 @@ inline function kvSet(name0, v)
 	local x = Math.range(v, r[0], r[1]);
 	kvValues[i - KVP_OFFSET] = x;
 	KV.setAttribute(i, x);
-	KVState.setValue(kvValues);
+	// guardar o estado (410 valores) a cada ajuste deixava a abertura lenta: durante a abertura e
+	// nas trocas em bloco ele é gravado uma vez só, no fim
+	if (!KV_BULK.on) KVState.setValue(kvValues);
 }
 
 inline function kvGet(name) { return kvValues[KVP[layerName(name)] - KVP_OFFSET]; }
@@ -190,18 +193,30 @@ inline function showFmName()
 	else l.set("text", "<  " + LISTS.osc[Math.round(kvGet("OscMode"))] + "  >");
 }
 
+// linhas de um arquivo de texto (vazio ou sem arquivo = lista vazia; não trava a abertura)
+inline function fileLines(f)
+{
+	local out = [];
+	if (!isDefined(f) || !f.isFile()) return out;
+	local txt = f.loadAsString();
+	if (!isDefined(txt) || txt.length == 0) return out;
+	local parts = txt.split("\n");
+	if (!Array.isArray(parts)) parts = [txt];
+	for (p in parts)
+	{
+		local t = p.replace("\r", "").trim();
+		if (t != "") out.push(t);
+	}
+	return out;
+}
+
 // ---------- wavetables do usuário (C:\KV\Biblioteca\Wavetables): nomes em kvnord\wavetables.txt ----------
 const var WT_NAMES = [];
 inline function loadWtNames()
 {
 	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/wavetables.txt");
 	WT_NAMES.clear();
-	if (isDefined(f) && f.isFile())
-		for (line in f.loadAsString().split("\n"))
-		{
-			local t = line.replace("\r", "").trim();
-			if (t != "") WT_NAMES.push(t);
-		}
+	for (t in fileLines(f)) WT_NAMES.push(t);
 }
 inline function wavetableName(i)
 {
@@ -215,14 +230,7 @@ inline function loadIrNames()
 {
 	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/irs.txt");
 	IR_NAMES.clear();
-	if (isDefined(f) && f.isFile())
-	{
-		for (line in f.loadAsString().split("\n"))
-		{
-			local t = line.replace("\r", "").trim();
-			if (t != "") IR_NAMES.push(t);
-		}
-	}
+	for (t in fileLines(f)) IR_NAMES.push(t);
 }
 // posição na lista do visor: 0..5 reverbs do KV, 6.. = IR 1..
 inline function reverbIndex()
@@ -612,7 +620,10 @@ inline function applySound(t, i)
 {
 	local snd = soundAt(t, i);
 	local keys = t == "syn" ? SYN_LAYER_P : ORG_LAYER_P;
+	KV_BULK.on = true;
 	for (n in keys) kvSet(n, isDefined(snd.v[n]) ? snd.v[n] : KVP_RANGE[KVP[n]][2]);
+	KV_BULK.on = false;
+	KVState.setValue(kvValues);
 	if (t == "syn") { NAMES.syn[LAYER.syn] = snd.nome; NAMES.synIdx[LAYER.syn] = i; syncSynthPanel(); }
 	else { NAMES.org[LAYER.org] = snd.nome; NAMES.orgIdx[LAYER.org] = i; syncOrganPanel(); }
 	saveNames();
@@ -1144,8 +1155,10 @@ FmNamesTimer.setTimerCallback(function()
 	if (isDefined(f) && f.isFile())
 	{
 		FM_NAMES.clear();
-		var lines = f.loadAsString().split("\n");
-		for (n in lines) FM_NAMES.push(n.trim());
+		// (linhas vazias contam: a posição é o número da voz)
+		var txt = f.loadAsString();
+		var lines = isDefined(txt) && txt.length > 0 ? txt.split("\n") : [];
+		if (Array.isArray(lines)) for (n in lines) FM_NAMES.push(n.trim());
 	}
 	showFmName();
 	showDisp("Disp_33");
@@ -1931,3 +1944,7 @@ inline function onSettingsBtn(component, value)
 }
 Content.getComponent("Btn_SETTINGS_1").set("isMomentary", true);
 Content.getComponent("Btn_SETTINGS_1").setControlCallback(onSettingsBtn);
+
+// fim da abertura: grava o estado uma vez
+KV_BULK.on = false;
+KVState.setValue(kvValues);
