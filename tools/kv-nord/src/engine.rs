@@ -5,7 +5,9 @@
 //! pode mudar qualquer parâmetro a qualquer momento (`set_param`, sem trava, sem alocar); o áudio
 //! aplica as mudanças no começo do bloco seguinte.
 
+use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
+use std::sync::Mutex;
 use nord_core::fx::{
     AmpCabinet, LayerFxChain, Mod1Type, Mod2Type, ReverbColor, ReverbModel,
 };
@@ -80,6 +82,10 @@ pub const P_SYN_ANALOG: usize = 60;
 pub const P_SYN_WARMTH: usize = 61;
 pub const P_ORG_CLICK: usize = 62;
 pub const P_ORG_WARMTH: usize = 63;
+pub const P_FM_PATCH: usize = 64;
+pub const P_FM_BRIGHT: usize = 65;
+pub const P_FM_GRAIN: usize = 66;
+pub const P_FM_ALGO: usize = 67;
 /// 4 cadeias (piano, synth, órgão, master) a partir de 80, 30 parâmetros cada.
 pub const P_FX_BASE: usize = 80;
 pub const FX_STRIDE: usize = 30;
@@ -178,7 +184,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("RotaryOn", 0.0, 1.0, 1.0),
     p("RotaryFast", 0.0, 1.0, 0.0),
     p("RotaryDrive", 0.0, 1.0, 0.2),
-    p("OscMode", 0.0, 2.0, 0.0), // Analog, Wavetable, FM
+    p("OscMode", 0.0, 3.0, 0.0), // Analog, Wavetable, FM (ND), FM-X 8 operadores (KV)
     p("Waveform", 0.0, 4.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine
     p("Wavetable", 0.0, 63.0, 0.0),
     p("OscCtrl", 0.0, 1.0, 0.0),
@@ -210,10 +216,10 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("SynthWarmth", 0.0, 1.0, 0.3),
     p("OrganClick", 0.0, 1.0, 1.0),
     p("OrganWarmth", 0.0, 1.0, 0.3),
-    p("Reserved64", 0.0, 1.0, 0.0),
-    p("Reserved65", 0.0, 1.0, 0.0),
-    p("Reserved66", 0.0, 1.0, 0.0),
-    p("Reserved67", 0.0, 1.0, 0.0),
+    p("FmPatch", 0.0, 1023.0, 0.0),
+    p("FmBright", -24.0, 24.0, 0.0),
+    p("FmGrain", 0.0, 1.0, 0.0),
+    p("FmAlgorithm", 0.0, 40.0, 0.0),
     p("Reserved68", 0.0, 1.0, 0.0),
     p("Reserved69", 0.0, 1.0, 0.0),
     p("Reserved70", 0.0, 1.0, 0.0),
@@ -248,6 +254,8 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
 pub struct Shared {
     values: Vec<AtomicU32>,
     dirty: Vec<AtomicU64>,
+    /// vozes do FM: as do KV e depois as dos bancos .syx carregados
+    pub fm_bank: Mutex<Vec<FmPatch>>,
 }
 
 impl Shared {
@@ -256,7 +264,35 @@ impl Shared {
             .map(|i| AtomicU32::new(param_info(i).unwrap().3.to_bits()))
             .collect();
         let dirty = (0..NUM_PARAMS.div_ceil(64)).map(|_| AtomicU64::new(u64::MAX)).collect();
-        Self { values, dirty }
+        Self { values, dirty, fm_bank: Mutex::new(crate::fm::presets()) }
+    }
+
+    fn mark(&self, i: usize) {
+        self.dirty[i / 64].fetch_or(1 << (i % 64), Ordering::Release);
+    }
+
+    /// Lê uma lista de arquivos .syx (um caminho por linha) e troca o banco do FM.
+    /// Devolve os nomes (KV primeiro, depois os dos arquivos), um por linha.
+    pub fn load_fm_list(&self, list: &str) -> String {
+        let mut bank = crate::fm::presets();
+        for line in list.lines() {
+            let path = line.trim();
+            if path.is_empty() {
+                continue;
+            }
+            if let Ok(bytes) = std::fs::read(path) {
+                if let Ok(v) = crate::fm::parse_syx(&bytes) {
+                    bank.extend(v);
+                }
+            }
+        }
+        bank.truncate(1024);
+        let names: Vec<String> = bank.iter().map(|p| p.name()).collect();
+        if let Ok(mut g) = self.fm_bank.lock() {
+            *g = bank;
+        }
+        self.mark(P_FM_PATCH);
+        names.join("\n")
     }
 
     pub fn set(&self, i: usize, v: f32) {
@@ -331,6 +367,8 @@ pub struct KvEngine {
     piano: KvPiano,
     organ: Box<OrganLayer>,
     synth: Box<SynthLayer>,
+    fm: Box<KvFm>,
+    fm_mode: bool,
     fx: [Box<LayerFxChain>; 4],
     sec: [Section; 3],
     master_gain: f32,
@@ -361,6 +399,8 @@ impl KvEngine {
             piano: KvPiano::new(sample_rate),
             organ,
             synth,
+            fm: Box::new(KvFm::new(sample_rate)),
+            fm_mode: false,
             fx,
             sec: [Section::new(), Section::new(), Section::new()],
             master_gain: 1.0,
@@ -479,6 +519,13 @@ impl KvEngine {
             }
             P_ORG_WARMTH => self.organ_warmth = v,
             P_SYN_OSC_MODE => {
+                let fm = idx == 3;
+                if fm != self.fm_mode {
+                    // troca de motor: as notas do outro terminam
+                    self.all_notes_off(SEC_SYNTH);
+                    self.fm.all_notes_off();
+                    self.fm_mode = fm;
+                }
                 self.synth.osc_mode = match idx {
                     1 => SynthOscMode::Wavetable,
                     2 => SynthOscMode::Fm,
@@ -572,6 +619,20 @@ impl KvEngine {
             P_SYN_ARP_RANGE => self.synth.arp_octave_range = idx.clamp(1, 4) as u8,
             P_SYN_ARP_RATE => self.synth.arp_rate_bpm = v,
             P_SYN_ANALOG => self.synth.analog_drift = v,
+            P_FM_PATCH => match self.shared.fm_bank.try_lock() {
+                Ok(g) => {
+                    if let Some(p) = g.get(idx.max(0) as usize).or_else(|| g.first()) {
+                        self.fm.set_patch(*p);
+                    }
+                }
+                Err(_) => self.shared.mark(P_FM_PATCH), // tenta no próximo bloco
+            },
+            P_FM_BRIGHT => self.fm.brightness = v,
+            P_FM_GRAIN => self.fm.grain = v,
+            P_FM_ALGO => {
+                self.fm.algo_override = idx.clamp(0, 40) as u8;
+                self.fm.update_algo();
+            }
             P_SYN_WARMTH => self.synth_warmth = v,
             x if (P_FX_BASE..NUM_PARAMS).contains(&x) => {
                 let c = (x - P_FX_BASE) / FX_STRIDE;
@@ -709,6 +770,7 @@ impl KvEngine {
     fn section_note_off(&mut self, s: usize, n: u8) {
         match s {
             SEC_PIANO => self.piano.note_off(n),
+            SEC_SYNTH if self.fm_mode => self.fm.note_off(n),
             SEC_SYNTH => {
                 if self.pedal {
                     self.synth_pedal_held[n as usize] = true;
@@ -746,6 +808,7 @@ impl KvEngine {
             self.sec[s].quiet_frames = 0;
             match s {
                 SEC_PIANO => self.piano.note_on(n, velocity),
+                SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
                 SEC_SYNTH => {
                     self.synth_pedal_held[n as usize] = false;
                     self.synth.note_on(n, velocity)
@@ -781,8 +844,12 @@ impl KvEngine {
                     }
                 }
                 self.piano.controller(number, value);
+                self.fm.set_sustain(down);
             }
-            1 => self.synth.vibrato_ctrl = value as f32 / 127.0,
+            1 => {
+                self.synth.vibrato_ctrl = value as f32 / 127.0;
+                self.fm.mod_wheel = value as f32 / 127.0;
+            }
             120 | 123 => {
                 for s in 0..3 {
                     self.all_notes_off(s);
@@ -796,6 +863,7 @@ impl KvEngine {
     pub fn pitch_bend(&mut self, value: f32) {
         let c = value.clamp(-1.0, 1.0) * 200.0;
         self.synth.bend_cents = c;
+        self.fm.bend_semis = c / 100.0;
         self.organ.set_bend_cents(c);
     }
 
@@ -853,6 +921,8 @@ impl KvEngine {
                 sm += (target - sm) * k_smooth;
                 let [l, r] = if skip {
                     [0.0, 0.0]
+                } else if s == SEC_SYNTH && self.fm_mode {
+                    self.fm.render_frame()
                 } else if s == SEC_SYNTH {
                     self.synth.render_frame()
                 } else {
@@ -1083,6 +1153,26 @@ mod tests {
         let (l, _) = render(&mut e, 0.3);
         h.join().unwrap();
         assert!(l.iter().all(|x| x.is_finite()));
+    }
+
+    #[test]
+    fn fm_mode_plays_and_switches_cleanly() {
+        let mut e = only(SEC_SYNTH);
+        e.set_param(P_SYN_OSC_MODE, 3.0);
+        e.set_param(P_FM_PATCH, 0.0);
+        e.note_on(60, 100);
+        let (l, _) = render(&mut e, 0.3);
+        assert!(rms(&l[2400..]) > 0.01, "FM mudo");
+        // troca de voz com a nota segurando e volta ao analógico: nada fica preso
+        e.set_param(P_FM_PATCH, 2.0);
+        let _ = render(&mut e, 0.05);
+        e.set_param(P_SYN_OSC_MODE, 0.0);
+        e.set_param(P_SYN_RELEASE, 0.01);
+        let (l, _) = render(&mut e, 3.0);
+        assert!(rms(&l[l.len() - 4800..]) < 1e-5, "nota presa ao trocar de motor");
+        // banco carregado por lista (arquivo que não existe é ignorado)
+        let names = e.shared.load_fm_list("C:/nao/existe.syx\n");
+        assert_eq!(names.lines().count(), crate::fm::presets().len());
     }
 
     #[test]

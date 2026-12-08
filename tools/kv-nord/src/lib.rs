@@ -5,6 +5,7 @@
 //! quando é pedida.
 
 pub mod engine;
+pub mod fm;
 pub mod piano;
 
 use nord_core::cbin::{decode_npno_stroke, decode_nsmp4_strokes, NpnoInstrument};
@@ -343,6 +344,26 @@ pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const
         let s = CStr::from_ptr(path).to_string_lossy().to_string();
         e.load_piano(Path::new(&s));
     }
+}
+
+/// Lê a lista de bancos .syx do DX7 (arquivo de texto, um caminho por linha), troca o banco do
+/// FM e grava os nomes das vozes em `names_out` (um por linha). Pode ser chamado de qualquer thread.
+///
+/// # Safety
+/// `e` veio de `kve_new`; os dois caminhos são textos C válidos.
+#[no_mangle]
+pub unsafe extern "C" fn kve_load_fm_list(e: *const engine::KvEngine, list_file: *const c_char, names_out: *const c_char) -> i32 {
+    let Some(e) = e.as_ref() else { return -1 };
+    if list_file.is_null() || names_out.is_null() {
+        return -1;
+    }
+    let lf = CStr::from_ptr(list_file).to_string_lossy().to_string();
+    let no = CStr::from_ptr(names_out).to_string_lossy().to_string();
+    let list = std::fs::read_to_string(&lf).unwrap_or_default();
+    let names = e.shared.load_fm_list(&list);
+    let n = names.lines().count() as i32;
+    let _ = std::fs::write(no, names);
+    n
 }
 
 /// 0 vazio, 1 abrindo, 2 pronto, -1 erro.

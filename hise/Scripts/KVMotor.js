@@ -10,11 +10,11 @@
 include("KVParams.js");
 
 const var KV = Synth.getEffect("HardcodedMasterFX1");
-const var KV_N = KVP_RANGE.length - 1; // parâmetros do motor
+const var KV_N = KVP_RANGE.length - KVP_OFFSET; // parâmetros do motor
 const var kvValues = [];
 reg i = 0;
 reg k = 0;
-for (i = 0; i < KV_N; i++) kvValues.push(KVP_RANGE[i + 1][2]);
+for (i = 0; i < KV_N; i++) kvValues.push(KVP_RANGE[i + KVP_OFFSET][2]);
 
 // o sampler antigo e seus efeitos não são mais usados (o motor toca o piano)
 Synth.getChildSynth("Sampler1").setBypassed(true);
@@ -35,12 +35,12 @@ inline function kvSet(name, v)
 	if (!isDefined(i)) { Console.print("KV: parâmetro desconhecido " + name); return; }
 	local r = KVP_RANGE[i];
 	local x = Math.range(v, r[0], r[1]);
-	kvValues[i - 1] = x;
+	kvValues[i - KVP_OFFSET] = x;
 	KV.setAttribute(i, x);
 	KVState.setValue(kvValues);
 }
 
-inline function kvGet(name) { return kvValues[KVP[name] - 1]; }
+inline function kvGet(name) { return kvValues[KVP[name] - KVP_OFFSET]; }
 
 // ---------- formatos ----------
 inline function fmtNum(v, d) { return Engine.doubleToString(v, d); }
@@ -56,7 +56,7 @@ inline function fxKey(k) { return FX_CHAIN[focus] + k; }
 // ---------- visores ----------
 // e: p = parâmetro (ou função de efeito com fx=true), list = opções, ou min/max/curve/fmt
 const var LISTS = {
-	osc: ["ANALOG", "WAVETBL", "FM"],
+	osc: ["ANALOG", "WAVETBL", "FM", "FM-X 8OP"],
 	wave: ["Saw", "SuperSaw", "Pulse", "Triangle", "Sine"],
 	voice: ["POLY", "MONO", "LEGATO"],
 	unison: ["OFF", "1", "2", "3"],
@@ -126,15 +126,36 @@ const var ENV_PAGE = {
 	"Disp_39": {p: "Sustain", curve: 1, fmt: "pct", tag: "S "},
 	"Disp_40": {p: "Release", curve: 3, fmt: "time", tag: "R "}
 };
+// no modo FM-X: OSC CTRL = brilho (nível dos moduladores), ENV AMT = grão de 12 bits do DX7
+const var FM_PAGE = {
+	"Disp_35": {p: "FmBright", curve: 1, fmt: "bright"},
+	"Disp_36": {p: "FmGrain", curve: 1, fmt: "grain"}
+};
 reg envPage = false;
 reg vibSel = 0;
 reg arpOn = false;
 reg arpMode = 0;
 reg arpDir = 0;
 
+inline function fmMode() { return kvGet("OscMode") == 3; }
+
+// ---------- FM: bancos .syx do DX7 em C:\KV\Biblioteca\DX7 ----------
+const var FM_NAMES = [];
+inline function showFmName()
+{
+	local l = Content.getComponent("Screen_3_L2");
+	if (fmMode())
+	{
+		local k = Math.round(kvGet("FmPatch"));
+		l.set("text", "<  " + (k < FM_NAMES.length ? FM_NAMES[k] : "Voz " + fmtNum(k + 1, 0)) + "  >");
+	}
+	else l.set("text", "<  " + LISTS.osc[Math.round(kvGet("OscMode"))] + "  >");
+}
+
 inline function entryOf(id)
 {
 	if (envPage && isDefined(ENV_PAGE[id])) return ENV_PAGE[id];
+	if (fmMode() && isDefined(FM_PAGE[id])) return FM_PAGE[id];
 	return DISP[id];
 }
 
@@ -153,6 +174,8 @@ inline function formatValue(e, v)
 	else if (e.fmt == "ten") s = fmtTen(v);
 	else if (e.fmt == "tenth") s = fmtNum(v / 10, 1);
 	else if (e.fmt == "pct") s = fmtNum(v * 100, 0) + " %";
+	else if (e.fmt == "bright") s = (v > 0 ? "+" : "") + fmtNum(v, 0);
+	else if (e.fmt == "grain") s = v < 0.01 ? "OFF" : fmtNum(v * 12, 0) + " bit";
 	else s = fmtNum(v, 2);
 	if (isDefined(e.tag)) s = e.tag + s;
 	return s;
@@ -165,7 +188,10 @@ inline function showDisp(id)
 	{
 		local t = SPECIAL[id];
 		if (t == "wave")
-			c.set("text", kvGet("OscMode") == 1 ? "Table " + fmtNum(kvGet("Wavetable") + 1, 0) : LISTS.wave[Math.round(kvGet("Waveform"))]);
+		{
+			if (fmMode()) { c.set("text", "Voz " + fmtNum(kvGet("FmPatch") + 1, 0)); showFmName(); }
+			else c.set("text", kvGet("OscMode") == 1 ? "Table " + fmtNum(kvGet("Wavetable") + 1, 0) : LISTS.wave[Math.round(kvGet("Waveform"))]);
+		}
 		else if (t == "vibSel") c.set("text", LISTS.vibSel[vibSel]);
 		else if (t == "arpMode") c.set("text", LISTS.arpMode[arpMode]);
 		else c.set("text", LISTS.arpDir[arpDir]);
@@ -207,7 +233,8 @@ inline function stepDisp(id, dir)
 		local t = SPECIAL[id];
 		if (t == "wave")
 		{
-			if (kvGet("OscMode") == 1) kvSet("Wavetable", (kvGet("Wavetable") + dir + 64) % 64);
+			if (fmMode()) kvSet("FmPatch", (kvGet("FmPatch") + dir + FM_NAMES.length) % Math.max(1, FM_NAMES.length));
+			else if (kvGet("OscMode") == 1) kvSet("Wavetable", (kvGet("Wavetable") + dir + 64) % 64);
 			else kvSet("Waveform", (kvGet("Waveform") + dir + 5) % 5);
 		}
 		else if (t == "vibSel") { vibSel = (vibSel + dir + 6) % 6; applyVib(); }
@@ -223,7 +250,7 @@ inline function stepDisp(id, dir)
 	if (isDefined(e.list))
 		kvSet(name, r[0] + ((kvGet(name) - r[0] + dir + n) % n));
 	showDisp(id);
-	if (id == "Disp_15") showDisp("Disp_33");
+	if (id == "Disp_15") { showDisp("Disp_33"); showDisp("Disp_35"); showDisp("Disp_36"); showFmName(); }
 }
 
 // posição 0..1 <-> valor, com curva: 0 = logarítmica (Hz), 1 = linear, k = potência k
@@ -541,7 +568,7 @@ for (id in CONTROL)
 inline function pushAll()
 {
 	local j = 0;
-	for (j = 0; j < KV_N; j++) KV.setAttribute(j + 1, kvValues[j]);
+	for (j = 0; j < KV_N; j++) KV.setAttribute(j + KVP_OFFSET, kvValues[j]);
 	KVState.setValue(kvValues);
 }
 
@@ -587,7 +614,37 @@ inline function onPianoPath(component, value)
 }
 KVPianoPath.setControlCallback(onPianoPath);
 
+const var FmNamesTimer = Engine.createTimerObject();
+FmNamesTimer.setTimerCallback(function()
+{
+	this.stopTimer();
+	var f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/fm-nomes.txt");
+	if (isDefined(f) && f.isFile())
+	{
+		FM_NAMES.clear();
+		var lines = f.loadAsString().split("\n");
+		for (n in lines) FM_NAMES.push(n.trim());
+	}
+	showFmName();
+	showDisp("Disp_33");
+});
+
+inline function loadFmBanks()
+{
+	local list = "";
+	local dir = FileSystem.fromAbsolutePath("C:/KV/Biblioteca/DX7");
+	if (isDefined(dir) && dir.isDirectory())
+	{
+		local files = FileSystem.findFiles(dir, "*.syx", true);
+		for (f in files) list += f.toString(0) + "\n";
+	}
+	FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/fm.txt").writeString(list);
+	KV.setAttribute(1, Math.randInt(1, 999));
+	FmNamesTimer.startTimer(400);
+}
+
 initFromPanel();
+loadFmBanks();
 onFocus(Content.getComponent("Focus_Piano"), 1);
 refreshDisplays();
 pushAll();

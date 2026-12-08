@@ -7,10 +7,11 @@ STEP_RE = re.compile(r'(On|Type|Mode|Model|Fast|Third|Soft|Shape|Dest|Waveform|W
 def step(p):
     return 1.0 if STEP_RE.search(p['name']) and float(p['min']).is_integer() and float(p['max']).is_integer() else 0.0
 N = len(params)
-cases = "\n".join(f"\t\tif constexpr (P == {i+1}) set({i}, v);" for i in range(N))
+OFF = 2  # 0 = CarregarPiano, 1 = CarregarFM
+cases = "\n".join(f"\t\tif constexpr (P == {i+OFF}) set({i}, v);" for i in range(N))
 regs = []
 for i, p in enumerate(params):
-    regs.append(f'\t\t{{ parameter::data p("{p["name"]}", {{ {float(p["min"])}, {float(p["max"])}, {step(p)} }}); registerCallback<{i+1}>(p); p.setDefaultValue({float(p["def"])}); data.add(std::move(p)); }}')
+    regs.append(f'\t\t{{ parameter::data p("{p["name"]}", {{ {float(p["min"])}, {float(p["max"])}, {step(p)} }}); registerCallback<{i+OFF}>(p); p.setDefaultValue({float(p["def"])}); data.add(std::move(p)); }}')
 defaults = ", ".join(f"{float(p['def'])}f" for p in params)
 h = f'''// ============================================================================
 // KV Stage – kv_engine: o motor completo (piano, órgão, synth e efeitos) dentro do HISE.
@@ -19,7 +20,10 @@ h = f'''// =====================================================================
 // - O motor fica na kv_nord.dll (pasta C:\\KV\\KVStage), carregada na hora (LoadLibrary).
 // - Parâmetro 0 "CarregarPiano": o script grava o caminho do piano em
 //   C:\\KV\\KVStage\\kvnord\\piano.txt e muda este parâmetro; o piano abre em segundo plano.
-// - Parâmetros 1..{N}: os parâmetros do motor, com o valor real (Hz, ms, dB...).
+// - Parâmetro 1 "CarregarFM": o script grava a lista de bancos .syx do DX7 (um caminho por linha)
+//   em C:\\KV\\KVStage\\kvnord\\fm.txt e muda este parâmetro; os nomes das vozes saem em
+//   C:\\KV\\KVStage\\kvnord\\fm-nomes.txt.
+// - Parâmetros 2..{N+1}: os parâmetros do motor, com o valor real (Hz, ms, dB...).
 // ============================================================================
 #pragma once
 
@@ -47,6 +51,7 @@ struct KvEngineApi
 	using BendFn = void (*)(void*, float);
 	using RenderFn = void (*)(void*, float*, float*, uint32_t);
 	using CountFn = uint32_t (*)();
+	using FmListFn = int32_t (*)(const void*, const char*, const char*);
 
 	NewFn create = nullptr;
 	FreeFn destroy = nullptr;
@@ -58,11 +63,12 @@ struct KvEngineApi
 	BendFn bend = nullptr;
 	RenderFn render = nullptr;
 	CountFn count = nullptr;
+	FmListFn loadFm = nullptr;
 
 	bool ok() const
 	{{
 		return create && destroy && setParam && loadPiano && noteOn && noteOff && controller && bend && render
-			&& count && count() == {N};
+			&& count && loadFm && count() == {N};
 	}}
 
 	static KvEngineApi& get()
@@ -91,6 +97,7 @@ private:
 			a.bend = (BendFn)GetProcAddress(h, "kve_pitch_bend");
 			a.render = (RenderFn)GetProcAddress(h, "kve_render");
 			a.count = (CountFn)GetProcAddress(h, "kve_param_count");
+			a.loadFm = (FmListFn)GetProcAddress(h, "kve_load_fm_list");
 		}}
 #endif
 		return a;
@@ -148,6 +155,8 @@ template <int NV> struct kv_engine : public data::base
 				api.setParam(engine, (uint32_t)i, values[i]);
 			if (lastPath.isNotEmpty())
 				api.loadPiano(engine, lastPath.toRawUTF8());
+			if (fmLoaded)
+				loadFm();
 		}}
 	}}
 
@@ -190,12 +199,15 @@ template <int NV> struct kv_engine : public data::base
 	{{
 		if constexpr (P == 0)
 			loadFromFile();
+		if constexpr (P == 1)
+			loadFm();
 {cases}
 	}}
 
 	void createParameters(ParameterDataList& data)
 	{{
 		{{ parameter::data p("CarregarPiano", {{ 0.0, 1000.0, 1.0 }}); registerCallback<0>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }}
+		{{ parameter::data p("CarregarFM", {{ 0.0, 1000.0, 1.0 }}); registerCallback<1>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }}
 {chr(10).join(regs)}
 	}}
 
@@ -220,6 +232,19 @@ private:
 			api.loadPiano(engine, lastPath.toRawUTF8());
 	}}
 
+	void loadFm()
+	{{
+		auto& api = KvEngineApi::get();
+		fmLoaded = true;
+		if (engine == nullptr || !api.ok())
+			return;
+		auto dir = KvEngineApi::folder().getChildFile("kvnord");
+		auto list = dir.getChildFile("fm.txt").getFullPathName();
+		auto names = dir.getChildFile("fm-nomes.txt").getFullPathName();
+		api.loadFm(engine, list.toRawUTF8(), names.toRawUTF8());
+	}}
+
+	bool fmLoaded = false;
 	void* engine = nullptr;
 	double sampleRate = 0.0;
 	String lastPath;
@@ -228,8 +253,8 @@ private:
 }}
 '''
 open(os.path.join(hise, 'DspNetworks/ThirdParty/kv_engine.h'), 'w', newline='\r\n').write(h)
-js = "// GERADO por tools/kv-nord/gen_hise.py: índice de cada parâmetro no módulo kv_engine\n// (o índice 0 é CarregarPiano; os do motor começam em 1).\nconst var KVP = {\n"
-js += ",\n".join(f'    {p["name"]}: {i+1}' for i, p in enumerate(params)) + "\n};\n"
-js += "const var KVP_RANGE = [\n    [0, 1000, 0],\n" + ",\n".join(f'    [{p["min"]}, {p["max"]}, {p["def"]}]' for p in params) + "\n];\n"
+js = "// GERADO por tools/kv-nord/gen_hise.py: índice de cada parâmetro no módulo kv_engine\n// (0 = CarregarPiano, 1 = CarregarFM; os do motor começam em 2).\nconst var KVP = {\n"
+js += ",\n".join(f'    {p["name"]}: {i+OFF}' for i, p in enumerate(params)) + "\n};\n"
+js += "const var KVP_OFFSET = 2;\nconst var KVP_RANGE = [\n    [0, 1000, 0],\n    [0, 1000, 0],\n" + ",\n".join(f'    [{p["min"]}, {p["max"]}, {p["def"]}]' for p in params) + "\n];\n"
 open(os.path.join(hise, 'Scripts/KVParams.js'), 'w', newline='\r\n').write(js)
 print("ok", N)

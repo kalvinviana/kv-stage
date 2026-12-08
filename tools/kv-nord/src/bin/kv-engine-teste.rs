@@ -115,6 +115,36 @@ fn main() {
     report += &format!("Synth pad analógico (Ladder, drift, chorus, hall): {:.1}% de um núcleo\n", 100.0 * t / 7.0);
     wav(&out.join("synth-pad.wav"), &l, &r);
 
+    // 4) FM de 8 operadores: cada som do KV, um acorde de cada; o último com "grão" de 12 bits
+    let mut e = KvEngine::new(SR);
+    e.set_param(P_SEC_BASE, 0.0);
+    e.set_param(P_SEC_BASE + SEC_STRIDE, 1.0);
+    e.set_param(P_SYN_OSC_MODE, 3.0);
+    let b = P_FX_BASE + FX_STRIDE;
+    e.set_param(b + FX_REV_ON, 1.0);
+    e.set_param(b + FX_REV_TYPE, 1.0);
+    e.set_param(b + FX_REV_MIX, 0.2);
+    let (mut al, mut ar, mut tt) = (vec![], vec![], 0.0);
+    for (k, grain) in [(0, 0.0), (2, 0.0), (3, 0.0), (4, 0.0), (6, 0.0), (0, 1.0)] {
+        e.set_param(P_FM_PATCH, k as f32);
+        e.set_param(P_FM_GRAIN, grain);
+        let (l, r, t) = run(&mut e, 2.5, &chord(0.05, 1.6, &[48, 60, 64, 67, 71]));
+        al.extend(l);
+        ar.extend(r);
+        tt += t;
+    }
+    report += &format!("FM 8 operadores, 5 notas: {:.1}% de um núcleo\n", 100.0 * tt / 15.0);
+    wav(&out.join("fm-8op.wav"), &al, &ar);
+    // pior caso do FM: 16 vozes, 8 operadores, algoritmo de 8
+    let mut e = KvEngine::new(SR);
+    e.set_param(P_SEC_BASE, 0.0);
+    e.set_param(P_SEC_BASE + SEC_STRIDE, 1.0);
+    e.set_param(P_SYN_OSC_MODE, 3.0);
+    e.set_param(P_FM_PATCH, 4.0);
+    let keys: Vec<u8> = (40..56).collect();
+    let (_, _, t) = run(&mut e, 5.0, &chord(0.0, 5.0, &keys));
+    report += &format!("FM pior caso (16 vozes x 8 operadores): {:.1}% de um núcleo\n", 100.0 * t / 5.0);
+
     print!("{report}");
     std::fs::write(out.join("teste-motor.txt"), report).unwrap();
 }
