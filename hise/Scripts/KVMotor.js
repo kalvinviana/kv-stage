@@ -644,6 +644,10 @@ inline function loadFmBanks()
 
 initFromPanel();
 loadFmBanks();
+// piano padrão: o último escolhido (kvnord\\piano.txt) abre já na inicialização;
+// se o preset tiver outro, o KVPianoPath troca depois (sem corte)
+KV.setAttribute(0, Math.randInt(1, 999));
+Content.getComponent("Screen_1_L4").set("text", "Piano: abrindo...");
 onFocus(Content.getComponent("Focus_Piano"), 1);
 refreshDisplays();
 pushAll();
