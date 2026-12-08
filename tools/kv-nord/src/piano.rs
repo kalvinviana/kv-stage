@@ -86,6 +86,9 @@ struct Stroke {
     looping: Option<(usize, usize)>,
     /// decaimento por atualização dentro do loop
     loop_x: f64,
+    /// nota de origem própria (SFZ); `None` = a da tecla (Nord)
+    root: Option<u8>,
+    tune: f32,
 }
 
 #[derive(Default, Clone)]
@@ -139,6 +142,8 @@ impl Bank {
                                 pcm: pcm.into_boxed_slice(),
                                 looping,
                                 loop_x: 2.0 * f64::from(s.loop_decay.min(0).unsigned_abs()) / 16_777_216.0,
+                                root: None,
+                                tune: 0.0,
                             }
                         }));
                     }
@@ -191,11 +196,319 @@ impl Bank {
 
 pub fn load_bank(path: &Path) -> Result<Bank, String> {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if ext != "npno" {
-        return Err(format!("o piano do KV ainda não abre arquivos .{ext}"));
+    match ext.as_str() {
+        "npno" => {
+            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+            Bank::from_npno_bytes(&bytes)
+        }
+        "sfz" => Bank::from_sfz(path),
+        _ => Err(format!("o piano do KV ainda não abre arquivos .{ext}")),
     }
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    Bank::from_npno_bytes(&bytes)
+}
+
+// ---------------- SFZ ----------------
+
+#[derive(Clone, Default)]
+struct SfzRegion {
+    op: std::collections::HashMap<String, String>,
+}
+
+fn note_number(v: &str) -> Option<u8> {
+    let v = v.trim();
+    if let Ok(n) = v.parse::<i32>() {
+        return u8::try_from(n.clamp(0, 127)).ok();
+    }
+    // nomes como c4, f#3, eb2 (c4 = 60)
+    let b = v.to_lowercase();
+    let mut it = b.chars();
+    let base = match it.next()? {
+        'c' => 0,
+        'd' => 2,
+        'e' => 4,
+        'f' => 5,
+        'g' => 7,
+        'a' => 9,
+        'b' => 11,
+        _ => return None,
+    };
+    let rest: String = it.collect();
+    let (acc, oct) = if let Some(r) = rest.strip_prefix('#') {
+        (1, r)
+    } else if let Some(r) = rest.strip_prefix('b') {
+        (-1, r)
+    } else {
+        (0, rest.as_str())
+    };
+    let o: i32 = oct.parse().ok()?;
+    u8::try_from((12 * (o + 1) + base + acc).clamp(0, 127)).ok()
+}
+
+/// Lê o texto SFZ e devolve as regiões com os opcodes herdados (<control>, <global>,
+/// <master>, <group>).
+fn parse_sfz(text: &str) -> Vec<SfzRegion> {
+    use std::collections::HashMap;
+    // tira comentários
+    let mut clean = String::with_capacity(text.len());
+    for line in text.lines() {
+        let l = match line.find("//") {
+            Some(i) => &line[..i],
+            None => line,
+        };
+        clean.push_str(l);
+        clean.push('\n');
+    }
+    let mut control: HashMap<String, String> = HashMap::new();
+    let mut global: HashMap<String, String> = HashMap::new();
+    let mut master: HashMap<String, String> = HashMap::new();
+    let mut group: HashMap<String, String> = HashMap::new();
+    let mut cur: Option<HashMap<String, String>> = None;
+    let mut level = "";
+    let mut out = Vec::new();
+    let flush_region = |cur: &mut Option<HashMap<String, String>>, out: &mut Vec<SfzRegion>| {
+        if let Some(r) = cur.take() {
+            out.push(SfzRegion { op: r });
+        }
+    };
+    // separa em cabeçalhos <x> e pares chave=valor (valores podem ter espaços: sample=)
+    let mut i = 0;
+    let b = clean.as_bytes();
+    while i < b.len() {
+        if b[i] == b'<' {
+            let Some(j) = clean[i..].find('>') else { break };
+            let h = clean[i + 1..i + j].trim().to_lowercase();
+            flush_region(&mut cur, &mut out);
+            match h.as_str() {
+                "region" => {
+                    let mut r = control.clone();
+                    r.extend(global.clone());
+                    r.extend(master.clone());
+                    r.extend(group.clone());
+                    cur = Some(r);
+                    level = "region";
+                }
+                "group" => {
+                    group.clear();
+                    level = "group";
+                }
+                "master" => {
+                    master.clear();
+                    group.clear();
+                    level = "master";
+                }
+                "global" => {
+                    global.clear();
+                    master.clear();
+                    group.clear();
+                    level = "global";
+                }
+                "control" => {
+                    level = "control";
+                }
+                _ => level = "other",
+            }
+            i += j + 1;
+            continue;
+        }
+        if b[i].is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        // chave
+        let start = i;
+        while i < b.len() && b[i] != b'=' && !b[i].is_ascii_whitespace() && b[i] != b'<' {
+            i += 1;
+        }
+        if i >= b.len() || b[i] != b'=' {
+            continue;
+        }
+        let key = clean[start..i].trim().to_lowercase();
+        i += 1;
+        // valor: até o próximo "chave=" ou "<" ou fim da linha
+        let vstart = i;
+        let mut vend = i;
+        let mut k = i;
+        while k < b.len() && b[k] != b'<' && b[k] != b'\n' {
+            if b[k] == b'=' {
+                // volta até o espaço antes da chave seguinte
+                let mut s = k;
+                while s > vstart && !b[s - 1].is_ascii_whitespace() {
+                    s -= 1;
+                }
+                vend = s;
+                break;
+            }
+            k += 1;
+            vend = k;
+        }
+        let val = clean[vstart..vend].trim().to_string();
+        i = vend.max(vstart);
+        let target = match level {
+            "region" => cur.as_mut(),
+            "group" => Some(&mut group),
+            "master" => Some(&mut master),
+            "global" => Some(&mut global),
+            "control" => Some(&mut control),
+            _ => None,
+        };
+        if let Some(t) = target {
+            t.insert(key, val);
+        }
+    }
+    flush_region(&mut cur, &mut out);
+    out
+}
+
+impl Bank {
+    pub fn from_sfz(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let regions = parse_sfz(&text);
+        if regions.is_empty() {
+            return Err("SFZ sem regiões".into());
+        }
+        let dir = path.parent().unwrap_or(Path::new("."));
+        struct R {
+            file: PathBuf,
+            lo: u8,
+            hi: u8,
+            root: u8,
+            lovel: u8,
+            hivel: u8,
+            kind: u8,
+            tune: f32,
+            gain: f32,
+            lp: Option<(usize, usize)>,
+            lp_on: Option<bool>,
+        }
+        let mut list = Vec::new();
+        for r in &regions {
+            let get = |k: &str| r.op.get(k).map(|s| s.as_str());
+            let Some(sample) = get("sample") else { continue };
+            let default_path = get("default_path").unwrap_or("");
+            let rel = format!("{default_path}{sample}").replace('\\', "/");
+            let file = dir.join(&rel);
+            let key = get("key").and_then(note_number);
+            let lo = get("lokey").and_then(note_number).or(key).unwrap_or(0);
+            let hi = get("hikey").and_then(note_number).or(key).unwrap_or(127);
+            let root = get("pitch_keycenter").and_then(note_number).or(key).unwrap_or(60);
+            let num = |k: &str, d: f32| get(k).and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(d);
+            let trigger = get("trigger").unwrap_or("attack").to_lowercase();
+            if trigger == "first" || trigger == "legato" {
+                continue;
+            }
+            let locc64 = num("locc64", 0.0);
+            let hicc64 = num("hicc64", 127.0);
+            let kind = if trigger.starts_with("release") {
+                KIND_RELEASE
+            } else if locc64 >= 64.0 {
+                KIND_DAMPER
+            } else {
+                let _ = hicc64;
+                KIND_NORMAL
+            };
+            let lp_on = get("loop_mode").map(|m| matches!(m, "loop_continuous" | "loop_sustain"));
+            let lp = match (get("loop_start").and_then(|v| v.parse().ok()), get("loop_end").and_then(|v| v.parse().ok())) {
+                (Some(a), Some(b)) if b > a => Some((a, b)),
+                _ => None,
+            };
+            list.push(R {
+                file,
+                lo,
+                hi,
+                root,
+                lovel: num("lovel", 1.0).clamp(0.0, 127.0) as u8,
+                hivel: num("hivel", 127.0).clamp(0.0, 127.0) as u8,
+                kind,
+                tune: num("tune", 0.0) + 100.0 * num("transpose", 0.0),
+                gain: 10f32.powf(num("volume", 0.0) / 20.0) * num("amplitude", 100.0) / 100.0,
+                lp,
+                lp_on,
+            });
+        }
+        if list.is_empty() {
+            return Err("SFZ sem amostras".into());
+        }
+        // cada arquivo é lido uma vez só (várias regiões podem usar o mesmo)
+        let mut files: Vec<PathBuf> = list.iter().map(|r| r.file.clone()).collect();
+        files.sort();
+        files.dedup();
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16);
+        let mut wavs: Vec<Option<Result<crate::wav::Wav, String>>> = (0..files.len()).map(|_| None).collect();
+        std::thread::scope(|sc| {
+            let chunk = files.len().div_ceil(threads).max(1);
+            for (ci, out) in wavs.chunks_mut(chunk).enumerate() {
+                let files = &files;
+                sc.spawn(move || {
+                    for (j, slot) in out.iter_mut().enumerate() {
+                        *slot = Some(crate::wav::read(&files[ci * chunk + j]));
+                    }
+                });
+            }
+        });
+        let wavs: Vec<crate::wav::Wav> = wavs.into_iter().map(|w| w.unwrap()).collect::<Result<_, _>>()?;
+        let mut strokes = Vec::with_capacity(list.len());
+        for r in &list {
+            let fi = files.binary_search(&r.file).unwrap();
+            let w = &wavs[fi];
+            let frames = w.frames();
+            if frames < 8 {
+                return Err(format!("{}: amostra vazia", r.file.display()));
+            }
+            let l = &w.channels[0];
+            let rr = w.channels.get(1).unwrap_or(l);
+            let mut pcm = vec![0i16; (frames + PAD) * 2];
+            let g = 8192.0 * r.gain;
+            for i in 0..frames {
+                pcm[2 * i] = (l[i] * g).round().clamp(-32768.0, 32767.0) as i16;
+                pcm[2 * i + 1] = (rr[i] * g).round().clamp(-32768.0, 32767.0) as i16;
+            }
+            let looping = if r.lp_on == Some(false) || r.kind == KIND_RELEASE {
+                None
+            } else {
+                r.lp.or(if r.lp_on == Some(true) || r.lp_on.is_none() { w.looping.map(|(a, b)| (a, b + 1)) } else { None })
+                    .filter(|&(a, b)| b > a + 8 && b <= frames)
+            };
+            strokes.push(Stroke {
+                att: 127 - r.hivel,
+                sr: w.sample_rate as f32,
+                frames,
+                pcm: pcm.into_boxed_slice(),
+                looping,
+                loop_x: 0.0,
+                root: Some(r.root),
+                tune: r.tune,
+            });
+        }
+        let mut keys = vec![KeyMap::default(); 128];
+        for note in 0..128u8 {
+            let pick = |kind: u8| {
+                let mut v: Vec<(u8, u16)> = list
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.kind == kind && r.lo <= note && note <= r.hi)
+                    .map(|(i, r)| (127 - r.hivel, i as u16))
+                    .collect();
+                v.sort();
+                // uma amostra por camada de força (round robin e microfones extras ficam de fora)
+                v.dedup_by_key(|x| x.0);
+                v.into_iter().map(|x| x.1).collect::<Vec<_>>()
+            };
+            let mut normal = pick(KIND_NORMAL);
+            let damper = pick(KIND_DAMPER);
+            if normal.is_empty() {
+                normal = damper.clone();
+            }
+            if normal.is_empty() {
+                continue;
+            }
+            let _ = list[normal[0] as usize].lovel;
+            keys[note as usize] = KeyMap { root: Some(list[normal[0] as usize].root), cents: 0.0, normal, damper, release: pick(KIND_RELEASE) };
+        }
+        if keys.iter().all(|k| k.normal.is_empty()) {
+            return Err("o SFZ não tem notas".into());
+        }
+        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        Ok(Self { name, strokes, keys })
+    }
 }
 
 // ---------------- vozes ----------------
@@ -322,6 +635,121 @@ pub struct KvPiano {
     uni_buf: Vec<[f32; 2]>,
     uni_w: usize,
     uni_phase: f32,
+    /// ruído mecânico do pedal (0..1)
+    pub pedal_noise: f32,
+    /// ressonância das cordas soltas (0..1), com STR RES ligado
+    pub resonance: f32,
+    keys_held: [bool; 128],
+    noise: PedalNoise,
+    res: Vec<Resonator>,
+}
+
+// ---------------- ruído do pedal ----------------
+
+#[derive(Default)]
+struct PedalNoise {
+    rng: u32,
+    n_env: f32,
+    n_mul: f32,
+    t_env: f32,
+    t_mul: f32,
+    t_ph: f32,
+    t_inc: f32,
+    bp_g: f32,
+    ic1: f32,
+    ic2: f32,
+}
+
+impl PedalNoise {
+    /// `down`: pisou (abafadores sobem: baque surdo e um "sopro" das cordas); senão soltou
+    /// (o feltro volta: um "tchf" curto).
+    fn trigger(&mut self, down: bool, level: f32, sr: f32) {
+        if level <= 0.0 {
+            return;
+        }
+        let (n, nd, bp, t, tf, td) = if down { (0.010, 0.16, 650.0, 0.016, 52.0, 0.08) } else { (0.008, 0.06, 1100.0, 0.010, 68.0, 0.05) };
+        self.n_env = n * level;
+        self.n_mul = (-1.0 / (nd * sr)).exp();
+        self.t_env = t * level;
+        self.t_mul = (-1.0 / (td * sr)).exp();
+        self.t_ph = 0.0;
+        self.t_inc = tf / sr;
+        self.bp_g = (std::f32::consts::PI * bp / sr).tan();
+        if self.rng == 0 {
+            self.rng = 0x9E37_79B9;
+        }
+    }
+
+    fn active(&self) -> bool {
+        self.n_env > 1e-7 || self.t_env > 1e-7
+    }
+
+    #[inline]
+    fn next(&mut self) -> f32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        let w = (self.rng as f32 / u32::MAX as f32) * 2.0 - 1.0;
+        // passa-banda (estado variável), Q ~0,8
+        let (g, k) = (self.bp_g, 1.25f32);
+        let a1 = 1.0 / (1.0 + g * (g + k));
+        let v3 = w - self.ic2;
+        let v1 = a1 * self.ic1 + g * a1 * v3;
+        let v2 = self.ic2 + g * v1;
+        self.ic1 = 2.0 * v1 - self.ic1;
+        self.ic2 = 2.0 * v2 - self.ic2;
+        let thump = (self.t_ph * std::f32::consts::TAU).sin() * self.t_env;
+        self.t_ph += self.t_inc;
+        let y = v1 * 2.0 * self.n_env + thump;
+        self.n_env *= self.n_mul;
+        self.t_env *= self.t_mul;
+        y
+    }
+}
+
+// ---------------- ressonância das cordas ----------------
+
+/// Uma corda por tecla (21..108): quando o abafador está levantado (pedal, tecla segura ou região
+/// sem abafador) ela vibra junto com o que está soando (ressonância simpática).
+struct Resonator {
+    buf: Vec<f32>,
+    w: usize,
+    len: f32,
+    g_open: f32,
+    g_closed: f32,
+    gin: f32,
+    lp: f32,
+    level: f32,
+    pan: (f32, f32),
+}
+
+const RES_LP: f32 = 0.3;
+const RES_IN: f32 = 0.0016;
+const RES_OUT: f32 = 1.0;
+
+fn make_resonators(sr: f32) -> Vec<Resonator> {
+    (21u8..=108)
+        .map(|k| {
+            let f = 440.0 * 2f32.powf((f32::from(k) - 69.0) / 12.0);
+            // atraso do filtro do laço (~a/(1-a)) descontado para manter a afinação
+            let len = sr / f - RES_LP / (1.0 - RES_LP);
+            let t = (f32::from(k) - 21.0) / 87.0;
+            let t60_open = 9.0 * (1.2f32 / 9.0).powf(t);
+            let g = |t60: f32| 10f32.powf(-3.0 * (sr / f) / (t60 * sr));
+            let a = t * std::f32::consts::FRAC_PI_2 * 0.6 + std::f32::consts::FRAC_PI_4 * 0.4;
+            Resonator {
+                buf: vec![0.0; len.ceil() as usize + 4],
+                w: 0,
+                len,
+                g_open: g(t60_open),
+                g_closed: g(0.06),
+                gin: 0.0,
+                lp: 0.0,
+                level: 0.0,
+                pan: (a.cos() * std::f32::consts::SQRT_2, a.sin() * std::f32::consts::SQRT_2),
+            }
+        })
+        .collect()
 }
 
 impl KvPiano {
@@ -374,6 +802,11 @@ impl KvPiano {
             uni_buf: vec![[0.0; 2]; (sample_rate * 0.05) as usize],
             uni_w: 0,
             uni_phase: 0.0,
+            pedal_noise: 0.5,
+            resonance: 0.5,
+            keys_held: [false; 128],
+            noise: PedalNoise::default(),
+            res: make_resonators(sample_rate),
         };
         p.set_timbre(1);
         p
@@ -464,6 +897,10 @@ impl KvPiano {
     fn start(&mut self, stroke: u16, key: u8, cents: f32, root: u8, amp: f32, loud: f32, is_release: bool) {
         let Some(bank) = self.banks[self.current].as_ref() else { return };
         let s = &bank.strokes[stroke as usize];
+        let (root, cents) = match s.root {
+            Some(r) => (r, s.tune),
+            None => (root, cents),
+        };
         let semis = f64::from(key) - f64::from(root) + f64::from(cents) / 100.0;
         let inc = f64::from(s.sr) / f64::from(self.sr) * 2f64.powf(semis / 12.0);
         let loop_mul = (-s.loop_x * LOOP_UPDATES_PER_SECOND / f64::from(self.sr)).exp() as f32;
@@ -517,6 +954,7 @@ impl KvPiano {
         if velocity == 0 {
             return self.note_off(note);
         }
+        self.keys_held[note as usize & 127] = true;
         let Some(bank) = self.banks[self.current].clone() else { return };
         let km = &bank.keys[note as usize & 127];
         let Some(root) = km.root else { return };
@@ -564,6 +1002,7 @@ impl KvPiano {
     }
 
     pub fn note_off(&mut self, note: u8) {
+        self.keys_held[note as usize & 127] = false;
         let mut released: Option<(f32, f32)> = None;
         for i in 0..self.voices.len() {
             let v = self.voices[i];
@@ -586,6 +1025,9 @@ impl KvPiano {
         match number {
             64 => {
                 let down = value >= 64;
+                if down != self.pedal_down {
+                    self.noise.trigger(down, self.pedal_noise, self.sr);
+                }
                 if self.pedal_down && !down {
                     // solta o pedal: abafa as notas que ele segurava (soltura mais discreta)
                     let mut keys = Vec::new();
@@ -605,6 +1047,7 @@ impl KvPiano {
                 self.pedal_down = down;
             }
             120 | 123 => {
+                self.keys_held = [false; 128];
                 for v in self.voices.iter_mut().filter(|v| v.active) {
                     v.releasing = true;
                     v.rel_mul = (-1.0 / (0.02 * self.sr)).exp();
@@ -618,7 +1061,7 @@ impl KvPiano {
     pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
         self.poll();
         let n = left.len().min(right.len());
-        if self.banks.iter().all(|b| b.is_none()) {
+        if self.banks.iter().all(|b| b.is_none()) && !self.noise.active() {
             return;
         }
         let mut bus_l = [0f32; 512];
@@ -629,6 +1072,16 @@ impl KvPiano {
             bus_l[..m].fill(0.0);
             bus_r[..m].fill(0.0);
             self.render_voices(&mut bus_l[..m], &mut bus_r[..m]);
+            if self.noise.active() {
+                for i in 0..m {
+                    let v = self.noise.next();
+                    bus_l[i] += v;
+                    bus_r[i] += v * 0.9;
+                }
+            }
+            if self.str_res && self.resonance > 0.0 {
+                self.resonate(&mut bus_l[..m], &mut bus_r[..m]);
+            }
             self.post(&mut bus_l[..m], &mut bus_r[..m]);
             for i in 0..m {
                 left[done + i] += bus_l[i];
@@ -703,6 +1156,65 @@ impl KvPiano {
                     break;
                 }
             }
+        }
+    }
+
+    /// Ressonância simpática: as cordas com abafador levantado recebem o som e vibram junto.
+    fn resonate(&mut self, l: &mut [f32], r: &mut [f32]) {
+        let n = l.len();
+        let mut mono = [0f32; 512];
+        let mut any_in = false;
+        for i in 0..n {
+            mono[i] = (l[i] + r[i]) * 0.5 * RES_IN * self.resonance;
+            any_in |= mono[i] != 0.0;
+        }
+        let pedal = self.pedal_down;
+        let out_g = RES_OUT;
+        // a corda da própria nota já está na amostra: a dela entra bem pouco (evita "dobrar")
+        let mut sounding = [false; 128];
+        for v in self.voices.iter().filter(|v| v.active && !v.is_release && !v.releasing) {
+            sounding[v.key as usize & 127] = true;
+        }
+        for (j, s) in self.res.iter_mut().enumerate() {
+            let key = 21 + j;
+            let open = pedal || self.keys_held[key] || key >= 89;
+            let target = if !open {
+                0.0
+            } else if sounding[key] {
+                0.15
+            } else {
+                1.0
+            };
+            if s.gin == 0.0 && target == 0.0 && s.level < 1e-7 {
+                continue;
+            }
+            if !any_in && s.level < 1e-7 && s.gin == target {
+                continue;
+            }
+            let g = if open { s.g_open } else { s.g_closed };
+            let step = (target - s.gin) / n as f32;
+            let len = s.buf.len();
+            let mut peak = 0f32;
+            for i in 0..n {
+                s.gin += step;
+                // leitura com atraso fracionário (linear)
+                let pos = s.w as f32 + len as f32 - s.len;
+                let a = pos.floor();
+                let fr = pos - a;
+                let ia = a as usize % len;
+                let rd = s.buf[ia] * (1.0 - fr) + s.buf[(ia + 1) % len] * fr;
+                s.lp = rd + (s.lp - rd) * RES_LP;
+                let y = s.lp;
+                let v = s.gin * mono[i] + g * y;
+                s.buf[s.w] = if v.abs() < 1e-20 { 0.0 } else { v };
+                s.w = (s.w + 1) % len;
+                let o = y * out_g;
+                l[i] += o * s.pan.0;
+                r[i] += o * s.pan.1;
+                peak = peak.max(y.abs());
+            }
+            s.gin = target;
+            s.level = peak;
         }
     }
 
@@ -812,7 +1324,7 @@ mod tests {
                 pcm[2 * k] = x as i16;
                 pcm[2 * k + 1] = x as i16;
             }
-            strokes.push(Stroke { att: *att, sr, frames, pcm: pcm.into(), looping: Some((20_000, 34_000)), loop_x: 1e-5 });
+            strokes.push(Stroke { att: *att, sr, frames, pcm: pcm.into(), looping: Some((20_000, 34_000)), loop_x: 1e-5, root: None, tune: 0.0 });
         }
         let mut keys = vec![KeyMap::default(); 128];
         keys[60] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![] };
@@ -917,4 +1429,101 @@ mod tests {
         assert!(b.strokes.len() > 10);
         eprintln!("{}: {} amostras, {:.0} MB", b.name, b.strokes.len(), b.memory_bytes() as f64 / 1e6);
     }
+
+    #[test]
+    fn sfz_loads_and_plays_in_tune() {
+        let dir = std::env::temp_dir().join("kv_sfz_test");
+        let _ = std::fs::create_dir_all(dir.join("smp"));
+        let sr = 44_100u32;
+        for (name, f, amp) in [("c4_p.wav", 261.63f32, 0.2f32), ("c4_f.wav", 261.63, 0.8), ("g4_f.wav", 392.0, 0.8), ("rel.wav", 0.0, 0.05)] {
+            let x: Vec<f32> = (0..sr as usize)
+                .map(|i| if f > 0.0 { (std::f32::consts::TAU * f * i as f32 / sr as f32).sin() * amp } else { amp * ((i * 7919) % 97) as f32 / 97.0 })
+                .collect();
+            crate::wav::write_pcm(&dir.join("smp").join(name), sr, 24, &[&x, &x], Some((20_000, 40_000))).unwrap();
+        }
+        let sfz = "// teste\n<control> default_path=smp/\n<global> loop_mode=loop_continuous\n<group> lokey=48 hikey=64 pitch_keycenter=c4\n<region> sample=c4_p.wav lovel=1 hivel=80\n<region> sample=c4_f.wav lovel=81 hivel=127\n<group> lokey=65 hikey=80\n<region> sample=g4_f.wav pitch_keycenter=67\n<group> trigger=release lokey=48 hikey=80 pitch_keycenter=60\n<region> sample=rel.wav\n";
+        let path = dir.join("piano.sfz");
+        std::fs::write(&path, sfz).unwrap();
+        let bank = Bank::from_sfz(&path).unwrap();
+        assert_eq!(bank.keys[60].normal.len(), 2);
+        assert_eq!(bank.keys[70].normal.len(), 1);
+        assert_eq!(bank.keys[60].release.len(), 1);
+        assert!(bank.strokes[bank.keys[60].normal[0] as usize].looping.is_some());
+        let mut p = KvPiano::new(48_000.0);
+        p.banks[0] = Some(Arc::new(bank));
+        // D4 a partir de C4 e A4 a partir de G4
+        for (note, want) in [(62u8, 293.66f32), (69, 440.0)] {
+            p.controller(123, 0);
+            render(&mut p, 4800);
+            p.note_on(note, 100);
+            let x = render(&mut p, 24_000);
+            let got = freq(&x[4800..]);
+            assert!((got - want).abs() < want * 0.004, "{note}: {got} vs {want}");
+            p.note_off(note);
+        }
+        // força: piano (camada fraca) mais baixo que forte
+        p.controller(123, 0);
+        render(&mut p, 9600);
+        p.note_on(60, 30);
+        let soft = rms(&render(&mut p, 9600));
+        p.note_off(60);
+        p.controller(123, 0);
+        render(&mut p, 9600);
+        p.note_on(60, 120);
+        let loud = rms(&render(&mut p, 9600));
+        assert!(loud > soft * 4.0, "{loud} {soft}");
+    }
+
+    #[test]
+    fn note_names_in_sfz() {
+        assert_eq!(note_number("c4"), Some(60));
+        assert_eq!(note_number("C#4"), Some(61));
+        assert_eq!(note_number("eb3"), Some(51));
+        assert_eq!(note_number("a-1"), Some(9));
+        assert_eq!(note_number("72"), Some(72));
+    }
+
+    #[test]
+    fn pedal_makes_a_soft_mechanical_noise() {
+        let mut p = with_bank();
+        render(&mut p, 2000);
+        p.controller(64, 127);
+        let x = render(&mut p, 9600);
+        let peak = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+        assert!(peak > 1e-3 && peak < 0.05, "{peak}");
+        p.pedal_noise = 0.0;
+        p.controller(64, 0);
+        let y = render(&mut p, 9600);
+        // sem ruído no soltar (só a ressonância que sobrou, bem baixa)
+        assert!(rms(&y) < rms(&x) * 0.5);
+    }
+
+    #[test]
+    fn strings_resonate_with_the_pedal_down() {
+        let level = |res: f32, pedal: bool| {
+            let mut p = with_bank();
+            p.pedal_noise = 0.0;
+            p.resonance = res;
+            if pedal {
+                p.controller(64, 127);
+            }
+            p.note_on(60, 110);
+            render(&mut p, 12_000);
+            p.note_off(60);
+            p.controller(123, 0); // corta as amostras: sobra só a ressonância
+            render(&mut p, 14_400);
+            let tail = render(&mut p, 9600);
+            (rms(&tail), tail.iter().all(|v| v.is_finite()))
+        };
+        let (with, ok) = level(1.0, true);
+        let (none, _) = level(0.0, true);
+        let (up, _) = level(1.0, false);
+        assert!(ok);
+        assert!(none < 1e-6, "{none}");
+        // cordas vibrando depois que a nota parou: audível mas discreto
+        assert!(with > 2e-4 && with < 0.05, "{with}");
+        // com o pedal solto só as cordas sem abafador (agudas) respondem: bem menos
+        assert!(up < with * 0.5, "{up} {with}");
+    }
+
 }

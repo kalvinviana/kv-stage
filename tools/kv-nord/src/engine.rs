@@ -8,9 +8,7 @@
 use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
 use std::sync::Mutex;
-use nord_core::fx::{
-    AmpCabinet, LayerFxChain, Mod1Type, Mod2Type, ReverbColor, ReverbModel,
-};
+use crate::kvfx::{Amp, Color, KvFx, Mod1, Mod2, Reverb};
 use nord_core::organ::{OrganLayer, OrganModel, RotarySpeed, ScannerMode};
 use nord_core::synth::SynthLayer;
 use nord_core::synth_types::{ArpMode, FilterModel, LfoDestination, LfoShape, SynthOscMode, VaWaveform, VibratoMode};
@@ -148,6 +146,8 @@ pub const P_PNO_TOUCH: usize = 70;
 pub const P_PNO_STRRES: usize = 71;
 pub const P_PNO_SOFTREL: usize = 72;
 pub const P_PNO_UNISON: usize = 73;
+pub const P_PNO_PEDALNOISE: usize = 74;
+pub const P_PNO_RESONANCE: usize = 75;
 /// 4 cadeias (piano, synth, órgão, master) a partir de 80, 30 parâmetros cada.
 pub const P_FX_BASE: usize = 80;
 pub const FX_STRIDE: usize = 30;
@@ -178,6 +178,8 @@ pub const FX_REV_TYPE: usize = 23;
 pub const FX_REV_MIX: usize = 24;
 pub const FX_REV_COLOR: usize = 25;
 pub const FX_MID_FREQ: usize = 26;
+/// 0 = reverb algorítmico; 1.. = arquivo de IR (lista em kvnord\\irs.txt)
+pub const FX_REV_IR: usize = 27;
 pub const NUM_PARAMS: usize = P_FX_BASE + 4 * FX_STRIDE;
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
@@ -208,7 +210,7 @@ const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
     p("ReverbMix", 0.0, 1.0, 0.2),
     p("ReverbColor", 0.0, 3.0, 0.0), // Normal, Bright, Dark, Chorale
     p("MidFreq", 200.0, 8000.0, 1000.0),
-    p("Reserved27", 0.0, 1.0, 0.0),
+    p("ReverbIR", 0.0, 999.0, 0.0),
     p("Reserved28", 0.0, 1.0, 0.0),
     p("Reserved29", 0.0, 1.0, 0.0),
 ];
@@ -288,8 +290,8 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("PianoStrRes", 0.0, 1.0, 1.0),
     p("PianoSoftRel", 0.0, 1.0, 0.0),
     p("PianoUnison", 0.0, 3.0, 0.0),
-    p("Reserved74", 0.0, 1.0, 0.0),
-    p("Reserved75", 0.0, 1.0, 0.0),
+    p("PianoPedalNoise", 0.0, 1.0, 0.5),
+    p("PianoResonance", 0.0, 1.0, 0.5),
     p("Reserved76", 0.0, 1.0, 0.0),
     p("Reserved77", 0.0, 1.0, 0.0),
     p("Reserved78", 0.0, 1.0, 0.0),
@@ -431,7 +433,7 @@ pub struct KvEngine {
     synth: Box<SynthLayer>,
     fm: Box<KvFm>,
     fm_mode: bool,
-    fx: [Box<LayerFxChain>; 4],
+    fx: [Box<KvFx>; 4],
     sec: [Section; 3],
     master_gain: f32,
     master_smooth: f32,
@@ -449,12 +451,7 @@ impl KvEngine {
         organ.percussion_enabled = false;
         let mut synth = Box::new(SynthLayer::new(sample_rate));
         synth.analog_drift = 0.5;
-        let fx = [0, 1, 2, 3].map(|_| {
-            let mut f = Box::new(LayerFxChain::new(sample_rate));
-            f.set_idle_skip(true);
-            f.bypass_reverb = true;
-            f
-        });
+        let fx = [0, 1, 2, 3].map(|_| Box::new(KvFx::new(sample_rate)));
         let mut e = Self {
             shared: std::sync::Arc::new(Shared::new()),
             sample_rate,
@@ -687,6 +684,8 @@ impl KvEngine {
             P_PNO_STRRES => self.piano.str_res = on,
             P_PNO_SOFTREL => self.piano.soft_release = on,
             P_PNO_UNISON => self.piano.set_unison(idx.clamp(0, 3) as u8),
+            P_PNO_PEDALNOISE => self.piano.pedal_noise = v,
+            P_PNO_RESONANCE => self.piano.resonance = v,
             P_FM_PATCH => match self.shared.fm_bank.try_lock() {
                 Ok(g) => {
                     if let Some(p) = g.get(idx.max(0) as usize).or_else(|| g.first()) {
@@ -716,108 +715,95 @@ impl KvEngine {
 
     fn apply_fx(&mut self, c: usize, k: usize) {
         let g = |k: usize| self.fxp(c, k);
-        let (m1on, m1t, m2on, m2t, ampon, ampt) = (
-            g(FX_MOD1_ON) >= 0.5,
-            g(FX_MOD1_TYPE).round() as i32,
-            g(FX_MOD2_ON) >= 0.5,
-            g(FX_MOD2_TYPE).round() as i32,
-            g(FX_AMP_ON) >= 0.5,
-            g(FX_AMP_TYPE).round() as i32,
-        );
-        let (revon, revt, revc) = (
-            g(FX_REV_ON) >= 0.5,
-            g(FX_REV_TYPE).round() as i32,
-            g(FX_REV_COLOR).round() as i32,
-        );
+        let on = |k: usize| g(k) >= 0.5;
+        let t = |k: usize| g(k).round() as i32;
+        let (m1on, m1t, m2on, m2t, ampon, ampt) = (on(FX_MOD1_ON), t(FX_MOD1_TYPE), on(FX_MOD2_ON), t(FX_MOD2_TYPE), on(FX_AMP_ON), t(FX_AMP_TYPE));
+        let (revon, revt, revc, ir) = (on(FX_REV_ON), t(FX_REV_TYPE), t(FX_REV_COLOR), g(FX_REV_IR).round().max(0.0) as usize);
         let v = g(k);
+        let (drive, bass, mid, treble, midf) = (g(FX_DRIVE), g(FX_BASS), g(FX_MID), g(FX_TREBLE), g(FX_MID_FREQ));
         let f = &mut self.fx[c];
         match k {
             FX_MOD1_ON | FX_MOD1_TYPE => {
-                f.mod1_type = if !m1on {
-                    Mod1Type::Off
+                f.mod1 = if !m1on {
+                    Mod1::Off
                 } else {
                     match m1t {
-                        1 => Mod1Type::AutoPan,
-                        2 => Mod1Type::RingMod,
-                        3 => Mod1Type::Wah,
-                        4 => Mod1Type::AutoWah,
-                        5 => Mod1Type::Pump,
-                        _ => Mod1Type::Tremolo,
+                        1 => Mod1::AutoPan,
+                        2 => Mod1::RingMod,
+                        3 => Mod1::Wah,
+                        4 => Mod1::AutoWah,
+                        5 => Mod1::Pump,
+                        _ => Mod1::Tremolo,
                     }
                 }
             }
-            FX_MOD1_RATE => f.mod1_rate_hz = v,
+            FX_MOD1_RATE => f.mod1_rate = v,
             FX_MOD1_AMT => f.mod1_amount = v,
             FX_MOD2_ON | FX_MOD2_TYPE => {
-                f.mod2_type = if !m2on {
-                    Mod2Type::Off
+                f.mod2 = if !m2on {
+                    Mod2::Off
                 } else {
                     match m2t {
-                        1 => Mod2Type::Flanger,
-                        2 => Mod2Type::Phaser,
-                        3 => Mod2Type::Vibe,
-                        4 => Mod2Type::Spin,
-                        5 => Mod2Type::Ensemble,
-                        _ => Mod2Type::Chorus,
+                        1 => Mod2::Flanger,
+                        2 => Mod2::Phaser,
+                        3 => Mod2::Vibe,
+                        4 => Mod2::Spin,
+                        5 => Mod2::Ensemble,
+                        _ => Mod2::Chorus,
                     }
                 }
             }
-            FX_MOD2_RATE => f.mod2_rate_hz = v,
+            FX_MOD2_RATE => f.mod2_rate = v,
             FX_MOD2_AMT => f.mod2_amount = v,
             FX_AMP_ON | FX_AMP_TYPE | FX_DRIVE | FX_BASS | FX_MID | FX_TREBLE | FX_MID_FREQ => {
-                // desligado: sem gabinete, sem drive e EQ reto
-                let on = ampon;
-                f.amp_cabinet = if !on {
-                    AmpCabinet::Off
+                f.amp = if !ampon {
+                    Amp::Off
                 } else {
                     match ampt {
-                        1 => AmpCabinet::Jc,
-                        2 => AmpCabinet::Twin,
-                        3 => AmpCabinet::ToRotary,
-                        4 => AmpCabinet::LpFilter,
-                        5 => AmpCabinet::HpFilter,
-                        _ => AmpCabinet::Small,
+                        1 => Amp::Jc,
+                        2 => Amp::Twin,
+                        3 => Amp::Rotary,
+                        4 => Amp::LowPass,
+                        5 => Amp::HighPass,
+                        _ => Amp::Small,
                     }
                 };
-                let gg = |k: usize| if on { self.shared.get(P_FX_BASE + c * FX_STRIDE + k) } else { 0.0 };
-                f.drive_amount = gg(FX_DRIVE);
-                f.eq_bass_db = gg(FX_BASS);
-                f.eq_mid_db = gg(FX_MID);
-                f.eq_treble_db = gg(FX_TREBLE);
-                f.eq_mid_freq_hz = self.shared.get(P_FX_BASE + c * FX_STRIDE + FX_MID_FREQ);
-                f.eq_mid_freq_index = None;
+                f.drive = drive;
+                f.bass = bass;
+                f.mid = mid;
+                f.treble = treble;
+                f.mid_freq = midf;
+                f.amp_changed();
             }
-            FX_COMP_ON => f.comp_enabled = v >= 0.5,
+            FX_COMP_ON => f.comp_on = v >= 0.5,
             FX_COMP_AMT => f.comp_amount = v,
             FX_COMP_FAST => f.comp_fast = v >= 0.5,
-            FX_DELAY_ON => f.delay_enabled = v >= 0.5,
-            FX_DELAY_TIME => {
-                f.delay_time_ms = v;
-                f.delay_rate_raw = None;
-            }
-            FX_DELAY_FB => f.delay_feedback = v,
+            FX_DELAY_ON => f.delay_on = v >= 0.5,
+            FX_DELAY_TIME => f.delay_ms = v,
+            FX_DELAY_FB => f.delay_fb = v,
             FX_DELAY_MIX => f.delay_mix = v,
-            FX_DELAY_PP => f.delay_ping_pong = v >= 0.5,
-            FX_REV_ON | FX_REV_TYPE | FX_REV_COLOR => {
-                f.bypass_reverb = !revon;
-                f.reverb_model = if !revon {
-                    ReverbModel::Off
+            FX_DELAY_PP => f.delay_pp = v >= 0.5,
+            FX_REV_ON | FX_REV_TYPE | FX_REV_COLOR | FX_REV_IR => {
+                f.reverb = if !revon {
+                    Reverb::Off
                 } else {
                     match revt {
-                        0 => ReverbModel::Booth,
-                        1 => ReverbModel::Room,
-                        3 => ReverbModel::Spring,
-                        4 => ReverbModel::Hall,
-                        5 => ReverbModel::Cathedral,
-                        _ => ReverbModel::Stage,
+                        0 => Reverb::Booth,
+                        1 => Reverb::Room,
+                        3 => Reverb::Spring,
+                        4 => Reverb::Hall,
+                        5 => Reverb::Cathedral,
+                        _ => Reverb::Stage,
                     }
                 };
-                f.reverb_color = match revc {
-                    1 => ReverbColor::Bright,
-                    2 => ReverbColor::Dark,
-                    3 => ReverbColor::Chorale,
-                    _ => ReverbColor::Normal,
+                f.color = match revc {
+                    1 => Color::Bright,
+                    2 => Color::Dark,
+                    3 => Color::Chorale,
+                    _ => Color::Normal,
                 };
+                f.set_ir(ir);
+                f.reverb_changed();
             }
             FX_REV_MIX => f.reverb_mix = v,
             _ => {}
@@ -976,12 +962,15 @@ impl KvEngine {
             self.piano.render_add(&mut bl[..n], &mut br[..n]);
             let (gl, gr) = s.gains();
             let mut sm = s.smooth;
-            let fx = &mut self.fx[SEC_PIANO];
             for i in 0..n {
                 sm += (target - sm) * k_smooth;
-                let [l, r] = fx.process_frame_with_bpm([bl[i] * sm * gl, br[i] * sm * gr], self.bpm);
-                out_l[i] += l;
-                out_r[i] += r;
+                bl[i] *= sm * gl;
+                br[i] *= sm * gr;
+            }
+            self.fx[SEC_PIANO].process_block(&mut bl[..n], &mut br[..n], self.bpm);
+            for i in 0..n {
+                out_l[i] += bl[i];
+                out_r[i] += br[i];
             }
             self.sec[SEC_PIANO].smooth = sm;
         }
@@ -999,7 +988,6 @@ impl KvEngine {
             } else {
                 (ORGAN_TRIM, self.organ_warmth)
             };
-            let fx = &mut self.fx[s];
             for i in 0..n {
                 sm += (target - sm) * k_smooth;
                 let [l, r] = if skip {
@@ -1019,9 +1007,13 @@ impl KvEngine {
                     }
                 }
                 let (l, r) = (warm(l * trim, warmth), warm(r * trim, warmth));
-                let [l, r] = fx.process_frame_with_bpm([l * sm * gl, r * sm * gr], self.bpm);
-                out_l[i] += l;
-                out_r[i] += r;
+                bl[i] = l * sm * gl;
+                br[i] = r * sm * gr;
+            }
+            self.fx[s].process_block(&mut bl[..n], &mut br[..n], self.bpm);
+            for i in 0..n {
+                out_l[i] += bl[i];
+                out_r[i] += br[i];
             }
             let sec = &mut self.sec[s];
             sec.smooth = sm;
@@ -1033,12 +1025,11 @@ impl KvEngine {
         // ---- master ----
         let target = self.master_gain;
         let mut sm = self.master_smooth;
-        let fx = &mut self.fx[FX_MASTER];
+        self.fx[FX_MASTER].process_block(&mut out_l[..n], &mut out_r[..n], self.bpm);
         for i in 0..n {
             sm += (target - sm) * k_smooth;
-            let [l, r] = fx.process_frame_with_bpm([out_l[i], out_r[i]], self.bpm);
-            out_l[i] = l * sm;
-            out_r[i] = r * sm;
+            out_l[i] *= sm;
+            out_r[i] *= sm;
         }
         self.master_smooth = sm;
     }

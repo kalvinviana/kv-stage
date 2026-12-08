@@ -6,7 +6,9 @@
 
 pub mod engine;
 pub mod fm;
+pub mod kvfx;
 pub mod piano;
+pub mod wav;
 
 use nord_core::cbin::{decode_npno_stroke, decode_nsmp4_strokes, NpnoInstrument};
 use std::ffi::{c_char, CStr};
@@ -302,12 +304,34 @@ pub unsafe extern "C" fn kvp_render_add(p: *mut piano::KvPiano, left: *mut f32, 
 
 // ---------------- motor completo (piano + órgão + synth + efeitos), para C ----------------
 
+/// Procura os IRs (pastas que começam com "IR" dentro de C:\\KV) e grava os nomes em
+/// `kvnord\\irs.txt` (um por linha, na ordem do parâmetro ReverbIR: linha 1 = IR 1).
+fn start_ir_scan(dir: std::path::PathBuf) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(move || {
+        std::thread::spawn(move || {
+            let base = dir.parent().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| dir.clone());
+            let folders = kvfx::find_ir_folders(&base);
+            let list = kvfx::scan_irs(&folders);
+            let names: Vec<String> = list.iter().map(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()).collect();
+            let paths: Vec<String> = list.iter().map(|p| p.to_string_lossy().to_string()).collect();
+            if let Ok(mut g) = kvfx::IR_LIST.lock() {
+                *g = list;
+            }
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(dir.join("irs.txt"), names.join("\r\n"));
+            let _ = std::fs::write(dir.join("irs-caminhos.txt"), paths.join("\r\n"));
+        });
+    });
+}
+
 /// Cria o motor completo.
 #[no_mangle]
 pub extern "C" fn kve_new(sample_rate: f64) -> *mut engine::KvEngine {
     engine::diag::ENGINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord") } else { std::env::temp_dir() };
     engine::diag::start(dir.join("diag.txt"), sample_rate as f32);
+    start_ir_scan(dir);
     Box::into_raw(Box::new(engine::KvEngine::new(sample_rate as f32)))
 }
 

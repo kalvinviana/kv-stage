@@ -80,7 +80,7 @@ const var LISTS = {
 	touch: ["LIGHT", "MEDIUM", "HEAVY"],
 	timbre: ["SOFT", "MID", "BRIGHT", "DYNO 1", "DYNO 2"],
 	level3: ["OFF", "1", "2", "3"],
-	acoustics: ["OFF", "STR RES", "SOFT REL", "STR+SOFT"]
+	acoustics: ["OFF", "STR RES", "SOFT REL", "STR+SOFT", "PEDAL", "STR+PED", "SOFT+PED", "TUDO"]
 };
 
 const var DISP = {
@@ -114,7 +114,6 @@ const var DISP = {
 	"Disp_55": {fx: "AmpType", list: "amp"},
 	"Disp_56": {fx: "CompFast", list: "comp"},
 	"Disp_57": {fx: "DelayPingPong", list: "delay"},
-	"Disp_58": {fx: "ReverbType", list: "reverb"},
 	"Disp_7": {p: "PianoTouch", list: "touch"},
 	"Disp_8": {p: "PianoTimbre", list: "timbre"},
 	"Disp_9": {p: "PianoDynComp", list: "level3"},
@@ -126,7 +125,8 @@ const var SPECIAL = {
 	"Disp_25": "vibSel",   // seletor do vibrato (none = desligado)
 	"Disp_19": "arpMode",  // Arp / Poly / Gate
 	"Disp_22": "arpDir",   // direção do arpejo
-	"Disp_10": "acoustics" // STR RES / SOFT REL
+	"Disp_10": "acoustics", // STR RES / SOFT REL / ruído do PEDAL
+	"Disp_58": "reverb"     // 6 reverbs + os IRs da pasta (kvnord\\irs.txt)
 };
 // página do envelope de amplitude (botão AMP ENV): os 4 visores do filtro mostram A, D, S, R
 const var ENV_PAGE = {
@@ -159,6 +159,32 @@ inline function showFmName()
 		l.set("text", "<  " + (k < FM_NAMES.length ? FM_NAMES[k] : "Voz " + fmtNum(k + 1, 0)) + "  >");
 	}
 	else l.set("text", "<  " + LISTS.osc[Math.round(kvGet("OscMode"))] + "  >");
+}
+
+// ---------- IRs do reverb: nomes gravados pelo motor em C:\KV\KVStage\kvnord\irs.txt ----------
+const var IR_NAMES = [];
+inline function loadIrNames()
+{
+	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/irs.txt");
+	IR_NAMES.clear();
+	if (isDefined(f) && f.isFile())
+	{
+		for (line in f.loadAsString().split("\n"))
+		{
+			local t = line.replace("\r", "").trim();
+			if (t != "") IR_NAMES.push(t);
+		}
+	}
+}
+// posição na lista do visor: 0..5 reverbs do KV, 6.. = IR 1..
+inline function reverbIndex()
+{
+	local ir = Math.round(kvGet(fxKey("ReverbIR")));
+	return ir > 0 ? 5 + ir : Math.round(kvGet(fxKey("ReverbType")));
+}
+inline function acousticsIndex()
+{
+	return (kvGet("PianoStrRes") > 0.5 ? 1 : 0) + (kvGet("PianoSoftRel") > 0.5 ? 2 : 0) + (kvGet("PianoPedalNoise") > 0.01 ? 4 : 0);
 }
 
 inline function entryOf(id)
@@ -203,7 +229,13 @@ inline function showDisp(id)
 		}
 		else if (t == "vibSel") c.set("text", LISTS.vibSel[vibSel]);
 		else if (t == "arpMode") c.set("text", LISTS.arpMode[arpMode]);
-		else if (t == "acoustics") c.set("text", LISTS.acoustics[(kvGet("PianoStrRes") > 0.5 ? 1 : 0) + (kvGet("PianoSoftRel") > 0.5 ? 2 : 0)]);
+		else if (t == "acoustics") c.set("text", LISTS.acoustics[acousticsIndex()]);
+		else if (t == "reverb")
+		{
+			local ri = reverbIndex();
+			if (ri < 6) c.set("text", LISTS.reverb[ri]);
+			else c.set("text", ri - 6 < IR_NAMES.length ? IR_NAMES[ri - 6].substring(0, 10) : "IR " + fmtNum(ri - 5, 0));
+		}
 		else c.set("text", LISTS.arpDir[arpDir]);
 		return;
 	}
@@ -251,9 +283,18 @@ inline function stepDisp(id, dir)
 		else if (t == "arpMode") { arpMode = (arpMode + dir + 3) % 3; applyArp(); }
 		else if (t == "acoustics")
 		{
-			local a = ((kvGet("PianoStrRes") > 0.5 ? 1 : 0) + (kvGet("PianoSoftRel") > 0.5 ? 2 : 0) + dir + 4) % 4;
+			local a = (acousticsIndex() + dir + 8) % 8;
 			kvSet("PianoStrRes", a % 2);
-			kvSet("PianoSoftRel", a >= 2 ? 1 : 0);
+			kvSet("PianoSoftRel", (a % 4) >= 2 ? 1 : 0);
+			kvSet("PianoPedalNoise", a >= 4 ? 0.5 : 0);
+		}
+		else if (t == "reverb")
+		{
+			if (IR_NAMES.length == 0) loadIrNames();
+			local n = 6 + IR_NAMES.length;
+			local ri = (reverbIndex() + dir + n) % n;
+			if (ri < 6) { kvSet(fxKey("ReverbType"), ri); kvSet(fxKey("ReverbIR"), 0); }
+			else { kvSet(fxKey("ReverbType"), 4); kvSet(fxKey("ReverbIR"), ri - 5); }
 		}
 		else { arpDir = (arpDir + dir + 4) % 4; applyArp(); }
 		showDisp(id);
@@ -486,6 +527,7 @@ inline function refreshFx()
 		Content.getComponent(FX_LED[id]).setValue(on);
 	}
 	for (id in DISP) if (isDefined(DISP[id].fx)) showDisp(id);
+	showDisp("Disp_58");
 }
 
 inline function onFocus(component, value)
@@ -660,6 +702,7 @@ inline function loadFmBanks()
 
 initFromPanel();
 loadFmBanks();
+loadIrNames();
 // piano padrão: o último escolhido (kvnord\\piano.txt) abre já na inicialização;
 // se o preset tiver outro, o KVPianoPath troca depois (sem corte)
 KV.setAttribute(0, Math.randInt(1, 999));
