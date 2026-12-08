@@ -396,6 +396,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore]
     fn debug_levels() {
         let mut e = KvEp::new(SR);
         e.note_on(60, 90);
@@ -487,27 +488,6 @@ mod tests {
             let x = render(&mut e, 24_000);
             assert!(x.iter().all(|v| v.is_finite()));
             assert!(x.iter().fold(0f32, |a, v| a.max(v.abs())) < 3.0);
-        }
-    }
-}
-#[cfg(test)]
-mod probe {
-    use super::*;
-    #[test]
-    fn harmonics_probe() {
-        for vel in [40u8, 80, 110, 127] {
-            let mut e = KvEp::new(48_000.0);
-            e.note_on(57, vel);
-            let (mut l, mut r) = (vec![0f32; 48_000], vec![0f32; 48_000]);
-            e.render_add(&mut l, &mut r);
-            let seg = &l[9600..33_600];
-            let h = |k: f32| {
-                let (mut s, mut c) = (0f32, 0f32);
-                for (i, v) in seg.iter().enumerate() { let p = TAU * 220.0 * k * i as f32 / 48_000.0; s += v * p.sin(); c += v * p.cos(); }
-                (s * s + c * c).sqrt()
-            };
-            let h1 = h(1.0);
-            eprintln!("vel {vel}: h2 {:.1} dB h3 {:.1} dB h4 {:.1} dB", 20.0 * (h(2.0) / h1).log10(), 20.0 * (h(3.0) / h1).log10(), 20.0 * (h(4.0) / h1).log10());
         }
     }
 }

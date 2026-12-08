@@ -8,6 +8,7 @@ pub mod engine;
 pub mod ep;
 pub mod fm;
 pub mod kvfx;
+pub mod organ;
 pub mod piano;
 pub mod wav;
 

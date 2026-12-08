@@ -7,6 +7,7 @@
 
 use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
+use crate::organ::{KvOrgan, Scanner};
 use crate::ep::{EpModel, KvEp};
 use std::sync::Mutex;
 use crate::kvfx::{Amp, Color, KvFx, Mod1, Mod2, Reverb};
@@ -435,6 +436,9 @@ pub struct KvEngine {
     /// 0 = amostras (Nord/SFZ); 1.. = piano elétrico modelado
     piano_model: u8,
     organ: Box<OrganLayer>,
+    b3: Box<KvOrgan>,
+    /// modelo 0 (B3) usa o órgão próprio do KV
+    b3_mode: bool,
     synth: Box<SynthLayer>,
     fm: Box<KvFm>,
     fm_mode: bool,
@@ -464,6 +468,8 @@ impl KvEngine {
             ep: Box::new(KvEp::new(sample_rate)),
             piano_model: 0,
             organ,
+            b3: Box::new(KvOrgan::new(sample_rate)),
+            b3_mode: true,
             synth,
             fm: Box::new(KvFm::new(sample_rate)),
             fm_mode: false,
@@ -541,6 +547,12 @@ impl KvEngine {
                 }
             }
             P_ORG_MODEL => {
+                let b3 = idx <= 0;
+                if b3 != self.b3_mode {
+                    for n in 0..128u8 { self.organ.note_off(n); }
+                    self.b3.all_off();
+                }
+                self.b3_mode = b3;
                 self.organ.model = match idx {
                     1 => OrganModel::Vox,
                     2 => OrganModel::Farfisa,
@@ -553,11 +565,24 @@ impl KvEngine {
                 let d = idx.clamp(0, 8) as u8;
                 self.organ.drawbars[x - P_ORG_DRAWBAR1] = d;
                 self.organ.live_drawbars[x - P_ORG_DRAWBAR1] = d;
+                self.b3.drawbars[x - P_ORG_DRAWBAR1] = v.clamp(0.0, 8.0);
             }
-            P_ORG_PERC_ON => self.organ.percussion_enabled = on,
-            P_ORG_PERC_THIRD => self.organ.percussion_third_harmonic = on,
-            P_ORG_PERC_FAST => self.organ.percussion_fast_decay = on,
-            P_ORG_PERC_SOFT => self.organ.percussion_soft = on,
+            P_ORG_PERC_ON => {
+                self.organ.percussion_enabled = on;
+                self.b3.percussion = on;
+            }
+            P_ORG_PERC_THIRD => {
+                self.organ.percussion_third_harmonic = on;
+                self.b3.perc_third = on;
+            }
+            P_ORG_PERC_FAST => {
+                self.organ.percussion_fast_decay = on;
+                self.b3.perc_fast = on;
+            }
+            P_ORG_PERC_SOFT => {
+                self.organ.percussion_soft = on;
+                self.b3.perc_soft = on;
+            }
             P_ORG_VIB_ON | P_ORG_VIB_TYPE => {
                 let on = self.shared.get(P_ORG_VIB_ON) >= 0.5;
                 let t = self.shared.get(P_ORG_VIB_TYPE).round() as i32;
@@ -573,15 +598,35 @@ impl KvEngine {
                         _ => ScannerMode::C3,
                     }
                 };
+                self.b3.scanner = if !on {
+                    Scanner::Off
+                } else {
+                    match t {
+                        0 => Scanner::V1,
+                        1 => Scanner::V2,
+                        2 => Scanner::V3,
+                        3 => Scanner::C1,
+                        4 => Scanner::C2,
+                        _ => Scanner::C3,
+                    }
+                };
             }
-            P_ORG_ROT_ON => self.organ.rotary_enabled = on,
+            P_ORG_ROT_ON => {
+                self.organ.rotary_enabled = on;
+                self.b3.rotary = on;
+            }
             P_ORG_ROT_FAST => {
-                self.organ.rotary_speed = if on { RotarySpeed::Fast } else { RotarySpeed::Slow }
+                self.organ.rotary_speed = if on { RotarySpeed::Fast } else { RotarySpeed::Slow };
+                self.b3.rotary_fast = on;
             }
-            P_ORG_ROT_DRIVE => self.organ.rotary_drive = v,
+            P_ORG_ROT_DRIVE => {
+                self.organ.rotary_drive = v;
+                self.b3.drive = v;
+            }
             P_ORG_CLICK => {
                 self.organ.key_click_enabled = v > 0.01;
                 self.organ.globals.click_scale = v;
+                self.b3.click = v;
             }
             P_ORG_WARMTH => self.organ_warmth = v,
             P_SYN_OSC_MODE => {
@@ -864,7 +909,10 @@ impl KvEngine {
                     self.synth.note_off(n)
                 }
             }
-            _ => self.organ.note_off(n),
+            _ => {
+                self.organ.note_off(n);
+                self.b3.note_off(n);
+            }
         }
     }
 
@@ -902,6 +950,7 @@ impl KvEngine {
                     self.synth_pedal_held[n as usize] = false;
                     self.synth.note_on(n, velocity)
                 }
+                _ if self.b3_mode => self.b3.note_on(n),
                 _ => self.organ.note_on(n),
             }
         }
@@ -960,6 +1009,7 @@ impl KvEngine {
         self.synth.bend_cents = c;
         self.fm.bend_semis = c / 100.0;
         self.organ.set_bend_cents(c);
+        self.b3.set_bend_cents(c);
     }
 
     /// Soma tudo em `left`/`right` (não apaga o que já havia).
@@ -1034,6 +1084,8 @@ impl KvEngine {
                     self.fm.render_frame()
                 } else if s == SEC_SYNTH {
                     self.synth.render_frame()
+                } else if self.b3_mode {
+                    self.b3.render_frame()
                 } else {
                     self.organ.render_frame()
                 };
