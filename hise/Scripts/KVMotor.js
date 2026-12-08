@@ -775,9 +775,8 @@ const var EDIT_PAGES = {
 		["EpBass", "GRAVES"], ["EpTreble", "AGUDOS"], ["EpVariation", "VARIACAO"]
 	],
 	"clav": [
-		["ClavPickup", "CAPTADORES", 1], ["ClavBrilliant", "BRILLIANT", 1], ["ClavTreble", "TREBLE", 1], ["ClavMedium", "MEDIUM", 1],
-		["ClavSoft", "SOFT", 1], ["ClavMute", "MUTE"], ["EpHardness", "PONTA"], ["EpBark", "SATURACAO"],
-		["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"], ["EpNoise", "RUIDO MEC."]
+		["EpHardness", "PONTA"], ["EpBark", "SATURACAO"], ["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"],
+		["EpNoise", "RUIDO MEC."]
 	],
 	"organ": [
 		["OrganClick", "CLIQUE"], ["OrganLeak", "VAZAMENTO"], ["OrganPercLevel", "PERC VOLUME"], ["OrganPercDecay", "PERC DECAY"],
@@ -788,7 +787,7 @@ const var EDIT_PAGES = {
 		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"]
 	]
 };
-const var EDIT_TITLES = {"clav": "CLAVINET D6 - CHAVES E AJUSTES (captadores: 0 inferior, 1 superior, 2 os dois, 3 fora de fase)", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
+const var EDIT_TITLES = {"clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
 reg editPage = "";
 
 // botão EDITAR ao lado do nome de cada seção
@@ -851,6 +850,98 @@ EditClose.set("text", "FECHAR");
 EditClose.set("saveInPreset", false);
 EditClose.set("isMomentary", true);
 
+// ---------- Clavinet D6: as chaves basculantes do painel original ----------
+// tom: BRILLIANT, TREBLE, MEDIUM, SOFT (combináveis). Captadores: chave A/B e chave C/D
+// (AC = superior, AD = inferior, BC = os dois, BD = os dois fora de fase). MUTE: régua deslizante.
+const var D6_TONE = ["ClavBrilliant", "ClavTreble", "ClavMedium", "ClavSoft"];
+const var D6_ROCKERS = [];
+inline function d6PickupState(which)
+{
+	local p = Math.round(kvGet("ClavPickup"));
+	if (which == "AB") return p >= 2 ? 1 : 0;           // 0 = A, 1 = B
+	return (p == 0 || p == 3) ? 1 : 0;                  // 0 = C, 1 = D
+}
+inline function d6SetPickup(ab, cd)
+{
+	// AC 1, AD 0, BC 2, BD 3
+	kvSet("ClavPickup", ab == 0 ? (cd == 0 ? 1 : 0) : (cd == 0 ? 2 : 3));
+}
+inline function makeRocker(n, label, kind)
+{
+	local r = Content.addPanel("D6Rocker" + n, 0, 0);
+	r.set("parentComponent", "EditPanel");
+	r.setPosition(40 + n * 112 + (n >= 4 ? 40 : 0), 118, 92, 190);
+	r.set("saveInPreset", false);
+	r.set("allowCallbacks", "Clicks Only");
+	r.set("visible", false);
+	r.data.label = label;
+	r.data.kind = kind;
+	r.data.index = n;
+	r.setPaintRoutine(function(g)
+	{
+		var w = this.getWidth();
+		var on = 0;
+		if (this.data.kind == "tone") on = kvGet(D6_TONE[this.data.index]) > 0.5 ? 1 : 0;
+		else on = d6PickupState(this.data.kind);
+		// moldura e a chave (preta, com a metade pressionada mais escura)
+		g.setColour(0xFF0E0E0E);
+		g.fillRoundedRectangle([14, 26, w - 28, 120], 6);
+		g.setColour(0xFF2A2A2A);
+		g.fillRoundedRectangle([18, on == 1 ? 30 : 86, w - 36, 56], 4);
+		g.setColour(0xFF4A4A4A);
+		g.fillRoundedRectangle([18, on == 1 ? 86 : 30, w - 36, 56], 4);
+		g.setColour(0x30FFFFFF);
+		g.fillRect([20, on == 1 ? 88 : 32, w - 40, 4]);
+		g.setColour(0xFFFFFFFF);
+		g.setFont("Arial Bold", 13);
+		if (this.data.kind == "tone")
+		{
+			g.drawAlignedText(this.data.label, [0, 0, w, 20], "centred");
+			g.setColour(on == 1 ? 0xFFFF3B3B : 0xFF551111);
+			g.fillEllipse([w / 2 - 6, 156, 12, 12]);
+		}
+		else
+		{
+			var t = this.data.kind == "AB" ? ["A", "B"] : ["C", "D"];
+			g.drawAlignedText(t[0], [0, 30, w, 50], "centred");
+			g.drawAlignedText(t[1], [0, 92, w, 50], "centred");
+			g.setFont("Arial", 12);
+			g.drawAlignedText(this.data.label, [0, 0, w, 20], "centred");
+		}
+	});
+	r.setMouseCallback(function(event)
+	{
+		if (!event.clicked) return;
+		// clicar na metade de cima liga (ou escolhe A/C), na de baixo desliga (ou B/D)
+		var lower = event.y > 86;
+		if (this.data.kind == "tone") kvSet(D6_TONE[this.data.index], lower ? 0 : 1);
+		else if (this.data.kind == "AB") d6SetPickup(lower ? 1 : 0, d6PickupState("CD"));
+		else d6SetPickup(d6PickupState("AB"), lower ? 1 : 0);
+		for (x in D6_ROCKERS) x.repaint();
+	});
+	D6_ROCKERS.push(r);
+}
+makeRocker(0, "BRILLIANT", "tone");
+makeRocker(1, "TREBLE", "tone");
+makeRocker(2, "MEDIUM", "tone");
+makeRocker(3, "SOFT", "tone");
+makeRocker(4, "CAPTADOR", "AB");
+makeRocker(5, "FASE", "CD");
+
+// régua MUTE (desliza da esquerda para a direita, como a alavanca do D6)
+const var D6Mute = Content.addKnob("D6Mute", 0, 0);
+D6Mute.set("parentComponent", "EditPanel");
+D6Mute.setPosition(800, 150, 330, 60);
+D6Mute.set("style", "Horizontal");
+D6Mute.set("text", "MUTE");
+D6Mute.set("min", 0);
+D6Mute.set("max", 1);
+D6Mute.set("saveInPreset", false);
+D6Mute.set("itemColour", 0xFFD52B2B);
+D6Mute.set("visible", false);
+inline function onD6Mute(component, value) { kvSet("ClavMute", value); }
+D6Mute.setControlCallback(onD6Mute);
+
 inline function editOpen(page)
 {
 	editPage = page;
@@ -868,10 +959,16 @@ inline function editOpen(page)
 			k.set("defaultValue", r[2]);
 			k.set("stepSize", list[i].length > 2 ? list[i][2] : ((r[1] - r[0]) > 20 ? 1 : 0.01));
 			k.setValue(kvGet(list[i][0]));
+			// no Clavinet a primeira fileira é das chaves do D6
+			local n = i + (page == "clav" ? 6 : 0);
+			k.setPosition(40 + (n % 6) * 185, 120 + Math.floor(n / 6) * 220, 150, 150);
 			k.set("visible", true);
 		}
 		else k.set("visible", false);
 	}
+	for (r in D6_ROCKERS) r.set("visible", page == "clav");
+	D6Mute.set("visible", page == "clav");
+	if (page == "clav") { D6Mute.setValue(kvGet("ClavMute")); for (r in D6_ROCKERS) r.repaint(); }
 	EditPanel.data.title = EDIT_TITLES[page];
 	EditPanel.set("visible", true);
 	EditPanel.repaint();
@@ -891,6 +988,8 @@ inline function onEditRestore(component, value)
 {
 	if (value < 0.5 || editPage == "") return;
 	for (e in EDIT_PAGES[editPage]) kvSet(e[0], KVP_RANGE[KVP[e[0]]][2]);
+	if (editPage == "clav")
+		for (e in ["ClavPickup", "ClavBrilliant", "ClavTreble", "ClavMedium", "ClavSoft", "ClavMute"]) kvSet(e, KVP_RANGE[KVP[e]][2]);
 	editOpen(editPage);
 }
 EditRestore.setControlCallback(onEditRestore);
