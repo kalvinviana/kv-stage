@@ -37,6 +37,7 @@ jobs:
           cp tools/kv-nord/target/release/kv-nord-teste.exe tools/kv-nord/target/release/kv-engine-teste.exe tools/kv-nord/target/release/kv_nord.dll "$RUNNER_TEMP/"
           git config user.name "kv-build"
           git config user.email "kv-build@users.noreply.github.com"
+          git reset -q --hard
           git fetch origin builds || true
           if git rev-parse --verify origin/builds >/dev/null 2>&1; then git checkout -B builds origin/builds; else git checkout --orphan builds; git rm -rf . >/dev/null; fi
           mkdir -p kv-biblioteca
