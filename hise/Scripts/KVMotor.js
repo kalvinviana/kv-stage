@@ -820,7 +820,8 @@ const var EDIT_PAGES = {
 		["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA/TAMBOR"], ["LeslieMics", "MICROFONES"]
 	],
 	"synth": [
-		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV/FITA/TRAFO", 1], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"]
+		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV/FITA/TRAFO", 1], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"],
+		["SynthPolyphony", "POLIFONIA", 1]
 	]
 };
 // AMP (pré -> amplificador -> microfone) de cada seção, no conceito do Keyscape / Rhodes Vari-Amp
@@ -877,7 +878,12 @@ EDIT_PAGES["master"] = [
 	["TapeOn", "FITA", 1], ["TapeSpeedMode", "15 / 30 IPS", 1], ["TapeDrive", "NIVEL NA FITA"], ["TapeMix", "MISTURA FITA"],
 	["TrafoOn", "TRAFO NEVE", 1], ["TrafoDrive", "DRIVE TRAFO"], ["MasterWarmth", "CALOR MASTER"]
 ];
-const var EDIT_TITLES = {"master": "MASTER - FITA / TRANSFORMADOR / CALOR", "ampPiano": "PIANO - AMP / MICROFONE", "ampSynth": "SYNTH - AMP / MICROFONE", "ampOrgan": "ORGAO - AMP / MICROFONE", "clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
+// VOCODER do synth: VOGAIS (sem microfone, a roda de modulação move a vogal) ou MICROFONE
+EDIT_PAGES["vocoder"] = [
+	["VocOn", "VOCODER", 1], ["VocSourceMode", "VOGAIS / MIC", 1], ["VocVowel", "VOGAL A-E-I-O-U"], ["VocBands", "BANDAS", 1],
+	["VocFormant", "FORMANTE"], ["VocSibilance", "SIBILANCIA"], ["VocResponse", "RESPOSTA"], ["VocMix", "MISTURA"]
+];
+const var EDIT_TITLES = {"vocoder": "SYNTH - VOCODER", "master": "MASTER - FITA / TRANSFORMADOR / CALOR", "ampPiano": "PIANO - AMP / MICROFONE", "ampSynth": "SYNTH - AMP / MICROFONE", "ampOrgan": "ORGAO - AMP / MICROFONE", "clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
 reg editPage = "";
 
 // botão EDITAR ao lado do nome de cada seção
@@ -1054,6 +1060,7 @@ const var AmpPrev = makeEditButtonIn("AmpPrev", "<", 230, 50);
 const var AmpNext = makeEditButtonIn("AmpNext", ">", 290, 50);
 const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 360, 190);
 const var MasterBtn = makeEditButtonIn("MasterBtn", "MASTER", 570, 190);
+const var VocoderBtn = makeEditButtonIn("VocoderBtn", "VOCODER", 780, 190);
 
 inline function ampSection() { return AMP_SECTIONS[editPage]; }
 inline function ampPresetCount() { return AMP_FACTORY.length + AMP_USER.length; }
@@ -1136,8 +1143,9 @@ inline function editOpen(page)
 	for (r in D6_ROCKERS) r.set("visible", page == "clav");
 	D6Mute.set("visible", page == "clav");
 	local isAmp = isDefined(AMP_SECTIONS[page]);
-	AmpPageBtn.set("text", (isAmp || page == "master") ? "VOLTAR" : "AMP / MIC");
-	MasterBtn.set("visible", !isAmp && page != "master");
+	AmpPageBtn.set("text", (isAmp || page == "master" || page == "vocoder") ? "VOLTAR" : "AMP / MIC");
+	MasterBtn.set("visible", !isAmp && page != "master" && page != "vocoder");
+	VocoderBtn.set("visible", page == "synth");
 	AmpPrev.set("visible", isAmp);
 	AmpNext.set("visible", isAmp);
 	AmpSave.set("visible", isAmp);
@@ -1180,7 +1188,7 @@ EditClose.setControlCallback(onEditClose);
 inline function onAmpPage(component, value)
 {
 	if (value < 0.5 || editPage == "") return;
-	if (isDefined(AMP_SECTIONS[editPage]) || editPage == "master") editOpen(ampReturnPage);
+	if (isDefined(AMP_SECTIONS[editPage]) || editPage == "master" || editPage == "vocoder") editOpen(ampReturnPage);
 	else
 	{
 		ampReturnPage = editPage;
@@ -1190,11 +1198,18 @@ inline function onAmpPage(component, value)
 AmpPageBtn.setControlCallback(onAmpPage);
 inline function onMasterPage(component, value)
 {
-	if (value < 0.5 || editPage == "" || editPage == "master") return;
+	if (value < 0.5 || editPage == "" || editPage == "master" || editPage == "vocoder") return;
 	ampReturnPage = editPage;
 	editOpen("master");
 }
 MasterBtn.setControlCallback(onMasterPage);
+inline function onVocoderPage(component, value)
+{
+	if (value < 0.5 || editPage != "synth") return;
+	ampReturnPage = editPage;
+	editOpen("vocoder");
+}
+VocoderBtn.setControlCallback(onVocoderPage);
 
 
 inline function onEditButton(component, value)

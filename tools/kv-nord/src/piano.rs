@@ -603,6 +603,13 @@ impl Biquad {
         let b1 = (1.0 - c) / a0;
         Self { b: [b1 * 0.5, b1, b1 * 0.5], a: [-2.0 * c / a0, (1.0 - alpha) / a0], z: [[0.0; 2]; 2] }
     }
+    /// passa-banda de 2ª ordem com 0 dB no centro (RBJ)
+    pub(crate) fn bandpass(sr: f32, f: f32, q: f32) -> Self {
+        let w = std::f32::consts::TAU * f.min(sr * 0.45) / sr;
+        let (c, alpha) = (w.cos(), w.sin() / (2.0 * q));
+        let a0 = 1.0 + alpha;
+        Self { b: [alpha / a0, 0.0, -alpha / a0], a: [-2.0 * c / a0, (1.0 - alpha) / a0], z: [[0.0; 2]; 2] }
+    }
     /// passa-alta de 2ª ordem (RBJ)
     pub(crate) fn highpass(sr: f32, f: f32, q: f32) -> Self {
         let w = std::f32::consts::TAU * f / sr;

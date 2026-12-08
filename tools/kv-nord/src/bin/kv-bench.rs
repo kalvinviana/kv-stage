@@ -58,6 +58,11 @@ fn main() {
     run("TUDO: 3 seções juntas + AMP nas 3 + todos efeitos", &|e| {
         sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
     }, 10);
+    run("Synth + VOCODER (vogais, 20 bandas)", &|e| { sec(e, false, true, false); on(e, "VocOn", 1.0); on(e, "VocBands", 20.0); }, 10);
+    run("TUDO + VOCODER 20 bandas, POLIFONIA 16", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+        on(e, "VocOn", 1.0); on(e, "VocBands", 20.0); on(e, "SynthPolyphony", 16.0);
+    }, 16);
     run("TUDO com 20 notas", &|e| {
         sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
     }, 20);

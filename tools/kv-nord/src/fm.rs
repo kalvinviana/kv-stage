@@ -511,6 +511,8 @@ pub struct KvFm {
     pub patch: FmPatch,
     algo: Algo,
     voices: [Voice; MAX_VOICES],
+    /// POLIFONIA (1..16)
+    pub max_voices: usize,
     clock: u64,
     lfo_phase: f32,
     lfo_sh: f32,
@@ -537,6 +539,7 @@ impl KvFm {
             algo: ALGORITHMS[patch.algorithm as usize],
             patch,
             voices: [Voice::default(); MAX_VOICES],
+            max_voices: 12,
             clock: 0,
             lfo_phase: 0.0,
             lfo_sh: 0.0,
@@ -583,12 +586,19 @@ impl KvFm {
             .voices
             .iter()
             .position(|v| v.active && v.key == note)
-            .or_else(|| self.voices.iter().position(|v| !v.active))
+            .or_else(|| {
+                let playing = self.voices.iter().filter(|v| v.active).count();
+                if playing >= self.max_voices.clamp(1, MAX_VOICES) {
+                    None
+                } else {
+                    self.voices.iter().position(|v| !v.active)
+                }
+            })
             .unwrap_or_else(|| {
                 // rouba a mais antiga, de preferência já solta
                 let mut best = 0;
                 let mut key = (true, u64::MAX);
-                for (i, v) in self.voices.iter().enumerate() {
+                for (i, v) in self.voices.iter().enumerate().filter(|(_, v)| v.active) {
                     let k = (v.gate, v.age);
                     if k < key {
                         key = k;

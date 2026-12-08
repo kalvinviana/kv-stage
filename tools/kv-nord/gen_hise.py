@@ -94,7 +94,10 @@ private:
 			a.noteOff = (NoteOffFn)h->getFunction("kve_note_off");
 			a.controller = (CcFn)h->getFunction("kve_controller");
 			a.bend = (BendFn)h->getFunction("kve_pitch_bend");
-			a.render = (RenderFn)h->getFunction("kve_render");
+			// com microfone (VOCODER) quando o motor tem; senão o render comum
+			a.render = (RenderFn)h->getFunction("kve_render_input");
+			if (a.render == nullptr)
+				a.render = (RenderFn)h->getFunction("kve_render");
 			a.count = (CountFn)h->getFunction("kve_param_count");
 			a.loadFm = (FmListFn)h->getFunction("kve_load_fm_list");
 		}}

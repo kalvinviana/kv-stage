@@ -160,6 +160,8 @@ struct Voice {
 pub struct KvSynth {
     sr: f32,
     voices: [Voice; MAX_VOICES],
+    /// POLIFONIA: quantas vozes podem tocar juntas (1..16)
+    pub max_voices: usize,
     ext: Vec<ExtVoice>,
     /// motor de som (ANALOG usa os osciladores abaixo; os outros, `synth_engines`)
     pub engine: Engine,
@@ -219,6 +221,7 @@ impl KvSynth {
         Self {
             sr: sample_rate,
             voices: [Voice::default(); MAX_VOICES],
+            max_voices: 12,
             ext: (0..MAX_VOICES).map(|_| ExtVoice::default()).collect(),
             engine: Engine::Analog,
             table: 0,
@@ -285,11 +288,13 @@ impl KvSynth {
     }
 
     fn start_voice(&mut self, note: u8, vel: f32, glide_from: Option<f32>) {
-        // voz livre, senão a mais antiga (prefere as que já soltaram)
-        let mut idx = self.voices.iter().position(|v| !v.active);
+        // voz livre, senão a mais antiga (prefere as que já soltaram); POLIFONIA limita quantas
+        // tocam juntas (dosa a CPU): no limite, a mais antiga cede o lugar
+        let playing = self.voices.iter().filter(|v| v.active).count();
+        let mut idx = if playing >= self.max_voices.clamp(1, MAX_VOICES) { None } else { self.voices.iter().position(|v| !v.active) };
         if idx.is_none() {
             let mut best = (u64::MAX, 0usize);
-            for (i, v) in self.voices.iter().enumerate() {
+            for (i, v) in self.voices.iter().enumerate().filter(|(_, v)| v.active) {
                 let score = if v.gate { v.age + (1 << 40) } else { v.age };
                 if score < best.0 {
                     best = (score, i);

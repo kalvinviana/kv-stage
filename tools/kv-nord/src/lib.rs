@@ -17,6 +17,7 @@ pub mod piano;
 pub mod synth;
 pub mod tape;
 pub mod trafo;
+pub mod vocoder;
 pub mod synth_engines;
 pub mod warmth;
 pub mod wav;
@@ -475,6 +476,22 @@ pub unsafe extern "C" fn kve_render(e: *mut engine::KvEngine, left: *mut f32, ri
     let l = std::slice::from_raw_parts_mut(left, frames as usize);
     let r = std::slice::from_raw_parts_mut(right, frames as usize);
     e.render_add(l, r);
+}
+
+/// Como `kve_render`, mas o que chega no buffer é a entrada de áudio (microfone do VOCODER): o
+/// motor lê, apaga e escreve o instrumento no lugar.
+///
+/// # Safety
+/// `e` veio de `kve_new`; `left` e `right` têm `frames` floats.
+#[no_mangle]
+pub unsafe extern "C" fn kve_render_input(e: *mut engine::KvEngine, left: *mut f32, right: *mut f32, frames: u32) {
+    let Some(e) = e.as_mut() else { return };
+    if left.is_null() || right.is_null() {
+        return;
+    }
+    let l = std::slice::from_raw_parts_mut(left, frames as usize);
+    let r = std::slice::from_raw_parts_mut(right, frames as usize);
+    e.render_with_input(l, r);
 }
 
 #[cfg(test)]

@@ -11,6 +11,7 @@ use crate::eptone::EpTone;
 use crate::ampsim::AmpSim;
 use crate::tape::Tape;
 use crate::trafo::Trafo;
+use crate::vocoder::Vocoder;
 use crate::warmth::Warmth;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
@@ -189,7 +190,7 @@ pub const FX_MID_FREQ: usize = 26;
 pub const FX_REV_IR: usize = 27;
 /// Ajustes finos (páginas EDITAR) a partir de 200.
 pub const P_EDIT_BASE: usize = P_FX_BASE + 4 * FX_STRIDE;
-pub const EDIT_COUNT: usize = 80;
+pub const EDIT_COUNT: usize = 100;
 /// nível das gravações de piano elétrico em relação ao modelo físico
 const EP_REC_TRIM: f32 = 0.4;
 
@@ -239,6 +240,17 @@ pub const E_TAPE_DRIVE: usize = P_EDIT_BASE + 38;
 pub const E_TAPE_MIX: usize = P_EDIT_BASE + 39;
 pub const E_TRAFO_ON: usize = P_EDIT_BASE + 76;
 pub const E_TRAFO_DRIVE: usize = P_EDIT_BASE + 77;
+/// VOCODER do synth e POLIFONIA (80..88)
+pub const E_VOC_BASE: usize = P_EDIT_BASE + 80;
+pub const E_VOC_ON: usize = E_VOC_BASE;
+pub const E_VOC_SOURCE: usize = E_VOC_BASE + 1;
+pub const E_VOC_VOWEL: usize = E_VOC_BASE + 2;
+pub const E_VOC_BANDS: usize = E_VOC_BASE + 3;
+pub const E_VOC_FORMANT: usize = E_VOC_BASE + 4;
+pub const E_VOC_SIB: usize = E_VOC_BASE + 5;
+pub const E_VOC_RESPONSE: usize = E_VOC_BASE + 6;
+pub const E_VOC_MIX: usize = E_VOC_BASE + 7;
+pub const E_SYN_POLY: usize = E_VOC_BASE + 8;
 
 const EDIT_PARAMS: [ParamInfo; 40] = [
     p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
@@ -287,6 +299,18 @@ const EDIT_PARAMS: [ParamInfo; 40] = [
 const TRAFO_PARAMS: [ParamInfo; 2] = [
     p("TrafoOn", 0.0, 1.0, 0.0),
     p("TrafoDrive", -12.0, 12.0, 0.0),
+];
+
+const VOC_PARAMS: [ParamInfo; 9] = [
+    p("VocOn", 0.0, 1.0, 0.0),
+    p("VocSourceMode", 0.0, 1.0, 0.0), // 0 = vogais (sem microfone), 1 = microfone
+    p("VocVowel", 0.0, 1.0, 0.0),      // A .. E .. I .. O .. U
+    p("VocBands", 8.0, 20.0, 16.0),
+    p("VocFormant", -1.0, 1.0, 0.0),
+    p("VocSibilance", 0.0, 1.0, 0.3),
+    p("VocResponse", 0.0, 1.0, 0.3),
+    p("VocMix", 0.0, 1.0, 1.0),
+    p("SynthPolyphony", 1.0, 16.0, 12.0),
 ];
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
@@ -431,6 +455,10 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         let k = i - P_EDIT_BASE;
         if (E_TRAFO_ON..E_TRAFO_ON + TRAFO_PARAMS.len()).contains(&i) {
             let q = &TRAFO_PARAMS[i - E_TRAFO_ON];
+            return Some((q.name.to_string(), q.min, q.max, q.def));
+        }
+        if (E_VOC_BASE..E_VOC_BASE + VOC_PARAMS.len()).contains(&i) {
+            let q = &VOC_PARAMS[i - E_VOC_BASE];
             return Some((q.name.to_string(), q.min, q.max, q.def));
         }
         if (E_AMP_BASE..E_AMP_BASE + 3 * AMP_STRIDE).contains(&i) {
@@ -581,6 +609,10 @@ pub struct KvEngine {
     /// FITA e TRANSFORMADOR no master
     tape: Box<Tape>,
     trafo: Box<Trafo>,
+    /// VOCODER no synth; `mic` guarda a voz do bloco atual (entrada da interface)
+    vocoder: Box<Vocoder>,
+    mic: Vec<f32>,
+    mic_on: bool,
     pedal: bool,
     synth_pedal_held: [bool; 128],
     bpm: f32,
@@ -619,6 +651,9 @@ impl KvEngine {
             amp: [0, 1, 2].map(|_| Box::new(AmpSim::new(sample_rate))),
             tape: Box::new(Tape::new(sample_rate)),
             trafo: Box::new(Trafo::new(sample_rate)),
+            vocoder: Box::new(Vocoder::new(sample_rate)),
+            mic: vec![0.0; 4096],
+            mic_on: false,
             pedal: false,
             synth_pedal_held: [false; 128],
             bpm: 120.0,
@@ -717,6 +752,25 @@ impl KvEngine {
                 self.tape.update();
             }
             E_TAPE_MIX => self.tape.mix = v,
+            E_VOC_ON => self.vocoder.on = on,
+            E_VOC_SOURCE => self.vocoder.mic = on,
+            E_VOC_VOWEL => self.vocoder.vowel = v,
+            E_VOC_BANDS => {
+                self.vocoder.bands = idx.clamp(8, 20) as usize;
+                self.vocoder.update();
+            }
+            E_VOC_FORMANT => self.vocoder.formant = v,
+            E_VOC_SIB => self.vocoder.sibilance = v,
+            E_VOC_RESPONSE => {
+                self.vocoder.response = v;
+                self.vocoder.update();
+            }
+            E_VOC_MIX => self.vocoder.mix = v,
+            E_SYN_POLY => {
+                let n = idx.clamp(1, 16) as usize;
+                self.va.max_voices = n;
+                self.fm.max_voices = n;
+            }
             E_TRAFO_ON => self.trafo.on = on,
             E_TRAFO_DRIVE => {
                 self.trafo.drive_db = v;
@@ -1301,6 +1355,7 @@ impl KvEngine {
             1 => {
                 self.va.vibrato_ctrl = value as f32 / 127.0;
                 self.fm.mod_wheel = value as f32 / 127.0;
+                self.vocoder.wheel = value as f32 / 127.0;
             }
             120 | 123 => {
                 for s in 0..3 {
@@ -1324,6 +1379,31 @@ impl KvEngine {
         self.va.bend_cents = c;
         self.fm.bend_semis = c / 100.0;
         self.b3.set_bend_cents(c);
+    }
+
+    /// Como `render_add`, mas o que chega em `left`/`right` é a entrada de áudio (microfone para
+    /// o VOCODER): ela é lida, apagada e o instrumento é escrito no lugar.
+    /// Sem o vocoder em modo microfone, é igual a `render_add` (o buffer é preservado).
+    pub fn render_with_input(&mut self, left: &mut [f32], right: &mut [f32]) {
+        if !(self.vocoder.on && self.vocoder.mic) {
+            self.render_add(left, right);
+            return;
+        }
+        let n = left.len().min(right.len());
+        let mut done = 0;
+        while done < n {
+            let m = (n - done).min(self.mic.len());
+            let (l, r) = (&mut left[done..done + m], &mut right[done..done + m]);
+            for i in 0..m {
+                self.mic[i] = 0.5 * (l[i] + r[i]);
+            }
+            l.fill(0.0);
+            r.fill(0.0);
+            self.mic_on = true;
+            self.render_add(l, r);
+            self.mic_on = false;
+            done += m;
+        }
     }
 
     /// Soma tudo em `left`/`right` (não apaga o que já havia).
@@ -1427,6 +1507,10 @@ impl KvEngine {
                 br[i] = r * trim;
             }
             if !skip {
+                if s == SEC_SYNTH {
+                    let mic = if self.mic_on { Some(&self.mic[..n]) } else { None };
+                    self.vocoder.process(&mut bl[..n], &mut br[..n], mic);
+                }
                 self.amp[s].process(&mut bl[..n], &mut br[..n]);
                 self.warm[s].process(&mut bl[..n], &mut br[..n]);
             }
@@ -1690,5 +1774,47 @@ mod tests {
         e.note_off(60); // tem que soltar a nota 60 original
         let (l, _) = render(&mut e, 1.0);
         assert!(rms(&l[24_000..]) < 1e-5, "nota ficou presa");
+    }
+
+    #[test]
+    fn vocoder_vogais_e_microfone() {
+        // vogais: o synth continua soando, com outro timbre, e no mesmo volume (±6 dB)
+        let mut e = only(SEC_SYNTH);
+        e.note_on(48, 100);
+        let (a, _) = render(&mut e, 0.5);
+        e.set_param(E_VOC_ON, 1.0);
+        let (b, _) = render(&mut e, 0.5);
+        let (ra, rb) = (rms(&a[12_000..]), rms(&b[12_000..]));
+        assert!(ra > 1e-3 && rb > 1e-3);
+        let db = 20.0 * (rb / ra).log10();
+        assert!(db.abs() < 6.0, "vogais mudaram o volume em {db:.1} dB");
+        // microfone mudo: o vocoder fecha; com voz: abre
+        e.set_param(E_VOC_SOURCE, 1.0);
+        let n = 24_000;
+        let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(480) {
+            e.render_with_input(&mut l[c..c + 480], &mut r[c..c + 480]);
+        }
+        let mudo = rms(&l[12_000..]);
+        let (mut l, mut r): (Vec<f32>, Vec<f32>) =
+            (0..n).map(|i| (i as f32 * 2.0 * std::f32::consts::PI * 300.0 / SR).sin() * 0.3).map(|x| (x, x)).unzip();
+        for c in (0..n).step_by(480) {
+            e.render_with_input(&mut l[c..c + 480], &mut r[c..c + 480]);
+        }
+        let voz = rms(&l[12_000..]);
+        assert!(voz > 10.0 * mudo.max(1e-6), "microfone não abriu o vocoder ({mudo} -> {voz})");
+    }
+
+    #[test]
+    fn polifonia_limita_vozes() {
+        let mut e = only(SEC_SYNTH);
+        e.set_param(E_SYN_POLY, 2.0);
+        render(&mut e, 0.05);
+        for k in [48, 52, 55, 60] {
+            e.note_on(k, 100);
+        }
+        render(&mut e, 0.1);
+        let ativas = e.va.active_voices();
+        assert!(ativas <= 2, "{ativas} vozes tocando com POLIFONIA 2");
     }
 }
