@@ -8,7 +8,7 @@
 use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
 use crate::synth::{self as ksyn, KvSynth};
-use crate::organ::{KvOrgan, Scanner};
+use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
 use crate::clav::KvClav;
 use crate::ep::{EpModel, KvEp};
 use std::sync::Mutex;
@@ -614,12 +614,19 @@ impl KvEngine {
                 }
             }
             P_ORG_MODEL => {
-                let b3 = idx <= 0;
-                if b3 != self.b3_mode {
-                    for n in 0..128u8 { self.organ.note_off(n); }
+                // todos os modelos agora são do órgão próprio do KV
+                let m = match idx {
+                    1 => OrganModel2::Vox,
+                    2 => OrganModel2::Farfisa,
+                    3 => OrganModel2::Pipe1,
+                    4 => OrganModel2::Pipe2,
+                    _ => OrganModel2::B3,
+                };
+                if m != self.b3.model {
                     self.b3.all_off();
                 }
-                self.b3_mode = b3;
+                self.b3.model = m;
+                self.b3_mode = true;
                 self.organ.model = match idx {
                     1 => OrganModel::Vox,
                     2 => OrganModel::Farfisa,

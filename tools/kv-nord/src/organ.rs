@@ -14,6 +14,20 @@
 use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OrganModel {
+    /// rodas fonográficas
+    B3,
+    /// Vox Continental: divisores, onda quadrada filtrada (som "reedy" macio)
+    Vox,
+    /// Farfisa Compact: pulsos estreitos, brilhante e fino
+    Farfisa,
+    /// tubos: principal/flautas (senoidal, "chiff" no ataque, ar)
+    Pipe1,
+    /// tubos: palhetas e cheio (mais harmônicos)
+    Pipe2,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Scanner {
     Off,
     V1,
@@ -81,6 +95,12 @@ struct Key {
 
 pub struct KvOrgan {
     sr: f32,
+    pub model: OrganModel,
+    /// fase de cada "tubo/divisor" (modelos sem rodas), filtro e desafinação própria
+    ph: Vec<f32>,
+    inc: Vec<f32>,
+    wlp: Vec<f32>,
+    chiff: Vec<f32>,
     // rodas: fasores (cos, sin) e passo de rotação
     re: Vec<f32>,
     im: Vec<f32>,
@@ -147,6 +167,11 @@ impl KvOrgan {
         let sr = sample_rate;
         let mut o = Self {
             sr,
+            model: OrganModel::B3,
+            ph: (0..WHEELS).map(|w| rnd(w as u32, 11)).collect(),
+            inc: vec![0.0; WHEELS],
+            wlp: vec![0.0; WHEELS],
+            chiff: vec![0.0; WHEELS],
             re: vec![0.0; WHEELS],
             im: vec![0.0; WHEELS],
             rot_c: vec![1.0; WHEELS],
@@ -217,6 +242,10 @@ impl KvOrgan {
 
     fn retune(&mut self) {
         for w in 0..WHEELS {
+            // divisores e tubos: temperamento igual; cada tubo levemente desafinado
+            let et = 32.703_2 * 2f32.powf(w as f32 / 12.0);
+            let det = 1.0 + 0.0006 * (rnd(w as u32, 13) - 0.5);
+            self.inc[w] = (et * det * self.bend / self.sr).min(0.45);
             let f = (wheel_freq(w) as f32 * self.bend).min(self.sr * 0.45);
             let a = TAU * f / self.sr;
             self.rot_c[w] = a.cos();
@@ -331,7 +360,14 @@ impl KvOrgan {
             }
         }
         let smooth = 1.0 - self.click.clamp(0.0, 1.0);
-        let ramp = if smooth > 0.0 { 1.0 / (1.0 + smooth * 0.004 * sr) } else { 1.0 };
+        // B3: contato seco (clique); os outros têm tempos de ataque próprios
+        let ramp = match self.model {
+            OrganModel::B3 => if smooth > 0.0 { 1.0 / (1.0 + smooth * 0.004 * sr) } else { 1.0 },
+            OrganModel::Vox => 1.0 / (0.004 * sr),
+            OrganModel::Farfisa => 1.0 / (0.0015 * sr),
+            _ => 1.0 / (0.06 * sr),
+        };
+        let b3 = self.model == OrganModel::B3;
         let mut rng = self.rng;
         for key in self.keys.iter_mut() {
             if !key.down && key.releasing <= 0 && key.contacts.iter().all(|c| c.level <= 0.0) {
@@ -342,7 +378,7 @@ impl KvOrgan {
                     if c.wait > 0 {
                         c.wait -= 1;
                     } else if !c.closed {
-                        if c.bounce > 0 {
+                        if c.bounce > 0 && b3 {
                             c.bounce -= 1;
                             rng ^= rng << 13;
                             rng ^= rng >> 17;
@@ -360,7 +396,7 @@ impl KvOrgan {
                     }
                 } else {
                     c.closed = false;
-                    c.level -= c.level.min(ramp.max(0.02));
+                    c.level -= c.level.min(if b3 { ramp.max(0.02) } else { ramp * 1.5 });
                     if c.level < 1e-4 {
                         c.level = 0.0;
                     }
@@ -369,6 +405,9 @@ impl KvOrgan {
                     let g = gains[b] * c.level;
                     let w = c.wheel as usize;
                     self.bus[w] += g;
+                    if !b3 {
+                        continue;
+                    }
                     // vazamento das rodas vizinhas no mesmo conjunto
                     let lk = g * 2.0 * self.leak;
                     if w + 12 < WHEELS {
@@ -398,7 +437,13 @@ impl KvOrgan {
         }
         // ---- rodas ----
         let mut x = 0f32;
+        if !b3 {
+            x = self.dividers();
+        }
         for w in 0..WHEELS {
+            if !b3 {
+                break;
+            }
             let (c, s) = (self.re[w], self.im[w]);
             let nr = c * self.rot_c[w] - s * self.rot_s[w];
             let ni = c * self.rot_s[w] + s * self.rot_c[w];
@@ -421,7 +466,7 @@ impl KvOrgan {
             }
         }
         // ruído de fundo bem baixo (vazamento geral das rodas) com teclas abaixadas
-        if self.keys_down > 0 {
+        if self.keys_down > 0 && b3 {
             x += (self.noise() - 0.5) * 0.0008 * self.leak;
         }
         x *= 0.138;
@@ -460,6 +505,88 @@ impl KvOrgan {
             return [y, y];
         }
         self.leslie(y)
+    }
+
+    /// Vox, Farfisa e tubos: osciladores por nota (polyBLEP), sem rodas.
+    fn dividers(&mut self) -> f32 {
+        let m = self.model;
+        let mut x = 0f32;
+        let ab = self.bus.iter().any(|b| *b > 0.0);
+        for w in 0..WHEELS {
+            let dt = self.inc[w];
+            let mut p = self.ph[w] + dt;
+            if p >= 1.0 {
+                p -= 1.0;
+            }
+            self.ph[w] = p;
+            let g = self.bus[w];
+            // o "chiff" do tubo acompanha a entrada do som
+            if !ab || (g == 0.0 && self.wlp[w] == 0.0) {
+                self.chiff[w] = 0.0;
+                continue;
+            }
+            let blep = |t: f32| {
+                if t < dt {
+                    let y = t / dt;
+                    y + y - y * y - 1.0
+                } else if t > 1.0 - dt {
+                    let y = (t - 1.0) / dt;
+                    y * y + y + y + 1.0
+                } else {
+                    0.0
+                }
+            };
+            let pulse = |pw: f32| {
+                let mut y = if p < pw { 1.0 } else { -1.0 };
+                y += blep(p);
+                let mut t2 = p - pw;
+                if t2 < 0.0 {
+                    t2 += 1.0;
+                }
+                y - blep(t2)
+            };
+            let v = match m {
+                OrganModel::Vox => {
+                    // quadrada passando pelo filtro "reed": macia, nasal
+                    let sq = pulse(0.5);
+                    let a = (-std::f32::consts::TAU * (dt * self.sr * 3.5).min(6000.0) / self.sr).exp();
+                    self.wlp[w] = sq + (self.wlp[w] - sq) * a;
+                    self.wlp[w] * 1.3
+                }
+                OrganModel::Farfisa => pulse(0.18) * 0.8,
+                OrganModel::Pipe1 | OrganModel::Pipe2 => {
+                    let s1 = (std::f32::consts::TAU * p).sin();
+                    let s2 = (2.0 * std::f32::consts::TAU * p).sin();
+                    let s3 = (3.0 * std::f32::consts::TAU * p).sin();
+                    let body = if m == OrganModel::Pipe1 {
+                        s1 + 0.12 * s2 + 0.04 * s3
+                    } else {
+                        // palheta: mais harmônicos, como uma serra arredondada
+                        let saw = 2.0 * p - 1.0 - blep(p);
+                        self.wlp[w] = saw + (self.wlp[w] - saw) * 0.35;
+                        0.5 * s1 + 0.6 * self.wlp[w]
+                    };
+                    // "chiff": ar no começo do tubo (ruído que some em ~60 ms)
+                    if g > self.chiff[w] + 1e-3 {
+                        self.chiff[w] = g;
+                    }
+                    let n = (self.noise() - 0.5) * 0.25 * (self.chiff[w] - g * 0.6).max(0.0);
+                    self.chiff[w] *= 0.9995;
+                    body + n * 3.0 + (self.noise() - 0.5) * 0.004
+                }
+                OrganModel::B3 => 0.0,
+            };
+            if g == 0.0 && m != OrganModel::Vox {
+                self.wlp[w] = 0.0;
+            }
+            x += v * g * (1.0 - 0.3 * (w as f32 / 90.0));
+        }
+        x * match m {
+            OrganModel::Farfisa => 0.85,
+            OrganModel::Vox => 0.75,
+            OrganModel::Pipe2 => 2.2,
+            _ => 0.9,
+        }
     }
 
     fn leslie(&mut self, x: f32) -> [f32; 2] {
@@ -642,4 +769,36 @@ mod tests {
         render(&mut o, 4800);
         assert!(!o.active());
     }
+
+    #[test]
+    fn other_models_sound_in_tune_and_finite() {
+        for m in [OrganModel::Vox, OrganModel::Farfisa, OrganModel::Pipe1, OrganModel::Pipe2] {
+            let mut o = KvOrgan::new(SR);
+            o.model = m;
+            o.rotary = false;
+            o.drive = 0.0;
+            o.drawbars = [0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+            o.note_on(69);
+            let (l, _) = render(&mut o, 24_000);
+            let s = &l[9600..];
+            assert!(l.iter().all(|v| v.is_finite()), "{m:?}");
+            let at = mag(s, 440.0);
+            let off = mag(s, 440.0 * 2f32.powf(0.5 / 12.0));
+            assert!(at > 0.003 && at > off * 10.0, "{m:?}: {at} {off}");
+            eprintln!("{m:?} nivel {}", (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt());
+            o.all_off();
+            render(&mut o, 24_000);
+            assert!(!o.active(), "{m:?}");
+            let mut o = KvOrgan::new(SR);
+            o.model = m;
+            o.drawbars = [8.0; 9];
+            for n in [36u8, 48, 60, 64, 67, 72, 96] {
+                o.note_on(n);
+            }
+            let (l, r) = render(&mut o, 24_000);
+            let pk = l.iter().chain(&r).fold(0f32, |a, v| a.max(v.abs()));
+            assert!(pk < 1.6 && pk > 0.05, "{m:?} {pk}");
+        }
+    }
+
 }
