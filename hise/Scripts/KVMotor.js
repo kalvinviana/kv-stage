@@ -632,6 +632,27 @@ inline function loadLibrary()
 }
 loadLibrary();
 
+// gravações que dão voz aos pianos elétricos (como no Keyscape: o som é a gravação,
+// os ajustes do EDITAR moldam). Procura na biblioteca pelo nome, na ordem de preferência.
+const var EP_FILE = ["", "", "", ""];
+const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre", "suitcase", "ep2"], ["wurlitzer 2", "wurlitzer", "wurli"]];
+inline function findEpFiles()
+{
+	local m = 1;
+	for (m = 1; m <= 3; m++)
+	{
+		for (k in EP_KEYS[m])
+		{
+			if (EP_FILE[m] != "") break;
+			for (p in PIANOS)
+				if (p.model == 0 && p.path.indexOf(".npno") != -1 && p.nome.toLowerCase().indexOf(k) != -1) { EP_FILE[m] = p.path; break; }
+		}
+	}
+}
+findEpFiles();
+
+
+
 inline function showPiano(name, cat)
 {
 	Content.getComponent("Screen_2_L1").set("text", "<  " + cat + "  >");
@@ -648,6 +669,20 @@ inline function loadPianoPath(path)
 	KV.setAttribute(0, loadCount + 1);
 	KVPianoPath.setValue(path);
 }
+// abre as três, uma de cada vez (o motor lê o pedido em piano.txt)
+reg epLoadStep = 0;
+const var EpLoadTimer = Engine.createTimerObject();
+EpLoadTimer.setTimerCallback(function()
+{
+	epLoadStep = epLoadStep + 1;
+	if (epLoadStep > 3) { this.stopTimer(); return; }
+	if (EP_FILE[epLoadStep] == "") return;
+	var f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano.txt");
+	f.writeString("EP" + epLoadStep + "|" + EP_FILE[epLoadStep]);
+	loadCount = (loadCount + 1) % 1000;
+	KV.setAttribute(0, loadCount + 1);
+});
+EpLoadTimer.startTimer(1500);
 
 // espera o dedo parar antes de abrir (cada piano XL tem mais de 1 GB)
 const var PianoTimer = Engine.createTimerObject();

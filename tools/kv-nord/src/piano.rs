@@ -546,17 +546,17 @@ struct Voice {
 // ---------------- filtros do timbre e efeitos internos ----------------
 
 #[derive(Clone, Copy, Default)]
-struct Biquad {
+pub(crate) struct Biquad {
     b: [f32; 3],
     a: [f32; 2],
     z: [[f32; 2]; 2],
 }
 
 impl Biquad {
-    fn flat() -> Self {
+    pub(crate) fn flat() -> Self {
         Self { b: [1.0, 0.0, 0.0], a: [0.0, 0.0], z: [[0.0; 2]; 2] }
     }
-    fn shelf(sr: f32, f: f32, db: f32, high: bool) -> Self {
+    pub(crate) fn shelf(sr: f32, f: f32, db: f32, high: bool) -> Self {
         let a = 10f32.powf(db / 40.0);
         let w = std::f32::consts::TAU * f / sr;
         let (c, s) = (w.cos(), w.sin());
@@ -583,7 +583,7 @@ impl Biquad {
         };
         Self { b: [b0 / a0, b1 / a0, b2 / a0], a: [a1 / a0, a2 / a0], z: [[0.0; 2]; 2] }
     }
-    fn peak(sr: f32, f: f32, db: f32, q: f32) -> Self {
+    pub(crate) fn peak(sr: f32, f: f32, db: f32, q: f32) -> Self {
         let a = 10f32.powf(db / 40.0);
         let w = std::f32::consts::TAU * f / sr;
         let alpha = w.sin() / (2.0 * q);
@@ -596,7 +596,7 @@ impl Biquad {
         }
     }
     #[inline]
-    fn run(&mut self, ch: usize, x: f32) -> f32 {
+    pub(crate) fn run(&mut self, ch: usize, x: f32) -> f32 {
         let z = &mut self.z[ch];
         let y = self.b[0] * x + z[0];
         z[0] = self.b[1] * x - self.a[0] * y + z[1];

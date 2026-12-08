@@ -140,6 +140,9 @@ template <int NV> struct kv_engine : public data::base
 				api.setParam(engine, (uint32_t)i, values[i]);
 			if (lastPath.isNotEmpty())
 				api.loadPiano(engine, lastPath.toRawUTF8());
+			for (auto& ep : epPaths)
+				if (ep.isNotEmpty())
+					api.loadPiano(engine, ep.toRawUTF8());
 			if (fmLoaded)
 				loadFm();
 		}
@@ -690,9 +693,17 @@ private:
 		auto path = f.loadFileAsString().trim();
 		if (path.isEmpty())
 			return;
-		lastPath = path;
+		// "EP1|…".."EP3|…" são as gravações dos pianos elétricos: guardadas à parte
+		if (path.startsWith("EP") && path.substring(3, 4) == "|")
+		{
+			auto n = path.substring(2, 3).getIntValue();
+			if (n >= 1 && n <= 3)
+				epPaths[n - 1] = path;
+		}
+		else
+			lastPath = path;
 		if (engine != nullptr && api.ok())
-			api.loadPiano(engine, lastPath.toRawUTF8());
+			api.loadPiano(engine, path.toRawUTF8());
 	}
 
 	void loadFm()
@@ -711,6 +722,7 @@ private:
 	void* engine = nullptr;
 	double sampleRate = 0.0;
 	String lastPath;
+	String epPaths[3];
 	float values[NumEngineParams];
 };
 }

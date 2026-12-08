@@ -7,6 +7,7 @@
 
 use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
+use crate::eptone::EpTone;
 use crate::warmth::Warmth;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
@@ -186,6 +187,9 @@ pub const FX_REV_IR: usize = 27;
 /// Ajustes finos (páginas EDITAR) a partir de 200.
 pub const P_EDIT_BASE: usize = P_FX_BASE + 4 * FX_STRIDE;
 pub const EDIT_COUNT: usize = 40;
+/// nível das gravações de piano elétrico em relação ao modelo físico
+const EP_REC_TRIM: f32 = 0.4;
+
 pub const NUM_PARAMS: usize = P_EDIT_BASE + EDIT_COUNT;
 pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
 pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
@@ -507,6 +511,11 @@ pub struct KvEngine {
     sample_rate: f32,
     piano: KvPiano,
     ep: Box<KvEp>,
+    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer) lidas dos .npno da biblioteca;
+    /// quando a gravação do modelo escolhido está carregada ela toca no lugar do modelo físico
+    ep_rec: [KvPiano; 3],
+    ep_tone: Box<EpTone>,
+    ep_buf: [Vec<f32>; 2],
     clav: Box<KvClav>,
     /// 0 = amostras (Nord/SFZ); 1.. = piano elétrico modelado
     piano_model: u8,
@@ -536,6 +545,16 @@ impl KvEngine {
             sample_rate,
             piano: KvPiano::new(sample_rate),
             ep: Box::new(KvEp::new(sample_rate)),
+            ep_rec: [0, 1, 2].map(|_| {
+                let mut p = KvPiano::new(sample_rate);
+                p.str_res = false;
+                p.resonance = 0.0;
+                p.soundboard = 0.0;
+                p.pedal_noise = 0.0;
+                p
+            }),
+            ep_tone: Box::new(EpTone::new(sample_rate)),
+            ep_buf: [vec![0.0; 4096], vec![0.0; 4096]],
             clav: Box::new(KvClav::new(sample_rate)),
             piano_model: 0,
             b3: Box::new(KvOrgan::new(sample_rate)),
@@ -556,8 +575,30 @@ impl KvEngine {
         e
     }
 
+    /// Caminho comum abre no piano; "EP1|caminho", "EP2|…", "EP3|…" abre a gravação do
+    /// Rhodes Mk1, Suitcase ou Wurlitzer.
     pub fn load_piano(&self, path: &Path) {
+        let s = path.to_string_lossy();
+        for (i, tag) in ["EP1|", "EP2|", "EP3|"].iter().enumerate() {
+            if let Some(rest) = s.strip_prefix(tag) {
+                self.ep_rec[i].load(Path::new(rest));
+                return;
+            }
+        }
         self.piano.load(path);
+    }
+
+    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer).
+    pub fn ep_rec_status(&self, n: usize) -> i32 {
+        self.ep_rec[n.min(2)].status()
+    }
+
+    /// Gravação que toca agora (modelo 1..3 com arquivo carregado).
+    fn ep_rec_index(&self) -> Option<usize> {
+        match self.piano_model {
+            m @ 1..=3 if self.ep_rec[m as usize - 1].current_loaded() => Some(m as usize - 1),
+            _ => None,
+        }
     }
 
     pub fn piano_status(&self) -> i32 {
@@ -879,22 +920,42 @@ impl KvEngine {
             E_ORG_WARM_CHAR => self.warm[SEC_ORGAN].character = idx.clamp(0, 2) as u8,
             E_PNO_BASS_MONO => self.warm[SEC_PIANO].bass_mono = v,
             E_EP_HARD | E_EP_BARK => self.apply_ep_voicing(),
-            E_EP_PICKUP => self.ep.pickup = v,
-            E_EP_BELL => self.ep.bell = v,
+            E_EP_PICKUP => {
+                self.ep.pickup = v;
+                self.ep_tone.pickup = v;
+            }
+            E_EP_BELL => {
+                self.ep.bell = v;
+                self.ep_tone.attack = v;
+            }
             E_EP_SUSTAIN => {
                 self.ep.sustain = v;
                 self.clav.sustain = v;
+                for r in self.ep_rec.iter_mut() {
+                    r.sustain = (0.4 + 1.2 * v).min(1.0);
+                }
             }
             E_EP_BEAT => self.ep.beat = v,
             E_EP_DAMPER => {
                 self.ep.damper = v;
                 self.clav.damper = v;
+                for r in self.ep_rec.iter_mut() {
+                    r.release = v;
+                }
             }
             E_EP_NOISE => {
                 self.ep.noise_level = v;
                 self.clav.noise_level = v;
+                for r in self.ep_rec.iter_mut() {
+                    r.release_noise = v;
+                }
             }
-            E_EP_BASS | E_EP_TREBLE => self.ep.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE)),
+            E_EP_BASS | E_EP_TREBLE => {
+                self.ep.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE));
+                self.ep_tone.bass_db = self.shared.get(E_EP_BASS);
+                self.ep_tone.treble_db = self.shared.get(E_EP_TREBLE);
+                self.ep_tone.update();
+            }
             E_EP_VARIATION => self.ep.variation = v,
             E_ORG_LEAK => self.b3.leak = v,
             E_ORG_PERC_LEVEL => self.b3.perc_level = v,
@@ -1038,6 +1099,10 @@ impl KvEngine {
         };
         self.ep.hardness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
         self.ep.bark = (self.shared.get(E_EP_BARK) + db).clamp(0.0, 1.0);
+        // gravações: MARTELO vira COR do timbre e ROSNADO a saturação do captador
+        self.ep_tone.color = self.ep.hardness;
+        self.ep_tone.bark = self.ep.bark;
+        self.ep_tone.update();
         // Clavinet: as chaves (captadores, tom, mute) ficam na página EDITAR;
         // MARTELO = brilho da ponta, ROSNADO = saturação, TIMBRE soma brilho
         self.clav.brightness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
@@ -1049,6 +1114,9 @@ impl KvEngine {
             SEC_PIANO => {
                 self.piano.note_off(n);
                 self.ep.note_off(n);
+                for r in self.ep_rec.iter_mut() {
+                    r.note_off(n);
+                }
                 self.clav.note_off(n);
             }
             SEC_SYNTH if self.fm_mode => self.fm.note_off(n),
@@ -1093,7 +1161,10 @@ impl KvEngine {
             self.sec[s].quiet_frames = 0;
             match s {
                 SEC_PIANO if self.piano_model == 4 => self.clav.note_on(n, velocity),
-                SEC_PIANO if self.piano_model > 0 => self.ep.note_on(n, velocity),
+                SEC_PIANO if self.piano_model > 0 => match self.ep_rec_index() {
+                    Some(i) => self.ep_rec[i].note_on(n, velocity),
+                    None => self.ep.note_on(n, velocity),
+                },
                 SEC_PIANO => self.piano.note_on(n, velocity),
                 SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
                 SEC_SYNTH => {
@@ -1134,6 +1205,9 @@ impl KvEngine {
                 }
                 self.piano.controller(number, value);
                 self.ep.controller(number, value);
+                for r in self.ep_rec.iter_mut() {
+                    r.controller(number, value);
+                }
                 self.clav.controller(number, value);
                 self.fm.set_sustain(down);
             }
@@ -1149,6 +1223,9 @@ impl KvEngine {
             _ => {
                 self.piano.controller(number, value);
                 self.ep.controller(number, value);
+                for r in self.ep_rec.iter_mut() {
+                    r.controller(number, value);
+                }
                 self.clav.controller(number, value);
             }
         }
@@ -1198,6 +1275,20 @@ impl KvEngine {
             br[..n].fill(0.0);
             self.piano.render_add(&mut bl[..n], &mut br[..n]);
             self.ep.render_add(&mut bl[..n], &mut br[..n]);
+            {
+                let [el, er] = &mut self.ep_buf;
+                el[..n].fill(0.0);
+                er[..n].fill(0.0);
+                for r in self.ep_rec.iter_mut() {
+                    r.render_add(&mut el[..n], &mut er[..n]);
+                }
+                self.ep_tone.process(&mut el[..n], &mut er[..n]);
+                // as gravações vêm normalizadas bem mais altas que o modelo: mesmo nível ao trocar
+                for i in 0..n {
+                    bl[i] += el[i] * EP_REC_TRIM;
+                    br[i] += er[i] * EP_REC_TRIM;
+                }
+            }
             self.clav.render_add(&mut bl[..n], &mut br[..n]);
             // CALOR antes do volume da seção (o caráter não muda com o fader)
             self.warm[SEC_PIANO].process(&mut bl[..n], &mut br[..n]);

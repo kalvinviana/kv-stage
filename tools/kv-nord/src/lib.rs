@@ -7,6 +7,7 @@
 pub mod clav;
 pub mod engine;
 pub mod ep;
+pub mod eptone;
 pub mod fm;
 pub mod kvfx;
 pub mod nordfile;
