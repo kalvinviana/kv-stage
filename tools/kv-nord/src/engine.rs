@@ -7,6 +7,7 @@
 
 use crate::fm::{FmPatch, KvFm};
 use crate::piano::KvPiano;
+use crate::warmth::Warmth;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
 use crate::clav::KvClav;
@@ -216,8 +217,14 @@ pub const E_CLAV_TREBLE: usize = P_EDIT_BASE + 26;
 pub const E_CLAV_MEDIUM: usize = P_EDIT_BASE + 27;
 pub const E_CLAV_SOFT: usize = P_EDIT_BASE + 28;
 pub const E_CLAV_MUTE: usize = P_EDIT_BASE + 29;
+pub const E_PNO_WARMTH: usize = P_EDIT_BASE + 30;
+pub const E_MASTER_WARMTH: usize = P_EDIT_BASE + 31;
+pub const E_PNO_WARM_CHAR: usize = P_EDIT_BASE + 32;
+pub const E_SYN_WARM_CHAR: usize = P_EDIT_BASE + 33;
+pub const E_ORG_WARM_CHAR: usize = P_EDIT_BASE + 34;
+pub const E_PNO_BASS_MONO: usize = P_EDIT_BASE + 35;
 
-const EDIT_PARAMS: [ParamInfo; 30] = [
+const EDIT_PARAMS: [ParamInfo; 36] = [
     p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
     p("PianoReleaseNoise", 0.0, 1.0, 0.5), // som de soltar a tecla
     p("PianoSustain", 0.0, 1.0, 1.0),     // cauda com a tecla segura: curta (0) .. natural (1)
@@ -248,6 +255,12 @@ const EDIT_PARAMS: [ParamInfo; 30] = [
     p("ClavMedium", 0.0, 1.0, 0.0),
     p("ClavSoft", 0.0, 1.0, 0.0),
     p("ClavMute", 0.0, 1.0, 0.0),
+    p("PianoWarmth", 0.0, 1.0, 0.5),     // CALOR do piano
+    p("MasterWarmth", 0.0, 1.0, 0.25),   // CALOR do master (mesa/fita)
+    p("PianoWarmthChar", 0.0, 2.0, 0.0), // válvula, fita, transformador
+    p("SynthWarmthChar", 0.0, 2.0, 0.0),
+    p("OrganWarmthChar", 0.0, 2.0, 2.0),
+    p("PianoBassMono", 0.0, 1.0, 1.0),   // graves do piano no centro
 ];
 
 const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
@@ -345,9 +358,9 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("ArpRange", 1.0, 4.0, 1.0),
     p("ArpRate", 30.0, 300.0, 120.0),
     p("Analog", 0.0, 1.0, 0.5),
-    p("SynthWarmth", 0.0, 1.0, 0.3),
+    p("SynthWarmth", 0.0, 1.0, 0.5),
     p("OrganClick", 0.0, 1.0, 1.0),
-    p("OrganWarmth", 0.0, 1.0, 0.3),
+    p("OrganWarmth", 0.0, 1.0, 0.5),
     p("FmPatch", 0.0, 1023.0, 0.0),
     p("FmBright", -24.0, 24.0, 0.0),
     p("FmGrain", 0.0, 1.0, 0.0),
@@ -488,16 +501,6 @@ impl Section {
     }
 }
 
-/// Saturação suave ("calor"): quase nada em volume baixo, arredonda os picos.
-#[inline]
-fn warm(x: f32, amount: f32) -> f32 {
-    if amount <= 0.0 {
-        return x;
-    }
-    let g = 1.0 + 2.5 * amount;
-    let y = (x * g).tanh() / g;
-    x + (y - x) * amount
-}
 
 pub struct KvEngine {
     pub shared: std::sync::Arc<Shared>,
@@ -517,8 +520,8 @@ pub struct KvEngine {
     sec: [Section; 3],
     master_gain: f32,
     master_smooth: f32,
-    synth_warmth: f32,
-    organ_warmth: f32,
+    /// CALOR de cada seção (piano, synth, órgão) e do master
+    warm: [Box<Warmth>; 4],
     pedal: bool,
     synth_pedal_held: [bool; 128],
     bpm: f32,
@@ -543,8 +546,7 @@ impl KvEngine {
             sec: [Section::new(), Section::new(), Section::new()],
             master_gain: 1.0,
             master_smooth: 1.0,
-            synth_warmth: 0.0,
-            organ_warmth: 0.0,
+            warm: [0, 1, 2, 3].map(|_| Box::new(Warmth::new(sample_rate))),
             pedal: false,
             synth_pedal_held: [false; 128],
             bpm: 120.0,
@@ -669,7 +671,7 @@ impl KvEngine {
             P_ORG_CLICK => {
                 self.b3.click = v;
             }
-            P_ORG_WARMTH => self.organ_warmth = v,
+            P_ORG_WARMTH => self.warm[SEC_ORGAN].amount = v,
             P_SYN_OSC_MODE => {
                 let fm = idx == 3;
                 if fm != self.fm_mode {
@@ -855,7 +857,7 @@ impl KvEngine {
                 self.fm.algo_override = idx.clamp(0, 40) as u8;
                 self.fm.update_algo();
             }
-            P_SYN_WARMTH => self.synth_warmth = v,
+            P_SYN_WARMTH => self.warm[SEC_SYNTH].amount = v,
             E_PNO_RELEASE => self.piano.release = v,
             E_PNO_REL_NOISE => self.piano.release_noise = v,
             E_PNO_SUSTAIN => self.piano.sustain = v,
@@ -867,6 +869,15 @@ impl KvEngine {
             E_CLAV_MEDIUM => self.clav.tone[2] = on,
             E_CLAV_SOFT => self.clav.tone[3] = on,
             E_CLAV_MUTE => self.clav.mute = v,
+            E_PNO_WARMTH => self.warm[SEC_PIANO].amount = v,
+            E_MASTER_WARMTH => {
+                self.warm[FX_MASTER].amount = v;
+                self.warm[FX_MASTER].character = 1;
+            }
+            E_PNO_WARM_CHAR => self.warm[SEC_PIANO].character = idx.clamp(0, 2) as u8,
+            E_SYN_WARM_CHAR => self.warm[SEC_SYNTH].character = idx.clamp(0, 2) as u8,
+            E_ORG_WARM_CHAR => self.warm[SEC_ORGAN].character = idx.clamp(0, 2) as u8,
+            E_PNO_BASS_MONO => self.warm[SEC_PIANO].bass_mono = v,
             E_EP_HARD | E_EP_BARK => self.apply_ep_voicing(),
             E_EP_PICKUP => self.ep.pickup = v,
             E_EP_BELL => self.ep.bell = v,
@@ -1188,6 +1199,9 @@ impl KvEngine {
             self.piano.render_add(&mut bl[..n], &mut br[..n]);
             self.ep.render_add(&mut bl[..n], &mut br[..n]);
             self.clav.render_add(&mut bl[..n], &mut br[..n]);
+            // CALOR antes do volume da seção (o caráter não muda com o fader)
+            self.warm[SEC_PIANO].process(&mut bl[..n], &mut br[..n]);
+            let s = &self.sec[SEC_PIANO];
             let (gl, gr) = s.gains();
             let mut sm = s.smooth;
             for i in 0..n {
@@ -1208,16 +1222,10 @@ impl KvEngine {
             let target = if sec.on { sec.gain } else { 0.0 };
             let skip = sec.sleeping;
             let (gl, gr) = sec.gains();
-            let mut sm = sec.smooth;
             let mut quiet = sec.quiet_frames;
             let keys = sec.keys_down;
-            let (trim, warmth) = if s == SEC_SYNTH {
-                (SYNTH_TRIM, self.synth_warmth)
-            } else {
-                (ORGAN_TRIM, self.organ_warmth)
-            };
+            let trim = if s == SEC_SYNTH { SYNTH_TRIM } else { ORGAN_TRIM };
             for i in 0..n {
-                sm += (target - sm) * k_smooth;
                 let [l, r] = if skip {
                     [0.0, 0.0]
                 } else if s == SEC_SYNTH && self.fm_mode {
@@ -1235,9 +1243,17 @@ impl KvEngine {
                         quiet = 0;
                     }
                 }
-                let (l, r) = (warm(l * trim, warmth), warm(r * trim, warmth));
-                bl[i] = l * sm * gl;
-                br[i] = r * sm * gr;
+                bl[i] = l * trim;
+                br[i] = r * trim;
+            }
+            if !skip {
+                self.warm[s].process(&mut bl[..n], &mut br[..n]);
+            }
+            let mut sm = self.sec[s].smooth;
+            for i in 0..n {
+                sm += (target - sm) * k_smooth;
+                bl[i] *= sm * gl;
+                br[i] *= sm * gr;
             }
             self.fx[s].process_block(&mut bl[..n], &mut br[..n], self.bpm);
             for i in 0..n {
@@ -1255,6 +1271,7 @@ impl KvEngine {
         let target = self.master_gain;
         let mut sm = self.master_smooth;
         self.fx[FX_MASTER].process_block(&mut out_l[..n], &mut out_r[..n], self.bpm);
+        self.warm[FX_MASTER].process(&mut out_l[..n], &mut out_r[..n]);
         for i in 0..n {
             sm += (target - sm) * k_smooth;
             out_l[i] *= sm;

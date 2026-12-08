@@ -14,6 +14,7 @@ pub mod organ;
 pub mod piano;
 pub mod synth;
 pub mod synth_engines;
+pub mod warmth;
 pub mod wav;
 
 use nordfile::{Npno, Nsmp, NsmpStroke};

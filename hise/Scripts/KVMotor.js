@@ -767,24 +767,25 @@ const var EDIT_PAGES = {
 	"piano": [
 		["PianoRelease", "RELEASE"], ["PianoSustain", "CAUDA"], ["PianoReleaseNoise", "SOM SOLTURA"],
 		["PianoResonance", "RESSONANCIA"], ["PianoPedalNoise", "RUIDO PEDAL"], ["PianoWidth", "ESTEREO"],
-		["PianoSoundboard", "TAMPO"]
+		["PianoSoundboard", "TAMPO"], ["PianoWarmth", "CALOR"], ["PianoWarmthChar", "VALV/FITA/TRAFO", 1],
+		["PianoBassMono", "GRAVE NO CENTRO"], ["MasterWarmth", "CALOR MASTER"]
 	],
 	"ep": [
 		["EpHardness", "MARTELO"], ["EpBark", "ROSNADO"], ["EpPickup", "CAPTADOR"], ["EpBell", "SINO"],
 		["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"], ["EpBeat", "BATIMENTO"], ["EpNoise", "RUIDO MEC."],
-		["EpBass", "GRAVES"], ["EpTreble", "AGUDOS"], ["EpVariation", "VARIACAO"]
+		["EpBass", "GRAVES"], ["EpTreble", "AGUDOS"], ["EpVariation", "VARIACAO"], ["PianoWarmth", "CALOR"]
 	],
 	"clav": [
 		["EpHardness", "PONTA"], ["EpBark", "SATURACAO"], ["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"],
-		["EpNoise", "RUIDO MEC."]
+		["EpNoise", "RUIDO MEC."], ["PianoWarmth", "CALOR"]
 	],
 	"organ": [
 		["OrganClick", "CLIQUE"], ["OrganLeak", "VAZAMENTO"], ["OrganPercLevel", "PERC VOLUME"], ["OrganPercDecay", "PERC DECAY"],
-		["RotaryDrive", "SATURACAO"], ["OrganWarmth", "CALOR"], ["LeslieSlow", "LESLIE LENTO"], ["LeslieFast", "LESLIE RAPIDO"],
+		["RotaryDrive", "SATURACAO"], ["OrganWarmth", "CALOR"], ["OrganWarmthChar", "VALV/FITA/TRAFO", 1], ["LeslieSlow", "LESLIE LENTO"], ["LeslieFast", "LESLIE RAPIDO"],
 		["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA/TAMBOR"], ["LeslieMics", "MICROFONES"]
 	],
 	"synth": [
-		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"]
+		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV/FITA/TRAFO", 1], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"]
 	]
 };
 const var EDIT_TITLES = {"clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
