@@ -186,7 +186,8 @@ impl Bank {
         if keys.iter().all(|k| k.normal.is_empty()) {
             return Err("o arquivo não tem notas".into());
         }
-        Ok(Self { name: inst.name.trim().to_string(), strokes, keys })
+        let name = if inst.long_name.is_empty() { inst.name.split('#').next().unwrap_or("").trim().to_string() } else { inst.long_name.clone() };
+        Ok(Self { name, strokes, keys })
     }
 
     pub fn memory_bytes(&self) -> usize {

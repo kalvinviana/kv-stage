@@ -3,12 +3,6 @@
 version = 4
 
 [[package]]
-name = "adler2"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
-
-[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -18,7 +12,6 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 name = "kv-biblioteca"
 version = "0.1.0"
 dependencies = [
- "nord-core",
  "serde",
  "serde_json",
  "walkdir",
@@ -29,31 +22,6 @@ name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
-
-[[package]]
-name = "miniz_oxide"
-version = "0.8.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
-dependencies = [
- "adler2",
-]
-
-[[package]]
-name = "nord-core"
-version = "0.1.8"
-source = "git+https://github.com/kalvinviana/nd-4-#26adafea101e9f65847d9a9bf515eacef9e15646"
-dependencies = [
- "miniz_oxide",
- "nord-sharc",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "nord-sharc"
-version = "0.1.8"
-source = "git+https://github.com/kalvinviana/nd-4-#26adafea101e9f65847d9a9bf515eacef9e15646"
 
 [[package]]
 name = "proc-macro2"

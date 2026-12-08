@@ -4,9 +4,8 @@
 //! Uso: kv-biblioteca.exe <pasta a ler> [pasta de saída]
 //! Só lê os arquivos; nunca altera, move ou apaga nada na pasta lida.
 
-use nord_core::cbin::{parse_nsmp_chunks, CbinFile, Ns4BackupArchive};
-use nord_core::piano::label::PianoLabel;
-use nord_core::piano::PianoCategory;
+mod nord;
+use nord::{zip_entries, PianoCategory, PianoLabel};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -132,12 +131,13 @@ fn nsmp4(root: &Path, p: &Path) -> Item {
     it.categoria = folder_category(root, p);
     match read_prefix(p, 1 << 20) {
         Ok(b) => {
-            if let Ok(c) = CbinFile::parse(&b[..b.len().min(4096)]) {
-                if it.categoria.is_empty() { it.categoria = format!("categoria Nord {}", c.header.category_id); }
+            if b.len() >= 16 && &b[0..4] == b"CBIN" && it.categoria.is_empty() {
+                it.categoria = format!("categoria Nord {}", u16::from_le_bytes([b[12], b[13]]));
             }
-            if let Ok(chunks) = parse_nsmp_chunks(&b) {
-                for ch in chunks {
-                    if &ch.tag == b"\0hdr" && ch.payload.len() >= 42 {
+            if let Ok(chunks) = nord::nsmp_chunks(&b) {
+                for (tag, payload) in chunks {
+                    if &tag == b"\0hdr" && payload.len() >= 42 {
+                        let ch = nord::Chunk { payload };
                         let s = &ch.payload[10..42];
                         let end = s.iter().position(|&x| x == 0).unwrap_or(s.len());
                         let n = String::from_utf8_lossy(&s[..end]).trim().to_string();
@@ -161,11 +161,11 @@ fn nsmp4(root: &Path, p: &Path) -> Item {
 fn nord_archive(root: &Path, p: &Path, formato: &str) -> Item {
     let mut it = base(root, p, formato, "Programas");
     it.categoria = "Pacotes e backups Nord".into();
-    match Ns4BackupArchive::open(p) {
-        Ok(a) => {
+    match zip_entries(p) {
+        Ok(names) => {
             let mut count: BTreeMap<String, usize> = BTreeMap::new();
-            for e in a.entries() {
-                let ext = Path::new(&e.name).extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+            for e in &names {
+                let ext = Path::new(e).extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
                 *count.entry(ext).or_default() += 1;
             }
             let pick = |k: &str| count.get(k).copied().unwrap_or(0);
