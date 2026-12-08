@@ -327,7 +327,6 @@ inline function makeEditor(id)
 	p.set("itemColour", 0x00000000);
 	p.set("itemColour2", 0x00000000);
 	p.set("borderSize", 0);
-	p.set("mouseCursor", "UpDownResizeCursor");
 	p.setMouseCallback(onDispMouse);
 }
 for (id in DISP) makeEditor(id);
