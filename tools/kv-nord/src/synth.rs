@@ -201,6 +201,8 @@ pub struct KvSynth {
     lfo_ph: f32,
     lfo_sh: f32,
     dc: [f32; 4],
+    ext_svf: [[f32; 2]; 4],
+    ext_ladder: [[f32; 4]; 2],
     vib_ph: f32,
     // teclas seguras (para mono e arpejo), em ordem de toque
     held: Vec<(u8, f32)>,
@@ -255,6 +257,8 @@ impl KvSynth {
             lfo_ph: 0.0,
             lfo_sh: 0.0,
             dc: [0.0; 4],
+            ext_svf: [[0.0; 2]; 4],
+            ext_ladder: [[0.0; 4]; 2],
             vib_ph: 0.0,
             held: Vec::with_capacity(128),
             arp_t: 0.0,
@@ -800,6 +804,45 @@ impl KvSynth {
         let yr = out_r - self.dc[2] + k * self.dc[3];
         self.dc = [out_l, if yl.abs() < 1e-20 { 0.0 } else { yl }, out_r, if yr.abs() < 1e-20 { 0.0 } else { yr }];
         [yl, yr]
+    }
+}
+
+impl KvSynth {
+    /// Filtro do synth aplicado a um som de fora (FM-X de 8 operadores): mesmo tipo, corte e
+    /// ressonância do painel, sem envelope por nota.
+    pub fn post_filter(&mut self, l: f32, r: f32) -> [f32; 2] {
+        if !self.filter_on || (self.cutoff >= 19_000.0 && self.filter != Filter::HighPass && self.filter != Filter::BandPass) {
+            return [l, r];
+        }
+        let sr = self.sr;
+        let fc = self.cutoff.clamp(20.0, sr * 0.45);
+        let res = self.resonance.clamp(0.0, 1.0);
+        match self.filter {
+            Filter::Ladder => {
+                let [a, b] = &mut self.ext_ladder;
+                [ladder(a, l, fc, res, sr), ladder(b, r, fc, res, sr)]
+            }
+            Filter::Lp24 => {
+                let q2 = 0.7 + res * 12.0;
+                let a = svf(&mut self.ext_svf[0], l, fc, 0.54, sr).0;
+                let yl = svf(&mut self.ext_svf[1], a, fc, q2, sr).0;
+                let b = svf(&mut self.ext_svf[2], r, fc, 0.54, sr).0;
+                let yr = svf(&mut self.ext_svf[3], b, fc, q2, sr).0;
+                [yl, yr]
+            }
+            Filter::Lp12 => {
+                let q = 0.6 + res * 9.0;
+                [svf(&mut self.ext_svf[0], l, fc, q, sr).0, svf(&mut self.ext_svf[1], r, fc, q, sr).0]
+            }
+            Filter::BandPass => {
+                let q = 0.9 + res * 12.0;
+                [svf(&mut self.ext_svf[0], l, fc, q, sr).1 * 1.5, svf(&mut self.ext_svf[1], r, fc, q, sr).1 * 1.5]
+            }
+            Filter::HighPass => {
+                let q = 0.6 + res * 9.0;
+                [svf(&mut self.ext_svf[0], l, fc, q, sr).2, svf(&mut self.ext_svf[1], r, fc, q, sr).2]
+            }
+        }
     }
 }
 

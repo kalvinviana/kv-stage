@@ -21,6 +21,10 @@ pub enum Engine {
     Additive,
     Granular,
     Physical,
+    /// FM de 4 operadores com 8 formas de onda (estilo TX81Z/DX21)
+    Fm4,
+    /// ring mod e AM
+    RingAm,
 }
 
 /// Prepara as tabelas e as fontes do granular fora do áudio (chamar uma vez ao criar o motor).
@@ -30,6 +34,10 @@ pub fn warm_up() {
         std::thread::spawn(|| {
             Wavetables::get();
             GrainSources::get();
+            // nomes das wavetables do usuário para o painel (65 em diante)
+            if cfg!(windows) {
+                let _ = std::fs::write("C:\\KV\\KVStage\\kvnord\\wavetables.txt", user_wavetable_names().join("\r\n"));
+            }
         });
     });
 }
@@ -148,6 +156,62 @@ fn spectrum(t: usize, x: f32, h: usize) -> f32 {
 pub struct Wavetables {
     /// [tabela][quadro][mip][N]
     data: Vec<f32>,
+    count: usize,
+}
+
+/// Até 64 wavetables do usuário (depois das 64 do KV: número 65 em diante).
+pub const USER_TABLES: usize = 64;
+
+/// Pasta das wavetables do usuário: arquivos .wav com um ciclo, ou vários ciclos de 2048
+/// amostras seguidos (formato do Serum/Vital).
+pub fn wavetable_folder() -> std::path::PathBuf {
+    if cfg!(windows) {
+        std::path::PathBuf::from("C:\\KV\\Biblioteca\\Wavetables")
+    } else {
+        std::env::temp_dir().join("kv-wavetables")
+    }
+}
+
+fn user_wavetable_files() -> Vec<std::path::PathBuf> {
+    let mut v: Vec<_> = std::fs::read_dir(wavetable_folder())
+        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav"))).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// Lê um WAV de wavetable e devolve 8 quadros (espectro de cada um).
+fn user_table(path: &std::path::Path) -> Option<[Vec<(f32, f32)>; FRAMES]> {
+    let w = crate::wav::read(path).ok()?;
+    let x = w.channels.first()?;
+    if x.len() < 16 {
+        return None;
+    }
+    // tamanho do ciclo: 2048 (Serum/Vital) quando cabe, senão o arquivo inteiro é um ciclo
+    let cyc = if x.len() >= 2048 && x.len() % 2048 == 0 { 2048 } else if x.len() <= 4096 { x.len() } else { 2048 };
+    let ncyc = (x.len() / cyc).max(1);
+    let mut re = vec![0f32; N];
+    let mut im = vec![0f32; N];
+    let frames: [Vec<(f32, f32)>; FRAMES] = std::array::from_fn(|f| {
+        let c = if ncyc == 1 { 0 } else { f * (ncyc - 1) / (FRAMES - 1) };
+        let src = &x[c * cyc..(c * cyc + cyc).min(x.len())];
+        // reamostra o ciclo para N pontos (interpolação linear basta: o espectro é cortado depois)
+        for i in 0..N {
+            let p = i as f32 * src.len() as f32 / N as f32;
+            let a = p as usize;
+            let fr = p - a as f32;
+            re[i] = src[a % src.len()] * (1.0 - fr) + src[(a + 1) % src.len()] * fr;
+            im[i] = 0.0;
+        }
+        fft(&mut re, &mut im, false);
+        (1..N / 2).map(|h| (re[h] / N as f32, im[h] / N as f32)).collect()
+    });
+    Some(frames)
+}
+
+/// Nomes das wavetables do usuário, na ordem (65 em diante).
+pub fn user_wavetable_names() -> Vec<String> {
+    user_wavetable_files().iter().take(USER_TABLES).map(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()).collect()
 }
 
 impl Wavetables {
@@ -155,23 +219,46 @@ impl Wavetables {
         ((t * FRAMES + f) * MIPS + m) * N
     }
 
+    /// Espectros (re, im por harmônico 1..N/2-1) de cada quadro: as 64 tabelas do KV e depois as
+    /// tabelas do usuário (arquivos WAV na pasta de wavetables).
+    fn spectra() -> Vec<[Vec<(f32, f32)>; FRAMES]> {
+        let mut out: Vec<[Vec<(f32, f32)>; FRAMES]> = Vec::new();
+        for t in 0..TABLES {
+            out.push(std::array::from_fn(|f| {
+                let x = f as f32 / (FRAMES - 1) as f32;
+                // senos: X[h] = -i·a/2
+                (1..N / 2).map(|h| (0.0, -spectrum(t, x, h) * 0.5)).collect()
+            }));
+        }
+        for file in user_wavetable_files() {
+            if out.len() >= TABLES + USER_TABLES {
+                break;
+            }
+            if let Some(sp) = user_table(&file) {
+                out.push(sp);
+            }
+        }
+        out
+    }
+
     fn build() -> Self {
-        let mut data = vec![0f32; TABLES * FRAMES * MIPS * N];
+        let spectra = Self::spectra();
+        let count = spectra.len();
+        let mut data = vec![0f32; count * FRAMES * MIPS * N];
         let mut re = vec![0f32; N];
         let mut im = vec![0f32; N];
-        for t in 0..TABLES {
-            for f in 0..FRAMES {
-                let x = f as f32 / (FRAMES - 1) as f32;
-                let amps: Vec<f32> = (1..N / 2).map(|h| spectrum(t, x, h)).collect();
+        for (t, frames) in spectra.iter().enumerate() {
+            for (f, sp) in frames.iter().enumerate() {
                 for m in 0..MIPS {
                     let maxh = (N / 2 - 1) >> m;
                     re.fill(0.0);
                     im.fill(0.0);
                     for h in 1..=maxh.min(N / 2 - 1) {
-                        // senos: X[h] = -i·a/2, X[N-h] = +i·a/2
-                        let a = amps[h - 1];
-                        im[h] = -a * 0.5;
-                        im[N - h] = a * 0.5;
+                        let (a, b) = sp[h - 1];
+                        re[h] = a;
+                        im[h] = b;
+                        re[N - h] = a;
+                        im[N - h] = -b;
                     }
                     fft(&mut re, &mut im, true);
                     let o = Self::idx(t, f, m);
@@ -188,7 +275,7 @@ impl Wavetables {
                 }
             }
         }
-        Self { data }
+        Self { data, count }
     }
 
     pub fn get() -> &'static Wavetables {
@@ -198,7 +285,7 @@ impl Wavetables {
 
     #[inline]
     pub fn sample(&self, t: usize, pos: f32, phase: f32, dt: f32) -> f32 {
-        let t = t.min(TABLES - 1);
+        let t = t.min(self.count - 1);
         // mip: harmônicos que cabem abaixo de ~0,45 da taxa
         let maxh = (0.45 / dt.max(1e-6)).max(1.0);
         let m = ((511.0 / maxh).log2().ceil().max(0.0) as usize).min(MIPS - 1);
@@ -352,6 +439,8 @@ pub struct ExtVoice {
     modes: [[f32; 4]; 4],
     held: bool,
     t: f32,
+    op_ph: [f32; 4],
+    op_fb: [f32; 2],
 }
 
 impl Default for ExtVoice {
@@ -379,9 +468,53 @@ impl Default for ExtVoice {
             modes: [[0.0; 4]; 4],
             held: false,
             t: 0.0,
+            op_ph: [0.0; 4],
+            op_fb: [0.0; 2],
         }
     }
 }
+
+/// As 8 formas de onda do TX81Z (W1 senoide ... W8), fase 0..1.
+#[inline]
+fn tx_wave(w: u8, p: f32) -> f32 {
+    let s = (TAU * p).sin();
+    let sq = |x: f32| x * x.abs();
+    match w {
+        1 => sq(s),
+        2 => s.max(0.0),
+        3 => sq(s).max(0.0),
+        4 => if p < 0.5 { (TAU * 2.0 * p).sin() } else { 0.0 },
+        5 => if p < 0.5 { sq((TAU * 2.0 * p).sin()) } else { 0.0 },
+        6 => if p < 0.5 { (TAU * 2.0 * p).sin().abs() } else { 0.0 },
+        7 => if p < 0.5 { sq((TAU * 2.0 * p).sin()).abs() } else { 0.0 },
+        _ => s,
+    }
+}
+
+/// Algoritmos de 4 operadores (DX21/TX81Z): para cada operador, quais o modulam; e quais saem.
+const ALG4: [([u8; 4], u8); 8] = [
+    // máscaras de moduladores de op1..op4 (bit k = operador k+1), saídas (bits)
+    ([0b0010, 0b0100, 0b1000, 0], 0b0001),
+    ([0b0010, 0b1100, 0, 0], 0b0001),
+    ([0b1010, 0b0100, 0, 0], 0b0001),
+    ([0b0110, 0, 0b1000, 0], 0b0001),
+    ([0b0010, 0, 0b1000, 0], 0b0101),
+    ([0b1000, 0b1000, 0b1000, 0], 0b0111),
+    ([0, 0, 0b1000, 0], 0b0111),
+    ([0, 0, 0, 0], 0b1111),
+];
+const RATIO4: [[f32; 4]; 5] = [[1.0, 1.0, 1.0, 1.0], [1.0, 2.0, 3.0, 4.0], [1.0, 3.5, 1.0, 7.0], [0.5, 1.0, 2.0, 1.0], [1.0, 1.41, 2.0, 3.17]];
+/// formas de onda por operador para cada conjunto (tabela / 8)
+const WAVESET: [[u8; 4]; 8] = [
+    [0, 0, 0, 0],
+    [0, 1, 1, 1],
+    [0, 2, 2, 0],
+    [1, 0, 0, 4],
+    [4, 4, 0, 0],
+    [2, 6, 0, 3],
+    [6, 0, 5, 7],
+    [7, 3, 1, 2],
+];
 
 const BELL: [f32; 8] = [1.0, 2.76, 5.40, 8.93, 13.34, 18.64, 24.84, 31.87];
 const MARIMBA: [f32; 4] = [1.0, 3.99, 10.65, 20.3];
@@ -593,6 +726,55 @@ impl ExtVoice {
                 y * 1.0
             }
             Engine::Physical => self.physical(sub, f, ctrl, sr),
+            Engine::Fm4 => {
+                // tabela escolhe algoritmo (t % 8) e as formas de onda (t / 8); a forma escolhe
+                // as razões; OSC CTRL = quanto os moduladores modulam (com o envelope)
+                let (mods, outs) = ALG4[table % 8];
+                let waves = WAVESET[(table / 8) % 8];
+                let ratios = RATIO4[(sub as usize).min(4)];
+                let idx = ctrl * 5.0 * (0.35 + 0.65 * env);
+                let mut o = [0f32; 4];
+                // de cima para baixo (op4 primeiro: ele só modula, com realimentação)
+                for k in (0..4).rev() {
+                    let mut pm = 0.0;
+                    for j in 0..4 {
+                        if mods[k] & (1 << j) != 0 {
+                            pm += o[j];
+                        }
+                    }
+                    if k == 3 {
+                        pm += 0.5 * (self.op_fb[0] + self.op_fb[1]) * ctrl;
+                    }
+                    let p = (self.op_ph[k] + pm * 0.25).rem_euclid(1.0);
+                    o[k] = tx_wave(waves[k], p) * if outs & (1 << k) != 0 { 1.0 } else { idx };
+                    if k == 3 {
+                        self.op_fb = [self.op_fb[1], o[3]];
+                    }
+                    self.op_ph[k] = (self.op_ph[k] + (dt * ratios[k]).min(0.45)).fract();
+                }
+                let n = outs.count_ones() as f32;
+                (0..4).filter(|k| outs & (1 << k) != 0).map(|k| o[k]).sum::<f32>() / n.sqrt()
+            }
+            Engine::RingAm => {
+                // OSC CTRL escolhe a razão do modulador (1 a 8, passa pelos inarmônicos)
+                let r = 1.0 + 7.0 * ctrl;
+                let p1 = self.op_ph[0];
+                let p2 = self.op_ph[1];
+                let y = match sub {
+                    0 => (TAU * p1).sin() * (TAU * p2).sin(),
+                    1 => (TAU * p1).sin() * (0.6 + 0.4 * (TAU * p2).sin()),
+                    2 => (2.0 * p1 - 1.0) * (TAU * p2).sin(),
+                    3 => {
+                        let a = if p1 < 0.5 { 1.0 } else { -1.0 };
+                        let b = if p2 < 0.3 { 1.0 } else { -1.0 };
+                        a * b * 0.7
+                    }
+                    _ => (TAU * p1).sin() * ((TAU * p2).sin() + 0.5 * (TAU * 2.76 * p2).sin()) * 0.8,
+                };
+                self.op_ph[0] = (p1 + dt).fract();
+                self.op_ph[1] = (p2 + (dt * r).min(0.45)).fract();
+                y
+            }
         }
     }
 
@@ -709,7 +891,7 @@ mod tests {
 
     #[test]
     fn every_engine_plays_in_tune_and_finite() {
-        let engines = [Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical];
+        let engines = [Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm];
         for e in engines {
             for sub in 0..5u8 {
                 let mut v = ExtVoice::default();
@@ -720,7 +902,7 @@ mod tests {
                 let pk = x.iter().fold(0f32, |a, s| a.max(s.abs()));
                 assert!(pk > 0.01 && pk < 4.0, "{e:?} {sub}: {pk}");
                 // afinação: os que têm altura definida (sino/metal podem ter parciais fora)
-                if !(e == Engine::Additive && sub == 3) && e != Engine::Granular {
+                if !(e == Engine::Additive && sub == 3) && e != Engine::Granular && e != Engine::RingAm && !(e == Engine::Fm4 && sub >= 2) {
                     let seg = &x[4800..];
                     let at = mag(seg, f) + mag(seg, 2.0 * f);
                     let off = mag(seg, f * 2f32.powf(0.5 / 12.0)) + mag(seg, 2.0 * f * 2f32.powf(0.5 / 12.0));
@@ -740,6 +922,25 @@ mod tests {
         assert!(alias < mag(&x, f) * 0.02, "{alias}");
     }
 }
+#[cfg(test)]
+mod user_tables {
+    use super::*;
+    #[test]
+    fn imported_wavetable_matches_its_wave() {
+        // um ciclo de serra de 2048 pontos vira a tabela 65 (índice 64)
+        let dir = wavetable_folder();
+        let _ = std::fs::create_dir_all(&dir);
+        let saw: Vec<f32> = (0..2048).map(|i| 2.0 * i as f32 / 2048.0 - 1.0).collect();
+        crate::wav::write_f32(&dir.join("aa_serra.wav"), 48_000, &[&saw]).unwrap();
+        let sp = user_table(&dir.join("aa_serra.wav")).unwrap();
+        // serra: harmônico h com amplitude ~1/h
+        let mag = |h: usize| (sp[0][h - 1].0.powi(2) + sp[0][h - 1].1.powi(2)).sqrt();
+        assert!((mag(1) / mag(2) - 2.0).abs() < 0.1, "{}", mag(1) / mag(2));
+        assert!((mag(1) / mag(5) - 5.0).abs() < 0.3, "{}", mag(1) / mag(5));
+        assert!(user_wavetable_names().iter().any(|n| n == "aa_serra"));
+    }
+}
+
 #[cfg(test)]
 mod timing {
     #[test]

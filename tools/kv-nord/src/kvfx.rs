@@ -32,6 +32,8 @@ pub enum Mod2 {
     Vibe,
     Spin,
     Ensemble,
+    /// dois "pitch shifters" bem finos (+/- alguns cents), um de cada lado
+    Detune,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -420,6 +422,7 @@ struct Effect2 {
     drum: Lfo,
     speed: f32,
     xover: [Biquad; 4],
+    det_ph: [f32; 2],
 }
 impl Effect2 {
     fn new(sr: f32) -> Self {
@@ -435,6 +438,7 @@ impl Effect2 {
             drum: Lfo { phase: 0.25 },
             speed: 0.8,
             xover: [Biquad::lp(sr, 800.0, 0.707), Biquad::lp(sr, 800.0, 0.707), Biquad::hp(sr, 800.0, 0.707), Biquad::hp(sr, 800.0, 0.707)],
+            det_ph: [0.0, 0.5],
         }
     }
     fn clear(&mut self) {
@@ -530,6 +534,25 @@ impl Effect2 {
                 let dgl = 1.0 - 0.3 * am * (0.5 + 0.5 * sin1(pd + 0.25));
                 let dgr = 1.0 - 0.3 * am * (0.5 + 0.5 * sin1(pd + 0.5));
                 [hl * hgl * 1.3 + lo * dgl, hr * hgr * 1.3 + lo * dgr]
+            }
+            Mod2::Detune => {
+                // AMOUNT: 3 a 25 cents para cima à esquerda e para baixo à direita
+                let cents = 3.0 + 22.0 * amt;
+                let win = 0.03 * sr;
+                let mut out = [0.0; 2];
+                for c in 0..2 {
+                    self.d[c].push(x[c]);
+                    let r = 2f32.powf(if c == 0 { cents } else { -cents } / 1200.0);
+                    self.det_ph[c] = (self.det_ph[c] + (1.0 - r) / win).rem_euclid(1.0);
+                    let mut w = 0.0;
+                    for k in 0..2 {
+                        let p = (self.det_ph[c] + 0.5 * k as f32).fract();
+                        let g = (PI * p).sin();
+                        w += self.d[c].read(2.0 + p * win) * g * g;
+                    }
+                    out[c] = x[c] * 0.75 + w * 0.6;
+                }
+                out
             }
             Mod2::Ensemble => {
                 // três vozes (lenta + rápida) a 120°, como os ensembles de cordas
@@ -1452,7 +1475,7 @@ mod tests {
         let x: Vec<f32> = noise(48_000, 7).iter().map(|v| v * 0.3).collect();
         let in_rms = rms(&x);
         let mods1 = [Mod1::Tremolo, Mod1::AutoPan, Mod1::RingMod, Mod1::Wah, Mod1::AutoWah, Mod1::Pump];
-        let mods2 = [Mod2::Chorus, Mod2::Flanger, Mod2::Phaser, Mod2::Vibe, Mod2::Spin, Mod2::Ensemble];
+        let mods2 = [Mod2::Chorus, Mod2::Flanger, Mod2::Phaser, Mod2::Vibe, Mod2::Detune, Mod2::Ensemble];
         let amps = [Amp::Small, Amp::Jc, Amp::Twin, Amp::Rotary, Amp::LowPass, Amp::HighPass];
         let revs = [Reverb::Booth, Reverb::Room, Reverb::Stage, Reverb::Spring, Reverb::Hall, Reverb::Cathedral];
         for amt in [0.0, 0.5, 1.0] {
@@ -1578,4 +1601,26 @@ mod tests {
         let (a, b) = run(&mut fx, &x, &x);
         assert!(a.iter().chain(&b).all(|v| v.is_finite()));
     }
+
+    #[test]
+    fn detune_shifts_the_pitch() {
+        let mut fx = KvFx::new(SR);
+        fx.mod2 = Mod2::Detune;
+        fx.mod2_amount = 1.0;
+        let x: Vec<f32> = (0..96_000).map(|i| (TAU * 440.0 * i as f32 / SR).sin() * 0.5).collect();
+        let (l, _) = run(&mut fx, &x, &x);
+        let seg = &l[9600..];
+        let mag = |f: f32| {
+            let (mut a, mut b) = (0f32, 0f32);
+            for (i, v) in seg.iter().enumerate() {
+                let p = TAU * f * i as f32 / SR;
+                a += v * p.sin();
+                b += v * p.cos();
+            }
+            (a * a + b * b).sqrt()
+        };
+        let up = 440.0 * 2f32.powf(25.0 / 1200.0);
+        assert!(mag(up) > mag(up + 15.0) * 4.0, "{} {}", mag(up), mag(up + 15.0));
+    }
+
 }

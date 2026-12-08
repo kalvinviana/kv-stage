@@ -56,7 +56,9 @@ inline function fxKey(k) { return FX_CHAIN[focus] + k; }
 // ---------- visores ----------
 // e: p = parâmetro (ou função de efeito com fx=true), list = opções, ou min/max/curve/fmt
 const var LISTS = {
-	osc: ["ANALOG", "WAVETBL", "FM 2OP", "FM-X 8OP", "PHASE DIST", "ADITIVO", "GRANULAR", "FISICO"],
+	osc: ["ANALOG", "WAVETBL", "FM 2OP", "FM-X 8OP", "PHASE DIST", "ADITIVO", "GRANULAR", "FISICO", "FM 4OP", "RING/AM"],
+	sub8: ["1:1:1:1", "1:2:3:4", "Sino", "Sub", "Metal"],
+	sub9: ["Ring", "AM", "Ring serra", "Metal", "Sino"],
 	// o que o seletor de forma de onda escolhe em cada motor
 	sub4: ["Serra", "Quadrada", "Pulso", "Seno duplo", "Resson."],
 	sub5: ["Todos", "Impares", "Orgao", "Sino", "Coral"],
@@ -78,7 +80,7 @@ const var LISTS = {
 	percHarm: ["Second", "Third"],
 	vibType: ["V1", "V2", "V3", "C1", "C2", "C3"],
 	mod1: ["TREM", "PAN", "RING", "WAH", "A-WAH", "PUMP"],
-	mod2: ["CHORUS", "FLANGER", "PHASER", "VIBE", "SPIN", "ENSEMBLE"],
+	mod2: ["CHORUS", "FLANGER", "PHASER", "VIBE", "SPIN", "ENSEMBLE", "DETUNE"],
 	amp: ["SMALL", "JC", "TWIN", "ROTARY", "LP FILT", "HP FILT"],
 	comp: ["SLOW", "FAST"],
 	delay: ["NORMAL", "PING"],
@@ -167,6 +169,25 @@ inline function showFmName()
 	else l.set("text", "<  " + LISTS.osc[Math.round(kvGet("OscMode"))] + "  >");
 }
 
+// ---------- wavetables do usuário (C:\KV\Biblioteca\Wavetables): nomes em kvnord\wavetables.txt ----------
+const var WT_NAMES = [];
+inline function loadWtNames()
+{
+	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/wavetables.txt");
+	WT_NAMES.clear();
+	if (isDefined(f) && f.isFile())
+		for (line in f.loadAsString().split("\n"))
+		{
+			local t = line.replace("\r", "").trim();
+			if (t != "") WT_NAMES.push(t);
+		}
+}
+inline function wavetableName(i)
+{
+	if (i < 64) return "Table " + fmtNum(i + 1, 0);
+	return i - 64 < WT_NAMES.length ? WT_NAMES[i - 64].substring(0, 12) : "User " + fmtNum(i - 63, 0);
+}
+
 // ---------- IRs do reverb: nomes gravados pelo motor em C:\KV\KVStage\kvnord\irs.txt ----------
 const var IR_NAMES = [];
 inline function loadIrNames()
@@ -235,7 +256,8 @@ inline function showDisp(id)
 			{
 				local om = Math.round(kvGet("OscMode"));
 				local wv = Math.round(kvGet("Waveform"));
-				if (om == 1) c.set("text", "Table " + fmtNum(kvGet("Wavetable") + 1, 0));
+				if (om == 1) c.set("text", wavetableName(Math.round(kvGet("Wavetable"))));
+				else if (om == 8) c.set("text", LISTS.sub8[wv] + " A" + fmtNum(Math.round(kvGet("Wavetable")) % 8 + 1, 0) + "W" + fmtNum(Math.floor(Math.round(kvGet("Wavetable")) / 8) % 8 + 1, 0));
 				else if (om == 0) c.set("text", LISTS.wave[wv]);
 				else c.set("text", LISTS["sub" + om][wv]);
 			}
@@ -289,7 +311,20 @@ inline function stepDisp(id, dir)
 		if (t == "wave")
 		{
 			if (fmMode()) kvSet("FmPatch", (kvGet("FmPatch") + dir + FM_NAMES.length) % Math.max(1, FM_NAMES.length));
-			else if (kvGet("OscMode") == 1) kvSet("Wavetable", (kvGet("Wavetable") + dir + 64) % 64);
+			else if (kvGet("OscMode") == 8)
+			{
+				// FM 4 op: razões (5) x algoritmos (8) x formas de onda (8)
+				local cc = Math.round(kvGet("Waveform")) * 64 + (Math.round(kvGet("Wavetable")) % 64);
+				cc = (cc + dir + 320) % 320;
+				kvSet("Waveform", Math.floor(cc / 64));
+				kvSet("Wavetable", cc % 64);
+			}
+			else if (kvGet("OscMode") == 1)
+			{
+				if (WT_NAMES.length == 0) loadWtNames();
+				local nt = 64 + WT_NAMES.length;
+				kvSet("Wavetable", (kvGet("Wavetable") + dir + nt) % nt);
+			}
 			else kvSet("Waveform", (kvGet("Waveform") + dir + 5) % 5);
 		}
 		else if (t == "vibSel") { vibSel = (vibSel + dir + 6) % 6; applyVib(); }

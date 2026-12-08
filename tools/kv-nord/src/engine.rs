@@ -256,7 +256,7 @@ const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
     p("Mod1Rate", 0.05, 12.0, 4.0),
     p("Mod1Amount", 0.0, 1.0, 0.4),
     p("Mod2On", 0.0, 1.0, 0.0),
-    p("Mod2Type", 0.0, 5.0, 0.0), // Chorus, Flanger, Phaser, Vibe, Spin, Ensemble
+    p("Mod2Type", 0.0, 6.0, 0.0), // Chorus, Flanger, Phaser, Vibe, Spin, Ensemble, Detune
     p("Mod2Rate", 0.05, 12.0, 0.8),
     p("Mod2Amount", 0.0, 1.0, 0.35),
     p("AmpOn", 0.0, 1.0, 0.0),
@@ -316,9 +316,9 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("RotaryOn", 0.0, 1.0, 1.0),
     p("RotaryFast", 0.0, 1.0, 0.0),
     p("RotaryDrive", 0.0, 1.0, 0.2),
-    p("OscMode", 0.0, 7.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico
+    p("OscMode", 0.0, 9.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM
     p("Waveform", 0.0, 4.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine
-    p("Wavetable", 0.0, 63.0, 0.0),
+    p("Wavetable", 0.0, 127.0, 0.0), // 1-64 do KV, 65+ do usuário (C:\\KV\\Biblioteca\\Wavetables)
     p("OscCtrl", 0.0, 1.0, 0.0),
     p("Pitch", -24.0, 24.0, 0.0),
     p("OscEnvAmount", 0.0, 1.0, 0.0),
@@ -686,6 +686,8 @@ impl KvEngine {
                     5 => ksyn::Engine::Additive,
                     6 => ksyn::Engine::Granular,
                     7 => ksyn::Engine::Physical,
+                    8 => ksyn::Engine::Fm4,
+                    9 => ksyn::Engine::RingAm,
                     _ => ksyn::Engine::Analog,
                 };
                 if eng != self.va.engine {
@@ -703,7 +705,7 @@ impl KvEngine {
                 };
             }
             P_SYN_WAVETABLE => {
-                self.va.table = idx.clamp(0, 63) as usize;
+                self.va.table = idx.clamp(0, 127) as usize;
             }
             P_SYN_OSC_CTRL => {
                 // um botão, quatro funções, como o OSC CTRL do Nord
@@ -939,6 +941,7 @@ impl KvEngine {
                         3 => Mod2::Vibe,
                         4 => Mod2::Spin,
                         5 => Mod2::Ensemble,
+                        6 => Mod2::Detune,
                         _ => Mod2::Chorus,
                     }
                 }
@@ -1218,7 +1221,8 @@ impl KvEngine {
                 let [l, r] = if skip {
                     [0.0, 0.0]
                 } else if s == SEC_SYNTH && self.fm_mode {
-                    self.fm.render_frame()
+                    let [a, b] = self.fm.render_frame();
+                    self.va.post_filter(a, b)
                 } else if s == SEC_SYNTH {
                     self.va.render_frame()
                 } else {
