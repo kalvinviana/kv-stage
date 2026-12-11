@@ -17,6 +17,31 @@ reg i = 0;
 reg k = 0;
 for (i = 0; i < KV_N; i++) kvValues.push(KVP_RANGE[i + KVP_OFFSET][2]);
 
+// ---------- JANELA: sempre cabe na tela ----------
+// A interface tem 1540 x 1236. Ao abrir, se ela não couber na área livre da tela (sem a barra
+// de tarefas), o zoom desce para o maior valor da lista que caiba, com espaço para a barra de
+// título (X e minimizar). Um zoom menor escolhido no SETTINGS é mantido.
+// Os valores da lista são frações exatas (múltiplos de 1/16) para o SETTINGS mostrar o zoom certo.
+const var KV_UI_W = 1540;
+const var KV_UI_H = 1236;
+const var KV_ZOOMS = [0.5, 0.5625, 0.625, 0.6875, 0.75, 0.8125, 0.875, 1.0, 1.25, 1.5, 2.0];
+inline function kvZoomQueCabe()
+{
+	local area = Content.getScreenBounds(false); // [x, y, largura, altura] sem a barra de tarefas
+	local livreW = area[2] - 16;                 // bordas da janela
+	local livreH = area[3] - 48;                 // barra de título e bordas
+	local melhor = KV_ZOOMS[0];
+	for (i = 0; i < KV_ZOOMS.length; i++)
+	{
+		if (KV_UI_W * KV_ZOOMS[i] <= livreW && KV_UI_H * KV_ZOOMS[i] <= livreH)
+			melhor = KV_ZOOMS[i];
+	}
+	return melhor;
+}
+const var KV_ZOOM_MAX = kvZoomQueCabe();
+if (Settings.getZoomLevel() > KV_ZOOM_MAX + 0.001)
+	Settings.setZoomLevel(KV_ZOOM_MAX);
+
 // o sampler antigo e seus efeitos não são mais usados (o motor toca o piano)
 Synth.getChildSynth("Sampler1").setBypassed(true);
 
@@ -1831,6 +1856,10 @@ inline function settingsLoad()
 }
 settingsLoad();
 
+// zoom do SETTINGS: só os valores que cabem nesta tela (ver "JANELA" no começo)
+const var KV_ZOOMS_OK = [];
+for (i = 0; i < KV_ZOOMS.length; i++)
+	if (KV_ZOOMS[i] <= KV_ZOOM_MAX) KV_ZOOMS_OK.push(KV_ZOOMS[i]);
 const var SetAudio = Content.addFloatingTile("SetAudio", 0, 0);
 SetAudio.set("parentComponent", "SettingsPanel");
 SetAudio.setPosition(20, 96, 440, 470);
@@ -1841,7 +1870,8 @@ SetAudio.setContentData({
 	"Driver": true, "Device": true, "Output": true, "BufferSize": true, "SampleRate": true,
 	"ScaleFactor": true, "GlobalBPM": false, "StreamingMode": false, "GraphicRendering": false,
 	"SustainCC": false, "VoiceAmountMultiplier": false, "ClearMidiCC": false, "SampleLocation": false,
-	"DebugMode": false, "UseOpenGL": false
+	"DebugMode": false, "UseOpenGL": false,
+	"ScaleFactorList": KV_ZOOMS_OK
 });
 const var SetMidi = Content.addFloatingTile("SetMidi", 0, 0);
 SetMidi.set("parentComponent", "SettingsPanel");
