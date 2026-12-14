@@ -75,7 +75,7 @@
   {"index": 73, "name": "PianoUnison", "min": 0, "max": 3, "def": 0},
   {"index": 74, "name": "PianoPedalNoise", "min": 0, "max": 1, "def": 0.5},
   {"index": 75, "name": "PianoResonance", "min": 0, "max": 1, "def": 0.5},
-  {"index": 76, "name": "PianoModel", "min": 0, "max": 4, "def": 0},
+  {"index": 76, "name": "PianoModel", "min": 0, "max": 6, "def": 0},
   {"index": 77, "name": "Transpose", "min": -12, "max": 12, "def": 0},
   {"index": 78, "name": "SoloMask", "min": 0, "max": 7, "def": 0},
   {"index": 79, "name": "MasterFxOn", "min": 0, "max": 1, "def": 1},

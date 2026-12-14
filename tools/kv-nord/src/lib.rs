@@ -18,6 +18,7 @@ pub mod synth;
 pub mod tape;
 pub mod trafo;
 pub mod vocoder;
+pub mod cp;
 pub mod synth_engines;
 pub mod warmth;
 pub mod wav;
