@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+#[derive(Clone)]
 pub struct Wav {
     pub sample_rate: u32,
     /// um vetor por canal, valores em -1..1

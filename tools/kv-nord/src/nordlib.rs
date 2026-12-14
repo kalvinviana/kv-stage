@@ -485,18 +485,149 @@ pub fn parse_ns4p(b: &[u8]) -> Option<Ns4Program> {
     // volumes: o valor base (7 bits) do parâmetro "morph" de cada camada
     let lv = |b: &[u8], at: usize| bits(b, at, 7) as f32 / 127.0;
     p.levels = [lv(pno, 14), lv(pno, 45), lv(syn, 18), lv(syn, 49), lv(syn, 80), lv(org, 14), lv(org, 45)];
-    // efeitos: o KV tem uma cadeia por seção; vale a da primeira camada ligada
-    let first = |on: &[bool]| on.iter().position(|&x| x).unwrap_or(0);
-    let pl = first(&[p.piano[0].0, p.piano[1].0]);
-    fx_block_kv(&pno[37 + 55 * pl..92 + 55 * pl], "Piano", &mut p.fx);
-    let sl = first(&[p.synth[0].0, p.synth[1].0, p.synth[2].0]);
-    fx_block_kv(&syn[328 + 55 * sl..383 + 55 * sl], "Synth", &mut p.fx);
-    fx_block_kv(&org[80..135], "Organ", &mut p.fx);
+    // efeitos: cada camada tem o seu bloco; no KV a camada A usa a cadeia da seção e as outras
+    // a delas (LAYER SLCT por camada quando as camadas ligadas têm efeitos diferentes)
+    let pno_fx: Vec<&[u8]> = (0..2).map(|l| &pno[37 + 55 * l..92 + 55 * l]).collect();
+    let syn_fx: Vec<&[u8]> = (0..3).map(|l| &syn[328 + 55 * l..383 + 55 * l]).collect();
+    // o órgão do Stage 4 tem um bloco de efeitos para as duas camadas
+    let org_fx: Vec<&[u8]> = vec![&org[80..135], &org[80..135]];
+    let org_on = [p.organ[0].on, p.organ[1].on];
+    for (sec, blocks, on, names) in [
+        ("Piano", &pno_fx, &[p.piano[0].0, p.piano[1].0][..], &["Piano", "PianoB"][..]),
+        ("Synth", &syn_fx, &[p.synth[0].0, p.synth[1].0, p.synth[2].0][..], &["Synth", "SynthB", "SynthC"][..]),
+        ("Organ", &org_fx, &org_on[..], &["Organ", "OrganB"][..]),
+    ] {
+        for (l, b) in blocks.iter().enumerate() {
+            fx_block_kv(b, names[l], &mut p.fx);
+        }
+        let lit: Vec<&[u8]> = blocks.iter().zip(on).filter(|(_, &o)| o).map(|(b, _)| *b).collect();
+        let differ = lit.windows(2).any(|w| w[0] != w[1]);
+        p.fx.push((format!("{sec}FxLayers"), if differ { 1.0 } else { 0.0 }));
+        // com uma cadeia só (TODAS), vale a da primeira camada ligada
+        if !differ {
+            if let Some(first) = on.iter().position(|&x| x).filter(|&f| f > 0) {
+                let mut tmp = Vec::new();
+                fx_block_kv(blocks[first], sec, &mut tmp);
+                for (k, v) in tmp {
+                    if let Some(e) = p.fx.iter_mut().find(|e| e.0 == k) {
+                        e.1 = v;
+                    }
+                }
+            }
+        }
+    }
     // Leslie do órgão: ligada, rápida (Nord: 0/2 parada, 1 lenta, 3 rápida), drive
     p.fx.push(("RotaryOn".into(), bits(org, 80, 1) as f32));
     p.fx.push(("RotaryFast".into(), if bits(org, 81, 2) == 3 { 1.0 } else { 0.0 }));
     p.fx.push(("RotaryDrive".into(), bits(org, 92, 7) as f32 / 127.0));
     Some(p)
+}
+
+/// Hash do nome no formato do Stage 4 a partir do número que o Stage 3 guarda (o Stage 3 grava o
+/// mesmo hash com o bit de cima invertido e menos 1; 0 = sem arquivo).
+fn ns3_hash(id: u32) -> u32 {
+    if id == 0 { 0 } else { id.wrapping_add(1) ^ 0x8000_0000 }
+}
+
+/// Lê o essencial de um programa do Nord Stage 3 (`.ns3f`, 574 ou 592 bytes) no mesmo formato
+/// do Stage 4: o painel A vira a camada A de cada seção e o painel B a camada B (quando o
+/// painel B está ligado). Piano e amostra do synth pelo hash do nome; órgão (modelo, drawbars
+/// do preset em uso, vibrato, percussão), volumes e efeitos do painel A (a "fonte" de cada efeito
+/// diz em que seção ele fica; reverb e compressor valem para todas). O som do oscilador do synth
+/// ainda não é traduzido (fica o som inicial do synth do KV).
+pub fn parse_ns3f(b: &[u8]) -> Option<Ns4Program> {
+    if b.len() < 574 || &b[0..4] != b"CBIN" || !(&b[8..12] == b"ns3f" || &b[8..12] == b"ns3l") {
+        return None;
+    }
+    // cabeçalho antigo (sem os 20 bytes de 0x18..0x2B): todos os endereços 20 bytes antes
+    let vo: isize = if b[4] == 1 { 0 } else { -20 };
+    let version = u16::from_le_bytes([b[0x14], b[0x15]]);
+    let at = |x: usize, panel: usize| ((x as isize + panel as isize * 263 + vo) as usize) * 8;
+    if at(0x144, 1) / 8 >= b.len() {
+        return None;
+    }
+    let panels = bits(b, at(0x31, 0) + 1, 2);
+    let dual = bits(b, at(0x3a, 0) + 4, 1) != 0;
+    let panel_on = [dual || panels == 0 || panels == 2, dual || panels == 1 || panels == 2];
+    let mut p = Ns4Program::default();
+    let vol = |x: usize, l: usize| bits(b, at(x, l) + 5, 7) as f32 / 127.0;
+    for l in 0..2 {
+        let on = |x: usize| panel_on[l] && bits(b, at(x, l), 1) != 0;
+        p.piano[l] = (on(0x43), (bits(b, at(0x48, l) + 2, 3) as u8).min(5), ns3_hash(bits(b, at(0x49, l) + 4, 32)));
+        let sample = bits(b, at(0x8d, l) + 6, 3) == 4;
+        p.synth[l] = (on(0x52), if sample { ns3_hash(bits(b, at(0xa5, l) + 29, 32)) } else { 0 });
+        let model = bits(b, at(0xbb, l) + 1, 3) as u8;
+        let preset2 = bits(b, at(0xbb, l) + 5, 1) != 0;
+        let (dbar, flags) = if preset2 { (0xd9, 0xee) } else { (0xbe, 0xd3) };
+        let mut d = [0u8; 9];
+        for (i, x) in d.iter_mut().enumerate() {
+            *x = (bits(b, at(dbar, l) + i * 19, 4) as u8).min(8);
+        }
+        let fl = bits(b, at(flags, l), 8);
+        let b3 = model == 0;
+        p.organ[l] = OrganLayer {
+            on: on(0xb6),
+            model: model.min(4),
+            drawbars: d,
+            vib: fl & 0x10 != 0,
+            perc: [b3 && fl & 8 != 0, b3 && fl & 4 != 0, b3 && fl & 2 != 0, b3 && fl & 1 != 0],
+        };
+        p.levels[l] = vol(0x43, l);
+        p.levels[2 + l] = vol(0x52, l);
+        p.levels[5 + l] = vol(0xb6, l);
+    }
+    p.pno_on = p.piano.iter().any(|x| x.0);
+    p.syn_on = p.synth.iter().any(|x| x.0);
+    p.org_on = p.organ.iter().any(|x| x.on);
+    // efeitos do painel A; cada um tem uma fonte (0 órgão, 1 piano, 2 synth)
+    let secs = ["Organ", "Piano", "Synth"];
+    let bit = |x: usize, off: usize, n: usize| bits(b, at(x, 0) + off, n);
+    let n7 = |x: usize, off: usize| bit(x, off, 7) as f32 / 127.0;
+    let rate = |x: f32| 0.05 * 240f32.powf(x);
+    for (s, sec) in secs.iter().enumerate() {
+        let mut put = |k: &str, v: f32| p.fx.push((format!("{sec}{k}"), v));
+        let src = |x: usize, off: usize| bit(x, off, 2) as usize == s;
+        // MOD 1: Nord Panning, Tremolo, Ring Mod, Wah, A-Wah 1, A-Wah 2
+        // -> KV 0 Trem, 1 AutoPan, 2 Ring, 3 Wah, 4 A-Wah, 5 Pump
+        put("Mod1On", (bit(0x10b, 3, 1) != 0 && src(0x10b, 4)) as u8 as f32);
+        put("Mod1Type", [1.0, 0.0, 2.0, 3.0, 4.0, 4.0][(bit(0x10b, 6, 3) as usize).min(5)]);
+        put("Mod1Rate", rate(n7(0x10c, 2)));
+        put("Mod1Amount", n7(0x110, 1));
+        // MOD 2: Nord Phaser 1/2, Flanger, Vibe, Chorus 1/2
+        // -> KV 0 Chorus, 1 Flanger, 2 Phaser, 3 Vibe, 4 Spin, 5 Ensemble
+        put("Mod2On", (bit(0x114, 0, 1) != 0 && src(0x114, 1)) as u8 as f32);
+        put("Mod2Type", [2.0, 2.0, 1.0, 3.0, 0.0, 0.0][(bit(0x114, 3, 3) as usize).min(5)]);
+        put("Mod2Rate", rate(n7(0x114, 6)));
+        put("Mod2Amount", n7(0x115, 5));
+        // AMP/EQ: Nord Off, Twin, JC, Small, LP24, HP24 -> KV 0 Small, 1 JC, 2 Twin, 4 LP, 5 HP
+        let amp = (bit(0x12a, 0, 3) as usize).min(5);
+        put("AmpOn", (bit(0x129, 5, 1) != 0 && amp != 0 && src(0x129, 6)) as u8 as f32);
+        put("AmpType", [0.0, 2.0, 1.0, 0.0, 4.0, 5.0][amp]);
+        // delay: tempo de 1500 ms a 20 ms (411 ms no meio do botão)
+        let t = if version <= 300 { bit(0x11a, 7, 7) } else { bit(0x11a, 0, 7) } as f32;
+        let ms = if t <= 64.0 { 1500.0 * (411.0f32 / 1500.0).powf(t / 64.0) } else { 411.0 * (20.0f32 / 411.0).powf((t - 64.0) / 63.0) };
+        put("DelayOn", (bit(0x119, 4, 1) != 0 && src(0x119, 5)) as u8 as f32);
+        put("DelayTime", ms);
+        put("DelayMix", n7(0x121, 3));
+        put("DelayFeedback", n7(0x125, 5));
+        // compressor e reverb são do painel todo
+        put("CompOn", bit(0x139, 2, 1) as f32);
+        put("CompAmount", n7(0x139, 3));
+        // reverb: Nord Room 1/2, Stage 1/2, Hall 1/2 -> KV Room 1, Stage 2, Hall 4
+        put("ReverbOn", bit(0x134, 6, 1) as f32);
+        put("ReverbMix", n7(0x135, 3));
+        put("ReverbType", [1.0, 1.0, 2.0, 2.0, 4.0, 4.0][(bit(0x134, 7, 3) as usize).min(5)]);
+        put("FxLayers", 0.0);
+    }
+    // Leslie: só no órgão do KV
+    p.fx.push(("RotaryOn".into(), (bit(0x10b, 0, 1) != 0 && bit(0x10b, 1, 2) == 0) as u8 as f32));
+    p.fx.push(("RotaryFast".into(), bit(0x34, 7, 1) as f32));
+    Some(p)
+}
+
+/// Programa do Stage 4 ou do Stage 3 (os outros teclados ainda não são lidos: só pelo pacote).
+pub fn parse_program(b: &[u8]) -> Option<Ns4Program> {
+    parse_ns4p(b).or_else(|| parse_ns3f(b))
 }
 
 const PIANO_TYPES: [&str; 6] = ["Grand", "Upright", "Electric", "Clav", "Digital", "Misc"];
@@ -509,6 +640,8 @@ enum Kind {
     Sample,
     Program,
     Archive,
+    /// SoundFont, Decent Sampler, WAV/FLAC: piano ou synth conforme o nome
+    Other,
 }
 
 fn ext_of(name: &str) -> String {
@@ -520,6 +653,7 @@ fn kind_of(p: &Path) -> Option<Kind> {
     match e.as_str() {
         "npno" | "sfz" => Some(Kind::Piano),
         "nsmp4" | "nsmp3" | "nsmp" => Some(Kind::Sample),
+        "sf2" | "dspreset" | "wav" | "flac" => Some(Kind::Other),
         x if PROGRAMS.contains(&x) => Some(Kind::Program),
         x if ARCHIVES.contains(&x) => Some(Kind::Archive),
         _ => None,
@@ -637,6 +771,16 @@ fn piano_category(text: &str, header: &[u8]) -> String {
     if t.ends_with(".sfz") { "SFZ" } else { "Misc" }.into()
 }
 
+/// Fonte de outro formato com cara de piano (pelo nome do arquivo e das pastas)?
+fn looks_like_piano(rel: &str) -> bool {
+    let t = rel.to_lowercase();
+    ["piano", "grand", "upright", "rhodes", "wurli", "epiano", "e-piano", "clav", "steinway", "bosendorfer", "cp70", "cp80", "cp-70", "cp-80", "suitcase"]
+        .iter()
+        .any(|k| t.contains(k))
+}
+
+const OTHER_FORMATS: [&str; 3] = ["sfz", "dspreset", "sf2"];
+
 /// Nome dentro do .nsmp (bloco `\0hdr`), se houver.
 fn nsmp_name(b: &[u8]) -> Option<String> {
     if b.len() < 0x3C || &b[0x2C..0x30] != b"NSMP" {
@@ -729,6 +873,24 @@ impl Walk<'_> {
         };
         let mut list: Vec<_> = rd.flatten().collect();
         list.sort_by_key(|e| e.file_name());
+        // WAV/FLAC: uma pasta com 3 ou mais amostras com a nota no nome vira um instrumento; soltos
+        // só entram em pastas pequenas e que não são de outro instrumento (SFZ, Decent Sampler,
+        // amostras de uma biblioteca, IRs do reverb)
+        let has_format = |dir: &Path, fmts: &[&str]| {
+            std::fs::read_dir(dir).map(|rd| rd.flatten().any(|e| fmts.contains(&ext_of(&e.file_name().to_string_lossy()).as_str()))).unwrap_or(false)
+        };
+        let dname = d.file_name().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let audio: Vec<PathBuf> = list
+            .iter()
+            .map(|e| e.path())
+            .filter(|p| crate::fontes::AUDIO_EXT.contains(&ext_of(&p.to_string_lossy()).as_str()))
+            .collect();
+        let owned = has_format(d, &OTHER_FORMATS) || d.parent().is_some_and(|p| has_format(p, &["sfz", "dspreset"])) || dname.starts_with("ir") || dname == "samples";
+        let mut skip_audio = owned || audio.len() > 12;
+        if !audio.is_empty() && !owned && crate::fontes::is_sample_folder(d) {
+            self.other(d);
+            skip_audio = true;
+        }
         for e in list {
             let p = e.path();
             let hidden = e.file_name().to_string_lossy().starts_with('.');
@@ -738,8 +900,26 @@ impl Walk<'_> {
                     self.dir(&p, depth + 1);
                 }
             } else if t.is_file() && !hidden {
+                if skip_audio && crate::fontes::AUDIO_EXT.contains(&ext_of(&p.to_string_lossy()).as_str()) {
+                    continue;
+                }
                 self.file(&p);
             }
+        }
+    }
+
+    /// SoundFont, Decent Sampler, WAV/FLAC ou pasta de amostras: no piano se o nome for de piano,
+    /// senão nas amostras do synth.
+    fn other(&mut self, p: &Path) {
+        let rel = self.rel(p);
+        let path = p.to_string_lossy().replace('\\', "/");
+        let stem = if p.is_dir() { p.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default() } else { stem_of(&rel) };
+        let origem = Path::new(&rel).parent().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+        if looks_like_piano(&rel) {
+            self.cat.pianos.push(Sound { nome: stem, cat: piano_category(&rel, &[]), path, origem });
+        } else {
+            let cat = folder_cat(&rel);
+            self.cat.amostras.push(Sound { nome: stem, cat: if cat.is_empty() { "Outras fontes".into() } else { cat }, path, origem });
         }
     }
 
@@ -775,6 +955,7 @@ impl Walk<'_> {
                 self.pending_base.push(String::new());
             }
             Kind::Archive => self.archive(p, &rel),
+            Kind::Other => self.other(p),
         }
     }
 
@@ -881,7 +1062,7 @@ impl Walk<'_> {
         let bytes = std::mem::take(&mut self.pending_bytes);
         let bases = std::mem::take(&mut self.pending_base);
         for (((mut prog, deps, _), b), base) in pending.into_iter().zip(bytes).zip(bases) {
-            if let Some(ns4) = parse_ns4p(&b) {
+            if let Some(ns4) = parse_program(&b) {
                 // uma entrada por camada ("" = camada sem arquivo), na ordem A, B (, C)
                 for (on, cat, h) in ns4.piano {
                     let f = if on && h != 0 { pick(&pi, h, &base) } else { None };
@@ -1100,13 +1281,21 @@ pub fn scan_request(req: &str, out_dir: &Path) {
     let token = parts.next().unwrap_or("").to_string();
     let folder = parts.next().unwrap_or("").trim().to_string();
     let root = if folder.is_empty() { find_nord_folder() } else { Some(PathBuf::from(&folder)) };
-    let cat = match root {
+    let mut cat = match root {
         Some(r) => scan(&r),
         None => Catalog {
             erros: vec!["pasta NORD não encontrada: escolha com o botão PASTA NORD".into()],
             ..Default::default()
         },
     };
+    // outras fontes (SoundFont, Decent Sampler, SFZ, WAV/FLAC) em C:\KV\Biblioteca\Fontes
+    let fontes = Path::new(if cfg!(windows) { "C:/KV/Biblioteca/Fontes" } else { "/nao/existe" });
+    if fontes.is_dir() {
+        let extra = scan(fontes);
+        cat.pianos.extend(extra.pianos);
+        cat.amostras.extend(extra.amostras);
+        cat.erros.extend(extra.erros);
+    }
     let _ = std::fs::create_dir_all(out_dir);
     let tmp = out_dir.join("catalogo.tmp");
     if std::fs::write(&tmp, cat.to_json(&token)).is_ok() {
@@ -1234,6 +1423,67 @@ pub(crate) mod tests {
         f
     }
 
+    /// Programa do Stage 3 (cabeçalho novo, 592 bytes): painel A com piano e amostra no synth,
+    /// painel B com órgão B3 (888000000, percussão); reverb Hall e Leslie rápido no órgão.
+    pub fn ns3f(piano: &str, sample: &str) -> Vec<u8> {
+        let mut f = vec![0u8; 592];
+        f[0..4].copy_from_slice(b"CBIN");
+        f[4] = 1;
+        f[8..12].copy_from_slice(b"ns3f");
+        f[0x14] = 0x30;
+        f[0x15] = 0x01;
+        let ns3 = |n: &str| (name_hash(n) ^ 0x8000_0000).wrapping_sub(1);
+        put(&mut f, 0x31 * 8 + 1, 2, 2); // painéis A e B
+        put(&mut f, 0x43 * 8, 1, 1);
+        put(&mut f, 0x43 * 8 + 5, 7, 100);
+        put(&mut f, 0x48 * 8 + 2, 3, 2); // Electric
+        put(&mut f, 0x49 * 8 + 4, 32, ns3(piano));
+        put(&mut f, 0x52 * 8, 1, 1);
+        put(&mut f, 0x8d * 8 + 6, 3, 4); // oscilador = amostra
+        put(&mut f, 0xa5 * 8 + 29, 32, ns3(sample));
+        let b = 263;
+        put(&mut f, (0xb6 + b) * 8, 1, 1);
+        for (i, d) in [8, 8, 8, 0, 0, 0, 0, 0, 0].iter().enumerate() {
+            put(&mut f, (0xbe + b) * 8 + i * 19, 4, *d);
+        }
+        f[0xd3 + b] = 0x08 | 0x04; // percussão, terceira
+        put(&mut f, 0x134 * 8 + 6, 1, 1);
+        put(&mut f, 0x134 * 8 + 7, 3, 4); // Hall 1
+        put(&mut f, 0x10b * 8, 3, 0b100); // Leslie ligado, fonte órgão
+        put(&mut f, 0x34 * 8 + 7, 1, 1);
+        f
+    }
+
+    #[test]
+    fn stage3_program() {
+        // o Stage 3 guarda o mesmo hash do nome com o bit de cima invertido e menos 1
+        assert_eq!(ns3_hash(0xbf61_a63f), name_hash("Italian Grand Faz Sml 5.3"));
+        assert_eq!(ns3_hash(0xd85c_2ebf), name_hash("Almglocken_ST Stereo 3.1"));
+        let f = ns3f("EP1 Deep Timbre Lrg 6.1", "Studio Strings 4.0");
+        let p = parse_program(&f).unwrap();
+        assert_eq!(p.piano[0], (true, 2, name_hash("EP1 Deep Timbre Lrg 6.1")));
+        assert!(!p.piano[1].0);
+        assert_eq!(p.synth[0], (true, name_hash("Studio Strings 4.0")));
+        assert!(p.organ[1].on && !p.organ[0].on);
+        assert_eq!(p.organ[1].drawbars, [8, 8, 8, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(p.organ[1].perc, [true, true, false, false]);
+        assert!(p.pno_on && p.syn_on && p.org_on);
+        assert!((p.levels[0] - 100.0 / 127.0).abs() < 1e-6);
+        let fx = |k: &str| p.fx.iter().find(|e| e.0 == k).map(|e| e.1);
+        assert_eq!(fx("PianoReverbOn"), Some(1.0));
+        assert_eq!(fx("OrganReverbType"), Some(4.0));
+        assert_eq!(fx("RotaryOn"), Some(1.0));
+        assert_eq!(fx("RotaryFast"), Some(1.0));
+        assert_eq!(fx("SynthMod1On"), Some(0.0));
+        // cabeçalho antigo: tudo 20 bytes antes
+        let mut old = f[..20].to_vec();
+        old.extend_from_slice(&f[40..]);
+        old[4] = 0;
+        old.resize(574, 0);
+        assert_eq!(parse_ns3f(&old).unwrap().piano[0], p.piano[0]);
+        assert!(parse_ns3f(b"CBINxxxxns3f").is_none());
+    }
+
     #[test]
     fn hash_and_stage4_program() {
         // valores conhecidos do Nord (programas de fábrica)
@@ -1272,6 +1522,9 @@ pub(crate) mod tests {
         assert_eq!(fx("PianoReverbOn"), 1.0);
         assert_eq!(fx("PianoReverbType"), 4.0);
         assert_eq!(fx("SynthDelayOn"), 0.0);
+        assert_eq!(fx("PianoBDelayOn"), 0.0);
+        assert_eq!(fx("PianoFxLayers"), 0.0); // só a camada A do piano está ligada
+        assert_eq!(fx("SynthFxLayers"), 0.0);
         assert_eq!(fx("RotaryOn"), 1.0);
         assert_eq!(fx("RotaryFast"), 1.0);
         assert!(parse_ns4p(b"CBINxxxxns4p").is_none());
@@ -1308,17 +1561,27 @@ pub(crate) mod tests {
             ("Samp Lib/Strings/Studio Strings 4.0.nsmp4", b"nada"),
         ]);
         std::fs::write(dir.join("Pacote.ns4pbundle"), &bundle).unwrap();
+        // outras fontes: SoundFont de piano, pasta de amostras com a nota no nome, IR que não entra
+        std::fs::create_dir_all(dir.join("Fontes/Cordas Quentes")).unwrap();
+        std::fs::create_dir_all(dir.join("IR")).unwrap();
+        std::fs::write(dir.join("Fontes/Upright Piano.sf2"), crate::fontes::tests::tiny_sf2()).unwrap();
+        for n in ["Str C2.wav", "Str C3.wav", "Str C4.wav"] {
+            crate::fontes::tests::wav16(&dir.join("Fontes/Cordas Quentes").join(n), 220.0);
+        }
+        crate::fontes::tests::wav16(&dir.join("IR/sala.wav"), 220.0);
 
         let cat = scan(&dir);
         let names: Vec<&str> = cat.pianos.iter().map(|p| p.nome.as_str()).collect();
         // o Royal Grand solto e o do backup são o mesmo arquivo: fica o solto
-        assert_eq!(names, ["Royal Grand 3D XL", "EP1 Deep Timbre Lrg"]);
+        assert_eq!(names, ["Royal Grand 3D XL", "Upright Piano", "EP1 Deep Timbre Lrg"]);
         assert_eq!(cat.pianos[0].cat, "Grand");
         assert!(!cat.pianos[0].path.contains(SEP));
-        assert_eq!(cat.pianos[1].cat, "Electric");
-        assert!(cat.pianos[1].path.ends_with("Meu backup.ns4b::Piano/Electric/EP1 Deep Timbre Lrg 6.1.npno"));
-        assert_eq!(cat.amostras.len(), 1);
-        assert_eq!(cat.amostras[0].cat, "Strings");
+        assert_eq!(cat.pianos[1].cat, "Upright");
+        assert_eq!(cat.pianos[2].cat, "Electric");
+        assert!(cat.pianos[2].path.ends_with("Meu backup.ns4b::Piano/Electric/EP1 Deep Timbre Lrg 6.1.npno"));
+        let am: Vec<(&str, &str)> = cat.amostras.iter().map(|a| (a.nome.as_str(), a.cat.as_str())).collect();
+        assert_eq!(am, [("Cordas Quentes", "Fontes"), ("Studio Strings", "Strings")]);
+        assert!(cat.amostras[0].path.ends_with("Fontes/Cordas Quentes"));
         assert_eq!(cat.pacotes.len(), 2);
         // o programa do pacote: amostra de dentro do pacote, o grand em outro tamanho (solto)
         // e o EP2, que não está em lugar nenhum
@@ -1341,7 +1604,7 @@ pub(crate) mod tests {
         assert!(cat.programas.iter().any(|p| p.nome == "solto"));
 
         // o timbre é lido direto do backup
-        let b = read_source(Path::new(&cat.pianos[1].path)).unwrap();
+        let b = read_source(Path::new(&cat.pianos[2].path)).unwrap();
         assert_eq!(b, ep);
 
         // e o catálogo sai em JSON

@@ -271,6 +271,32 @@ pub fn load_bank(path: &Path) -> Result<Bank, String> {
         "npno" => Bank::from_npno_bytes(&crate::nordlib::read_source(path)?),
         "nsmp4" | "nsmp3" | "nsmp" => Bank::from_nsmp_bytes(&crate::nordlib::read_source(path)?),
         "sfz" => Bank::from_sfz(path),
+        "dspreset" => {
+            let xml = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+            let regions = crate::fontes::dspreset_regions(&xml);
+            Bank::from_regions(stem(path), &regions, path.parent().unwrap_or(Path::new(".")), &|p| crate::wav::read(p))
+        }
+        "sf2" => {
+            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+            let sf = crate::fontes::sf2_read(&bytes, 0)?;
+            let samples = &sf.samples;
+            Bank::from_regions(stem(path), &sf.regions, Path::new(""), &|p| {
+                let i: usize = p.to_string_lossy().trim_start_matches("sf2:").parse().map_err(|_| "SF2: amostra".to_string())?;
+                samples.get(i).cloned().ok_or_else(|| "SF2: amostra".to_string())
+            })
+        }
+        "wav" | "flac" => {
+            let regions = crate::fontes::single_file_regions(path);
+            Bank::from_regions(stem(path), &regions, path.parent().unwrap_or(Path::new(".")), &|p| crate::wav::read(p))
+        }
+        "" if path.is_dir() => {
+            let regions = crate::fontes::folder_regions(path);
+            if regions.is_empty() {
+                return Err("a pasta não tem amostras com a nota no nome (ex.: Piano C4.wav)".into());
+            }
+            let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            Bank::from_regions(name, &regions, path, &|p| crate::wav::read(p))
+        }
         _ => Err(format!("o piano do KV ainda não abre arquivos .{ext}")),
     }
 }
@@ -445,14 +471,27 @@ fn parse_sfz(text: &str) -> Vec<SfzRegion> {
     out
 }
 
+fn stem(path: &Path) -> String {
+    path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+}
+
 impl Bank {
     pub fn from_sfz(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let regions = parse_sfz(&text);
+        let regions: Vec<crate::fontes::Region> = parse_sfz(&text).into_iter().map(|r| r.op).collect();
         if regions.is_empty() {
             return Err("SFZ sem regiões".into());
         }
         let dir = path.parent().unwrap_or(Path::new("."));
+        Self::from_regions(stem(path), &regions, dir, &|p| crate::wav::read(p))
+    }
+
+    /// Monta o instrumento a partir de regiões no formato do SFZ (SFZ, Decent Sampler, SoundFont,
+    /// WAV/FLAC). `load` abre cada amostra pelo caminho (pasta `dir` + "sample").
+    pub fn from_regions(name: String, regions: &[crate::fontes::Region], dir: &Path, load: &(dyn Fn(&Path) -> Result<crate::wav::Wav, String> + Sync)) -> Result<Self, String> {
+        if regions.is_empty() {
+            return Err("instrumento sem regiões".into());
+        }
         struct R {
             file: PathBuf,
             lo: u8,
@@ -467,12 +506,11 @@ impl Bank {
             lp_on: Option<bool>,
         }
         let mut list = Vec::new();
-        for r in &regions {
-            let get = |k: &str| r.op.get(k).map(|s| s.as_str());
+        for r in regions {
+            let get = |k: &str| r.get(k).map(|s| s.as_str());
             let Some(sample) = get("sample") else { continue };
             let default_path = get("default_path").unwrap_or("");
-            let rel = format!("{default_path}{sample}").replace('\\', "/");
-            let file = dir.join(&rel);
+            let file = crate::fontes::sample_path(dir, &format!("{default_path}{sample}"));
             let key = get("key").and_then(note_number);
             let lo = get("lokey").and_then(note_number).or(key).unwrap_or(0);
             let hi = get("hikey").and_then(note_number).or(key).unwrap_or(127);
@@ -526,7 +564,7 @@ impl Bank {
                 let files = &files;
                 sc.spawn(move || {
                     for (j, slot) in out.iter_mut().enumerate() {
-                        *slot = Some(crate::wav::read(&files[ci * chunk + j]));
+                        *slot = Some(load(&files[ci * chunk + j]));
                     }
                 });
             }
@@ -593,7 +631,6 @@ impl Bank {
         if keys.iter().all(|k| k.normal.is_empty()) {
             return Err("o SFZ não tem notas".into());
         }
-        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         Ok(Self { name, strokes, keys })
     }
 }

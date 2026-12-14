@@ -99,7 +99,7 @@ for (n in ["OrganModel", "Drawbar1", "Drawbar2", "Drawbar3", "Drawbar4", "Drawba
 	"Drawbar9", "PercOn", "PercThird", "PercFast", "PercSoft", "VibOn", "VibType", "OrganClick"]) ORG_LAYER_P[n] = 1;
 inline function layerName(name)
 {
-	if (LAYER.syn > 0 && isDefined(SYN_LAYER_P[name])) return (LAYER.syn == 1 ? "SynB" : "SynC") + name;
+	if (LAYER.syn > 0 && isDefined(SYN_LAYER_P[name])) return ["", "SynB", "SynC", "SynD"][LAYER.syn] + name;
 	if (LAYER.org > 0 && isDefined(ORG_LAYER_P[name])) return "OrgB" + name;
 	return name;
 }
@@ -129,7 +129,14 @@ inline function fmtTen(v) { return fmtNum(v * 10, 1); }
 // ---------- seção / cadeias de efeitos ----------
 const var FX_CHAIN = ["Master", "Piano", "Synth", "Organ"]; // ordem dos botões de foco
 reg focus = 1;
-inline function fxKey(k) { return FX_CHAIN[focus] + k; }
+// LAYER SLCT: 0 = TODAS (uma cadeia para a seção), 1.. = a camada A, B, C, D (cada uma com a sua)
+const var FX_SEL = [0, 0, 0, 0];
+const var FX_LAYER_CHAIN = [[], ["Piano", "PianoB"], ["Synth", "SynthB", "SynthC", "SynthD"], ["Organ", "OrganB"]];
+inline function fxKey(k)
+{
+	if (focus == 0 || FX_SEL[focus] == 0) return FX_CHAIN[focus] + k;
+	return FX_LAYER_CHAIN[focus][FX_SEL[focus] - 1] + k;
+}
 
 // ---------- visores ----------
 // e: p = parâmetro (ou função de efeito com fx=true), list = opções, ou min/max/curve/fmt
@@ -161,6 +168,8 @@ const var LISTS = {
 	mod2: ["CHORUS", "FLANGER", "PHASER", "VIBE", "SPIN", "ENSEMBLE", "DETUNE"],
 	amp: ["SMALL", "JC", "TWIN", "ROTARY", "LP FILT", "HP FILT"],
 	comp: ["SLOW", "FAST"],
+	onoff: ["OFF", "ON"],
+	arpPattern: ["– –", "ACENTO", "CONTRA", "GALOPE", "TRESILLO", "CLAVE", "OITAVAS", "SALTO", "PULSO"],
 	delay: ["NORMAL", "PING"],
 	reverb: ["BOOTH", "ROOM", "STAGE", "SPRING", "HALL", "CATHEDRL"],
 	touch: ["LIGHT", "MEDIUM", "HEAVY"],
@@ -200,6 +209,16 @@ const var DISP = {
 	"Disp_55": {fx: "AmpType", list: "amp"},
 	"Disp_56": {fx: "CompFast", list: "comp"},
 	"Disp_57": {fx: "DelayPingPong", list: "delay"},
+	"Disp_52": {fx: "ModTrig", list: "onoff"},
+	"Disp_23": {p: "ArpPattern", list: "arpPattern"},
+	"Disp_24": {p: "ArpPatternLength", curve: 1, fmt: "int", step: 1},
+	"Disp_28": {p: "VibDelay", curve: 1, fmt: "sec"},
+	"Disp_4": {p: "PianoKeyLow", curve: 1, fmt: "note", step: 1},
+	"Disp_5": {p: "PianoKeyHigh", curve: 1, fmt: "note", step: 1},
+	"Disp_12": {p: "SynthKeyLow", curve: 1, fmt: "note", step: 1},
+	"Disp_13": {p: "SynthKeyHigh", curve: 1, fmt: "note", step: 1},
+	"Disp_41": {p: "OrganKeyLow", curve: 1, fmt: "note", step: 1},
+	"Disp_42": {p: "OrganKeyHigh", curve: 1, fmt: "note", step: 1},
 	"Disp_7": {p: "PianoTouch", list: "touch"},
 	"Disp_8": {p: "PianoTimbre", list: "timbre"},
 	"Disp_9": {p: "PianoDynComp", list: "level3"},
@@ -214,7 +233,8 @@ const var SPECIAL = {
 	"Disp_19": "arpMode",  // Arp / Poly / Gate
 	"Disp_22": "arpDir",   // direção do arpejo
 	"Disp_10": "acoustics", // STR RES / SOFT REL / ruído do PEDAL
-	"Disp_58": "reverb"     // 6 reverbs + os IRs da pasta (kvnord\\irs.txt)
+	"Disp_58": "reverb",    // 6 reverbs + os IRs da pasta (kvnord\\irs.txt)
+	"Disp_51": "layerSel"   // LAYER SLCT: TODAS ou a camada que tem o efeito em edição
 };
 // página do envelope de amplitude (botão AMP ENV): os 4 visores do filtro mostram A, D, S, R
 const var ENV_PAGE = {
@@ -323,6 +343,8 @@ inline function formatValue(e, v)
 	else if (e.fmt == "pct") s = fmtNum(v * 100, 0) + " %";
 	else if (e.fmt == "bright") s = (v > 0 ? "+" : "") + fmtNum(v, 0);
 	else if (e.fmt == "int") s = fmtNum(v, 0);
+	else if (e.fmt == "sec") s = fmtNum(v, 1) + " sec";
+	else if (e.fmt == "note") s = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][Math.round(v) % 12] + fmtNum(Math.floor(Math.round(v) / 12) - 1, 0);
 	else if (e.fmt == "leslie") s = fmtNum(1950 * Math.pow(3, (0.5 - v) * 2), 0) + " ms";
 	else if (e.fmt == "grain") s = v < 0.01 ? "OFF" : fmtNum(v * 12, 0) + " bit";
 	else s = fmtNum(v, 2);
@@ -352,6 +374,7 @@ inline function showDisp(id)
 		else if (t == "vibSel") c.set("text", LISTS.vibSel[vibSel]);
 		else if (t == "arpMode") c.set("text", LISTS.arpMode[arpMode]);
 		else if (t == "acoustics") c.set("text", LISTS.acoustics[acousticsIndex()]);
+		else if (t == "layerSel") c.set("text", focus == 0 ? "MASTER" : (FX_SEL[focus] == 0 ? "TODAS" : LAYER_ABC[FX_SEL[focus] - 1]));
 		else if (t == "reverb")
 		{
 			local ri = reverbIndex();
@@ -422,6 +445,17 @@ inline function stepDisp(id, dir)
 			kvSet("PianoStrRes", a % 2);
 			kvSet("PianoSoftRel", (a % 4) >= 2 ? 1 : 0);
 			kvSet("PianoPedalNoise", a >= 4 ? 0.5 : 0);
+		}
+		else if (t == "layerSel")
+		{
+			// TODAS -> A -> B (-> C -> D no synth) -> TODAS; o master tem uma cadeia só
+			if (focus > 0)
+			{
+				local nsel = FX_LAYER_CHAIN[focus].length + 1;
+				FX_SEL[focus] = (FX_SEL[focus] + dir + nsel) % nsel;
+				kvSet(FX_CHAIN[focus] + "FxLayers", FX_SEL[focus] > 0 ? 1 : 0);
+				refreshFx();
+			}
 		}
 		else if (t == "reverb")
 		{
@@ -539,10 +573,19 @@ inline function applySection(s)
 // camadas de cada seção: fader, ON/OFF e SELECT (LED verde)
 const var LAYERS = {
 	"Piano": [{f: "Fader_1", on: "Btn_ON_OFF_1", sel: "Btn_SELECT_1"}, {f: "Fader_2", on: "Btn_ON_OFF_2", sel: "Btn_SELECT_2"}],
-	"Synth": [{f: "Fader_3", on: "Btn_ON_OFF_3", sel: "Btn_SELECT_3"}, {f: "Fader_4", on: "Btn_ON_OFF_4", sel: "Btn_SELECT_4"}, {f: "Fader_5", on: "Btn_ON_OFF_5", sel: "Btn_SELECT_5"}],
+	"Synth": [{f: "Fader_3", on: "Btn_ON_OFF_3", sel: "Btn_SELECT_3"}, {f: "Fader_4", on: "Btn_ON_OFF_4", sel: "Btn_SELECT_4"}, {f: "Fader_5", on: "Btn_ON_OFF_5", sel: "Btn_SELECT_5"},
+		{f: "Fader_5", on: "Btn_ON_OFF_5", sel: "Btn_SELECT_5", shared: 1}],
 	"Organ": [{f: "Fader_6", on: "Btn_ON_OFF_6", sel: "Btn_SELECT_6"}, {f: "Fader_7", on: "Btn_ON_OFF_7", sel: "Btn_SELECT_7"}]
 };
-const var LAYER_ABC = ["A", "B", "C"];
+const var LAYER_ABC = ["A", "B", "C", "D"];
+// 4ª camada do synth: a 3ª coluna (fader, ON/OFF, SELECT) é da camada C ou da D. Apertar SELECT
+// da C quando ela já está escolhida passa a coluna para a D (e de volta). l = camada da coluna.
+const var SYN_CD = {l: 2};
+inline function synColumn()
+{
+	Content.getComponent("Fader_5").setValue(kvGet("SynthLayer" + LAYER_ABC[SYN_CD.l] + "Gain") / 1.4);
+	setBtnRaw("Btn_ON_OFF_5", kvGet("SynthLayer" + LAYER_ABC[SYN_CD.l] + "On"));
+}
 const var HOOK = {}; // funções definidas mais adiante (piano)
 
 // ---------- sons do synth e do órgão (SAVE/+ e DEL/– de cada seção) ----------
@@ -593,8 +636,8 @@ loadUserSounds();
 const var NORD_SMP = [];
 // o que cada camada está tocando (vai junto no preset, no painel KVNames);
 // synSmp = amostra Nord de cada camada do synth ("" = motor do synth)
-const var NAMES = {pnoA: "", pnoB: "", pnoBPath: "", pnoBIdx: -1, syn: ["Synth Init", "Synth Init", "Synth Init"], org: ["Organ Init", "Organ Init"],
-	synIdx: [0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", ""]};
+const var NAMES = {pnoA: "", pnoB: "", pnoBPath: "", pnoBIdx: -1, syn: ["Synth Init", "Synth Init", "Synth Init", "Synth Init"], org: ["Organ Init", "Organ Init"],
+	synIdx: [0, 0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", "", ""]};
 const var KVNames = Content.addPanel("KVNames", 0, 0);
 KVNames.setPosition(0, 0, 1, 1);
 KVNames.set("visible", false);
@@ -618,6 +661,11 @@ inline function synSample(l, path)
 	kvSend("SL" + (l + 1) + "|" + path);
 }
 
+inline function setBtnRaw(id, v)
+{
+	Content.getComponent(id).setValue(v);
+	if (isDefined(LED_OF[id])) Content.getComponent(LED_OF[id]).setValue(v);
+}
 inline function setBtn(id, v)
 {
 	Content.getComponent(id).setValue(v);
@@ -630,7 +678,7 @@ inline function onLayers(s)
 	local t = "";
 	local j = 0;
 	for (j = 0; j < LAYERS[s].length; j++)
-		if (Content.getComponent(LAYERS[s][j].on).getValue() > 0.5) t += (t == "" ? "" : " ") + LAYER_ABC[j];
+		if (kvGet(s + "Layer" + LAYER_ABC[j] + "On") > 0.5) t += (t == "" ? "" : " ") + LAYER_ABC[j];
 	return t == "" ? "nenhuma" : t;
 }
 inline function layerNames(s, arr)
@@ -638,7 +686,7 @@ inline function layerNames(s, arr)
 	local t = "";
 	local j = 0;
 	for (j = 0; j < arr.length; j++)
-		if (Content.getComponent(LAYERS[s][j].on).getValue() > 0.5 && arr[j] != "") t += (t == "" ? "" : " + ") + arr[j];
+		if (kvGet(s + "Layer" + LAYER_ABC[j] + "On") > 0.5 && arr[j] != "") t += (t == "" ? "" : " + ") + arr[j];
 	return t == "" ? "– – –" : t;
 }
 inline function updateScreens()
@@ -685,7 +733,8 @@ inline function selectLayer(s, l)
 {
 	local arr = LAYERS[s];
 	local j = 0;
-	for (j = 0; j < arr.length; j++) setBtn(arr[j].sel, j == l ? 1 : 0);
+	if (s == "Synth" && l >= 2) { SYN_CD.l = l; synColumn(); }
+	for (j = 0; j < arr.length; j++) if (!isDefined(arr[j].shared)) setBtn(arr[j].sel, (j == l || (j == 2 && l == 3)) ? 1 : 0);
 	if (s == "Piano") { LAYER.pno = l; if (isDefined(HOOK.pianoLayer)) HOOK.pianoLayer(); }
 	else if (s == "Synth") { LAYER.syn = l; syncSynthPanel(); }
 	else { LAYER.org = l; syncOrganPanel(); }
@@ -763,21 +812,21 @@ CONTROL["Btn_ON_OFF_1"] = function(v) { layerOn("Piano", 0, v); };
 CONTROL["Btn_ON_OFF_2"] = function(v) { layerOn("Piano", 1, v); };
 CONTROL["Btn_ON_OFF_3"] = function(v) { layerOn("Synth", 0, v); };
 CONTROL["Btn_ON_OFF_4"] = function(v) { layerOn("Synth", 1, v); };
-CONTROL["Btn_ON_OFF_5"] = function(v) { layerOn("Synth", 2, v); };
+CONTROL["Btn_ON_OFF_5"] = function(v) { layerOn("Synth", SYN_CD.l, v); };
 CONTROL["Btn_ON_OFF_6"] = function(v) { layerOn("Organ", 0, v); };
 CONTROL["Btn_ON_OFF_7"] = function(v) { layerOn("Organ", 1, v); };
 CONTROL["Fader_1"] = function(v) { layerGain("Piano", 0, v); };
 CONTROL["Fader_2"] = function(v) { layerGain("Piano", 1, v); };
 CONTROL["Fader_3"] = function(v) { layerGain("Synth", 0, v); };
 CONTROL["Fader_4"] = function(v) { layerGain("Synth", 1, v); };
-CONTROL["Fader_5"] = function(v) { layerGain("Synth", 2, v); };
+CONTROL["Fader_5"] = function(v) { layerGain("Synth", SYN_CD.l, v); };
 CONTROL["Fader_6"] = function(v) { layerGain("Organ", 0, v); };
 CONTROL["Fader_7"] = function(v) { layerGain("Organ", 1, v); };
 CONTROL["Btn_SELECT_1"] = function(v) { selectLayer("Piano", 0); };
 CONTROL["Btn_SELECT_2"] = function(v) { selectLayer("Piano", 1); };
 CONTROL["Btn_SELECT_3"] = function(v) { selectLayer("Synth", 0); };
 CONTROL["Btn_SELECT_4"] = function(v) { selectLayer("Synth", 1); };
-CONTROL["Btn_SELECT_5"] = function(v) { selectLayer("Synth", 2); };
+CONTROL["Btn_SELECT_5"] = function(v) { selectLayer("Synth", LAYER.syn >= 2 ? 5 - LAYER.syn : SYN_CD.l); };
 CONTROL["Btn_SELECT_6"] = function(v) { selectLayer("Organ", 0); };
 CONTROL["Btn_SELECT_7"] = function(v) { selectLayer("Organ", 1); };
 // SOLO: só as seções em solo soam
@@ -924,6 +973,7 @@ inline function refreshFx()
 	}
 	for (id in DISP) if (isDefined(DISP[id].fx)) showDisp(id);
 	showDisp("Disp_58");
+	showDisp("Disp_51");
 }
 
 inline function onFocus(component, value)
@@ -1275,20 +1325,29 @@ inline function initFromPanel()
 	kvSet("Analog", 0.5);
 }
 
+// ajustes do SETTINGS: ficam no arquivo de ajustes, não nos presets (trocar de preset não os muda)
+const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain"];
+const var SET_KEEP = [];
+
 inline function onState(component, value)
 {
 	if (!isDefined(value) || !Array.isArray(value) || value.length < 200) return;
 	local j = 0;
+	SET_KEEP.clear();
+	for (k in SET_PARAMS) SET_KEEP.push(kvGet(k));
 	// presets antigos (200 valores): os ajustes finos novos ficam no padrão
 	for (j = 0; j < KV_N; j++) kvValues[j] = j < value.length ? value[j] : KVP_RANGE[j + KVP_OFFSET][2];
 	// antes das camadas o fader mexia no volume da seção: passa para a camada A
 	for (sn in ["Piano", "Synth", "Organ"])
 	{
-		if (value.length < KV_N) kvValues[KVP[sn + "LayerAGain"] - KVP_OFFSET] = kvValues[KVP[sn + "Gain"] - KVP_OFFSET];
+		if (value.length < 410) kvValues[KVP[sn + "LayerAGain"] - KVP_OFFSET] = kvValues[KVP[sn + "Gain"] - KVP_OFFSET];
 		kvValues[KVP[sn + "Gain"] - KVP_OFFSET] = 1.0;
 	}
+	for (j = 0; j < SET_PARAMS.length; j++) kvValues[KVP[SET_PARAMS[j]] - KVP_OFFSET] = SET_KEEP[j];
 	pushAll();
 	LAYER.pno = 0; LAYER.syn = 0; LAYER.org = 0;
+	SYN_CD.l = 2;
+	for (j = 1; j < 4; j++) FX_SEL[j] = kvGet(FX_CHAIN[j] + "FxLayers") > 0.5 ? 1 : 0;
 	refreshDisplays();
 	refreshFx();
 	// os controles do painel mostram o que foi restaurado
@@ -1298,6 +1357,7 @@ inline function onState(component, value)
 		arr = LAYERS[sn];
 		for (j = 0; j < arr.length; j++)
 		{
+			if (isDefined(arr[j].shared)) continue;
 			Content.getComponent(arr[j].f).setValue(kvValues[KVP[sn + "Layer" + LAYER_ABC[j] + "Gain"] - KVP_OFFSET] / 1.4);
 			setBtn(arr[j].on, kvValues[KVP[sn + "Layer" + LAYER_ABC[j] + "On"] - KVP_OFFSET]);
 		}
@@ -1314,6 +1374,7 @@ inline function onState(component, value)
 	selectLayer("Piano", 0);
 	selectLayer("Synth", 0);
 	selectLayer("Organ", 0);
+	synColumn();
 	Content.getComponent("Piano_Pan").setValue((kvGet("PianoPan") + 1) / 2);
 	Content.getComponent("Synth_Pan").setValue((kvGet("SynthPan") + 1) / 2);
 	Content.getComponent("Organ_Pan").setValue((kvGet("OrganPan") + 1) / 2);
@@ -1327,13 +1388,16 @@ inline function onNames(component, value)
 {
 	if (!isDefined(value) || !isDefined(value.syn)) return;
 	// presets antigos não têm synSmp: as camadas voltam para o motor do synth
-	local smp = isDefined(value.synSmp) ? value.synSmp : ["", "", ""];
+	local smp = isDefined(value.synSmp) ? value.synSmp : ["", "", "", ""];
 	for (key in value) if (key != "synSmp") NAMES[key] = value[key];
+	// presets de antes da camada D: 3 camadas
+	while (NAMES.syn.length < 4) NAMES.syn.push("Synth Init");
+	while (NAMES.synIdx.length < 4) NAMES.synIdx.push(0);
 	local l = 0;
-	for (l = 0; l < 3; l++)
+	for (l = 0; l < 4; l++)
 	{
 		NAMES.synSmp[l] = "-";
-		synSample(l, smp[l]);
+		synSample(l, l < smp.length ? smp[l] : "");
 	}
 	if (NAMES.pnoBPath != "") loadPianoB(NAMES.pnoBPath);
 	updateScreens();
@@ -1838,6 +1902,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawAlignedText("BIBLIOTECA NORD", [790, 66, 300, 24], "left");
 	g.drawAlignedText("PROGRAMAS NORD", [790, 362, 300, 24], "left");
 	g.drawAlignedText("ACEITAR DO TECLADO", [30, 590, 400, 24], "left");
+	g.drawAlignedText("MICROFONE DO VOCODER", [30, 474, 400, 24], "left");
 	g.setColour(0x40FFFFFF);
 	g.drawLine(480, 480, 66, 570, 1);
 	g.drawLine(770, 770, 66, 570, 1);
@@ -1869,7 +1934,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	{
 		g.setFont("Arial", 13);
 		g.setColour(0xFFB0B0B0);
-		g.drawMultiLineText("Nenhum programa Nord (.ns4p) na pasta ou nos backups.", [790, 400], 290, "left", 2);
+		g.drawMultiLineText("Nenhum programa Nord (.ns4p / .ns3f) na pasta ou nos backups.", [790, 400], 290, "left", 2);
 	}
 	g.setFont("Arial", 14);
 	// MIDI por seção
@@ -1878,6 +1943,9 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawAlignedText("PIANO", [500, 430, 80, 24], "left");
 	g.drawAlignedText("SYNTH", [500, 466, 80, 24], "left");
 	g.drawAlignedText("ORGAO", [500, 502, 80, 24], "left");
+	// microfone: vem da entrada do dispositivo escolhido em AUDIO
+	g.setFont("Arial", 12);
+	g.drawMultiLineText("O mic e a entrada do dispositivo acima (ASIO: entradas 1-2 da interface; Windows Audio: o mic padrao de gravacao do Windows).", [30, 546], 440, "left", 1);
 });
 
 // relê a lista de pianos e as gravações dos pianos elétricos
@@ -2052,10 +2120,6 @@ for (b in ["Btn_STORE_1", "Btn_SAVE_PROG_1", "Btn_LOAD_1", "Btn_YES_1", "Btn_NO_
 
 initFromPanel();
 Content.getComponent("Disp_2").set("text", "INT");
-Content.getComponent("Disp_23").set("text", "– –");
-Content.getComponent("Disp_24").set("text", "– –");
-Content.getComponent("Disp_28").set("text", "– –");
-Content.getComponent("Disp_51").set("text", "TODAS");
 showDisp("Disp_3");
 showDisp("Disp_50");
 loadFmBanks();
@@ -2167,6 +2231,10 @@ inline function applyNordProgram(p, arm)
 		else if (layerOnNow > 0) applySound("syn", 0);
 		if (layerOnNow >= 0) { setBtn(LAYERS["Synth"][l].on, layerOnNow); layerOn("Synth", l, layerOnNow); }
 	}
+	// os programas Nord têm 3 camadas de synth: a D fica desligada
+	kvSet("SynthLayerDOn", 0);
+	SYN_CD.l = 2;
+	synColumn();
 	selectLayer("Synth", 0);
 	// órgão (só programas do Stage 4)
 	if (has)
@@ -2199,6 +2267,7 @@ inline function applyNordProgram(p, arm)
 		KV_BULK.on = true;
 		for (k in p.ns4.fx) kvSet(k, p.ns4.fx[k]);
 		KV_BULK.on = false;
+		for (l = 1; l < 4; l++) FX_SEL[l] = kvGet(FX_CHAIN[l] + "FxLayers") > 0.5 ? 1 : 0;
 		if (!NORD_IMPORT.on) refreshFx();
 	}
 	// volumes das camadas
@@ -2223,7 +2292,6 @@ inline function applyNordProgram(p, arm)
 // ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
 // (tudo aqui funciona; as escolhas ficam em kvnord\settings.json e voltam ao abrir)
 const var SETTINGS_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/settings.json");
-const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
 inline function settingsSave()
 {
 	local o = {};
@@ -2246,7 +2314,7 @@ for (i = 0; i < KV_ZOOMS.length; i++)
 	if (KV_ZOOMS[i] <= KV_ZOOM_MAX) KV_ZOOMS_OK.push(KV_ZOOMS[i]);
 const var SetAudio = Content.addFloatingTile("SetAudio", 0, 0);
 SetAudio.set("parentComponent", "SettingsPanel");
-SetAudio.setPosition(20, 96, 440, 470);
+SetAudio.setPosition(20, 96, 440, 370);
 SetAudio.set("ContentType", "CustomSettings");
 SetAudio.setContentData({
 	"Type": "CustomSettings", "FontSize": 15,
@@ -2303,6 +2371,26 @@ const var SET_ACCEPT = [
 ];
 const var SET_ACCEPT_P = ["AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
 const var SetClose = setButton("SetClose", "FECHAR", 900, 700, 180, false);
+// microfone do VOCODER: que entrada e quanto ganho
+inline function setCombo(id, items, x, y, w)
+{
+	local c = Content.addComboBox(id, 0, 0);
+	c.set("parentComponent", "SettingsPanel");
+	c.setPosition(x, y, w, 28);
+	c.set("items", items);
+	c.set("saveInPreset", false);
+	return c;
+}
+const var SetMicIn = setCombo("SetMicIn", "Entradas 1 + 2\nSo a entrada 1\nSo a entrada 2", 30, 504, 200);
+const var SetMicGain = setCombo("SetMicGain", "Ganho 0 dB\nGanho +6 dB\nGanho +12 dB\nGanho +18 dB\nGanho +24 dB", 250, 504, 200);
+inline function onSetMic(component, value)
+{
+	if (component == SetMicIn) kvSet("VocMicInput", value - 1);
+	else kvSet("VocMicGain", (value - 1) * 6);
+	settingsSave();
+}
+SetMicIn.setControlCallback(onSetMic);
+SetMicGain.setControlCallback(onSetMic);
 
 inline function settingsShow()
 {
@@ -2313,6 +2401,8 @@ inline function settingsShow()
 		SET_CH[i].set("enabled", kvGet("MidiMulti") >= 0.5);
 	}
 	for (i = 0; i < 4; i++) SET_ACCEPT[i].setValue(kvGet(SET_ACCEPT_P[i]));
+	SetMicIn.setValue(Math.round(kvGet("VocMicInput")) + 1);
+	SetMicGain.setValue(Math.round(kvGet("VocMicGain") / 6) + 1);
 	SettingsPanel.set("visible", true);
 	SettingsPanel.repaint();
 }

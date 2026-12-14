@@ -14,6 +14,7 @@ pub mod fm;
 pub mod kvfx;
 pub mod nordfile;
 pub mod nordlib;
+pub mod fontes;
 pub mod organ;
 pub mod piano;
 pub mod synth;
