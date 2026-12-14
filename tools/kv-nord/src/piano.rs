@@ -190,6 +190,75 @@ impl Bank {
         Ok(Self { name, strokes, keys })
     }
 
+    /// Amostras da Nord Sample Library (`.nsmp4`/`.nsmp3`): as zonas dizem que teclas e que faixa
+    /// de força cada amostra cobre; cada amostra tem a própria nota de origem e o loop até o fim.
+    pub fn from_nsmp_bytes(bytes: &[u8]) -> Result<Self, String> {
+        let smp = crate::nordfile::Nsmp::parse(bytes)?;
+        let mut strokes = Vec::with_capacity(smp.strokes.len());
+        for s in &smp.strokes {
+            let frames = s.left.len();
+            let r = s.right.as_deref().unwrap_or(&s.left);
+            let g = 8192.0 * 10f32.powf(s.gain_db.clamp(-40.0, 24.0) / 20.0);
+            let mut pcm = vec![0i16; (frames + PAD) * 2];
+            for i in 0..frames {
+                pcm[2 * i] = (s.left[i] * g).round().clamp(-32768.0, 32767.0) as i16;
+                pcm[2 * i + 1] = (r[i] * g).round().clamp(-32768.0, 32767.0) as i16;
+            }
+            strokes.push(Stroke {
+                att: 0,
+                sr: s.rate.max(1) as f32,
+                frames,
+                pcm: pcm.into_boxed_slice(),
+                looping: s.loop_start.filter(|&a| frames > a + 8).map(|a| (a, frames)),
+                loop_x: 0.0,
+                root: Some(s.root),
+                tune: 0.0,
+            });
+        }
+        // zona -> amostra (pelo id); sem mapa, cada amostra cobre as teclas até a próxima
+        let mut zones: Vec<(u8, u8, u8, usize)> = smp
+            .zones
+            .iter()
+            .filter_map(|z| {
+                let i = smp.strokes.iter().position(|s| s.id == z.stroke_id)?;
+                let (lo, hi) = (z.lo.min(z.hi), z.lo.max(z.hi));
+                Some((lo, hi, z.vel_hi.max(z.vel_lo), i))
+            })
+            .collect();
+        if zones.is_empty() {
+            let mut order: Vec<usize> = (0..smp.strokes.len()).collect();
+            order.sort_by_key(|&i| smp.strokes[i].root);
+            for (k, &i) in order.iter().enumerate() {
+                let lo = if k == 0 { 0 } else { smp.strokes[order[k - 1]].root.saturating_add(1) };
+                let hi = if k + 1 == order.len() { 127 } else { smp.strokes[i].root };
+                zones.push((lo, hi.max(lo), 127, i));
+            }
+        }
+        for (_, _, vel, i) in &zones {
+            let s = &mut strokes[*i];
+            // camada de força: a amostra da faixa mais alta é a "mais forte" (att 0)
+            s.att = s.att.max(127 - (*vel).min(127));
+        }
+        let mut keys = vec![KeyMap::default(); 128];
+        for note in 0..128u8 {
+            let mut v: Vec<(u8, u16)> =
+                zones.iter().filter(|z| z.0 <= note && note <= z.1).map(|z| (127 - z.2.min(127), z.3 as u16)).collect();
+            v.sort();
+            v.dedup_by_key(|x| x.0);
+            let normal: Vec<u16> = v.into_iter().map(|x| x.1).collect();
+            if normal.is_empty() {
+                continue;
+            }
+            let root = strokes[normal[0] as usize].root;
+            keys[note as usize] = KeyMap { root, cents: 0.0, normal, damper: Vec::new(), release: Vec::new() };
+        }
+        if keys.iter().all(|k| k.normal.is_empty()) {
+            return Err("as amostras não cobrem nenhuma tecla".into());
+        }
+        let name = if smp.name.is_empty() { "Amostra Nord".to_string() } else { smp.name.clone() };
+        Ok(Self { name, strokes, keys })
+    }
+
     pub fn memory_bytes(&self) -> usize {
         self.strokes.iter().map(|s| s.pcm.len() * 2).sum()
     }
@@ -198,10 +267,9 @@ impl Bank {
 pub fn load_bank(path: &Path) -> Result<Bank, String> {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     match ext.as_str() {
-        "npno" => {
-            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-            Bank::from_npno_bytes(&bytes)
-        }
+        // arquivo solto ou timbre dentro de um backup/pacote Nord ("backup.ns4b::Piano/X.npno")
+        "npno" => Bank::from_npno_bytes(&crate::nordlib::read_source(path)?),
+        "nsmp4" | "nsmp3" | "nsmp" => Bank::from_nsmp_bytes(&crate::nordlib::read_source(path)?),
         "sfz" => Bank::from_sfz(path),
         _ => Err(format!("o piano do KV ainda não abre arquivos .{ext}")),
     }
