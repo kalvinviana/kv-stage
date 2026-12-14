@@ -13,12 +13,15 @@ pub mod eptone;
 pub mod fm;
 pub mod kvfx;
 pub mod nordfile;
+pub mod nordlib;
+pub mod fontes;
 pub mod organ;
 pub mod piano;
 pub mod synth;
 pub mod tape;
 pub mod trafo;
 pub mod vocoder;
+pub mod cp;
 pub mod synth_engines;
 pub mod warmth;
 pub mod wav;
@@ -57,7 +60,8 @@ pub struct NordFile {
 
 impl NordFile {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        // arquivo solto ou timbre dentro de um backup/pacote ("backup.ns4b::Piano/X.npno")
+        let bytes = nordlib::read_source(path)?;
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         match ext.as_str() {
@@ -383,6 +387,12 @@ pub unsafe extern "C" fn kve_set_param(e: *const engine::KvEngine, index: u32, v
 pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const c_char) {
     if let (Some(e), false) = (e.as_ref(), path.is_null()) {
         let s = CStr::from_ptr(path).to_string_lossy().to_string();
+        // "SCAN|token|pasta": lê a pasta NORD e grava kvnord\catalogo.json (em segundo plano)
+        if s.starts_with("SCAN|") {
+            let dir = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord") } else { std::env::temp_dir() };
+            std::thread::spawn(move || nordlib::scan_request(&s, &dir));
+            return;
+        }
         e.load_piano(Path::new(&s));
     }
 }

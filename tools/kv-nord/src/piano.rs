@@ -190,6 +190,75 @@ impl Bank {
         Ok(Self { name, strokes, keys })
     }
 
+    /// Amostras da Nord Sample Library (`.nsmp4`/`.nsmp3`): as zonas dizem que teclas e que faixa
+    /// de força cada amostra cobre; cada amostra tem a própria nota de origem e o loop até o fim.
+    pub fn from_nsmp_bytes(bytes: &[u8]) -> Result<Self, String> {
+        let smp = crate::nordfile::Nsmp::parse(bytes)?;
+        let mut strokes = Vec::with_capacity(smp.strokes.len());
+        for s in &smp.strokes {
+            let frames = s.left.len();
+            let r = s.right.as_deref().unwrap_or(&s.left);
+            let g = 8192.0 * 10f32.powf(s.gain_db.clamp(-40.0, 24.0) / 20.0);
+            let mut pcm = vec![0i16; (frames + PAD) * 2];
+            for i in 0..frames {
+                pcm[2 * i] = (s.left[i] * g).round().clamp(-32768.0, 32767.0) as i16;
+                pcm[2 * i + 1] = (r[i] * g).round().clamp(-32768.0, 32767.0) as i16;
+            }
+            strokes.push(Stroke {
+                att: 0,
+                sr: s.rate.max(1) as f32,
+                frames,
+                pcm: pcm.into_boxed_slice(),
+                looping: s.loop_start.filter(|&a| frames > a + 8).map(|a| (a, frames)),
+                loop_x: 0.0,
+                root: Some(s.root),
+                tune: 0.0,
+            });
+        }
+        // zona -> amostra (pelo id); sem mapa, cada amostra cobre as teclas até a próxima
+        let mut zones: Vec<(u8, u8, u8, usize)> = smp
+            .zones
+            .iter()
+            .filter_map(|z| {
+                let i = smp.strokes.iter().position(|s| s.id == z.stroke_id)?;
+                let (lo, hi) = (z.lo.min(z.hi), z.lo.max(z.hi));
+                Some((lo, hi, z.vel_hi.max(z.vel_lo), i))
+            })
+            .collect();
+        if zones.is_empty() {
+            let mut order: Vec<usize> = (0..smp.strokes.len()).collect();
+            order.sort_by_key(|&i| smp.strokes[i].root);
+            for (k, &i) in order.iter().enumerate() {
+                let lo = if k == 0 { 0 } else { smp.strokes[order[k - 1]].root.saturating_add(1) };
+                let hi = if k + 1 == order.len() { 127 } else { smp.strokes[i].root };
+                zones.push((lo, hi.max(lo), 127, i));
+            }
+        }
+        for (_, _, vel, i) in &zones {
+            let s = &mut strokes[*i];
+            // camada de força: a amostra da faixa mais alta é a "mais forte" (att 0)
+            s.att = s.att.max(127 - (*vel).min(127));
+        }
+        let mut keys = vec![KeyMap::default(); 128];
+        for note in 0..128u8 {
+            let mut v: Vec<(u8, u16)> =
+                zones.iter().filter(|z| z.0 <= note && note <= z.1).map(|z| (127 - z.2.min(127), z.3 as u16)).collect();
+            v.sort();
+            v.dedup_by_key(|x| x.0);
+            let normal: Vec<u16> = v.into_iter().map(|x| x.1).collect();
+            if normal.is_empty() {
+                continue;
+            }
+            let root = strokes[normal[0] as usize].root;
+            keys[note as usize] = KeyMap { root, cents: 0.0, normal, damper: Vec::new(), release: Vec::new() };
+        }
+        if keys.iter().all(|k| k.normal.is_empty()) {
+            return Err("as amostras não cobrem nenhuma tecla".into());
+        }
+        let name = if smp.name.is_empty() { "Amostra Nord".to_string() } else { smp.name.clone() };
+        Ok(Self { name, strokes, keys })
+    }
+
     pub fn memory_bytes(&self) -> usize {
         self.strokes.iter().map(|s| s.pcm.len() * 2).sum()
     }
@@ -198,11 +267,36 @@ impl Bank {
 pub fn load_bank(path: &Path) -> Result<Bank, String> {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     match ext.as_str() {
-        "npno" => {
-            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-            Bank::from_npno_bytes(&bytes)
-        }
+        // arquivo solto ou timbre dentro de um backup/pacote Nord ("backup.ns4b::Piano/X.npno")
+        "npno" => Bank::from_npno_bytes(&crate::nordlib::read_source(path)?),
+        "nsmp4" | "nsmp3" | "nsmp" => Bank::from_nsmp_bytes(&crate::nordlib::read_source(path)?),
         "sfz" => Bank::from_sfz(path),
+        "dspreset" => {
+            let xml = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+            let regions = crate::fontes::dspreset_regions(&xml);
+            Bank::from_regions(stem(path), &regions, path.parent().unwrap_or(Path::new(".")), &|p| crate::wav::read(p))
+        }
+        "sf2" => {
+            let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+            let sf = crate::fontes::sf2_read(&bytes, 0)?;
+            let samples = &sf.samples;
+            Bank::from_regions(stem(path), &sf.regions, Path::new(""), &|p| {
+                let i: usize = p.to_string_lossy().trim_start_matches("sf2:").parse().map_err(|_| "SF2: amostra".to_string())?;
+                samples.get(i).cloned().ok_or_else(|| "SF2: amostra".to_string())
+            })
+        }
+        "wav" | "flac" => {
+            let regions = crate::fontes::single_file_regions(path);
+            Bank::from_regions(stem(path), &regions, path.parent().unwrap_or(Path::new(".")), &|p| crate::wav::read(p))
+        }
+        "" if path.is_dir() => {
+            let regions = crate::fontes::folder_regions(path);
+            if regions.is_empty() {
+                return Err("a pasta não tem amostras com a nota no nome (ex.: Piano C4.wav)".into());
+            }
+            let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            Bank::from_regions(name, &regions, path, &|p| crate::wav::read(p))
+        }
         _ => Err(format!("o piano do KV ainda não abre arquivos .{ext}")),
     }
 }
@@ -248,14 +342,32 @@ fn note_number(v: &str) -> Option<u8> {
 /// <master>, <group>).
 fn parse_sfz(text: &str) -> Vec<SfzRegion> {
     use std::collections::HashMap;
-    // tira comentários
+    // tira comentários e aplica os #define ($NOME valor), como no SFZ v2 / ARIA
     let mut clean = String::with_capacity(text.len());
+    let mut defines: Vec<(String, String)> = Vec::new();
     for line in text.lines() {
         let l = match line.find("//") {
             Some(i) => &line[..i],
             None => line,
         };
-        clean.push_str(l);
+        let t = l.trim_start();
+        if let Some(d) = t.strip_prefix("#define") {
+            let mut it = d.split_whitespace();
+            if let (Some(k), Some(v)) = (it.next(), it.next()) {
+                defines.push((k.to_string(), v.to_string()));
+                // o nome mais longo primeiro ($EXT2 antes de $EXT)
+                defines.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+            }
+            clean.push('\n');
+            continue;
+        }
+        let mut l = l.to_string();
+        if l.contains('$') {
+            for (k, v) in &defines {
+                l = l.replace(k.as_str(), v);
+            }
+        }
+        clean.push_str(&l);
         clean.push('\n');
     }
     let mut control: HashMap<String, String> = HashMap::new();
@@ -359,14 +471,27 @@ fn parse_sfz(text: &str) -> Vec<SfzRegion> {
     out
 }
 
+fn stem(path: &Path) -> String {
+    path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+}
+
 impl Bank {
     pub fn from_sfz(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-        let regions = parse_sfz(&text);
+        let regions: Vec<crate::fontes::Region> = parse_sfz(&text).into_iter().map(|r| r.op).collect();
         if regions.is_empty() {
             return Err("SFZ sem regiões".into());
         }
         let dir = path.parent().unwrap_or(Path::new("."));
+        Self::from_regions(stem(path), &regions, dir, &|p| crate::wav::read(p))
+    }
+
+    /// Monta o instrumento a partir de regiões no formato do SFZ (SFZ, Decent Sampler, SoundFont,
+    /// WAV/FLAC). `load` abre cada amostra pelo caminho (pasta `dir` + "sample").
+    pub fn from_regions(name: String, regions: &[crate::fontes::Region], dir: &Path, load: &(dyn Fn(&Path) -> Result<crate::wav::Wav, String> + Sync)) -> Result<Self, String> {
+        if regions.is_empty() {
+            return Err("instrumento sem regiões".into());
+        }
         struct R {
             file: PathBuf,
             lo: u8,
@@ -381,12 +506,11 @@ impl Bank {
             lp_on: Option<bool>,
         }
         let mut list = Vec::new();
-        for r in &regions {
-            let get = |k: &str| r.op.get(k).map(|s| s.as_str());
+        for r in regions {
+            let get = |k: &str| r.get(k).map(|s| s.as_str());
             let Some(sample) = get("sample") else { continue };
             let default_path = get("default_path").unwrap_or("");
-            let rel = format!("{default_path}{sample}").replace('\\', "/");
-            let file = dir.join(&rel);
+            let file = crate::fontes::sample_path(dir, &format!("{default_path}{sample}"));
             let key = get("key").and_then(note_number);
             let lo = get("lokey").and_then(note_number).or(key).unwrap_or(0);
             let hi = get("hikey").and_then(note_number).or(key).unwrap_or(127);
@@ -440,7 +564,7 @@ impl Bank {
                 let files = &files;
                 sc.spawn(move || {
                     for (j, slot) in out.iter_mut().enumerate() {
-                        *slot = Some(crate::wav::read(&files[ci * chunk + j]));
+                        *slot = Some(load(&files[ci * chunk + j]));
                     }
                 });
             }
@@ -507,7 +631,6 @@ impl Bank {
         if keys.iter().all(|k| k.normal.is_empty()) {
             return Err("o SFZ não tem notas".into());
         }
-        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         Ok(Self { name, strokes, keys })
     }
 }
@@ -1618,6 +1741,14 @@ mod tests {
         p.note_on(60, 120);
         let loud = rms(&render(&mut p, 9600));
         assert!(loud > soft * 4.0, "{loud} {soft}");
+    }
+
+    #[test]
+    fn sfz_define_macros() {
+        let r = parse_sfz("#define $EXT flac\n#define $EXTRA 9\n<control> default_path=Samples/\n<region> sample=027-D#1-PP.$EXT volume=$EXTRA\n");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].op.get("sample").map(String::as_str), Some("027-D#1-PP.flac"));
+        assert_eq!(r[0].op.get("volume").map(String::as_str), Some("9"));
     }
 
     #[test]

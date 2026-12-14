@@ -158,11 +158,9 @@ template <int NV> struct kv_engine : public data::base
 			engine = api.create(sampleRate);
 			for (int i = 0; i < NumEngineParams; i++)
 				api.setParam(engine, (uint32_t)i, values[i]);
-			if (lastPath.isNotEmpty())
-				api.loadPiano(engine, lastPath.toRawUTF8());
-			for (auto& ep : epPaths)
-				if (ep.isNotEmpty())
-					api.loadPiano(engine, ep.toRawUTF8());
+			// motor novo (outra taxa de amostragem): abre de novo tudo o que estava aberto
+			for (auto& p : loadedPaths)
+				api.loadPiano(engine, p.toRawUTF8());
 			if (fmLoaded)
 				loadFm();
 		}}
@@ -240,15 +238,22 @@ private:
 		auto path = f.loadFileAsString().trim();
 		if (path.isEmpty())
 			return;
-		// "EP1|…".."EP3|…" são as gravações dos pianos elétricos: guardadas à parte
-		if (path.startsWith("EP") && path.substring(3, 4) == "|")
+		// guarda o último pedido de cada tipo: piano (caminho puro), camada B ("PB|…"),
+		// gravações dos pianos elétricos ("EPn|…") e amostras das camadas do synth ("SLn|…").
+		// "SCAN|…" (ler a pasta NORD) não é guardado: roda uma vez só.
+		if (!path.startsWith("SCAN|"))
 		{{
-			auto n = path.substring(2, 3).getIntValue();
-			if (n >= 1 && n <= 3)
-				epPaths[n - 1] = path;
+			auto bar = path.indexOfChar('|');
+			auto tag = (bar > 0 && bar <= 4) ? path.substring(0, bar) : String("A");
+			auto i = loadedTags.indexOf(tag);
+			if (i < 0)
+			{{
+				loadedTags.add(tag);
+				loadedPaths.add(path);
+			}}
+			else
+				loadedPaths.set(i, path);
 		}}
-		else
-			lastPath = path;
 		if (engine != nullptr && api.ok())
 			api.loadPiano(engine, path.toRawUTF8());
 	}}
@@ -268,8 +273,7 @@ private:
 	bool fmLoaded = false;
 	void* engine = nullptr;
 	double sampleRate = 0.0;
-	String lastPath;
-	String epPaths[3];
+	StringArray loadedTags, loadedPaths;
 	float values[NumEngineParams];
 }};
 }}
