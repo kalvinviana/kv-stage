@@ -1,6 +1,7 @@
 //! Moldagem das gravações de piano elétrico (Rhodes, Suitcase, Wurlitzer).
 //! A ideia é a do Keyscape: o som é a gravação; os ajustes mudam cor, ataque,
 //! o "rosnado" do captador/pré e os graves e agudos. Tudo no meio (0,5 / 0 dB) = gravação pura.
+use crate::fastmath::Tanh32;
 use crate::piano::Biquad;
 
 /// pico típico de uma nota forte das gravações neste ponto do caminho
@@ -82,7 +83,8 @@ impl EpTone {
         let pre = 10f32.powf((self.pickup - 0.5) * 12.0 / 20.0); // ±6 dB
         let drive = 1.0 + 2.0 * drive_amt;
         let bias = 0.25 * drive_amt.min(1.0);
-        let b0 = bias.tanh();
+        let b0 = bias.ftanh();
+        let tb0 = crate::fastmath::tanh64(f64::from(bias));
         // ganho de sinal pequeno = 1: notas fracas não mudam de volume, as fortes ganham rosnado
         let makeup = 1.0 / (1.0 - b0 * b0);
         let shape_k = (self.attack - 0.5) * 2.0 * 0.9; // expoente do realce de ataque
@@ -103,7 +105,7 @@ impl EpTone {
             if drive_amt > 1e-3 {
                 // captador/pré: saturação assimétrica (pares + ímpares), nível compensado
                 // as gravações chegam aqui com pico ~1,3 nas notas fortes: a curva é medida nessa escala
-                let sat = |v: f32| ((v * drive / FULL + bias).tanh() - b0) * FULL / drive;
+                let sat = |v: f32| crate::fastmath::tanh_offset(v * drive / FULL, bias, tb0) * FULL / drive;
                 let mix = drive_amt.min(1.0);
                 x = x * (1.0 - mix) + sat(x) * mix * makeup;
                 y = y * (1.0 - mix) + sat(y) * mix * makeup;

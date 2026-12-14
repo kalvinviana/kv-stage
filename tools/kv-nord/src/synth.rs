@@ -8,6 +8,7 @@
 //! unison, arpejador. "Analog": cada voz desafina e muda o filtro levemente, e devagar, como
 //! os osciladores de verdade.
 
+use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 pub use crate::synth_engines::Engine;
 use crate::synth_engines::ExtVoice;
@@ -145,7 +146,8 @@ struct Voice {
     amp: Env,
     fenv: Env,
     // filtro: estados
-    s: [[f32; 4]; 2],
+    /// escada: [estado 0..4 | tanh do estado 4..8] por canal
+    s: [[f32; 8]; 2],
     svf: [[f32; 2]; 4],
     // "analog"
     drift: f32,
@@ -209,7 +211,12 @@ pub struct KvSynth {
     lfo_sh: f32,
     dc: [f32; 4],
     ext_svf: [[f32; 2]; 4],
-    ext_ladder: [[f32; 4]; 2],
+    ext_ladder: [[f32; 8]; 2],
+    /// ganhos de pan (cos, sin) de cada oscilador, calculados só quando a onda ou o unison mudam
+    pan_gains: [(f32, f32); MAX_OSC],
+    /// desafinação de cada oscilador do unison (não depende do OSC CTRL)
+    uni_det: [f32; MAX_OSC],
+    pan_key: Option<(Wave, usize, u8)>,
     vib_ph: f32,
     // teclas seguras (para mono e arpejo), em ordem de toque
     held: Vec<(u8, f32)>,
@@ -269,7 +276,10 @@ impl KvSynth {
             lfo_sh: 0.0,
             dc: [0.0; 4],
             ext_svf: [[0.0; 2]; 4],
-            ext_ladder: [[0.0; 4]; 2],
+            ext_ladder: [[0.0; 8]; 2],
+            pan_gains: [(0.0, 0.0); MAX_OSC],
+            uni_det: [0.0; MAX_OSC],
+            pan_key: None,
             vib_ph: 0.0,
             held: Vec::with_capacity(128),
             arp_t: 0.0,
@@ -625,6 +635,33 @@ impl KvSynth {
         let (a, d, s, r) = (self.attack, self.decay, self.sustain, self.release);
         let bend = 2f32.powf(self.bend_cents / 1200.0);
         let sub = self.sub();
+        // ganhos de pan de cada oscilador: só dependem da onda e do nº de osciladores, então
+        // são recalculados quando eles mudam, não a cada amostra/voz/oscilador
+        if self.pan_key != Some((self.wave, uni, self.unison)) {
+            self.pan_key = Some((self.wave, uni, self.unison));
+            let n_osc = if self.wave == Wave::SuperSaw { MAX_OSC.min(7) } else { uni };
+            for k in 0..n_osc {
+                self.uni_det[k] = if n_osc > 1 {
+                    let x = k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0;
+                    x * 0.012 * (1.0 + self.unison as f32 * 0.5)
+                } else {
+                    0.0
+                };
+            }
+            for (k, pg) in self.pan_gains.iter_mut().enumerate().take(n_osc) {
+                let pan = if self.wave == Wave::SuperSaw {
+                    (k as f32 / 6.0) * 2.0 - 1.0
+                } else if n_osc > 1 {
+                    k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0
+                } else {
+                    0.0
+                };
+                let pa = (pan * 0.7 + 1.0) * std::f32::consts::FRAC_PI_4;
+                *pg = (pa.cos(), pa.sin());
+            }
+        }
+        let pan_g = self.pan_gains;
+        let uni_det = self.uni_det;
         for vi in 0..MAX_VOICES {
             if !self.voices[vi].active {
                 continue;
@@ -676,15 +713,12 @@ impl KvSynth {
                 let mut rr = 0f32;
                 let n_osc = if self.wave == Wave::SuperSaw { MAX_OSC.min(7) } else { uni };
                 for k in 0..n_osc {
-                    // espalhamento: unison (ou as 7 serras do super-saw)
-                    let (det, pan) = if self.wave == Wave::SuperSaw {
+                    // espalhamento: unison (ou as 7 serras do super-saw); o pan está em `pan_g`
+                    let det = if self.wave == Wave::SuperSaw {
                         const D: [f32; 7] = [0.0, -0.11, 0.11, -0.063, 0.063, -0.019, 0.019];
-                        (D[k] * (0.05 + 0.95 * ctrl) * (1.0 + 0.2 * (uni as f32 - 1.0)), (k as f32 / 6.0) * 2.0 - 1.0)
-                    } else if n_osc > 1 {
-                        let x = k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0;
-                        (x * 0.012 * (1.0 + self.unison as f32 * 0.5), x)
+                        D[k] * (0.05 + 0.95 * ctrl) * (1.0 + 0.2 * (uni as f32 - 1.0))
                     } else {
-                        (0.0, 0.0)
+                        uni_det[k]
                     };
                     let fk = f * (1.0 + det);
                     let dt = (fk / sr).min(0.45);
@@ -772,9 +806,8 @@ impl KvSynth {
                             y
                         }
                     };
-                    let pa = (pan * 0.7 + 1.0) * std::f32::consts::FRAC_PI_4;
-                    l += y * pa.cos();
-                    rr += y * pa.sin();
+                    l += y * pan_g[k].0;
+                    rr += y * pan_g[k].1;
                 }
                 let norm = if self.wave == Wave::SuperSaw { 0.5 } else { 1.0 / (n_osc as f32).sqrt() };
                 l *= norm * std::f32::consts::SQRT_2;
@@ -796,28 +829,30 @@ impl KvSynth {
                     Filter::Lp24 => {
                         let q1 = 0.54;
                         let q2 = 0.7 + res * 12.0;
-                        let a = svf(&mut v.svf[0], l, fc, q1, sr).0;
-                        let yl = svf(&mut v.svf[1], a, fc, q2, sr).0;
-                        let b = svf(&mut v.svf[2], rr, fc, q1, sr).0;
-                        let yr = svf(&mut v.svf[3], b, fc, q2, sr).0;
-                        ((yl * 0.9).tanh() / 0.9, (yr * 0.9).tanh() / 0.9)
+                        let g = svf_g(fc, sr);
+                        let (c1, c2) = (svf_coef(g, q1), svf_coef(g, q2));
+                        let a = svf_run(&mut v.svf[0], l, c1).0;
+                        let yl = svf_run(&mut v.svf[1], a, c2).0;
+                        let b = svf_run(&mut v.svf[2], rr, c1).0;
+                        let yr = svf_run(&mut v.svf[3], b, c2).0;
+                        ((yl * 0.9).ftanh() / 0.9, (yr * 0.9).ftanh() / 0.9)
                     }
                     Filter::Lp12 => {
-                        let q = 0.6 + res * 9.0;
-                        let yl = svf(&mut v.svf[0], l, fc, q, sr).0;
-                        let yr = svf(&mut v.svf[1], rr, fc, q, sr).0;
+                        let c = svf_coef(svf_g(fc, sr), 0.6 + res * 9.0);
+                        let yl = svf_run(&mut v.svf[0], l, c).0;
+                        let yr = svf_run(&mut v.svf[1], rr, c).0;
                         (yl, yr)
                     }
                     Filter::BandPass => {
-                        let q = 0.9 + res * 12.0;
-                        let yl = svf(&mut v.svf[0], l, fc, q, sr).1 * 1.5;
-                        let yr = svf(&mut v.svf[1], rr, fc, q, sr).1 * 1.5;
+                        let c = svf_coef(svf_g(fc, sr), 0.9 + res * 12.0);
+                        let yl = svf_run(&mut v.svf[0], l, c).1 * 1.5;
+                        let yr = svf_run(&mut v.svf[1], rr, c).1 * 1.5;
                         (yl, yr)
                     }
                     Filter::HighPass => {
-                        let q = 0.6 + res * 12.0;
-                        let yl = svf(&mut v.svf[0], l, fc, q, sr).2;
-                        let yr = svf(&mut v.svf[1], rr, fc, q, sr).2;
+                        let c = svf_coef(svf_g(fc, sr), 0.6 + res * 12.0);
+                        let yl = svf_run(&mut v.svf[0], l, c).2;
+                        let yr = svf_run(&mut v.svf[1], rr, c).2;
                         (yl, yr)
                     }
                 }
@@ -825,7 +860,7 @@ impl KvSynth {
                 (l, rr)
             };
             // circuito: satura de leve os picos da ressonância
-            let (l, rr) = ((l * 0.8).tanh() * 1.25, (rr * 0.8).tanh() * 1.25);
+            let (l, rr) = ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25);
             let g = amp * (0.35 + 0.65 * v.vel) * 0.33;
             out_l += l * g;
             out_r += rr * g;
@@ -856,39 +891,59 @@ impl KvSynth {
             }
             Filter::Lp24 => {
                 let q2 = 0.7 + res * 12.0;
-                let a = svf(&mut self.ext_svf[0], l, fc, 0.54, sr).0;
-                let yl = svf(&mut self.ext_svf[1], a, fc, q2, sr).0;
-                let b = svf(&mut self.ext_svf[2], r, fc, 0.54, sr).0;
-                let yr = svf(&mut self.ext_svf[3], b, fc, q2, sr).0;
+                let g = svf_g(fc, sr);
+                let (c1, c2) = (svf_coef(g, 0.54), svf_coef(g, q2));
+                let a = svf_run(&mut self.ext_svf[0], l, c1).0;
+                let yl = svf_run(&mut self.ext_svf[1], a, c2).0;
+                let b = svf_run(&mut self.ext_svf[2], r, c1).0;
+                let yr = svf_run(&mut self.ext_svf[3], b, c2).0;
                 [yl, yr]
             }
             Filter::Lp12 => {
-                let q = 0.6 + res * 9.0;
-                [svf(&mut self.ext_svf[0], l, fc, q, sr).0, svf(&mut self.ext_svf[1], r, fc, q, sr).0]
+                let c = svf_coef(svf_g(fc, sr), 0.6 + res * 9.0);
+                [svf_run(&mut self.ext_svf[0], l, c).0, svf_run(&mut self.ext_svf[1], r, c).0]
             }
             Filter::BandPass => {
-                let q = 0.9 + res * 12.0;
-                [svf(&mut self.ext_svf[0], l, fc, q, sr).1 * 1.5, svf(&mut self.ext_svf[1], r, fc, q, sr).1 * 1.5]
+                let c = svf_coef(svf_g(fc, sr), 0.9 + res * 12.0);
+                [svf_run(&mut self.ext_svf[0], l, c).1 * 1.5, svf_run(&mut self.ext_svf[1], r, c).1 * 1.5]
             }
             Filter::HighPass => {
-                let q = 0.6 + res * 9.0;
-                [svf(&mut self.ext_svf[0], l, fc, q, sr).2, svf(&mut self.ext_svf[1], r, fc, q, sr).2]
+                let c = svf_coef(svf_g(fc, sr), 0.6 + res * 9.0);
+                [svf_run(&mut self.ext_svf[0], l, c).2, svf_run(&mut self.ext_svf[1], r, c).2]
             }
         }
     }
 }
 
-/// Estado variável (Simper): (passa-baixas, passa-banda, passa-altas).
+/// Coeficientes do filtro de estado variável (Simper) para um corte e um Q.
+#[derive(Clone, Copy)]
+struct SvfCoef {
+    k: f32,
+    a1: f32,
+    a2: f32,
+    a3: f32,
+}
+
 #[inline]
-fn svf(st: &mut [f32; 2], x: f32, f: f32, q: f32, sr: f32) -> (f32, f32, f32) {
-    let g = (PI * f / sr).tan();
+fn svf_g(f: f32, sr: f32) -> f32 {
+    (PI * f / sr).tan()
+}
+
+#[inline]
+fn svf_coef(g: f32, q: f32) -> SvfCoef {
     let k = 1.0 / q;
     let a1 = 1.0 / (1.0 + g * (g + k));
     let a2 = g * a1;
     let a3 = g * a2;
+    SvfCoef { k, a1, a2, a3 }
+}
+
+/// Estado variável (Simper): (passa-baixas, passa-banda, passa-altas).
+#[inline]
+fn svf_run(st: &mut [f32; 2], x: f32, c: SvfCoef) -> (f32, f32, f32) {
     let v3 = x - st[1];
-    let v1 = a1 * st[0] + a2 * v3;
-    let v2 = st[1] + a2 * st[0] + a3 * v3;
+    let v1 = c.a1 * st[0] + c.a2 * v3;
+    let v2 = st[1] + c.a2 * st[0] + c.a3 * v3;
     st[0] = 2.0 * v1 - st[0];
     st[1] = 2.0 * v2 - st[1];
     if st[0].abs() < 1e-20 {
@@ -897,31 +952,49 @@ fn svf(st: &mut [f32; 2], x: f32, f: f32, q: f32, sr: f32) -> (f32, f32, f32) {
     if st[1].abs() < 1e-20 {
         st[1] = 0.0;
     }
-    (v2, v1, x - k * v1 - v2)
+    (v2, v1, x - c.k * v1 - v2)
+}
+
+/// Os dois canais (ou os dois estágios) usam o mesmo corte: a tangente é calculada uma vez.
+#[inline]
+#[allow(dead_code)]
+fn svf(st: &mut [f32; 2], x: f32, f: f32, q: f32, sr: f32) -> (f32, f32, f32) {
+    svf_run(st, x, svf_coef(svf_g(f, sr), q))
 }
 
 /// Escada do Moog (4 estágios com saturação, modelo de Huovilainen), 2x sobreamostrado.
+/// `s` = [estado dos 4 estágios | tanh de cada estado]. A tanh de cada estágio é calculada
+/// uma vez só (logo depois de atualizado) e reaproveitada pelo estágio seguinte e pela
+/// próxima passada: 5 tanh por passada em vez de 9, com o resultado idêntico bit a bit.
 #[inline]
-fn ladder(s: &mut [f32; 4], x: f32, fc: f32, res: f32, sr: f32) -> f32 {
+fn ladder(s: &mut [f32; 8], x: f32, fc: f32, res: f32, sr: f32) -> f32 {
     let sr2 = sr * 2.0;
     let fcn = (fc / sr2).min(0.45);
     // ajuste de frequência e de ganho da realimentação (compensa a defasagem)
     let g = 1.0 - (-TAU * fcn).exp();
     let k = 4.0 * res * 0.98;
-    let mut y = 0.0;
+    let [mut s0, mut s1, mut s2, mut s3, mut t0, mut t1, mut t2, mut t3] = *s;
     for _ in 0..2 {
-        let input = (x - k * s[3]).tanh();
-        s[0] += g * (input - s[0].tanh());
-        s[1] += g * (s[0].tanh() - s[1].tanh());
-        s[2] += g * (s[1].tanh() - s[2].tanh());
-        s[3] += g * (s[2].tanh() - s[3].tanh());
-        y = s[3];
+        let input = (x - k * s3).ftanh();
+        s0 += g * (input - t0);
+        t0 = s0.ftanh();
+        s1 += g * (t0 - t1);
+        t1 = s1.ftanh();
+        s2 += g * (t1 - t2);
+        t2 = s2.ftanh();
+        s3 += g * (t2 - t3);
+        t3 = s3.ftanh();
     }
-    for v in s.iter_mut() {
-        if v.abs() < 1e-20 {
-            *v = 0.0;
+    let y = s3;
+    // tira denormais (tanh(0) = 0: o cache continua igual ao estado)
+    let mut out = [s0, s1, s2, s3, t0, t1, t2, t3];
+    for i in 0..4 {
+        if out[i].abs() < 1e-20 {
+            out[i] = 0.0;
+            out[i + 4] = 0.0;
         }
     }
+    *s = out;
     // compensa a perda de volume com ressonância (como o Minimoog com o "loudness")
     y * (1.0 + 0.6 * k)
 }

@@ -9,6 +9,7 @@
 //! - FÍSICO: corda dedilhada, corda friccionada, flauta, metal (lábios), marimba;
 //!   OSC CTRL = brilho/posição.
 
+use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 use std::sync::OnceLock;
 
@@ -838,7 +839,7 @@ impl ExtVoice {
                 let back = self.buf[(self.w + blen - len) % blen];
                 let press = if self.held { (0.4 + 0.6 * self.excite) * (1.0 - (-self.t * 30.0).exp()) } else { 0.0 };
                 let lip = (press - back) * (0.8 + 1.2 * ctrl);
-                let open = (lip * 3.0).tanh().max(0.0);
+                let open = (lip * 3.0).ftanh().max(0.0);
                 let y = open * press + back * (1.0 - open) * -0.97;
                 self.lp = y + (self.lp - y) * (0.2 + 0.4 * (1.0 - ctrl));
                 self.buf[self.w] = self.lp.clamp(-2.0, 2.0);
