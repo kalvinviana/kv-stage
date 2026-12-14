@@ -34,6 +34,7 @@
   oitava) e PTRN LNGTH 1..16; DLY TIME do vibrato 0..3 s; MIDI TRIG recomeça os LFOs do MOD 1/2.
   Programas Nord com efeitos diferentes por camada ligam o LAYER SLCT por camada.
 - **Outras fontes (dez/2026):** o motor abre SoundFont 2 (.sf2, o 1º preset), Decent Sampler
+- **Programas do Stage 3** (dez/2026): `.ns3f` lido como o `.ns4p` (painel A = camada A, painel B = camada B). Piano e amostra pelo hash do nome (o Stage 3 grava o hash do Stage 4 com o bit 31 invertido e menos 1), órgão, volumes e efeitos do painel A pela fonte de cada efeito. O oscilador do synth ainda não é traduzido. Electro 6, Piano 4/5, Grand 2 e Wave 2 continuam só pelos pacotes (`meta.xml`): o formato dos programas deles não está decifrado.
   (.dspreset), WAV/FLAC sozinho (nota pelo nome do arquivo, ou C4) e pastas de amostras com a nota
   no nome ("Cordas C3.wav", camadas de força por pp/mf/ff ou v1/v2); tudo vira regiões no formato
   do SFZ (src/fontes.rs). Entram nos painéis pela pasta NORD ou por C:\KV\Biblioteca\Fontes:
