@@ -2191,6 +2191,16 @@ inline function applyNordProgram(p, arm)
 		KVState.setValue(kvValues);
 		selectLayer("Organ", 0);
 	}
+	// efeitos do programa (MOD 1/2, AMP/EQ, compressor, delay, reverb de cada seção e a Leslie)
+	if (has && isDefined(p.ns4.fx))
+	{
+		LAYER.syn = 0;
+		LAYER.org = 0;
+		KV_BULK.on = true;
+		for (k in p.ns4.fx) kvSet(k, p.ns4.fx[k]);
+		KV_BULK.on = false;
+		if (!NORD_IMPORT.on) refreshFx();
+	}
 	// volumes das camadas
 	if (has && isDefined(p.ns4.niveis))
 	{

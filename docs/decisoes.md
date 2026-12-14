@@ -20,7 +20,8 @@
 - **Programas Nord → programas do KV:** do `.ns4p` do Stage 4 o motor lê seções e camadas
   ligadas, piano e amostras (pelo hash do nome que o programa guarda) e o órgão (modelo,
   drawbars, percussão, vibrato), o synth de oscilador (tipo/forma, filtro, envelopes, LFO,
-  vibrato, unison, glide, já nos parâmetros do synth do KV) e o volume das camadas. Efeitos do
-  programa Nord ainda não. Em SETTINGS: CRIAR PROGRAMA põe o som nos painéis e arma o STORE;
+  vibrato, unison, glide, já nos parâmetros do synth do KV), o volume das camadas e os efeitos
+  (MOD 1/2, AMP/EQ, compressor, delay, reverb e a Leslie do órgão). O KV tem uma cadeia de
+  efeitos por seção: vale a da primeira camada ligada de cada seção. Em SETTINGS: CRIAR PROGRAMA põe o som nos painéis e arma o STORE;
   IMPORTAR TUDO grava todos os programas da pasta nos bancos N1, N2... (depois do H), 10 por
   banco, arquivos N0001.preset..., nomes em kvnord\nord-programas.json.

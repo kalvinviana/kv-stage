@@ -286,6 +286,59 @@ pub struct Ns4Program {
     pub synth_kv: [Vec<(&'static str, f32)>; 3],
     /// volume das camadas (0..1): piano A/B, synth A/B/C, órgão A/B
     pub levels: [f32; 7],
+    /// efeitos de cada seção já nos parâmetros do KV ("PianoDelayOn", "OrganRotaryFast"...)
+    pub fx: Vec<(String, f32)>,
+}
+
+/// Bloco de efeitos de uma camada do Nord (0x36, 55 bytes: MOD 1, MOD 2, AMP/EQ, compressor,
+/// delay, reverb) -> parâmetros da cadeia de efeitos da seção `sec` do KV.
+fn fx_block_kv(b: &[u8], sec: &str, out: &mut Vec<(String, f32)>) {
+    let mut put = |k: &str, v: f32| out.push((format!("{sec}{k}"), v));
+    let n7 = |at: usize| bits(b, at, 7) as f32 / 127.0;
+    // velocidade dos MOD: 0,05..12 Hz em escala logarítmica
+    let rate = |x: f32| 0.05 * 240f32.powf(x);
+    // MOD 1: Nord AutoPan x2, Trem x2, RingMod x2, A-Wah x2, Wah x2, Pump x2
+    // -> KV 0 Trem, 1 AutoPan, 2 Ring, 3 Wah, 4 A-Wah, 5 Pump
+    put("Mod1On", bits(b, 8, 1) as f32);
+    put("Mod1Type", [1.0, 1.0, 0.0, 0.0, 2.0, 2.0, 4.0, 4.0, 3.0, 3.0, 5.0, 5.0][(bits(b, 72, 4) as usize).min(11)]);
+    put("Mod1Rate", rate(n7(10)));
+    put("Mod1Amount", n7(41));
+    // MOD 2: Nord Phaser x2, Flanger x2, Chorus, Vibe x2, Ensemble x2, Spin x3
+    // -> KV 0 Chorus, 1 Flanger, 2 Phaser, 3 Vibe, 4 Spin, 5 Ensemble
+    put("Mod2On", bits(b, 76, 1) as f32);
+    put("Mod2Type", [2.0, 2.0, 1.0, 1.0, 0.0, 3.0, 3.0, 5.0, 5.0, 4.0, 4.0, 4.0][(bits(b, 139, 4) as usize).min(11)]);
+    put("Mod2Rate", rate(n7(77)));
+    put("Mod2Amount", n7(108));
+    // AMP/EQ: Nord off, Twin, Twin II, JC, JC II, Small, Small II, To Rotary, LP24, HP24
+    // -> KV 0 Small, 1 JC, 2 Twin, 3 Rotary, 4 LP, 5 HP
+    let amp = bits(b, 413, 4) as usize;
+    put("AmpOn", bits(b, 143, 1) as f32);
+    put("AmpType", [0.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 3.0, 4.0, 5.0][amp.min(9)]);
+    let db = |at: usize| (signed(bits(b, at, 7), 7) as f32 * 0.25).clamp(-15.0, 15.0);
+    put("Treble", db(144));
+    put("Mid", db(151));
+    put("Bass", db(158));
+    put("MidFreq", 200.0 * 40f32.powf(n7(165)));
+    put("Drive", n7(196));
+    put("CompOn", bits(b, 231, 1) as f32);
+    put("CompAmount", n7(232));
+    put("CompFast", bits(b, 239, 1) as f32);
+    // delay: 128 passos de 1500 ms a 20 ms (os 7 bits de cima do campo de 14 bits)
+    put("DelayOn", bits(b, 240, 1) as f32);
+    let step = bits(b, 242, 7) as f32 / 127.0;
+    put("DelayTime", 1500.0 * (20.0f32 / 1500.0).powf(step));
+    put("DelayMix", n7(301));
+    put("DelayPingPong", bits(b, 333, 1) as f32);
+    put("DelayFeedback", n7(336));
+    // reverb: Nord Spring, Booth, Room, Stage, Hall, Cathedral -> KV Booth 0, Room 1, Stage 2,
+    // Spring 3, Hall 4, Cathedral 5; cor Normal/Dark/Bright -> KV Normal 0, Bright 1, Dark 2;
+    // a variação "Chorale" de Stage/Hall/Cathedral vira a cor Chorale (3) do KV
+    put("ReverbOn", bits(b, 371, 1) as f32);
+    put("ReverbMix", n7(372));
+    let rt = (bits(b, 405, 3) as usize).min(5);
+    put("ReverbType", [3.0, 0.0, 1.0, 2.0, 4.0, 5.0][rt]);
+    let chorale = rt >= 3 && bits(b, 408, 1) == 1;
+    put("ReverbColor", if chorale { 3.0 } else { [0.0, 2.0, 1.0, 0.0][bits(b, 403, 2) as usize] });
 }
 
 /// Curva de 128 passos por pontos a cada 16 (interpolação logarítmica), como os botões do Nord:
@@ -432,6 +485,17 @@ pub fn parse_ns4p(b: &[u8]) -> Option<Ns4Program> {
     // volumes: o valor base (7 bits) do parâmetro "morph" de cada camada
     let lv = |b: &[u8], at: usize| bits(b, at, 7) as f32 / 127.0;
     p.levels = [lv(pno, 14), lv(pno, 45), lv(syn, 18), lv(syn, 49), lv(syn, 80), lv(org, 14), lv(org, 45)];
+    // efeitos: o KV tem uma cadeia por seção; vale a da primeira camada ligada
+    let first = |on: &[bool]| on.iter().position(|&x| x).unwrap_or(0);
+    let pl = first(&[p.piano[0].0, p.piano[1].0]);
+    fx_block_kv(&pno[37 + 55 * pl..92 + 55 * pl], "Piano", &mut p.fx);
+    let sl = first(&[p.synth[0].0, p.synth[1].0, p.synth[2].0]);
+    fx_block_kv(&syn[328 + 55 * sl..383 + 55 * sl], "Synth", &mut p.fx);
+    fx_block_kv(&org[80..135], "Organ", &mut p.fx);
+    // Leslie do órgão: ligada, rápida (Nord: 0/2 parada, 1 lenta, 3 rápida), drive
+    p.fx.push(("RotaryOn".into(), bits(org, 80, 1) as f32));
+    p.fx.push(("RotaryFast".into(), if bits(org, 81, 2) == 3 { 1.0 } else { 0.0 }));
+    p.fx.push(("RotaryDrive".into(), bits(org, 92, 7) as f32 / 127.0));
     Some(p)
 }
 
@@ -975,8 +1039,9 @@ impl Catalog {
                             .map(|l| format!("{{{}}}", l.iter().map(|(k, v)| format!("\"{k}\": {v}")).collect::<Vec<_>>().join(", ")))
                             .collect();
                         let lv = n.levels.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(", ");
+                        let fx = n.fx.iter().map(|(k, v)| format!("{}: {v}", js(k))).collect::<Vec<_>>().join(", ");
                         format!(
-                            "{{\"secoes\": [{}, {}, {}], \"pno\": [{}, {}], \"syn\": [{}, {}, {}], \"org\": [{}], \"synv\": [{}], \"niveis\": [{}]}}",
+                            "{{\"secoes\": [{}, {}, {}], \"pno\": [{}, {}], \"syn\": [{}, {}, {}], \"org\": [{}], \"synv\": [{}], \"niveis\": [{}], \"fx\": {{{}}}}}",
                             b(n.pno_on),
                             b(n.syn_on),
                             b(n.org_on),
@@ -987,7 +1052,8 @@ impl Catalog {
                             b(n.synth[2].0),
                             org.join(", "),
                             synv.join(", "),
-                            lv
+                            lv,
+                            fx
                         )
                     }
                 };
@@ -1123,6 +1189,15 @@ pub(crate) mod tests {
         put(pno, 9, 2, 0b01);
         put(pno, 104 + 18, 3, 2);
         put(pno, 104 + 28, 32, name_hash(piano));
+        // efeitos da camada A: MOD 1 Trem, delay ligado (passo 0 = 1500 ms), reverb Hall,
+        // EQ com +3 dB de agudos
+        let fx = &mut pno[37..92];
+        put(fx, 8, 1, 1);
+        put(fx, 72, 4, 2);
+        put(fx, 144, 7, 12);
+        put(fx, 240, 1, 1);
+        put(fx, 371, 1, 1);
+        put(fx, 405, 3, 4);
         let syn = &mut pl[327..820];
         put(syn, 10, 3, 0b011);
         put(syn, 248 + 8, 1, 0); // camada A: amostra
@@ -1154,6 +1229,8 @@ pub(crate) mod tests {
         put(org, 392 + 17, 3, 1);
         put(org, 392 + 232, 1, 1);
         put(org, 392 + 233, 4, 0b1100);
+        put(org, 80, 1, 1); // Leslie ligada, rápida
+        put(org, 81, 2, 3);
         f
     }
 
@@ -1186,6 +1263,17 @@ pub(crate) mod tests {
         assert_eq!(get(2, "Wavetable"), 15.0);
         assert!((p.levels[2] - 100.0 / 127.0).abs() < 1e-6);
         assert!(curve(&ATTACK_MS, 127) > 44_000.0 && curve(&CUTOFF_HZ, 0) < 14.1);
+        let fx = |k: &str| p.fx.iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
+        assert_eq!(fx("PianoMod1On"), 1.0);
+        assert_eq!(fx("PianoMod1Type"), 0.0);
+        assert_eq!(fx("PianoTreble"), 3.0);
+        assert_eq!(fx("PianoDelayOn"), 1.0);
+        assert!((fx("PianoDelayTime") - 1500.0).abs() < 0.01);
+        assert_eq!(fx("PianoReverbOn"), 1.0);
+        assert_eq!(fx("PianoReverbType"), 4.0);
+        assert_eq!(fx("SynthDelayOn"), 0.0);
+        assert_eq!(fx("RotaryOn"), 1.0);
+        assert_eq!(fx("RotaryFast"), 1.0);
         assert!(parse_ns4p(b"CBINxxxxns4p").is_none());
     }
 
