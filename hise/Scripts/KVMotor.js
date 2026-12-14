@@ -10,6 +10,34 @@
 include("KVParams.js");
 
 const var KV = Synth.getEffect("HardcodedMasterFX1");
+// pedidos ao motor: o texto vai em kvnord\piano.txt e o parâmetro 0 muda (o motor lê o arquivo).
+// Caminho puro = piano A; "PB|…" camada B; "EPn|…" gravação do piano elétrico n; "SLn|…" amostra
+// Nord na camada n do synth; "SCAN|token|pasta" lê a pasta NORD (catálogo em kvnord\catalogo.json).
+// Pedidos seguidos (um programa Nord abre piano, camada B e amostras de uma vez) saem em fila,
+// um a cada 80 ms, para nenhum ser trocado no arquivo antes de o motor ler.
+const var KV_CMD = {n: 0, q: []};
+const var KvCmdTimer = Engine.createTimerObject();
+inline function kvSendNow(cmd)
+{
+	FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano.txt").writeString(cmd);
+	KV_CMD.n = (KV_CMD.n % 999) + 1;
+	KV.setAttribute(0, KV_CMD.n);
+}
+inline function kvSend(cmd)
+{
+	if (KV_CMD.q.length == 0 && !KvCmdTimer.isTimerRunning())
+	{
+		kvSendNow(cmd);
+		KvCmdTimer.startTimer(80);
+	}
+	else KV_CMD.q.push(cmd);
+}
+KvCmdTimer.setTimerCallback(function()
+{
+	if (KV_CMD.q.length == 0) { this.stopTimer(); return; }
+	kvSendNow(KV_CMD.q[0]);
+	KV_CMD.q.removeElement(0);
+});
 const var KV_N = KVP_RANGE.length - KVP_OFFSET; // parâmetros do motor
 const var kvValues = [];
 const var KV_BULK = {on: true}; // true durante a abertura do script
@@ -556,17 +584,36 @@ inline function loadUserSounds()
 	}
 }
 loadUserSounds();
-// o que cada camada está tocando (vai junto no preset, no painel KVNames)
+// amostras Nord da pasta NORD (catálogo do motor): vêm depois dos sons de fábrica e do usuário.
+// Cada uma: {nome, cat, nord: caminho, v: {}} (v vazio = o synth da camada fica no Synth Init,
+// que é o que toca se a amostra não abrir)
+const var NORD_SMP = [];
+// o que cada camada está tocando (vai junto no preset, no painel KVNames);
+// synSmp = amostra Nord de cada camada do synth ("" = motor do synth)
 const var NAMES = {pnoA: "", pnoB: "", pnoBPath: "", pnoBIdx: -1, syn: ["Synth Init", "Synth Init", "Synth Init"], org: ["Organ Init", "Organ Init"],
-	synIdx: [0, 0, 0], orgIdx: [0, 0]};
+	synIdx: [0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", ""]};
 const var KVNames = Content.addPanel("KVNames", 0, 0);
 KVNames.setPosition(0, 0, 1, 1);
 KVNames.set("visible", false);
 KVNames.set("saveInPreset", true);
 inline function saveNames() { KVNames.setValue(NAMES); }
 inline function soundList(t) { return t == "syn" ? SYN_FACTORY : ORG_FACTORY; }
-inline function soundCount(t) { return soundList(t).length + SOUND_USER[t].length; }
-inline function soundAt(t, i) { return i < soundList(t).length ? soundList(t)[i] : SOUND_USER[t][i - soundList(t).length]; }
+inline function soundCount(t) { return soundList(t).length + SOUND_USER[t].length + (t == "syn" ? NORD_SMP.length : 0); }
+inline function soundAt(t, i)
+{
+	local nf = soundList(t).length;
+	local nu = SOUND_USER[t].length;
+	if (i < nf) return soundList(t)[i];
+	if (i < nf + nu) return SOUND_USER[t][i - nf];
+	return NORD_SMP[i - nf - nu];
+}
+// amostra Nord na camada l do synth ("" = volta para o motor do synth)
+inline function synSample(l, path)
+{
+	if (NAMES.synSmp[l] == path) return;
+	NAMES.synSmp[l] = path;
+	kvSend("SL" + (l + 1) + "|" + path);
+}
 
 inline function setBtn(id, v)
 {
@@ -598,7 +645,7 @@ inline function updateScreens()
 	Content.getComponent("Screen_1_L5").set("text", "Organ: " + layerNames("Organ", NAMES.org));
 	local ls = LAYER.syn;
 	Content.getComponent("Screen_3_L1").set("text", "<  " + NAMES.syn[ls] + "  >");
-	Content.getComponent("Screen_3_L3").set("text", "Camada " + LAYER_ABC[ls] + "   " + fmtNum(NAMES.synIdx[ls] + 1, 0) + " / " + fmtNum(soundCount("syn"), 0));
+	Content.getComponent("Screen_3_L3").set("text", "Camada " + LAYER_ABC[ls] + "   " + fmtNum(NAMES.synIdx[ls] + 1, 0) + " / " + fmtNum(soundCount("syn"), 0) + (NAMES.synSmp[ls] != "" ? "   amostra Nord" : ""));
 	Content.getComponent("Screen_3_L4").set("text", "Ligadas: " + onLayers("Synth"));
 	local lo = LAYER.org;
 	local db = "";
@@ -649,7 +696,11 @@ inline function applySound(t, i)
 	for (n in keys) kvSet(n, isDefined(snd.v[n]) ? snd.v[n] : KVP_RANGE[KVP[n]][2]);
 	KV_BULK.on = false;
 	KVState.setValue(kvValues);
-	if (t == "syn") { NAMES.syn[LAYER.syn] = snd.nome; NAMES.synIdx[LAYER.syn] = i; syncSynthPanel(); }
+	if (t == "syn")
+	{
+		synSample(LAYER.syn, isDefined(snd.nord) ? snd.nord : "");
+		NAMES.syn[LAYER.syn] = snd.nome; NAMES.synIdx[LAYER.syn] = i; syncSynthPanel();
+	}
 	else { NAMES.org[LAYER.org] = snd.nome; NAMES.orgIdx[LAYER.org] = i; syncOrganPanel(); }
 	saveNames();
 	updateScreens();
@@ -669,8 +720,8 @@ inline function saveUserSound(t)
 	local nome = (t == "syn" ? "Meu synth " : "Meu orgao ") + fmtNum(SOUND_USER[t].length + 1, 0);
 	SOUND_USER[t].push({nome: nome, v: v});
 	SOUND_FILE[t].writeObject({lista: SOUND_USER[t]});
-	local i = soundCount(t) - 1;
-	if (t == "syn") { NAMES.syn[LAYER.syn] = nome; NAMES.synIdx[LAYER.syn] = i; }
+	local i = soundList(t).length + SOUND_USER[t].length - 1;
+	if (t == "syn") { synSample(LAYER.syn, ""); NAMES.syn[LAYER.syn] = nome; NAMES.synIdx[LAYER.syn] = i; }
 	else { NAMES.org[LAYER.org] = nome; NAMES.orgIdx[LAYER.org] = i; }
 	saveNames();
 	updateScreens();
@@ -679,7 +730,7 @@ inline function deleteUserSound(t)
 {
 	local cur = t == "syn" ? NAMES.synIdx[LAYER.syn] : NAMES.orgIdx[LAYER.org];
 	local u = cur - soundList(t).length;
-	if (u < 0) return false; // sons de fábrica não se apagam
+	if (u < 0 || u >= SOUND_USER[t].length) return false; // sons de fábrica e amostras Nord não se apagam
 	SOUND_USER[t].removeElement(u);
 	SOUND_FILE[t].writeObject({lista: SOUND_USER[t]});
 	applySound(t, 0);
@@ -924,10 +975,50 @@ inline function scanPianoDir(dir)
 		for (f in FileSystem.findFiles(dir, w, true))
 			PIANOS.push({nome: f.toString(1), cat: "Nord", model: 0, path: f.toString(0).replace("\\", "/")});
 }
+// catálogo da pasta NORD que o motor grava (pianos, amostras e programas, inclusive o que está
+// dentro de backups .ns4b e pacotes .ns4pbundle; ver nordlib.rs)
+const var CATALOG_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/catalogo.json");
+const var CAT = {pasta: "", token: "", lendo: false, programas: [], pacotes: [], erros: []};
+const var NPROG = {i: 0};
+inline function baseName(path)
+{
+	local n = path.substring(path.lastIndexOf("/") + 1, path.length);
+	return n.lastIndexOf(".") > 0 ? n.substring(0, n.lastIndexOf(".")) : n;
+}
+// o que o programa Nord usa (para a tela do SETTINGS)
+inline function nordProgramText(p)
+{
+	local t = "";
+	local i = 0;
+	for (i = 0; i < p.pianos.length; i++) if (p.pianos[i] != "") t += (t == "" ? "" : ", ") + baseName(p.pianos[i]);
+	for (i = 0; i < p.amostras.length; i++) if (p.amostras[i] != "") t += (t == "" ? "" : ", ") + baseName(p.amostras[i]);
+	if (p.faltando.length > 0) t += (t == "" ? "" : "  |  ") + "na pasta não tem: " + p.faltando.join(", ") + " (usa o modelo)";
+	if (t == "") t = "sem lista de timbres (só o que o programa liga)";
+	return t;
+}
+inline function loadCatalog()
+{
+	CAT.programas.clear();
+	CAT.pacotes.clear();
+	CAT.erros.clear();
+	if (!isDefined(CATALOG_FILE) || !CATALOG_FILE.isFile()) return false;
+	local c = CATALOG_FILE.loadAsObject();
+	if (!isDefined(c) || !isDefined(c.pianos)) return false;
+	CAT.pasta = c.pasta;
+	for (p in c.pianos) PIANOS.push({nome: p.nome, cat: p.cat, model: 0, path: p.path});
+	for (a in c.amostras) NORD_SMP.push({nome: a.nome, cat: a.cat, nord: a.path, v: {}});
+	for (p in c.programas) CAT.programas.push(p);
+	for (p in c.pacotes) CAT.pacotes.push(p);
+	for (e in c.erros) CAT.erros.push(e);
+	return PIANOS.length > MODELS.length || NORD_SMP.length > 0 || CAT.programas.length > 0;
+}
 inline function loadLibrary()
 {
 	PIANOS.clear();
 	for (m in MODELS) PIANOS.push(m);
+	NORD_SMP.clear();
+	if (loadCatalog()) return;
+	// sem catálogo (pasta ainda não lida): a pasta escolhida ou a lista do kv-biblioteca
 	if (isDefined(PIANO_DIR_FILE) && PIANO_DIR_FILE.isFile())
 	{
 		local d = FileSystem.fromAbsolutePath(PIANO_DIR_FILE.loadAsString().trim());
@@ -984,13 +1075,13 @@ inline function showPiano(name, cat)
 	updateScreens();
 }
 
-reg loadCount = 0;
+// o último piano da camada A fica em kvnord\piano-a.txt (piano.txt guarda só o último pedido,
+// que pode ser de outra coisa) e abre de novo quando o KV Stage abre
+const var PIANO_A_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano-a.txt");
 inline function loadPianoPath(path)
 {
-	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano.txt");
-	f.writeString(path);
-	loadCount = (loadCount + 1) % 1000;
-	KV.setAttribute(0, loadCount + 1);
+	PIANO_A_FILE.writeString(path);
+	kvSend(path);
 	KVPianoPath.setValue(path);
 }
 // abre as gravações, uma de cada vez (o motor lê o pedido em piano.txt)
@@ -1001,21 +1092,83 @@ EpLoadTimer.setTimerCallback(function()
 	epLoadStep = epLoadStep + 1;
 	if (epLoadStep > 6) { this.stopTimer(); return; }
 	if (EP_FILE[epLoadStep] == "") return;
-	var f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano.txt");
-	f.writeString("EP" + epLoadStep + "|" + EP_FILE[epLoadStep]);
-	loadCount = (loadCount + 1) % 1000;
-	KV.setAttribute(0, loadCount + 1);
+	kvSend("EP" + epLoadStep + "|" + EP_FILE[epLoadStep]);
 });
 EpLoadTimer.startTimer(1500);
+
+// ---------- pasta NORD: o motor lê tudo e os painéis trocam de timbre pelo catálogo ----------
+// A pasta é a escolhida em PASTA NORD / SETTINGS (kvnord\pasta-pianos.txt; pode ser também um
+// backup .ns4b ou um pacote sozinho) ou, sem escolha, a que o motor acha sozinho (área de
+// trabalho\Nova pasta\NORD, também dentro do OneDrive). Ao terminar, o motor grava
+// kvnord\catalogo.json com o token do pedido; este timer espera por ele.
+reg scanWait = 0;
+const var ScanTimer = Engine.createTimerObject();
+inline function nordFolderSetting()
+{
+	if (isDefined(PIANO_DIR_FILE) && PIANO_DIR_FILE.isFile()) return PIANO_DIR_FILE.loadAsString().trim();
+	return "";
+}
+inline function nordScan()
+{
+	CAT.token = "t" + Math.randInt(100000, 999999);
+	CAT.lendo = true;
+	scanWait = 0;
+	kvSend("SCAN|" + CAT.token + "|" + nordFolderSetting());
+	Content.getComponent("Screen_1_L6").set("text", "Pasta NORD: lendo...");
+	if (isDefined(HOOK.catalog)) HOOK.catalog();
+	ScanTimer.startTimer(500);
+}
+inline function catalogReady()
+{
+	local oldEp = [];
+	for (e in EP_FILE) oldEp.push(e);
+	loadLibrary();
+	findEpFiles();
+	// gravações dos pianos elétricos: abre de novo só se mudaram
+	local changed = false;
+	local m = 0;
+	for (m = 0; m < EP_FILE.length; m++) if (EP_FILE[m] != oldEp[m]) changed = true;
+	if (changed) { epLoadStep = 0; EpLoadTimer.startTimer(1500); }
+	// o piano que está tocando continua escolhido (acha a posição dele na lista nova)
+	local cur = KVPianoPath.getValue();
+	if (pianoIndex >= MODELS.length || pianoIndex >= PIANOS.length) pianoIndex = -1;
+	if (isDefined(cur) && typeof(cur) == "string" && cur != "")
+		for (m = 0; m < PIANOS.length; m++) if (PIANOS[m].path == cur) pianoIndex = m;
+	local t = "NORD: " + fmtNum(PIANOS.length - MODELS.length, 0) + " pianos, " + fmtNum(NORD_SMP.length, 0) + " amostras, "
+		+ fmtNum(CAT.programas.length, 0) + " programas";
+	if (PIANOS.length == MODELS.length && NORD_SMP.length == 0) t = CAT.erros.length > 0 ? CAT.erros[0] : "NORD: nada encontrado (tocando os modelos)";
+	Content.getComponent("Screen_1_L6").set("text", t);
+	updateScreens();
+	if (isDefined(HOOK.catalog)) HOOK.catalog();
+}
+ScanTimer.setTimerCallback(function()
+{
+	scanWait = scanWait + 1;
+	var ok = false;
+	if (isDefined(CATALOG_FILE) && CATALOG_FILE.isFile())
+		ok = CATALOG_FILE.loadAsString().indexOf("\"token\": \"" + CAT.token + "\"") != -1;
+	if (ok)
+	{
+		this.stopTimer();
+		CAT.lendo = false;
+		catalogReady();
+	}
+	else if (scanWait > 360)
+	{
+		// 3 minutos sem resposta: kv_nord.dll antiga (sem leitura da pasta) ou pasta enorme
+		this.stopTimer();
+		CAT.lendo = false;
+		Content.getComponent("Screen_1_L6").set("text", "Pasta NORD: o motor não respondeu (atualize a kv_nord.dll)");
+		if (isDefined(HOOK.catalog)) HOOK.catalog();
+	}
+});
 
 // espera o dedo parar antes de abrir (cada piano XL tem mais de 1 GB)
 inline function loadPianoB(path)
 {
 	NAMES.pnoBPath = path;
 	saveNames();
-	FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano.txt").writeString("PB|" + path);
-	loadCount = (loadCount + 1) % 1000;
-	KV.setAttribute(0, loadCount + 1);
+	kvSend("PB|" + path);
 }
 const var PianoTimer = Engine.createTimerObject();
 PianoTimer.setTimerCallback(function()
@@ -1166,7 +1319,15 @@ KVState.setControlCallback(onState);
 inline function onNames(component, value)
 {
 	if (!isDefined(value) || !isDefined(value.syn)) return;
-	for (key in value) NAMES[key] = value[key];
+	// presets antigos não têm synSmp: as camadas voltam para o motor do synth
+	local smp = isDefined(value.synSmp) ? value.synSmp : ["", "", ""];
+	for (key in value) if (key != "synSmp") NAMES[key] = value[key];
+	local l = 0;
+	for (l = 0; l < 3; l++)
+	{
+		NAMES.synSmp[l] = "-";
+		synSample(l, smp[l]);
+	}
 	if (NAMES.pnoBPath != "") loadPianoB(NAMES.pnoBPath);
 	updateScreens();
 }
@@ -1644,8 +1805,9 @@ VocoderBtn.setControlCallback(onVocoderPage);
 // SETTINGS (o painel; os controles ficam no fim do script)
 inline function pianoFolderText()
 {
-	if (isDefined(PIANO_DIR_FILE) && PIANO_DIR_FILE.isFile()) return PIANO_DIR_FILE.loadAsString().trim();
-	return "(lista do kv-biblioteca)";
+	if (isDefined(PIANO_DIR_FILE) && PIANO_DIR_FILE.isFile() && PIANO_DIR_FILE.loadAsString().trim() != "") return PIANO_DIR_FILE.loadAsString().trim();
+	if (CAT.pasta != "") return CAT.pasta + "  (achada sozinha)";
+	return "(procurando a pasta NORD)";
 }
 
 const var SettingsPanel = Content.addPanel("SettingsPanel", 220, 170);
@@ -1666,7 +1828,8 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.setColour(0xFFFF6A5A);
 	g.drawAlignedText("AUDIO", [30, 66, 300, 24], "left");
 	g.drawAlignedText("ENTRADAS MIDI", [500, 66, 300, 24], "left");
-	g.drawAlignedText("BIBLIOTECA DE PIANOS", [790, 66, 300, 24], "left");
+	g.drawAlignedText("BIBLIOTECA NORD", [790, 66, 300, 24], "left");
+	g.drawAlignedText("PROGRAMAS NORD", [790, 362, 300, 24], "left");
 	g.drawAlignedText("ACEITAR DO TECLADO", [30, 590, 400, 24], "left");
 	g.setColour(0x40FFFFFF);
 	g.drawLine(480, 480, 66, 570, 1);
@@ -1675,11 +1838,33 @@ SettingsPanel.setPaintRoutine(function(g)
 	// biblioteca: pasta atual e quantos pianos achou
 	g.setFont("Arial", 14);
 	g.setColour(0xFFB0B0B0);
-	g.drawAlignedText("Pasta atual:", [790, 96, 290, 20], "left");
+	g.drawAlignedText("Pasta ou backup:", [790, 96, 290, 20], "left");
 	g.setColour(0xFFFFFFFF);
 	g.drawMultiLineText(pianoFolderText(), [790, 132], 290, "left", 2);
 	g.setColour(0xFFB0B0B0);
-	g.drawAlignedText("Pianos encontrados: " + (PIANOS.length - MODELS.length), [790, 190, 290, 20], "left");
+	g.drawAlignedText(fmtNum(PIANOS.length - MODELS.length, 0) + " pianos  " + fmtNum(NORD_SMP.length, 0) + " amostras  "
+		+ fmtNum(CAT.programas.length, 0) + " programas", [790, 176, 290, 20], "left");
+	g.drawAlignedText(CAT.lendo ? "lendo a pasta..." : (CAT.erros.length > 0 ? CAT.erros[0] : fmtNum(CAT.pacotes.length, 0) + " backups / pacotes lidos"),
+		[790, 198, 290, 20], "left");
+	// programa Nord escolhido
+	if (CAT.programas.length > 0)
+	{
+		var np = CAT.programas[NPROG.i % CAT.programas.length];
+		g.setFont("Arial Bold", 15);
+		g.setColour(0xFFFFFFFF);
+		g.drawAlignedText(fmtNum(NPROG.i % CAT.programas.length + 1, 0) + "/" + fmtNum(CAT.programas.length, 0) + "  " + np.nome, [790, 390, 290, 20], "left");
+		g.setFont("Arial", 13);
+		g.setColour(0xFFB0B0B0);
+		g.drawAlignedText(np.origem + (np.cat != "" ? " / " + np.cat : ""), [790, 410, 290, 18], "left");
+		g.drawMultiLineText(nordProgramText(np), [790, 494], 290, "left", 2);
+	}
+	else
+	{
+		g.setFont("Arial", 13);
+		g.setColour(0xFFB0B0B0);
+		g.drawMultiLineText("Nenhum programa Nord (.ns4p) na pasta ou nos backups.", [790, 400], 290, "left", 2);
+	}
+	g.setFont("Arial", 14);
 	// MIDI por seção
 	g.setColour(0xFFB0B0B0);
 	g.drawAlignedText("Canal de cada secao:", [500, 400, 260, 20], "left");
@@ -1691,18 +1876,26 @@ SettingsPanel.setPaintRoutine(function(g)
 // relê a lista de pianos e as gravações dos pianos elétricos
 inline function rescanPianos()
 {
-	loadLibrary();
-	findEpFiles();
-	epLoadStep = 0;
-	EpLoadTimer.startTimer(1500);
-	Content.getComponent("Screen_1_L6").set("text", "Pianos: " + (PIANOS.length - MODELS.length) + " encontrados");
+	// o motor lê a pasta (e os backups/pacotes dentro dela) e os painéis recebem a lista nova
+	nordScan();
 }
 inline function choosePianoFolder()
 {
-	FileSystem.browseForDirectory(FileSystem.fromAbsolutePath("C:/Users"), function(dir)
+	FileSystem.browseForDirectory(FileSystem.getFolder(FileSystem.UserHome), function(dir)
 	{
 		if (!isDefined(dir) || !dir.isDirectory()) return;
 		PIANO_DIR_FILE.writeString(dir.toString(0));
+		rescanPianos();
+		SettingsPanel.repaint();
+	});
+}
+// um backup (.ns4b) ou pacote (.ns4pbundle...) sozinho: os timbres e programas dele, sem extrair
+inline function chooseNordBackup()
+{
+	FileSystem.browse(FileSystem.getFolder(FileSystem.UserHome), false, "*.ns4b;*.ns4pbundle;*.np4pbundle;*.np5pbundle;*.ne6pbundle;*.ng2pbundle;*.ns3fb", function(f)
+	{
+		if (!isDefined(f) || !f.isFile()) return;
+		PIANO_DIR_FILE.writeString(f.toString(0));
 		rescanPianos();
 		SettingsPanel.repaint();
 	});
@@ -1837,15 +2030,121 @@ showDisp("Disp_3");
 showDisp("Disp_50");
 loadFmBanks();
 loadIrNames();
-// piano padrão: o último escolhido (kvnord\\piano.txt) abre já na inicialização;
+// piano padrão: o último piano da camada A (kvnord\\piano-a.txt) abre já na inicialização;
 // se o preset tiver outro, o KVPianoPath troca depois (sem corte)
-KV.setAttribute(0, Math.randInt(1, 999));
+if (PIANO_A_FILE.isFile() && PIANO_A_FILE.loadAsString().trim() != "") kvSend(PIANO_A_FILE.loadAsString().trim());
+else KV.setAttribute(0, Math.randInt(1, 999)); // versões antigas: o último pedido de piano.txt
+// e lê a pasta NORD de novo (pega timbres novos; o catálogo anterior já está nos painéis)
+nordScan();
 Content.getComponent("Screen_1_L6").set("text", "Piano: abrindo...");
 onFocus(Content.getComponent("Focus_Piano"), 1);
 showProgram("");
 refreshDisplays();
 pushAll();
 
+
+// ---------- PROGRAMAS NORD: um programa da pasta NORD vira um programa novo do KV ----------
+// Programas do Stage 4 (.ns4p, soltos ou dentro de backups): o motor lê as seções e camadas
+// ligadas, o piano e as amostras (pelo hash do nome, achados na pasta) e o órgão (modelo,
+// drawbars, percussão, vibrato). Pacotes de outros teclados: o piano e as amostras do meta.xml.
+// Timbre que não está na pasta: o piano elétrico cai no modelo do KV (Rhodes, Wurlitzer,
+// Clavinet, CP), o acústico no primeiro piano do mesmo tipo; a camada do synth no motor do synth.
+// O synth de oscilador do Nord ainda não é traduzido: a camada começa no Synth Init.
+inline function nordFindPiano(path)
+{
+	local i = 0;
+	for (i = 0; i < PIANOS.length; i++) if (PIANOS[i].path == path) return i;
+	return -1;
+}
+inline function nordFindSample(path)
+{
+	local i = 0;
+	for (i = 0; i < NORD_SMP.length; i++) if (NORD_SMP[i].nord == path) return i;
+	return -1;
+}
+// modelo do KV para um piano que não está na pasta (-1 = nenhum)
+inline function modelForProgram(p)
+{
+	local txt = (p.faltando.join(" ") + " " + p.nome).toLowerCase();
+	local m = 1;
+	if (txt.indexOf("clav") != -1 || p.pianoCat == "Clav") return 4;
+	for (m = 1; m < EP_KEYS.length; m++)
+		for (k in EP_KEYS[m])
+			if (txt.indexOf(k) != -1 && epNameOk(m, txt)) return m;
+	if (p.pianoCat == "Electric") return 1;
+	return -1;
+}
+inline function applyNordProgram(p)
+{
+	local has = isDefined(p.ns4) && isDefined(p.ns4.secoes);
+	local secs = has ? p.ns4.secoes : [(p.pianos.length + p.faltando.length) > 0 ? 1 : 0, p.amostras.length > 0 ? 1 : 0, 0];
+	local names = ["Piano", "Synth", "Organ"];
+	local s = 0;
+	local l = 0;
+	for (s = 0; s < 3; s++) { setBtn(SECTION[names[s]].on, secs[s]); applySection(names[s]); }
+	// piano A: o arquivo da pasta ou, sem ele, a modelagem
+	selectLayer("Piano", 0);
+	local pa = p.pianos.length > 0 ? p.pianos[0] : "";
+	local i = pa != "" ? nordFindPiano(pa) : -1;
+	if (i < 0 && secs[0] > 0)
+	{
+		local m = modelForProgram(p);
+		if (m > 0) i = m - 1; // MODELS na ordem do número do modelo
+		else for (l = MODELS.length; l < PIANOS.length; l++) if (i < 0 && PIANOS[l].cat == p.pianoCat) i = l;
+	}
+	if (i >= 0)
+	{
+		pianoIndex = i;
+		kvSet("PianoModel", PIANOS[i].model);
+		if (PIANOS[i].model == 0) loadPianoPath(PIANOS[i].path);
+		showPiano(PIANOS[i].nome, PIANOS[i].cat);
+	}
+	// piano B
+	local ib = p.pianos.length > 1 && p.pianos[1] != "" ? nordFindPiano(p.pianos[1]) : -1;
+	if (ib >= 0) { NAMES.pnoBIdx = ib; NAMES.pnoB = PIANOS[ib].nome; loadPianoB(PIANOS[ib].path); }
+	if (has) for (l = 0; l < 2; l++) { setBtn(LAYERS["Piano"][l].on, p.ns4.pno[l]); layerOn("Piano", l, p.ns4.pno[l]); }
+	// synth: amostra Nord na camada (ou o motor do synth)
+	local nf = SYN_FACTORY.length + SOUND_USER.syn.length;
+	for (l = 0; l < 3; l++)
+	{
+		local a = l < p.amostras.length ? p.amostras[l] : "";
+		local k2 = a != "" ? nordFindSample(a) : -1;
+		local layerOnNow = has ? p.ns4.syn[l] : (l == 0 && k2 >= 0 ? 1 : -1);
+		LAYER.syn = l;
+		if (k2 >= 0) applySound("syn", nf + k2);
+		else if (layerOnNow > 0) applySound("syn", 0);
+		if (layerOnNow >= 0) { setBtn(LAYERS["Synth"][l].on, layerOnNow); layerOn("Synth", l, layerOnNow); }
+	}
+	selectLayer("Synth", 0);
+	// órgão (só programas do Stage 4)
+	if (has)
+	{
+		for (l = 0; l < 2; l++)
+		{
+			local o = p.ns4.org[l];
+			LAYER.org = l;
+			KV_BULK.on = true;
+			kvSet("OrganModel", o.model);
+			for (s = 0; s < 9; s++) kvSet("Drawbar" + (s + 1), o.db[s]);
+			kvSet("PercOn", o.perc[0]);
+			kvSet("PercThird", o.perc[1]);
+			kvSet("PercFast", o.perc[2]);
+			kvSet("PercSoft", o.perc[3]);
+			kvSet("VibOn", o.vib);
+			KV_BULK.on = false;
+			NAMES.org[l] = p.nome;
+			setBtn(LAYERS["Organ"][l].on, o.on);
+			layerOn("Organ", l, o.on);
+		}
+		KVState.setValue(kvValues);
+		selectLayer("Organ", 0);
+	}
+	saveNames();
+	updateScreens();
+	// grava num programa do KV: escolha o número (como o STORE)
+	storeArmed = true;
+	showProgram("GRAVAR \"" + p.nome + "\": escolha o numero (NO cancela)");
+}
 
 // ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
 // (tudo aqui funciona; as escolhas ficam em kvnord\settings.json e voltam ao abrir)
@@ -1914,8 +2213,12 @@ for (i = 0; i < 3; i++)
 	SET_CH.push(c);
 }
 // biblioteca
-const var SetFolder = setButton("SetFolder", "ESCOLHER PASTA", 790, 230, 290, false);
-const var SetScan = setButton("SetScan", "PROCURAR PIANOS DE NOVO", 790, 272, 290, false);
+const var SetFolder = setButton("SetFolder", "ESCOLHER PASTA NORD", 790, 230, 290, false);
+const var SetBackup = setButton("SetBackup", "LER SO UM BACKUP / PACOTE", 790, 272, 290, false);
+const var SetScan = setButton("SetScan", "LER A PASTA DE NOVO", 790, 314, 290, false);
+const var ProgPrev = setButton("ProgPrev", "<", 790, 436, 56, false);
+const var ProgNext = setButton("ProgNext", ">", 852, 436, 56, false);
+const var ProgMake = setButton("ProgMake", "CRIAR PROGRAMA", 914, 436, 166, false);
 // aceitar do teclado
 const var SET_ACCEPT = [
 	setButton("SetSus", "PEDAL SUSTAIN", 30, 626, 240, true),
@@ -1971,6 +2274,29 @@ inline function onSetScan(component, value)
 	SettingsPanel.repaint();
 }
 SetScan.setControlCallback(onSetScan);
+inline function onSetBackup(component, value)
+{
+	if (value < 0.5) return;
+	chooseNordBackup();
+}
+SetBackup.setControlCallback(onSetBackup);
+inline function onProgBrowse(component, value)
+{
+	if (value < 0.5 || CAT.programas.length == 0) return;
+	local n = CAT.programas.length;
+	NPROG.i = (NPROG.i % n + (component == ProgNext ? 1 : n - 1)) % n;
+	SettingsPanel.repaint();
+}
+ProgPrev.setControlCallback(onProgBrowse);
+ProgNext.setControlCallback(onProgBrowse);
+inline function onProgMake(component, value)
+{
+	if (value < 0.5 || CAT.programas.length == 0) return;
+	applyNordProgram(CAT.programas[NPROG.i % CAT.programas.length]);
+	SettingsPanel.set("visible", false);
+}
+ProgMake.setControlCallback(onProgMake);
+HOOK.catalog = function() { SettingsPanel.repaint(); };
 inline function onSetClose(component, value)
 {
 	if (value < 0.5) return;

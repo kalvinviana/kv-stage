@@ -601,6 +601,8 @@ impl Shared {
 /// Ganho para que as seções soem com volume parecido (medido nos testes: `level_match`).
 const PIANO_TRIM: f32 = 1.0;
 const SYNTH_TRIM: f32 = 0.7;
+/// amostras Nord no synth: mesmo nível das amostras no piano (o synth leva SYNTH_TRIM depois)
+const SMP_TRIM: f32 = PIANO_TRIM / SYNTH_TRIM;
 const ORGAN_TRIM: f32 = 1.0;
 /// Abaixo disso por `QUIET_SECONDS` a seção (sem teclas) deixa de ser calculada.
 const QUIET_LEVEL: f32 = 1e-5;
@@ -679,6 +681,11 @@ pub struct KvEngine {
     fm_mode_l: [bool; 2],
     b3_b: Box<KvOrgan>,
     piano_b: KvPiano,
+    /// amostras Nord (.nsmp) nas camadas A/B/C do synth: quando a camada tem uma amostra aberta
+    /// ela toca no lugar do oscilador; sem amostra (ou se não abrir) volta para o motor do synth
+    syn_smp: [KvPiano; 3],
+    syn_smp_on: [std::sync::atomic::AtomicBool; 3],
+    smp_buf: [Vec<f32>; 6],
     layer_on: [[bool; 3]; 3],
     layer_gain: [[f32; 3]; 3],
     layer_smooth: [[f32; 3]; 3],
@@ -748,6 +755,18 @@ impl KvEngine {
             fm_mode_l: [false; 2],
             b3_b: Box::new(KvOrgan::new(sample_rate)),
             piano_b: KvPiano::new(sample_rate),
+            syn_smp: [0, 1, 2].map(|_| {
+                // tocador de amostras sem nada de piano (ressonância, ruído de pedal, tampo)
+                let mut p = KvPiano::new(sample_rate);
+                p.str_res = false;
+                p.resonance = 0.0;
+                p.pedal_noise = 0.0;
+                p.release_noise = 0.0;
+                p.soundboard = 0.0;
+                p
+            }),
+            syn_smp_on: [0, 1, 2].map(|_| std::sync::atomic::AtomicBool::new(false)),
+            smp_buf: [0, 1, 2, 3, 4, 5].map(|_| vec![0.0; 4096]),
             layer_on: [[true, false, false]; 3],
             layer_gain: [[1.0; 3]; 3],
             layer_smooth: [[1.0, 0.0, 0.0]; 3],
@@ -793,6 +812,17 @@ impl KvEngine {
             self.piano_b.load(Path::new(rest));
             return;
         }
+        // "SL1|caminho".."SL3|caminho": amostra Nord na camada A/B/C do synth ("SLn|" vazio tira)
+        for (i, tag) in ["SL1|", "SL2|", "SL3|"].iter().enumerate() {
+            if let Some(rest) = s.strip_prefix(tag) {
+                let rest = rest.trim();
+                if !rest.is_empty() {
+                    self.syn_smp[i].load(Path::new(rest));
+                }
+                self.syn_smp_on[i].store(!rest.is_empty(), Ordering::Release);
+                return;
+            }
+        }
         if let Some((tag, rest)) = s.split_once('|') {
             if let Some(i) = tag.strip_prefix("EP").and_then(|m| m.parse::<u8>().ok()).and_then(ep_rec_slot) {
                 self.ep_rec[i].load(Path::new(rest));
@@ -800,6 +830,16 @@ impl KvEngine {
             }
         }
         self.piano.load(path);
+    }
+
+    /// A camada `l` do synth (0 = A) toca uma amostra Nord agora?
+    fn smp_live(&self, l: usize) -> bool {
+        self.syn_smp_on[l].load(Ordering::Acquire) && self.syn_smp[l].current_loaded()
+    }
+
+    /// Estado da amostra Nord da camada `l` do synth (0 = A): como `piano_status`.
+    pub fn synth_sample_status(&self, l: usize) -> i32 {
+        self.syn_smp[l.min(2)].status()
     }
 
     /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer, 3 CP-70, 4 CP-80;
@@ -1511,6 +1551,10 @@ impl KvEngine {
                 self.cp.note_off(n);
             }
             SEC_SYNTH => {
+                // amostras: o pedal é tratado dentro do tocador
+                for p in self.syn_smp.iter_mut() {
+                    p.note_off(n);
+                }
                 if self.fm_mode {
                     self.fm.note_off(n);
                 }
@@ -1559,6 +1603,7 @@ impl KvEngine {
             (SEC_SYNTH, 1 | 2) => {
                 self.syn_l[l - 1].all_notes_off();
                 self.fm_l[l - 1].all_notes_off();
+                self.syn_smp[l].all_notes_off();
             }
             (SEC_ORGAN, 1) => self.b3_b.all_notes_off(),
             _ => self.all_notes_off(s),
@@ -1576,6 +1621,9 @@ impl KvEngine {
             self.fm_l[l].all_notes_off();
         }
         self.b3_b.all_notes_off();
+        for p in self.syn_smp.iter_mut() {
+            p.all_notes_off();
+        }
         self.synth_pedal_held = [false; 128];
     }
 
@@ -1613,7 +1661,9 @@ impl KvEngine {
                 self.synth_pedal_held[n as usize] = false;
                 for l in 0..2 {
                     if lon[l + 1] {
-                        if self.fm_mode_l[l] {
+                        if self.smp_live(l + 1) {
+                            self.syn_smp[l + 1].note_on(n, velocity);
+                        } else if self.fm_mode_l[l] {
                             self.fm_l[l].note_on(n, velocity);
                         } else {
                             self.syn_l[l].note_on(n, velocity);
@@ -1638,6 +1688,7 @@ impl KvEngine {
                     None => self.ep.note_on(n, velocity),
                 },
                 SEC_PIANO => self.piano.note_on(n, velocity),
+                SEC_SYNTH if self.smp_live(0) => self.syn_smp[0].note_on(n, velocity),
                 SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
                 SEC_SYNTH => {
                     self.synth_pedal_held[n as usize] = false;
@@ -1723,6 +1774,9 @@ impl KvEngine {
                     self.fm_l[l].set_sustain(down);
                 }
                 self.piano_b.controller(number, value);
+                for p in self.syn_smp.iter_mut() {
+                    p.controller(number, value);
+                }
             }
             1 => {
                 self.va.vibrato_ctrl = value as f32 / 127.0;
@@ -1903,13 +1957,32 @@ impl KvEngine {
             let g = lg[s];
             let live = |k: usize| g[k].0 > 1e-5 || g[k].1 > 1e-5;
             let (on_a, on_b, on_c) = (live(0), live(1), live(2));
+            // amostras Nord das camadas do synth: calculadas por bloco, somadas quadro a quadro
+            let mut smp = [false; 3];
+            if s == SEC_SYNTH {
+                for l in 0..3 {
+                    // a camada com amostra é sempre calculada (mesmo com o synth parado) para a
+                    // amostra nova entrar assim que abrir; sem vozes o tocador não gasta nada
+                    if !self.syn_smp_on[l].load(Ordering::Acquire) {
+                        continue;
+                    }
+                    let (a, b) = self.smp_buf.split_at_mut(2 * l + 1);
+                    let (sl, sr) = (&mut a[2 * l], &mut b[0]);
+                    sl[..n].fill(0.0);
+                    sr[..n].fill(0.0);
+                    self.syn_smp[l].render_add(&mut sl[..n], &mut sr[..n]);
+                    smp[l] = !skip && live(l) && self.syn_smp[l].current_loaded();
+                }
+            }
             for i in 0..n {
                 let [l, r] = if skip {
                     [0.0, 0.0]
                 } else if s == SEC_SYNTH {
                     let mut acc = [0.0f32; 2];
                     if on_a {
-                        let [a, b] = if self.fm_mode {
+                        let [a, b] = if smp[0] {
+                            [self.smp_buf[0][i] * SMP_TRIM, self.smp_buf[1][i] * SMP_TRIM]
+                        } else if self.fm_mode {
                             let [a, b] = self.fm.render_frame();
                             self.va.post_filter(a, b)
                         } else {
@@ -1920,7 +1993,9 @@ impl KvEngine {
                     }
                     for (li, live_l) in [(0usize, on_b), (1, on_c)] {
                         if live_l {
-                            let [a, b] = if self.fm_mode_l[li] {
+                            let [a, b] = if smp[li + 1] {
+                                [self.smp_buf[2 * li + 2][i] * SMP_TRIM, self.smp_buf[2 * li + 3][i] * SMP_TRIM]
+                            } else if self.fm_mode_l[li] {
                                 let [a, b] = self.fm_l[li].render_frame();
                                 self.syn_l[li].post_filter(a, b)
                             } else {
@@ -2342,6 +2417,85 @@ mod tests {
         e.set_param(E_PANIC, 1.0);
         render(&mut e, 0.01);
         assert_eq!(e.sec[SEC_ORGAN].keys_down, 0);
+    }
+
+    /// `.nsmp4` mínimo: uma amostra mono (onda quadrada de 220 Hz), sem mapa de zonas.
+    fn tiny_nsmp() -> Vec<u8> {
+        let rate = 44_100u16;
+        let frames_per = 32usize;
+        let mut data = Vec::new();
+        let mut t = 0usize;
+        for _ in 0..200 {
+            // ordem 0, 16 bits, 32 quadros mono: 16 palavras de 32 bits
+            let w: u32 = (frames_per as u32) | (15 << 19);
+            data.extend_from_slice(&w.to_be_bytes());
+            for _ in 0..frames_per / 2 {
+                let mut word = 0u32;
+                for _ in 0..2 {
+                    let v: i16 = if (t / 100) % 2 == 0 { 4000 } else { -4000 };
+                    word = (word << 16) | u32::from(v as u16);
+                    t += 1;
+                }
+                data.extend_from_slice(&word.to_be_bytes());
+            }
+        }
+        let mut stk = vec![0u8; 0x44];
+        stk[0..4].copy_from_slice(&1u32.to_be_bytes());
+        stk[5] = 57; // A3 = 220 Hz
+        stk[6..8].copy_from_slice(&rate.to_be_bytes());
+        stk[8] = 1;
+        stk[0x29] = 1; // sem loop
+        stk[0x39..0x3D].copy_from_slice(&0f32.to_be_bytes());
+        stk.extend_from_slice(&data);
+        let mut f = vec![0u8; 0x3C];
+        f[0..4].copy_from_slice(b"CBIN");
+        f[0x2C..0x30].copy_from_slice(b"NSMP");
+        let mut hdr = vec![0u8; 42];
+        hdr[10..18].copy_from_slice(b"Quadrada");
+        for (tag, pl) in [(b"\0hdr", &hdr), (b"\0stk", &stk)] {
+            f.extend_from_slice(tag);
+            f.extend_from_slice(&[0u8; 4]);
+            f.extend_from_slice(&(pl.len() as u32).to_be_bytes());
+            f.extend_from_slice(pl);
+        }
+        f
+    }
+
+    #[test]
+    fn amostra_nord_toca_na_camada_do_synth_e_volta_ao_motor() {
+        let dir = std::env::temp_dir().join(format!("kv_synsmp_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // a amostra dentro de um backup, como vem da Nord
+        let zip = crate::nordlib::tests::stored_zip(&[("Sample/Teste/Quadrada 4.0.nsmp4", &tiny_nsmp())]);
+        let backup = dir.join("b.ns4b");
+        std::fs::write(&backup, zip).unwrap();
+        let path = format!("{}::Sample/Teste/Quadrada 4.0.nsmp4", backup.display());
+
+        let mut e = only(SEC_SYNTH);
+        e.load_piano(Path::new(&format!("SL1|{path}")));
+        for _ in 0..200 {
+            render(&mut e, 0.01);
+            if e.smp_live(0) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(e.smp_live(0), "amostra não abriu: {}", e.synth_sample_status(0));
+        e.note_on(57, 110);
+        let (a, _) = render(&mut e, 0.1);
+        assert!(rms(&a[480..]) > 1e-3, "camada A muda");
+        // a quadrada da amostra: 220 Hz = 22 ciclos (44 cruzamentos) em 0,1 s
+        let flips = a.windows(2).filter(|w| (w[0] > 0.0) != (w[1] > 0.0)).count();
+        assert!((38..=50).contains(&flips), "não é a amostra: {flips} cruzamentos");
+        e.note_off(57);
+        render(&mut e, 1.0);
+        // "SL1|" tira a amostra: a camada volta ao motor do synth
+        e.load_piano(Path::new("SL1|"));
+        assert!(!e.smp_live(0));
+        e.note_on(57, 110);
+        let (b, _) = render(&mut e, 0.1);
+        assert!(rms(&b[480..]) > 1e-3, "o synth não voltou");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

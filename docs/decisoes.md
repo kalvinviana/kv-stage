@@ -11,3 +11,13 @@
 - **Janela:** a interface continua desenhada em 1540 x 1236. Ao abrir, o KV Stage baixa o zoom
   para o maior valor que cabe na tela (sem a barra de tarefas), para a barra de título com X e
   minimizar ficar visível. O SETTINGS só oferece zooms que cabem (`KVMotor.js`, bloco JANELA).
+- **Pasta NORD nos painéis:** o motor (`tools/kv-nord/src/nordlib.rs`) lê a pasta NORD inteira,
+  inclusive o que está dentro dos backups `.ns4b` e pacotes `.ns4pbundle` (ZIP sem compressão:
+  o timbre é lido direto do backup, sem extrair), e grava `kvnord\catalogo.json`. Sem pasta
+  escolhida, procura sozinho (área de trabalho\Nova pasta\NORD, também dentro do OneDrive).
+  Piano: `.npno`/`.sfz`; synth: amostras `.nsmp4`/`.nsmp3` nas camadas A/B/C (pedido `SLn|`);
+  sem arquivo, toca o motor/modelo do KV. Timbre dentro de backup: `backup.ns4b::Piano/X.npno`.
+- **Programas Nord → programas do KV:** do `.ns4p` do Stage 4 o motor lê seções e camadas
+  ligadas, piano e amostras (pelo hash do nome que o programa guarda) e o órgão (modelo,
+  drawbars, percussão, vibrato). O synth de oscilador ainda não é traduzido (começa no Synth
+  Init). Em SETTINGS: CRIAR PROGRAMA põe o som nos painéis e arma o STORE.
