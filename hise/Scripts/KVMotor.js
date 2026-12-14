@@ -911,7 +911,9 @@ const var MODELS = [
 	{nome: "Rhodes Mk1 Stage", cat: "EP modelado", model: 1, path: ""},
 	{nome: "Rhodes Suitcase", cat: "EP modelado", model: 2, path: ""},
 	{nome: "Wurlitzer 200A", cat: "EP modelado", model: 3, path: ""},
-	{nome: "Clavinet D6", cat: "EP modelado", model: 4, path: ""}
+	{nome: "Clavinet D6", cat: "EP modelado", model: 4, path: ""},
+	{nome: "Yamaha CP-70", cat: "EP modelado", model: 5, path: ""},
+	{nome: "Yamaha CP-80", cat: "EP modelado", model: 6, path: ""}
 ];
 // pasta dos pianos escolhida no botão PASTA NORD (fica salva em kvnord\pasta-pianos.txt);
 // sem ela, usa a lista do kv-biblioteca
@@ -943,21 +945,34 @@ loadLibrary();
 
 // gravações que dão voz aos pianos elétricos (como no Keyscape: o som é a gravação,
 // os ajustes do EDITAR moldam). Procura na biblioteca pelo nome, na ordem de preferência.
-const var EP_FILE = ["", "", "", ""];
-const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre", "suitcase", "ep2"], ["wurlitzer 2", "wurlitzer", "wurli"]];
+// Índice = modelo (4, o Clavinet, não tem gravação). Sem gravação, toca o modelo físico.
+const var EP_FILE = ["", "", "", "", "", "", ""];
+const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre", "suitcase", "ep2"], ["wurlitzer 2", "wurlitzer", "wurli"], [],
+	["cp70", "cp-70", "cp 70"], ["cp80", "cp-80", "cp 80", "egrand", "electric grand", "e-grand"]];
+// nomes que não servem para o modelo (o "EGrand" genérico do CP-80 não pode pegar um CP-70)
+const var EP_SKIP = [[], [], [], [], [], [], ["cp70", "cp-70", "cp 70"]];
+inline function epNameOk(m, nome)
+{
+	for (sk in EP_SKIP[m]) if (nome.indexOf(sk) != -1) return false;
+	return true;
+}
 inline function findEpFiles()
 {
 	local m = 1;
-	for (m = 1; m <= 3; m++) EP_FILE[m] = "";
-	for (m = 1; m <= 3; m++)
+	for (m = 1; m <= 6; m++) EP_FILE[m] = "";
+	for (m = 1; m <= 6; m++)
 	{
 		for (k in EP_KEYS[m])
 		{
 			if (EP_FILE[m] != "") break;
 			for (p in PIANOS)
-				if (p.model == 0 && p.path.indexOf(".npno") != -1 && p.nome.toLowerCase().indexOf(k) != -1) { EP_FILE[m] = p.path; break; }
+				if (p.model == 0 && (p.path.indexOf(".npno") != -1 || (m >= 5 && p.path.indexOf(".sfz") != -1)) && p.nome.toLowerCase().indexOf(k) != -1 && epNameOk(m, p.nome.toLowerCase())) { EP_FILE[m] = p.path; break; }
 		}
 	}
+	// CP-80 sem gravação Nord: as gravações livres do Greg Sullivan (SFZ + FLAC), se estiverem
+	// em C:\KV\KVStage\CP80 (github.com/sfzinstruments/GregSullivan.E-Pianos, pasta CP80)
+	local cp = FileSystem.fromAbsolutePath("C:/KV/KVStage/CP80/CP80.sfz");
+	if (EP_FILE[6] == "" && isDefined(cp) && cp.isFile()) EP_FILE[6] = cp.toString(0).replace("\\", "/");
 }
 findEpFiles();
 
@@ -982,13 +997,13 @@ inline function loadPianoPath(path)
 	KV.setAttribute(0, loadCount + 1);
 	KVPianoPath.setValue(path);
 }
-// abre as três, uma de cada vez (o motor lê o pedido em piano.txt)
+// abre as gravações, uma de cada vez (o motor lê o pedido em piano.txt)
 reg epLoadStep = 0;
 const var EpLoadTimer = Engine.createTimerObject();
 EpLoadTimer.setTimerCallback(function()
 {
 	epLoadStep = epLoadStep + 1;
-	if (epLoadStep > 3) { this.stopTimer(); return; }
+	if (epLoadStep > 6) { this.stopTimer(); return; }
 	if (EP_FILE[epLoadStep] == "") return;
 	var f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano.txt");
 	f.writeString("EP" + epLoadStep + "|" + EP_FILE[epLoadStep]);

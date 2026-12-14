@@ -240,11 +240,11 @@ private:
 		auto path = f.loadFileAsString().trim();
 		if (path.isEmpty())
 			return;
-		// "EP1|…".."EP3|…" são as gravações dos pianos elétricos: guardadas à parte
+		// "EP1|…".."EP6|…" são as gravações dos pianos elétricos (n = modelo): guardadas à parte
 		if (path.startsWith("EP") && path.substring(3, 4) == "|")
 		{{
 			auto n = path.substring(2, 3).getIntValue();
-			if (n >= 1 && n <= 3)
+			if (n >= 1 && n <= 6)
 				epPaths[n - 1] = path;
 		}}
 		else
@@ -269,7 +269,7 @@ private:
 	void* engine = nullptr;
 	double sampleRate = 0.0;
 	String lastPath;
-	String epPaths[3];
+	String epPaths[6];
 	float values[NumEngineParams];
 }};
 }}

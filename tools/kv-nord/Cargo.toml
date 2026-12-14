@@ -8,6 +8,8 @@ description = "KV Stage – leitura direta dos arquivos Nord (.npno, .nsmp4) par
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
+# FLAC das bibliotecas SFZ (ex.: CP80 do Greg Sullivan); decodificador em Rust puro, sem dependências
+claxon = "0.4"
 
 [profile.release]
 opt-level = 3

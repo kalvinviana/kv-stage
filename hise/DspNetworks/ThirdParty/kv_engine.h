@@ -691,7 +691,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("PianoUnison", { 0.0, 3.0, 1.0 }); registerCallback<75>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoPedalNoise", { 0.0, 1.0, 0.0 }); registerCallback<76>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
 		{ parameter::data p("PianoResonance", { 0.0, 1.0, 0.0 }); registerCallback<77>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
-		{ parameter::data p("PianoModel", { 0.0, 4.0, 1.0 }); registerCallback<78>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoModel", { 0.0, 6.0, 1.0 }); registerCallback<78>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Transpose", { -12.0, 12.0, 0.0 }); registerCallback<79>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SoloMask", { 0.0, 7.0, 0.0 }); registerCallback<80>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterFxOn", { 0.0, 1.0, 1.0 }); registerCallback<81>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
@@ -1043,11 +1043,11 @@ private:
 		auto path = f.loadFileAsString().trim();
 		if (path.isEmpty())
 			return;
-		// "EP1|…".."EP3|…" são as gravações dos pianos elétricos: guardadas à parte
+		// "EP1|…".."EP6|…" são as gravações dos pianos elétricos (n = modelo): guardadas à parte
 		if (path.startsWith("EP") && path.substring(3, 4) == "|")
 		{
 			auto n = path.substring(2, 3).getIntValue();
-			if (n >= 1 && n <= 3)
+			if (n >= 1 && n <= 6)
 				epPaths[n - 1] = path;
 		}
 		else
@@ -1072,7 +1072,7 @@ private:
 	void* engine = nullptr;
 	double sampleRate = 0.0;
 	String lastPath;
-	String epPaths[3];
+	String epPaths[6];
 	float values[NumEngineParams];
 };
 }

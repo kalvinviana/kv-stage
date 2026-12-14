@@ -16,6 +16,7 @@ use crate::warmth::Warmth;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
 use crate::clav::KvClav;
+use crate::cp::{CpModel, KvCp};
 use crate::ep::{EpModel, KvEp};
 use std::sync::Mutex;
 use crate::kvfx::{Amp, Color, KvFx, Mod1, Mod2, Reverb};
@@ -462,7 +463,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("PianoUnison", 0.0, 3.0, 0.0),
     p("PianoPedalNoise", 0.0, 1.0, 0.5),
     p("PianoResonance", 0.0, 1.0, 0.5),
-    p("PianoModel", 0.0, 4.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet (modelados)
+    p("PianoModel", 0.0, 6.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet, Yamaha CP-70, CP-80
     p("Transpose", -12.0, 12.0, 0.0),  // TRANSPOSE geral (semitons)
     p("SoloMask", 0.0, 7.0, 0.0),      // SOLO: bit 0 piano, 1 synth, 2 órgão (0 = ninguém em solo)
     p("MasterFxOn", 0.0, 1.0, 1.0),    // M. EFX: efeitos do master
@@ -640,17 +641,33 @@ impl Section {
 }
 
 
+/// Gravações de piano elétrico: uma por modelo que tem gravação (o Clavinet não tem).
+pub const EP_REC_SLOTS: usize = 5;
+
+/// Posição da gravação do modelo de piano (PianoModel) em `ep_rec`: 1 Mk1, 2 Suitcase,
+/// 3 Wurlitzer, 5 CP-70, 6 CP-80.
+pub fn ep_rec_slot(model: u8) -> Option<usize> {
+    match model {
+        1..=3 => Some(model as usize - 1),
+        5 | 6 => Some(model as usize - 2),
+        _ => None,
+    }
+}
+
 pub struct KvEngine {
     pub shared: std::sync::Arc<Shared>,
     sample_rate: f32,
     piano: KvPiano,
     ep: Box<KvEp>,
-    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer) lidas dos .npno da biblioteca;
-    /// quando a gravação do modelo escolhido está carregada ela toca no lugar do modelo físico
-    ep_rec: [KvPiano; 3],
+    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer, CP-70, CP-80) lidas dos .npno
+    /// da biblioteca; quando a gravação do modelo escolhido está carregada ela toca no lugar do
+    /// modelo físico
+    ep_rec: [KvPiano; EP_REC_SLOTS],
     ep_tone: Box<EpTone>,
     ep_buf: [Vec<f32>; 2],
     clav: Box<KvClav>,
+    /// Yamaha CP-70 / CP-80 (pianos de cordas com captador piezo), modelados
+    cp: Box<KvCp>,
     /// 0 = amostras (Nord/SFZ); 1.. = piano elétrico modelado
     piano_model: u8,
     b3: Box<KvOrgan>,
@@ -711,7 +728,7 @@ impl KvEngine {
             sample_rate,
             piano: KvPiano::new(sample_rate),
             ep: Box::new(KvEp::new(sample_rate)),
-            ep_rec: [0, 1, 2].map(|_| {
+            ep_rec: [0, 1, 2, 3, 4].map(|_| {
                 let mut p = KvPiano::new(sample_rate);
                 p.str_res = false;
                 p.resonance = 0.0;
@@ -722,6 +739,7 @@ impl KvEngine {
             ep_tone: Box::new(EpTone::new(sample_rate)),
             ep_buf: [vec![0.0; 4096], vec![0.0; 4096]],
             clav: Box::new(KvClav::new(sample_rate)),
+            cp: Box::new(KvCp::new(sample_rate)),
             piano_model: 0,
             b3: Box::new(KvOrgan::new(sample_rate)),
             va: Box::new(KvSynth::new(sample_rate)),
@@ -767,16 +785,16 @@ impl KvEngine {
         e
     }
 
-    /// Caminho comum abre no piano; "EP1|caminho", "EP2|…", "EP3|…" abre a gravação do
-    /// Rhodes Mk1, Suitcase ou Wurlitzer.
+    /// Caminho comum abre no piano; "EPn|caminho" abre a gravação do piano elétrico do modelo n
+    /// (1 Rhodes Mk1, 2 Suitcase, 3 Wurlitzer, 5 Yamaha CP-70, 6 CP-80).
     pub fn load_piano(&self, path: &Path) {
         let s = path.to_string_lossy();
         if let Some(rest) = s.strip_prefix("PB|") {
             self.piano_b.load(Path::new(rest));
             return;
         }
-        for (i, tag) in ["EP1|", "EP2|", "EP3|"].iter().enumerate() {
-            if let Some(rest) = s.strip_prefix(tag) {
+        if let Some((tag, rest)) = s.split_once('|') {
+            if let Some(i) = tag.strip_prefix("EP").and_then(|m| m.parse::<u8>().ok()).and_then(ep_rec_slot) {
                 self.ep_rec[i].load(Path::new(rest));
                 return;
             }
@@ -784,17 +802,15 @@ impl KvEngine {
         self.piano.load(path);
     }
 
-    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer).
+    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer, 3 CP-70, 4 CP-80;
+    /// `ep_rec_slot` dá n a partir do modelo).
     pub fn ep_rec_status(&self, n: usize) -> i32 {
-        self.ep_rec[n.min(2)].status()
+        self.ep_rec[n.min(EP_REC_SLOTS - 1)].status()
     }
 
     /// Gravação que toca agora (modelo 1..3 com arquivo carregado).
     fn ep_rec_index(&self) -> Option<usize> {
-        match self.piano_model {
-            m @ 1..=3 if self.ep_rec[m as usize - 1].current_loaded() => Some(m as usize - 1),
-            _ => None,
-        }
+        ep_rec_slot(self.piano_model).filter(|&i| self.ep_rec[i].current_loaded())
     }
 
     pub fn piano_status(&self) -> i32 {
@@ -1225,7 +1241,8 @@ impl KvEngine {
                 self.apply_ep_voicing();
             }
             P_PNO_MODEL => {
-                self.piano_model = idx.clamp(0, 4) as u8;
+                self.piano_model = idx.clamp(0, 6) as u8;
+                self.cp.set_model(if self.piano_model == 5 { CpModel::Cp70 } else { CpModel::Cp80 });
                 self.ep.set_model(match self.piano_model {
                     2 => EpModel::RhodesSuitcase,
                     3 => EpModel::Wurlitzer,
@@ -1279,22 +1296,30 @@ impl KvEngine {
             E_EP_PICKUP => {
                 self.ep.pickup = v;
                 self.ep_tone.pickup = v;
+                self.cp.pickup = v;
+                self.cp.update_pre();
             }
             E_EP_BELL => {
                 self.ep.bell = v;
                 self.ep_tone.attack = v;
+                self.cp.bell = v;
             }
             E_EP_SUSTAIN => {
                 self.ep.sustain = v;
+                self.cp.sustain = v;
                 self.clav.sustain = v;
                 for r in self.ep_rec.iter_mut() {
                     r.sustain = (0.4 + 1.2 * v).min(1.0);
                 }
             }
-            E_EP_BEAT => self.ep.beat = v,
+            E_EP_BEAT => {
+                self.ep.beat = v;
+                self.cp.beat = v;
+            }
             E_EP_DAMPER => {
                 self.ep.damper = v;
                 self.clav.damper = v;
+                self.cp.damper = v;
                 for r in self.ep_rec.iter_mut() {
                     r.release = v;
                 }
@@ -1302,17 +1327,22 @@ impl KvEngine {
             E_EP_NOISE => {
                 self.ep.noise_level = v;
                 self.clav.noise_level = v;
+                self.cp.noise_level = v;
                 for r in self.ep_rec.iter_mut() {
                     r.release_noise = v;
                 }
             }
             E_EP_BASS | E_EP_TREBLE => {
                 self.ep.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE));
+                self.cp.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE));
                 self.ep_tone.bass_db = self.shared.get(E_EP_BASS);
                 self.ep_tone.treble_db = self.shared.get(E_EP_TREBLE);
                 self.ep_tone.update();
             }
-            E_EP_VARIATION => self.ep.variation = v,
+            E_EP_VARIATION => {
+                self.ep.variation = v;
+                self.cp.variation = v;
+            }
             E_ORG_LEAK => self.b3.leak = v,
             E_ORG_PERC_LEVEL => self.b3.perc_level = v,
             E_ORG_PERC_DECAY => self.b3.perc_decay = v,
@@ -1464,6 +1494,9 @@ impl KvEngine {
         // MARTELO = brilho da ponta, ROSNADO = saturação, TIMBRE soma brilho
         self.clav.brightness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
         self.clav.drive = self.shared.get(E_EP_BARK) * 0.6;
+        // CP-70/80: MARTELO = feltro do martelo, ROSNADO = saturação do pré do piezo
+        self.cp.hardness = self.ep.hardness;
+        self.cp.bark = self.ep.bark;
     }
 
     fn section_note_off(&mut self, s: usize, n: u8) {
@@ -1475,6 +1508,7 @@ impl KvEngine {
                     r.note_off(n);
                 }
                 self.clav.note_off(n);
+                self.cp.note_off(n);
             }
             SEC_SYNTH => {
                 if self.fm_mode {
@@ -1595,6 +1629,10 @@ impl KvEngine {
             }
             match s {
                 SEC_PIANO if self.piano_model == 4 => self.clav.note_on(n, velocity),
+                SEC_PIANO if self.piano_model >= 5 => match self.ep_rec_index() {
+                    Some(i) => self.ep_rec[i].note_on(n, velocity),
+                    None => self.cp.note_on(n, velocity),
+                },
                 SEC_PIANO if self.piano_model > 0 => match self.ep_rec_index() {
                     Some(i) => self.ep_rec[i].note_on(n, velocity),
                     None => self.ep.note_on(n, velocity),
@@ -1679,6 +1717,7 @@ impl KvEngine {
                     r.controller(number, value);
                 }
                 self.clav.controller(number, value);
+                self.cp.controller(number, value);
                 self.fm.set_sustain(down);
                 for l in 0..2 {
                     self.fm_l[l].set_sustain(down);
@@ -1706,6 +1745,7 @@ impl KvEngine {
                     r.controller(number, value);
                 }
                 self.clav.controller(number, value);
+                self.cp.controller(number, value);
                 self.piano_b.controller(number, value);
             }
         }
@@ -1815,6 +1855,7 @@ impl KvEngine {
                 }
             }
             self.clav.render_add(&mut bl[..n], &mut br[..n]);
+            self.cp.render_add(&mut bl[..n], &mut br[..n]);
             // camadas: A (o que foi acima) e B (outro piano de amostras)
             {
                 let [ll, lr] = &mut self.lbuf;
