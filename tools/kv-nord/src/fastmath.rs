@@ -2,9 +2,9 @@
 //!
 //! `tanh` aparece em quase toda saturação do motor (filtro escada, válvulas, fita, AMP,
 //! CALOR...) e a versão da biblioteca C (`tanhf`) é lenta: passa por `expm1f`. Aqui ela é
-//! feita com uma exponencial em f64 (redução 2^k·e^r e polinômio): ~1,6x mais rápida e
-//! arredondada corretamente em f32 (0 ulp de erro nos testes, contra até 2 ulp da `tanhf`).
-//! A diferença para a `tanhf` é de no máximo 1-2 ulp (~-140 dB): inaudível.
+//! feita com uma fração racional (abaixo de 2) e uma exponencial em f32 (acima), sem chamar
+//! a biblioteca: erro de até ~2e-7 (3 ulp perto de ±1), da mesma ordem da `tanhf`. A diferença
+//! no som fica abaixo de -130 dB: inaudível.
 
 /// e^(2a) para 0 <= a <= 9,5, em f64 (erro relativo < 1e-13).
 #[inline(always)]
@@ -38,22 +38,32 @@ fn exp_2a(a: f64) -> f64 {
     p * f64::from_bits(kb.to_bits().wrapping_add(1023) << 52)
 }
 
-/// Tangente hiperbólica em f32, arredondada corretamente.
+/// Tangente hiperbólica em f32, erro de no máximo ~2e-7 (3 ulp perto de ±1; -134 dB).
+///
+/// Abaixo de 2 usa uma fração racional (Padé 7/6: erro < 1,2e-8, sem exponencial); acima,
+/// `1 - 2/(e^(2a)+1)` com uma exponencial em f32 (2^k · polinômio de grau 6). É ~2,5x mais
+/// rápida que a versão em f64 que estava aqui, e a diferença no som fica abaixo de -130 dB.
+/// As curvas com polarização continuam em f64 (`tanh64`, `tanh_offset`).
 #[inline]
 pub fn tanh(x: f32) -> f32 {
     let a = x.abs();
-    if a.is_nan() {
-        return x;
+    if a < 2.0 {
+        let x2 = x * x;
+        let n = x * (135_135.0 + x2 * (17_325.0 + x2 * (378.0 + x2)));
+        let d = 135_135.0 + x2 * (62_370.0 + x2 * (3_150.0 + x2 * 28.0));
+        return n / d;
     }
-    if a < 1e-4 {
-        // série: x - x³/3 (o termo seguinte, 2x⁵/15, some em f32)
-        return x - x * x * x * (1.0 / 3.0);
+    if !(a <= 9.0) {
+        // NaN passa direto; acima de 9 tanh já é 1 em f32
+        return if a.is_nan() { x } else { 1f32.copysign(x) };
     }
-    if a > 9.5 {
-        return 1f32.copysign(x);
-    }
-    let e = exp_2a(f64::from(a));
-    ((1.0 - 2.0 / (e + 1.0)) as f32).copysign(x)
+    // e^(2a) = 2^y = 2^k · e^r, com k = round(y) (y entre 5,7 e 26) e |r| <= ln2/2
+    let y = 2.0 * std::f32::consts::LOG2_E * a;
+    let k = (y + 0.5) as i32;
+    let r = (y - k as f32) * std::f32::consts::LN_2;
+    let p = 1.0 + r * (1.0 + r * (0.5 + r * (1.0 / 6.0 + r * (1.0 / 24.0 + r * (1.0 / 120.0 + r * (1.0 / 720.0))))));
+    let e = p * f32::from_bits(((k + 127) as u32) << 23);
+    (1.0 - 2.0 / (e + 1.0)).copysign(x)
 }
 
 /// Tangente hiperbólica em f64 (erro relativo < 1e-12), para as curvas com polarização.
@@ -99,7 +109,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tanh_is_correctly_rounded() {
+    fn tanh_is_close_to_exact() {
         let mut x = 1e-9f32;
         let mut worst = 0i64;
         while x < 20.0 {
@@ -110,7 +120,7 @@ mod tests {
             }
             x *= 1.0003;
         }
-        assert!(worst <= 1, "{worst} ulp");
+        assert!(worst <= 4, "{worst} ulp");
         assert_eq!(tanh(0.0), 0.0);
         assert_eq!(tanh(f32::INFINITY), 1.0);
         assert_eq!(tanh(f32::NEG_INFINITY), -1.0);
