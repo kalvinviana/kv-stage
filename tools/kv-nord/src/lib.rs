@@ -13,6 +13,9 @@ pub mod eptone;
 pub mod fm;
 pub mod kvfx;
 pub mod nordfile;
+pub mod nordlib;
+pub mod fontes;
+pub mod irconv;
 pub mod organ;
 pub mod piano;
 pub mod synth;
@@ -20,6 +23,7 @@ pub mod tape;
 pub mod trafo;
 pub mod vafilter;
 pub mod vocoder;
+pub mod cp;
 pub mod synth_engines;
 pub mod warmth;
 pub mod wav;
@@ -58,7 +62,8 @@ pub struct NordFile {
 
 impl NordFile {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        // arquivo solto ou timbre dentro de um backup/pacote ("backup.ns4b::Piano/X.npno")
+        let bytes = nordlib::read_source(path)?;
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         match ext.as_str() {
@@ -319,23 +324,35 @@ pub unsafe extern "C" fn kvp_render_add(p: *mut piano::KvPiano, left: *mut f32, 
 
 // ---------------- motor completo (piano + órgão + synth + efeitos), para C ----------------
 
-/// Procura os IRs (pastas que começam com "IR" dentro de C:\\KV) e grava os nomes em
-/// `kvnord\\irs.txt` (um por linha, na ordem do parâmetro ReverbIR: linha 1 = IR 1).
+/// Procura os IRs (C:\\KV\\IR e as pastas que começam com "IR" dentro de C:\\KV), separa por tipo
+/// (Reverb, Gabinete, Leslie, Corpo: pela pasta ou, fora delas, pela duração) e grava as listas
+/// para a interface em `kvnord`: `irs.txt` (nomes do reverb, linha 1 = ReverbIR 1, como antes) e
+/// `irs-<tipo>.txt` com "pasta|nome" (linha 1 = IR 1 do parâmetro do tipo).
 fn start_ir_scan(dir: std::path::PathBuf) {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(move || {
         std::thread::spawn(move || {
             let base = dir.parent().and_then(|p| p.parent()).map(|p| p.to_path_buf()).unwrap_or_else(|| dir.clone());
             let folders = kvfx::find_ir_folders(&base);
-            let list = kvfx::scan_irs(&folders);
-            let names: Vec<String> = list.iter().map(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()).collect();
-            let paths: Vec<String> = list.iter().map(|p| p.to_string_lossy().to_string()).collect();
-            if let Ok(mut g) = kvfx::IR_LIST.lock() {
-                *g = list;
-            }
+            let all = irconv::classify(&folders, &irconv::wav_seconds);
             let _ = std::fs::create_dir_all(&dir);
-            let _ = std::fs::write(dir.join("irs.txt"), names.join("\r\n"));
-            let _ = std::fs::write(dir.join("irs-caminhos.txt"), paths.join("\r\n"));
+            for kind in irconv::IrKind::ALL {
+                let list: Vec<irconv::IrEntry> = all.iter().filter(|(k, _)| *k == kind).map(|(_, e)| e.clone()).collect();
+                let _ = std::fs::write(dir.join(format!("irs-{}.txt", kind.file())), irconv::ui_lines(&list));
+                if kind == irconv::IrKind::Reverb {
+                    let names: Vec<String> = list.iter().map(|e| e.name.clone()).collect();
+                    let paths: Vec<String> = list.iter().map(|e| e.path.to_string_lossy().to_string()).collect();
+                    if let Ok(mut g) = kvfx::IR_LIST.lock() {
+                        *g = list.iter().map(|e| e.path.clone()).collect();
+                    }
+                    let _ = std::fs::write(dir.join("irs.txt"), names.join("\r\n"));
+                    let _ = std::fs::write(dir.join("irs-caminhos.txt"), paths.join("\r\n"));
+                } else if let Some(m) = irconv::list_of(kind) {
+                    if let Ok(mut g) = m.lock() {
+                        *g = list;
+                    }
+                }
+            }
         });
     });
 }
@@ -384,6 +401,12 @@ pub unsafe extern "C" fn kve_set_param(e: *const engine::KvEngine, index: u32, v
 pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const c_char) {
     if let (Some(e), false) = (e.as_ref(), path.is_null()) {
         let s = CStr::from_ptr(path).to_string_lossy().to_string();
+        // "SCAN|token|pasta": lê a pasta NORD e grava kvnord\catalogo.json (em segundo plano)
+        if s.starts_with("SCAN|") {
+            let dir = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord") } else { std::env::temp_dir() };
+            std::thread::spawn(move || nordlib::scan_request(&s, &dir));
+            return;
+        }
         e.load_piano(Path::new(&s));
     }
 }

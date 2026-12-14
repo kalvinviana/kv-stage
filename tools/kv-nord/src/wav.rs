@@ -1,8 +1,9 @@
 //! Leitor de arquivos WAV (PCM 8/16/24/32 bits, ponto flutuante 32/64, WAVE_FORMAT_EXTENSIBLE),
-//! com os pontos de loop do bloco `smpl`. Usado pelos IRs do reverb e pelos pianos SFZ.
+//! com os pontos de loop do bloco `smpl`, e de FLAC. Usado pelos IRs do reverb e pelos pianos SFZ.
 
 use std::path::Path;
 
+#[derive(Clone)]
 pub struct Wav {
     pub sample_rate: u32,
     /// um vetor por canal, valores em -1..1
@@ -30,6 +31,9 @@ pub fn read(path: &Path) -> Result<Wav, String> {
 }
 
 pub fn parse(b: &[u8]) -> Result<Wav, String> {
+    if b.starts_with(b"fLaC") {
+        return parse_flac(b);
+    }
     if b.len() < 12 || &b[0..4] != b"RIFF" || &b[8..12] != b"WAVE" {
         return Err("não é um arquivo WAV".into());
     }
@@ -235,4 +239,18 @@ mod tests {
         let peak = mid.iter().fold(0f32, |a, v| a.max(v.abs()));
         assert!((peak - 1.0).abs() < 0.02, "{peak}");
     }
+}
+
+/// FLAC (sem loop): bibliotecas SFZ distribuídas em .flac.
+pub fn parse_flac(b: &[u8]) -> Result<Wav, String> {
+    let mut r = claxon::FlacReader::new(std::io::Cursor::new(b)).map_err(|e| format!("FLAC: {e}"))?;
+    let info = r.streaminfo();
+    let ch = info.channels as usize;
+    let scale = 1.0 / (1u64 << (info.bits_per_sample - 1)) as f32;
+    let mut channels = vec![Vec::with_capacity(info.samples.unwrap_or(0) as usize); ch];
+    for (i, s) in r.samples().enumerate() {
+        let s = s.map_err(|e| format!("FLAC: {e}"))?;
+        channels[i % ch].push(s as f32 * scale);
+    }
+    Ok(Wav { sample_rate: info.sample_rate, channels, looping: None })
 }

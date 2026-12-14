@@ -1077,55 +1077,7 @@ const BINS: usize = B + 1;
 /// IR mais longo aceito (segundos)
 const IR_MAX_SECONDS: f32 = 6.0;
 
-struct Fft {
-    rev: Vec<usize>,
-    tw: Vec<(f32, f32)>,
-}
-impl Fft {
-    fn new(n: usize) -> Self {
-        let bits = n.trailing_zeros();
-        let rev = (0..n).map(|i| i.reverse_bits() >> (usize::BITS - bits)).collect();
-        let tw = (0..n / 2)
-            .map(|k| {
-                let a = -2.0 * std::f64::consts::PI * k as f64 / n as f64;
-                (a.cos() as f32, a.sin() as f32)
-            })
-            .collect();
-        Self { rev, tw }
-    }
-    /// FFT complexa no lugar; `inverse` usa os conjugados (sem dividir por n)
-    fn run(&self, re: &mut [f32], im: &mut [f32], inverse: bool) {
-        let n = re.len();
-        for i in 0..n {
-            let j = self.rev[i];
-            if j > i {
-                re.swap(i, j);
-                im.swap(i, j);
-            }
-        }
-        let mut len = 2;
-        while len <= n {
-            let half = len / 2;
-            let step = n / len;
-            for s in (0..n).step_by(len) {
-                for k in 0..half {
-                    let (c, mut si) = self.tw[k * step];
-                    if inverse {
-                        si = -si;
-                    }
-                    let (a, b) = (s + k, s + k + half);
-                    let tr = re[b] * c - im[b] * si;
-                    let ti = re[b] * si + im[b] * c;
-                    re[b] = re[a] - tr;
-                    im[b] = im[a] - ti;
-                    re[a] += tr;
-                    im[a] += ti;
-                }
-            }
-            len *= 2;
-        }
-    }
-}
+use crate::irconv::Fft;
 
 /// IR pronto para tocar: espectro de cada pedaço e a memória dos blocos de entrada.
 pub struct IrKernel {
@@ -1406,6 +1358,25 @@ impl KvFx {
         };
         f.plate.configure(Reverb::Stage, Color::Normal);
         f
+    }
+
+    /// MIDI TRIG: os LFOs do EFFECT 1 e EFFECT 2 voltam ao começo (uma nota nova).
+    pub fn retrigger(&mut self) {
+        self.e1.lfo.phase = 0.0;
+        self.e2.lfo.phase = 0.0;
+        self.e2.lfo2.phase = 0.37;
+    }
+
+    /// A cadeia não tem nada para calcular (tudo desligado, ou a cauda já acabou).
+    pub fn sleeping(&self) -> bool {
+        let any = self.mod1 != Mod1::Off
+            || self.mod2 != Mod2::Off
+            || self.amp != Amp::Off
+            || self.comp_on
+            || self.delay_on
+            || self.reverb != Reverb::Off
+            || self.rev_smooth > 1e-4;
+        !any || self.quiet > self.tail_frames()
     }
 
     /// Chame depois de mudar amp/eq.
