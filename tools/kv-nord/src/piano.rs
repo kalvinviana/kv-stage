@@ -1307,15 +1307,17 @@ impl KvPiano {
                 s.gin += step;
                 // leitura com atraso fracionário (linear)
                 let pos = s.w as f32 + len as f32 - s.len;
-                let a = pos.floor();
-                let fr = pos - a;
-                let ia = a as usize % len;
-                let rd = s.buf[ia] * (1.0 - fr) + s.buf[(ia + 1) % len] * fr;
+                // pos > 0 (o atraso é menor que o buffer): o cast é o floor; "if" no lugar do %
+                let ia = pos as usize;
+                let fr = pos - ia as f32;
+                let ia = if ia >= len { ia - len } else { ia };
+                let ib = if ia + 1 == len { 0 } else { ia + 1 };
+                let rd = s.buf[ia] * (1.0 - fr) + s.buf[ib] * fr;
                 s.lp = rd + (s.lp - rd) * RES_LP;
                 let y = s.lp;
                 let v = s.gin * mono[i] + g * y;
                 s.buf[s.w] = if v.abs() < 1e-20 { 0.0 } else { v };
-                s.w = (s.w + 1) % len;
+                s.w = if s.w + 1 == len { 0 } else { s.w + 1 };
                 let o = y * out_g;
                 l[i] += o * s.pan.0;
                 r[i] += o * s.pan.1;

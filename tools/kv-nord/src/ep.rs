@@ -9,6 +9,7 @@
 //!
 //! Uma voz por tecla: tocar de novo a mesma tecla bate na haste que ainda vibra (como no real).
 
+use crate::fastmath::Tanh32;
 use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -402,7 +403,7 @@ impl KvEp {
                     let mut y = if v.wurli {
                         // a palheta entra e sai entre os dentes do captador: a capacitância
                         // "achata" nas pontas (ímpares) e é assimétrica (pares)
-                        let u = (x * v.drive * v.h * 8.5).tanh();
+                        let u = (x * v.drive * v.h * 8.5).ftanh();
                         (u + 0.55 * u * u) * v.out_gain / (v.h * 8.5).min(3.2)
                     } else {
                         let u = x * v.drive + v.off;
@@ -445,7 +446,7 @@ impl KvEp {
                     // pré transistorizado do 200A: corta graves, satura de leve
                     let hp = o - self.dc[0] + 0.995 * self.dc[1];
                     self.dc = [o, if hp.abs() < 1e-20 { 0.0 } else { hp }];
-                    o = (hp * 1.4).tanh() / 1.4;
+                    o = (hp * 1.4).ftanh() / 1.4;
                 }
                 if suitcase {
                     // EQ do Suitcase (graves e agudos um pouco realçados) e válvula leve
@@ -454,7 +455,7 @@ impl KvEp {
                     let hi = o - self.pre_hi_s[0];
                     o = o + 0.35 * self.pre_lo_s[0] + 0.25 * hi;
                     // +2,5 dB: soa com o mesmo volume do Mk1 ao trocar de modelo (comparado de ouvido)
-                    o = (o * 1.6).tanh() / 1.6 * 1.4;
+                    o = (o * 1.6).ftanh() / 1.6 * 1.4;
                 }
                 if self.eq_on {
                     for b in 0..2 {

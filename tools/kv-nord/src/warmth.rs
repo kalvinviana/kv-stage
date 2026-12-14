@@ -161,6 +161,7 @@ impl Warmth {
         let rel = 1.0 - (-1.0 / (0.25 * sr)).exp();
         let mono = self.bass_mono.clamp(0.0, 1.0);
         let on = self.amount > 0.0;
+        let tb_bias = crate::fastmath::tanh64(0.3);
         for i in 0..n {
             let mut x = [l[i], r[i]];
             if mono > 0.0 {
@@ -189,7 +190,7 @@ impl Warmth {
                     let band = self.band_lp.run(c, self.band_hp.run(c, dry));
                     let u = band * self.drive;
                     let bias = 0.3f32;
-                    let sat = ((u + bias).tanh() - bias.tanh()) / self.drive;
+                    let sat = crate::fastmath::tanh_offset(u, bias, tb_bias) / self.drive;
                     y += (sat - band) * self.fat_mix;
                     // peso
                     y += dry * par;

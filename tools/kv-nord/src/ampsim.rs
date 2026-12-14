@@ -3,6 +3,7 @@
 //! seco/molhado. Tocar mais forte satura mais (as curvas são não lineares de verdade).
 //! Os modelos são nossos, com nomes genéricos; a voz de cada um segue o comportamento
 //! conhecido do equipamento que o inspirou (EQ, tipo de saturação, falante).
+use crate::fastmath::Tanh32;
 use crate::piano::Biquad;
 
 /// Pico típico de uma nota forte neste ponto do caminho (instrumento já com o volume interno).
@@ -24,7 +25,7 @@ enum Sat {
 
 fn sat(kind: Sat, x: f32, bias: f32) -> f32 {
     match kind {
-        Sat::Tube => (x + bias).tanh() - bias.tanh(),
+        Sat::Tube => crate::fastmath::tanh_offset(x, bias, crate::fastmath::tanh64(f64::from(bias))),
         Sat::Transistor => {
             let y = x / (1.0 + x.abs().powf(2.5)).powf(0.4);
             y + bias * (1.0 - (2.0 * x).cosh().recip()) // um pouco de pares
@@ -36,7 +37,7 @@ fn sat(kind: Sat, x: f32, bias: f32) -> f32 {
 /// Inclinação da curva no zero (ganho para sinal pequeno).
 fn slope0(kind: Sat, bias: f32) -> f32 {
     match kind {
-        Sat::Tube => 1.0 - bias.tanh().powi(2),
+        Sat::Tube => 1.0 - bias.ftanh().powi(2),
         _ => 1.0,
     }
 }
