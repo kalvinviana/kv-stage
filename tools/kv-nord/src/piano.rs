@@ -316,14 +316,32 @@ fn note_number(v: &str) -> Option<u8> {
 /// <master>, <group>).
 fn parse_sfz(text: &str) -> Vec<SfzRegion> {
     use std::collections::HashMap;
-    // tira comentários
+    // tira comentários e aplica os #define ($NOME valor), como no SFZ v2 / ARIA
     let mut clean = String::with_capacity(text.len());
+    let mut defines: Vec<(String, String)> = Vec::new();
     for line in text.lines() {
         let l = match line.find("//") {
             Some(i) => &line[..i],
             None => line,
         };
-        clean.push_str(l);
+        let t = l.trim_start();
+        if let Some(d) = t.strip_prefix("#define") {
+            let mut it = d.split_whitespace();
+            if let (Some(k), Some(v)) = (it.next(), it.next()) {
+                defines.push((k.to_string(), v.to_string()));
+                // o nome mais longo primeiro ($EXT2 antes de $EXT)
+                defines.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+            }
+            clean.push('\n');
+            continue;
+        }
+        let mut l = l.to_string();
+        if l.contains('$') {
+            for (k, v) in &defines {
+                l = l.replace(k.as_str(), v);
+            }
+        }
+        clean.push_str(&l);
         clean.push('\n');
     }
     let mut control: HashMap<String, String> = HashMap::new();
@@ -1684,6 +1702,14 @@ mod tests {
         p.note_on(60, 120);
         let loud = rms(&render(&mut p, 9600));
         assert!(loud > soft * 4.0, "{loud} {soft}");
+    }
+
+    #[test]
+    fn sfz_define_macros() {
+        let r = parse_sfz("#define $EXT flac\n#define $EXTRA 9\n<control> default_path=Samples/\n<region> sample=027-D#1-PP.$EXT volume=$EXTRA\n");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].op.get("sample").map(String::as_str), Some("027-D#1-PP.flac"));
+        assert_eq!(r[0].op.get("volume").map(String::as_str), Some("9"));
     }
 
     #[test]
