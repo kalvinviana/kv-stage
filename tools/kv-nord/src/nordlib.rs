@@ -533,6 +533,8 @@ enum Kind {
     Sample,
     Program,
     Archive,
+    /// SoundFont, Decent Sampler, WAV/FLAC: piano ou synth conforme o nome
+    Other,
 }
 
 fn ext_of(name: &str) -> String {
@@ -544,6 +546,7 @@ fn kind_of(p: &Path) -> Option<Kind> {
     match e.as_str() {
         "npno" | "sfz" => Some(Kind::Piano),
         "nsmp4" | "nsmp3" | "nsmp" => Some(Kind::Sample),
+        "sf2" | "dspreset" | "wav" | "flac" => Some(Kind::Other),
         x if PROGRAMS.contains(&x) => Some(Kind::Program),
         x if ARCHIVES.contains(&x) => Some(Kind::Archive),
         _ => None,
@@ -661,6 +664,16 @@ fn piano_category(text: &str, header: &[u8]) -> String {
     if t.ends_with(".sfz") { "SFZ" } else { "Misc" }.into()
 }
 
+/// Fonte de outro formato com cara de piano (pelo nome do arquivo e das pastas)?
+fn looks_like_piano(rel: &str) -> bool {
+    let t = rel.to_lowercase();
+    ["piano", "grand", "upright", "rhodes", "wurli", "epiano", "e-piano", "clav", "steinway", "bosendorfer", "cp70", "cp80", "cp-70", "cp-80", "suitcase"]
+        .iter()
+        .any(|k| t.contains(k))
+}
+
+const OTHER_FORMATS: [&str; 3] = ["sfz", "dspreset", "sf2"];
+
 /// Nome dentro do .nsmp (bloco `\0hdr`), se houver.
 fn nsmp_name(b: &[u8]) -> Option<String> {
     if b.len() < 0x3C || &b[0x2C..0x30] != b"NSMP" {
@@ -753,6 +766,24 @@ impl Walk<'_> {
         };
         let mut list: Vec<_> = rd.flatten().collect();
         list.sort_by_key(|e| e.file_name());
+        // WAV/FLAC: uma pasta com 3 ou mais amostras com a nota no nome vira um instrumento; soltos
+        // só entram em pastas pequenas e que não são de outro instrumento (SFZ, Decent Sampler,
+        // amostras de uma biblioteca, IRs do reverb)
+        let has_format = |dir: &Path, fmts: &[&str]| {
+            std::fs::read_dir(dir).map(|rd| rd.flatten().any(|e| fmts.contains(&ext_of(&e.file_name().to_string_lossy()).as_str()))).unwrap_or(false)
+        };
+        let dname = d.file_name().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let audio: Vec<PathBuf> = list
+            .iter()
+            .map(|e| e.path())
+            .filter(|p| crate::fontes::AUDIO_EXT.contains(&ext_of(&p.to_string_lossy()).as_str()))
+            .collect();
+        let owned = has_format(d, &OTHER_FORMATS) || d.parent().is_some_and(|p| has_format(p, &["sfz", "dspreset"])) || dname.starts_with("ir") || dname == "samples";
+        let mut skip_audio = owned || audio.len() > 12;
+        if !audio.is_empty() && !owned && crate::fontes::is_sample_folder(d) {
+            self.other(d);
+            skip_audio = true;
+        }
         for e in list {
             let p = e.path();
             let hidden = e.file_name().to_string_lossy().starts_with('.');
@@ -762,8 +793,26 @@ impl Walk<'_> {
                     self.dir(&p, depth + 1);
                 }
             } else if t.is_file() && !hidden {
+                if skip_audio && crate::fontes::AUDIO_EXT.contains(&ext_of(&p.to_string_lossy()).as_str()) {
+                    continue;
+                }
                 self.file(&p);
             }
+        }
+    }
+
+    /// SoundFont, Decent Sampler, WAV/FLAC ou pasta de amostras: no piano se o nome for de piano,
+    /// senão nas amostras do synth.
+    fn other(&mut self, p: &Path) {
+        let rel = self.rel(p);
+        let path = p.to_string_lossy().replace('\\', "/");
+        let stem = if p.is_dir() { p.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default() } else { stem_of(&rel) };
+        let origem = Path::new(&rel).parent().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+        if looks_like_piano(&rel) {
+            self.cat.pianos.push(Sound { nome: stem, cat: piano_category(&rel, &[]), path, origem });
+        } else {
+            let cat = folder_cat(&rel);
+            self.cat.amostras.push(Sound { nome: stem, cat: if cat.is_empty() { "Outras fontes".into() } else { cat }, path, origem });
         }
     }
 
@@ -799,6 +848,7 @@ impl Walk<'_> {
                 self.pending_base.push(String::new());
             }
             Kind::Archive => self.archive(p, &rel),
+            Kind::Other => self.other(p),
         }
     }
 
@@ -1124,13 +1174,21 @@ pub fn scan_request(req: &str, out_dir: &Path) {
     let token = parts.next().unwrap_or("").to_string();
     let folder = parts.next().unwrap_or("").trim().to_string();
     let root = if folder.is_empty() { find_nord_folder() } else { Some(PathBuf::from(&folder)) };
-    let cat = match root {
+    let mut cat = match root {
         Some(r) => scan(&r),
         None => Catalog {
             erros: vec!["pasta NORD não encontrada: escolha com o botão PASTA NORD".into()],
             ..Default::default()
         },
     };
+    // outras fontes (SoundFont, Decent Sampler, SFZ, WAV/FLAC) em C:\KV\Biblioteca\Fontes
+    let fontes = Path::new(if cfg!(windows) { "C:/KV/Biblioteca/Fontes" } else { "/nao/existe" });
+    if fontes.is_dir() {
+        let extra = scan(fontes);
+        cat.pianos.extend(extra.pianos);
+        cat.amostras.extend(extra.amostras);
+        cat.erros.extend(extra.erros);
+    }
     let _ = std::fs::create_dir_all(out_dir);
     let tmp = out_dir.join("catalogo.tmp");
     if std::fs::write(&tmp, cat.to_json(&token)).is_ok() {
@@ -1335,17 +1393,27 @@ pub(crate) mod tests {
             ("Samp Lib/Strings/Studio Strings 4.0.nsmp4", b"nada"),
         ]);
         std::fs::write(dir.join("Pacote.ns4pbundle"), &bundle).unwrap();
+        // outras fontes: SoundFont de piano, pasta de amostras com a nota no nome, IR que não entra
+        std::fs::create_dir_all(dir.join("Fontes/Cordas Quentes")).unwrap();
+        std::fs::create_dir_all(dir.join("IR")).unwrap();
+        std::fs::write(dir.join("Fontes/Upright Piano.sf2"), crate::fontes::tests::tiny_sf2()).unwrap();
+        for n in ["Str C2.wav", "Str C3.wav", "Str C4.wav"] {
+            crate::fontes::tests::wav16(&dir.join("Fontes/Cordas Quentes").join(n), 220.0);
+        }
+        crate::fontes::tests::wav16(&dir.join("IR/sala.wav"), 220.0);
 
         let cat = scan(&dir);
         let names: Vec<&str> = cat.pianos.iter().map(|p| p.nome.as_str()).collect();
         // o Royal Grand solto e o do backup são o mesmo arquivo: fica o solto
-        assert_eq!(names, ["Royal Grand 3D XL", "EP1 Deep Timbre Lrg"]);
+        assert_eq!(names, ["Royal Grand 3D XL", "Upright Piano", "EP1 Deep Timbre Lrg"]);
         assert_eq!(cat.pianos[0].cat, "Grand");
         assert!(!cat.pianos[0].path.contains(SEP));
-        assert_eq!(cat.pianos[1].cat, "Electric");
-        assert!(cat.pianos[1].path.ends_with("Meu backup.ns4b::Piano/Electric/EP1 Deep Timbre Lrg 6.1.npno"));
-        assert_eq!(cat.amostras.len(), 1);
-        assert_eq!(cat.amostras[0].cat, "Strings");
+        assert_eq!(cat.pianos[1].cat, "Upright");
+        assert_eq!(cat.pianos[2].cat, "Electric");
+        assert!(cat.pianos[2].path.ends_with("Meu backup.ns4b::Piano/Electric/EP1 Deep Timbre Lrg 6.1.npno"));
+        let am: Vec<(&str, &str)> = cat.amostras.iter().map(|a| (a.nome.as_str(), a.cat.as_str())).collect();
+        assert_eq!(am, [("Cordas Quentes", "Fontes"), ("Studio Strings", "Strings")]);
+        assert!(cat.amostras[0].path.ends_with("Fontes/Cordas Quentes"));
         assert_eq!(cat.pacotes.len(), 2);
         // o programa do pacote: amostra de dentro do pacote, o grand em outro tamanho (solto)
         // e o EP2, que não está em lugar nenhum
@@ -1368,7 +1436,7 @@ pub(crate) mod tests {
         assert!(cat.programas.iter().any(|p| p.nome == "solto"));
 
         // o timbre é lido direto do backup
-        let b = read_source(Path::new(&cat.pianos[1].path)).unwrap();
+        let b = read_source(Path::new(&cat.pianos[2].path)).unwrap();
         assert_eq!(b, ep);
 
         // e o catálogo sai em JSON

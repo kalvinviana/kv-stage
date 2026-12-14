@@ -33,3 +33,9 @@
   D), até o layout novo ter lugar para um 4º fader. Arpejador com 8 padrões (pausa, acento,
   oitava) e PTRN LNGTH 1..16; DLY TIME do vibrato 0..3 s; MIDI TRIG recomeça os LFOs do MOD 1/2.
   Programas Nord com efeitos diferentes por camada ligam o LAYER SLCT por camada.
+- **Outras fontes (dez/2026):** o motor abre SoundFont 2 (.sf2, o 1º preset), Decent Sampler
+  (.dspreset), WAV/FLAC sozinho (nota pelo nome do arquivo, ou C4) e pastas de amostras com a nota
+  no nome ("Cordas C3.wav", camadas de força por pp/mf/ff ou v1/v2); tudo vira regiões no formato
+  do SFZ (src/fontes.rs). Entram nos painéis pela pasta NORD ou por C:\KV\Biblioteca\Fontes:
+  nome de piano (piano, grand, rhodes, wurli, clav...) vai para o piano, o resto para as amostras
+  do synth. WAV soltos só em pastas pequenas que não são de outro instrumento nem de IRs.
