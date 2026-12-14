@@ -610,7 +610,11 @@ const var KVP = {
     OrganBMidFreq: 608,
     OrganBReverbIR: 609,
     OrganBModTrig: 610,
-    OrganBReserved29: 611
+    OrganBReserved29: 611,
+    PianoRigCabIR: 612,
+    SynthRigCabIR: 613,
+    OrganRigCabIR: 614,
+    LeslieIR: 615
 };
 const var KVP_OFFSET = 2;
 const var KVP_RANGE = [
@@ -1225,5 +1229,9 @@ const var KVP_RANGE = [
     [200, 8000, 1000],
     [0, 999, 0],
     [0, 1, 0],
-    [0, 1, 0]
+    [0, 1, 0],
+    [0, 1000, 0],
+    [0, 1000, 0],
+    [0, 1000, 0],
+    [0, 1000, 0]
 ];

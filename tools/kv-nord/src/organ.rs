@@ -11,6 +11,7 @@
 //! - Pré-amplificador com saturação e Leslie (corneta + tambor, Doppler, aceleração diferente
 //!   de cada rotor, dois microfones).
 
+use crate::irconv::{IrKey, IrKind, IrSlot};
 use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -176,6 +177,10 @@ pub struct KvOrgan {
     les_xover: f32,
     /// atrasos das reflexões (amostras), fixos pela taxa
     refl_taps: [usize; 4],
+    /// IR da caixa Leslie (microfones + sala): 0 = modelado, 1 = fábrica, 2.. = arquivo
+    leslie_ir: usize,
+    les_ir: IrSlot,
+    ir_tick: u32,
 }
 
 impl KvOrgan {
@@ -248,6 +253,9 @@ impl KvOrgan {
             les_k: [0.0; 4],
             les_xover: 1.0 - (-TAU * 800.0 / sr).exp(),
             refl_taps: [7.3f32, 13.1, 9.7, 17.9].map(|d| (d * (sr / 1000.0)) as usize),
+            leslie_ir: 0,
+            les_ir: IrSlot::new(sr),
+            ir_tick: 0,
         };
         for w in 0..WHEELS {
             // fase inicial aleatória (as rodas giram sempre)
@@ -644,6 +652,21 @@ impl KvOrgan {
         }
     }
 
+    /// IR da Leslie: 0 = modelado (reflexões próprias), 1 = de fábrica, 2.. = arquivo da lista
+    /// de IRs da Leslie (2 = o primeiro). O arquivo abre fora do áudio.
+    pub fn set_leslie_ir(&mut self, v: usize) {
+        self.leslie_ir = v;
+        self.les_ir.set(match v {
+            0 => None,
+            1 => Some(IrKey::LeslieFactory),
+            i => Some(IrKey::File(IrKind::Leslie, i - 1)),
+        });
+    }
+
+    pub fn leslie_ir(&self) -> usize {
+        self.leslie_ir
+    }
+
     fn leslie(&mut self, x: f32) -> [f32; 2] {
         let sr = self.sr;
         // velocidades: corneta acelera depressa, tambor devagar
@@ -704,6 +727,16 @@ impl KvOrgan {
             out[c] = horn * hg + drum * dg;
         }
         self.lw = if self.lw + 1 == len { 0 } else { self.lw + 1 };
+        // IR da caixa e da sala no lugar das reflexões modeladas
+        if self.leslie_ir > 0 {
+            self.ir_tick = self.ir_tick.wrapping_add(1);
+            if self.ir_tick & 255 == 0 {
+                self.les_ir.poll();
+            }
+            if let Some(c) = self.les_ir.active() {
+                return c.run(out);
+            }
+        }
         // reflexões da caixa/sala (curtas)
         let rl = self.refl.len();
         let mono = 0.5 * (out[0] + out[1]);
@@ -869,4 +902,31 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn leslie_ir_replaces_the_room() {
+        let play = |ir: usize| {
+            let mut o = KvOrgan::new(SR);
+            o.set_leslie_ir(ir);
+            if ir > 0 {
+                for _ in 0..400 {
+                    o.les_ir.poll();
+                    if o.les_ir.active().is_some() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                assert!(o.les_ir.active().is_some());
+            }
+            o.note_on(60);
+            render(&mut o, 24_000)
+        };
+        let (ml, _) = play(0);
+        let (il, ir) = play(1);
+        assert!(il.iter().chain(&ir).all(|v| v.is_finite()));
+        let rms = |x: &[f32]| (x[4800..].iter().map(|v| v * v).sum::<f32>() / (x.len() - 4800) as f32).sqrt();
+        let db = 20.0 * (rms(&il) / rms(&ml)).log10();
+        assert!(db.abs() < 9.0, "{db:.1} dB");
+        assert_ne!(ml, il);
+    }
 }

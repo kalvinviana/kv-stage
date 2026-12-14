@@ -6,6 +6,10 @@ fn idx(name: &str) -> usize {
     (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}"))
 }
 fn run(label: &str, setup: &dyn Fn(&KvEngine), notes: usize) {
+    // KV_BENCH_FILTRO=texto: só os cenários cujo nome tem o texto
+    if let Ok(f) = std::env::var("KV_BENCH_FILTRO") {
+        if !label.contains(&f) { return; }
+    }
     let sr = 48_000usize;
     let mut e = KvEngine::new(sr as f32);
     setup(&e);
@@ -71,4 +75,16 @@ fn main() {
     run("TUDO com 20 notas", &|e| {
         sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
     }, 20);
+    // IR de gabinete / Leslie: comparar com o mesmo cenário modelado
+    let cab_ir = |e: &KvEngine, v: f32| { for p in ["Piano", "Synth", "Organ"] { on(e, &format!("{p}RigCabIR"), v); } };
+    run("IR: piano + AMP com gabinete modelado", &|e| { sec(e, true, false, false); load_ep(e); rigs(e); }, 10);
+    run("IR: piano + AMP com IR de gabinete (fábrica)", &|e| { sec(e, true, false, false); load_ep(e); rigs(e); cab_ir(e, 1.0); }, 10);
+    run("IR: órgão B3 + Leslie modelada", &|e| { sec(e, false, false, true); }, 10);
+    run("IR: órgão B3 + Leslie com IR (fábrica, 0,42 s)", &|e| { sec(e, false, false, true); on(e, "LeslieIR", 1.0); }, 10);
+    run("IR: TUDO + IR nos 3 AMPs e na Leslie", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e); cab_ir(e, 1.0); on(e, "LeslieIR", 1.0);
+    }, 10);
+    run("IR: TUDO modelado (mesmo cenário)", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+    }, 10);
 }

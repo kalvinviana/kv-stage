@@ -1587,6 +1587,7 @@ EditPanel.data.fx = [];
 EditPanel.data.fxTitle = "";
 EditPanel.data.amp = false;
 EditPanel.data.ampLine = "";
+EditPanel.data.irDisp = [];
 EditPanel.setPaintRoutine(function(g)
 {
 	var w = this.getWidth();
@@ -1675,6 +1676,15 @@ EditPanel.setPaintRoutine(function(g)
 		g.setFont("Source Code Pro", 12);
 		g.setColour(0xFFF2F2F2);
 		g.drawAlignedText(this.data.ampLine, [198, 434, 548, 24], "left");
+	}
+	// visores dos IRs (pasta e IR escolhidos)
+	for (d in this.data.irDisp)
+	{
+		g.setColour(0xFF0B0B0B);
+		g.fillRoundedRectangle([d[0], d[1], d[2], 24], 4);
+		g.setFont("Source Code Pro", 11);
+		g.setColour(0xFFF2F2F2);
+		g.drawFittedText(d[3], [d[0] + 4, d[1], d[2] - 8, 24], "centred", 1, 0.7);
 	}
 	// avisos (som gravado etc.)
 	if (this.data.info != "")
@@ -1898,6 +1908,148 @@ inline function onAmpKnob(component, value)
 }
 for (k in AMP_KNOBS) k.setControlCallback(onAmpKnob);
 
+// ---------- IR do falante (AMP) e da caixa Leslie: escolha em dois níveis ----------
+// O motor separa os IRs por tipo (pasta C:\KV\IR\Gabinete, \Leslie, \Reverb, \Corpo, ou pela
+// duração) e grava em kvnord\irs-gabinete.txt / irs-leslie.txt uma linha "pasta|nome" por IR.
+// Parâmetro: 0 = modelado (filtros), 1 = IR de fábrica, 2.. = IR da lista (2 = linha 1).
+// PASTA < > passa por MODELADO, FABRICA e cada pasta; IR < > anda dentro da pasta. Fica no preset.
+const var IR_FILES = ["C:/KV/KVStage/kvnord/irs-gabinete.txt", "C:/KV/KVStage/kvnord/irs-leslie.txt"];
+const var IR_TITLES = ["IR DO FALANTE", "IR DA LESLIE"];
+const var IR_FACTORY_TEXT = ["", "Caixa 122 + sala"];
+// [pastas], [[índice da pasta, nome]]
+const var IR_LISTS = [{folders: [], items: []}, {folders: [], items: []}];
+inline function irLoad(t)
+{
+	local L = IR_LISTS[t];
+	L.folders.clear();
+	L.items.clear();
+	for (line in fileLines(FileSystem.fromAbsolutePath(IR_FILES[t])))
+	{
+		local parts = line.split("|");
+		local folder = parts.length > 1 ? parts[0] : "Geral";
+		local name = parts.length > 1 ? parts[1] : parts[0];
+		local fi = L.folders.indexOf(folder);
+		if (fi < 0) { L.folders.push(folder); fi = L.folders.length - 1; }
+		L.items.push([fi, name]);
+	}
+}
+// qual parâmetro cada seletor muda (o do AMP segue a seção da página)
+inline function irParam(t) { return t == 0 ? ampSection() + "RigCabIR" : "LeslieIR"; }
+inline function irValue(t) { return Math.round(kvGet(irParam(t))); }
+// posição no 1º nível: 0 modelado, 1 fábrica, 2.. pasta
+inline function irFolderPos(t, v)
+{
+	if (v < 2) return v;
+	local it = IR_LISTS[t].items[v - 2];
+	return isDefined(it) ? 2 + it[0] : 1;
+}
+inline function irFirstOf(t, f)
+{
+	local i = 0;
+	local items = IR_LISTS[t].items;
+	for (i = 0; i < items.length; i++) if (items[i][0] == f) return i + 2;
+	return 0;
+}
+// textos dos dois visores
+inline function irTexts(t)
+{
+	local v = irValue(t);
+	local L = IR_LISTS[t];
+	if (v == 0) return ["MODELADO", "filtros do modelo"];
+	local second = "";
+	if (t == 0 && Math.round(kvGet(ampSection() + "RigAmpType")) == 0) second = "(escolha um gabinete)";
+	if (v == 1) return ["FABRICA", second != "" ? second : (t == 0 ? AMP_CAB_NAMES[Math.round(kvGet(ampSection() + "RigAmpType"))] : IR_FACTORY_TEXT[t])];
+	local it = L.items[v - 2];
+	if (!isDefined(it)) return ["?", "IR " + (v - 1) + " nao encontrado"];
+	local n = 0;
+	local k = 0;
+	local i = 0;
+	for (i = 0; i < L.items.length; i++)
+		if (L.items[i][0] == it[0]) { n++; if (i == v - 2) k = n; }
+	return [L.folders[it[0]], second != "" ? second : it[1] + "  " + k + "/" + n];
+}
+// botões: [pasta <, pasta >, IR <, IR >] de cada seletor
+const var IR_BTNS = [];
+for (i = 0; i < 8; i++)
+{
+	var ib = makeEditButtonIn("IrBtn" + i, i % 2 == 0 ? "<" : ">", 0, 0, 24, 24);
+	ib.set("visible", false);
+	IR_BTNS.push(ib);
+}
+// onde está cada seletor (x, y) na página aberta; -1 = não aparece
+const var IR_POS = [[-1, -1], [-1, -1]];
+inline function irPlace(t, x, y, boxes, labels)
+{
+	local w = 206;
+	local k = 0;
+	IR_POS[t][0] = x;
+	IR_POS[t][1] = y;
+	boxes.push([x, y, w, 126, IR_TITLES[t]]);
+	labels.push([x, y + 24, w, "PASTA"]);
+	labels.push([x, y + 72, w, "IR"]);
+	IR_BTNS[t * 4].setPosition(x + 8, y + 40, 24, 24);
+	IR_BTNS[t * 4 + 1].setPosition(x + w - 32, y + 40, 24, 24);
+	IR_BTNS[t * 4 + 2].setPosition(x + 8, y + 88, 24, 24);
+	IR_BTNS[t * 4 + 3].setPosition(x + w - 32, y + 88, 24, 24);
+	for (k = 0; k < 4; k++) IR_BTNS[t * 4 + k].set("visible", true);
+	if (IR_LISTS[t].items.length == 0) irLoad(t);
+}
+inline function irInfo()
+{
+	local d = [];
+	local t = 0;
+	for (t = 0; t < 2; t++)
+	{
+		if (IR_POS[t][0] < 0) continue;
+		local tx = irTexts(t);
+		d.push([IR_POS[t][0] + 36, IR_POS[t][1] + 40, 134, tx[0]]);
+		d.push([IR_POS[t][0] + 36, IR_POS[t][1] + 88, 134, tx[1]]);
+	}
+	EditPanel.data.irDisp = d;
+}
+inline function irHide()
+{
+	for (b in IR_BTNS) b.set("visible", false);
+	IR_POS[0][0] = -1;
+	IR_POS[1][0] = -1;
+	EditPanel.data.irDisp = [];
+}
+inline function onIrBtn(component, value)
+{
+	if (value < 0.5 || editPage == "") return;
+	local i = IR_BTNS.indexOf(component);
+	local t = Math.floor(i / 4);
+	local k = i % 4;
+	local L = IR_LISTS[t];
+	if (L.items.length == 0) irLoad(t); // a lista pode ter ficado pronta depois de abrir
+	local v = irValue(t);
+	local dir = k % 2 == 0 ? -1 : 1;
+	if (k < 2)
+	{
+		// pasta: MODELADO, FABRICA, pasta 1, pasta 2...
+		local n = 2 + L.folders.length;
+		local p = (irFolderPos(t, v) + dir + n) % n;
+		v = p < 2 ? p : irFirstOf(t, p - 2);
+	}
+	else if (v >= 2 && isDefined(L.items[v - 2]))
+	{
+		// IR seguinte/anterior dentro da mesma pasta (dá a volta)
+		local f = L.items[v - 2][0];
+		local j = v - 2;
+		local c = 0;
+		for (c = 0; c < L.items.length; c++)
+		{
+			j = (j + dir + L.items.length) % L.items.length;
+			if (L.items[j][0] == f) break;
+		}
+		v = j + 2;
+	}
+	kvSet(irParam(t), v);
+	irInfo();
+	EditPanel.repaint();
+}
+for (b in IR_BTNS) b.setControlCallback(onIrBtn);
+
 // ---------- efeitos do módulo (resumo na página) ----------
 inline function fxRaw(chain, k)
 {
@@ -1951,6 +2103,7 @@ EditPanel.setTimerCallback(function()
 	if (editPage == "") { this.stopTimer(); return; }
 	editFxRows();
 	ampInfo();
+	irInfo();
 	this.repaint();
 });
 
@@ -1961,6 +2114,7 @@ inline function editHideAll()
 	for (k in AMP_KNOBS) k.set("visible", false);
 	for (r in D6_ROCKERS) r.set("visible", false);
 	D6Mute.set("visible", false);
+	irHide();
 }
 // distribui os blocos da esquerda (x 28..744) em fileiras e põe cada controle no lugar
 inline function editLayout(page)
@@ -2044,7 +2198,11 @@ inline function editLayout(page)
 			}
 			ax += bw2 + 14;
 		}
+		// IR do falante, à direita do AMP
+		irPlace(0, 930, 466, boxes, labels);
 	}
+	// IR da Leslie, ao lado do bloco LESLIE
+	if (page == "organ") irPlace(1, 456 + 12, 222, boxes, labels);
 	EditPanel.data.boxes = boxes;
 	EditPanel.data.labels = labels;
 }
@@ -2071,6 +2229,7 @@ inline function editOpen(page)
 	editFocus(EDIT_FOCUS[page]);
 	editFxRows();
 	ampInfo();
+	irInfo();
 	EditPanel.set("visible", true);
 	EditPanel.repaint();
 	EditPanel.startTimer(250);
