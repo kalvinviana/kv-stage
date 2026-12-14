@@ -13,3 +13,6 @@ claxon = "0.4"
 
 [profile.release]
 opt-level = 3
+# NÃO trocar por "abort": a fronteira com o HISE (lib.rs, mod guard) pega os erros do motor para
+# o programa não fechar; com "abort" isso deixa de funcionar
+panic = "unwind"

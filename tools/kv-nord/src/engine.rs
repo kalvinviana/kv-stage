@@ -37,6 +37,21 @@ pub mod diag {
     pub static SECTIONS: AtomicU32 = AtomicU32::new(0);
     pub static LAST_NOTE: AtomicU32 = AtomicU32::new(0);
     pub static ENGINES: AtomicU32 = AtomicU32::new(0);
+    /// erros do motor pegos na fronteira com o HISE (ver `crate::guard`)
+    pub static FAULTS: AtomicU32 = AtomicU32::new(0);
+    pub static LAST_FAULT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+    /// Anota um erro (pânico) do motor; aparece no diag.txt.
+    pub fn fault(onde: &str, msg: &str) {
+        FAULTS.fetch_add(1, Ordering::Relaxed);
+        // try_lock: pode ser a thread de áudio, que não espera
+        if let Ok(mut g) = LAST_FAULT.try_lock() {
+            g.clear();
+            g.push_str(onde);
+            g.push_str(": ");
+            g.push_str(msg);
+        }
+    }
 
     pub fn peak(a: &AtomicU32, v: f32) {
         let old = f32::from_bits(a.load(Ordering::Relaxed));
@@ -72,6 +87,12 @@ pub mod diag {
                         sec & 1, (sec >> 1) & 1, (sec >> 2) & 1,
                         (sec >> 3) & 1, (sec >> 4) & 1, (sec >> 5) & 1,
                     );
+                    let mut txt = txt;
+                    let faults = FAULTS.load(Ordering::Relaxed);
+                    if faults > 0 {
+                        let last = LAST_FAULT.lock().map(|g| g.clone()).unwrap_or_default();
+                        txt.push_str(&format!("erros do motor (o programa seguiu): {faults} (ultimo: {last})\r\n"));
+                    }
                     let _ = std::fs::write(&path, txt);
                 }
             });
@@ -828,6 +849,11 @@ pub struct KvEngine {
     synth_pedal_held: [bool; 128],
     bpm: f32,
     buf: [Vec<f32>; 2],
+    /// erros seguidos no áudio (ver `kve_render`): no limite o motor se cala
+    pub render_faults: u32,
+    /// testes: força um erro no render
+    #[cfg(test)]
+    pub test_panic: bool,
 }
 
 impl KvEngine {
@@ -910,6 +936,9 @@ impl KvEngine {
             synth_pedal_held: [false; 128],
             bpm: 120.0,
             buf: [vec![0.0; 4096], vec![0.0; 4096]],
+            render_faults: 0,
+            #[cfg(test)]
+            test_panic: false,
         };
         e.apply_params();
         e
@@ -2063,6 +2092,10 @@ impl KvEngine {
 
     /// Soma tudo em `left`/`right` (não apaga o que já havia).
     pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
+        #[cfg(test)]
+        if self.test_panic {
+            panic!("erro de teste no render");
+        }
         self.apply_params();
         let n = left.len().min(right.len());
         diag::RENDERS.fetch_add(1, Ordering::Relaxed);

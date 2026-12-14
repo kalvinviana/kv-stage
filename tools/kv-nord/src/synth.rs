@@ -138,6 +138,8 @@ pub const ARP_PATTERNS: [[u8; 16]; 9] = [
 ];
 
 const MAX_VOICES: usize = 16;
+/// RANGE do arpejador: até 4 oitavas
+const ARP_MAX_RANGE: usize = 4;
 const MAX_OSC: usize = 7;
 
 #[inline]
@@ -228,6 +230,8 @@ struct Voice {
     age: u64,
     vib_time: f32,
     rng: u32,
+    /// o que a voz somou na saída no último quadro (para tirá-la sem estalo ao roubar a voz)
+    last: [f32; 2],
 }
 
 pub struct KvSynth {
@@ -305,6 +309,12 @@ pub struct KvSynth {
     arp_note: Option<u8>,
     arp_chord_on: bool,
     arp_step: u32,
+    /// listas de trabalho do arpejador, já com espaço reservado (a thread de áudio não aloca)
+    arp_notes: Vec<(u8, f32)>,
+    arp_seq: Vec<(u8, f32)>,
+    /// sobra da voz roubada, que cai a zero em ~3 ms em vez de sumir de uma vez (estalo)
+    steal_tail: [f32; 2],
+    steal_k: f32,
 }
 
 impl KvSynth {
@@ -373,6 +383,10 @@ impl KvSynth {
             arp_note: None,
             arp_chord_on: false,
             arp_step: 0,
+            arp_notes: Vec::with_capacity(128),
+            arp_seq: Vec::with_capacity(128 * ARP_MAX_RANGE),
+            steal_tail: [0.0; 2],
+            steal_k: (-1.0 / (0.003 * sample_rate)).exp(),
         }
     }
 
@@ -407,6 +421,11 @@ impl KvSynth {
             idx = Some(best.1);
         }
         let i = idx.unwrap();
+        if self.voices[i].active {
+            // voz roubada ainda soando: a saída dela não pode sumir de um quadro para o outro
+            self.steal_tail[0] += self.voices[i].last[0];
+            self.steal_tail[1] += self.voices[i].last[1];
+        }
         self.clock += 1;
         let f = self.note_freq(note);
         let r = [self.rand(), self.rand(), self.rand()];
@@ -621,21 +640,27 @@ impl KvSynth {
         }
         let vk = if pat == 0 || step == 2 { 1.0 } else { 0.75 };
         let up: i32 = if step == 3 { 12 } else { 0 };
-        let mut notes: Vec<(u8, f32)> = self.held.clone();
+        // listas reaproveitadas (sem alocar na thread de áudio)
+        let mut notes = std::mem::take(&mut self.arp_notes);
+        notes.clear();
+        notes.extend_from_slice(&self.held);
         match self.arp {
             Arp::Poly | Arp::Gate => {
                 self.arp_stop();
-                for (n, v) in notes {
+                for &(n, v) in &notes {
                     self.voice_on((i32::from(n) + up).min(127) as u8, v * vk);
                 }
+                self.arp_notes = notes;
                 self.arp_chord_on = true;
                 return;
             }
             _ => {}
         }
-        notes.sort_by_key(|x| x.0);
-        let mut seq = Vec::with_capacity(notes.len() * 4);
-        for o in 0..self.arp_range.max(1) {
+        // as notas seguras não se repetem: a ordenação instável dá o mesmo resultado e não aloca
+        notes.sort_unstable_by_key(|x| x.0);
+        let mut seq = std::mem::take(&mut self.arp_seq);
+        seq.clear();
+        for o in 0..self.arp_range.clamp(1, ARP_MAX_RANGE as u8) {
             for (n, v) in &notes {
                 let nn = i32::from(*n) + 12 * i32::from(o);
                 if nn <= 127 {
@@ -643,7 +668,9 @@ impl KvSynth {
                 }
             }
         }
+        self.arp_notes = notes;
         if seq.is_empty() {
+            self.arp_seq = seq;
             return;
         }
         let len = seq.len() as i32;
@@ -678,6 +705,7 @@ impl KvSynth {
             self.voice_off(prev);
         }
         let (n, v) = seq[i as usize];
+        self.arp_seq = seq;
         let n = (i32::from(n) + up).min(127) as u8;
         self.voice_on(n, v * vk);
         self.arp_note = Some(n);
@@ -967,8 +995,19 @@ impl KvSynth {
             // circuito: satura de leve os picos da ressonância
             let (l, rr) = ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25);
             let g = amp * (0.35 + 0.65 * v.vel) * 0.33;
+            v.last = [l * g, rr * g];
             out_l += l * g;
             out_r += rr * g;
+        }
+        if self.steal_tail != [0.0; 2] {
+            out_l += self.steal_tail[0];
+            out_r += self.steal_tail[1];
+            for t in self.steal_tail.iter_mut() {
+                *t *= self.steal_k;
+                if t.abs() < 1e-7 {
+                    *t = 0.0;
+                }
+            }
         }
         // bloqueio de corrente contínua (pulso estreito), ~8 Hz
         let k = 1.0 - TAU * 8.0 / sr;
@@ -1232,5 +1271,48 @@ mod tests {
         s.note_off(67);
         render(&mut s, 48_000);
         assert_eq!(s.active_voices(), 0);
+    }
+
+    /// maior salto entre duas amostras seguidas
+    fn max_step(x: &[f32]) -> f32 {
+        x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn stolen_voice_fades_instead_of_clicking() {
+        // POLIFONIA 2 com release longo: a 3ª nota rouba uma voz que ainda soa forte
+        let mut s = KvSynth::new(SR);
+        s.wave = Wave::Sine;
+        s.filter_on = false;
+        s.analog = 0.0;
+        s.attack = 0.01;
+        s.release = 3.0;
+        s.max_voices = 2;
+        s.note_on(60, 127);
+        s.note_on(64, 127);
+        let a = render(&mut s, 4800);
+        s.note_on(67, 127);
+        let b = render(&mut s, 4800);
+        // senoide até ~400 Hz: o passo normal é pequeno; o roubo sem rampa saltaria a amplitude da voz
+        let normal = max_step(&a[2400..]);
+        let at_steal = max_step(&[&a[4790..], &b[..200]].concat());
+        assert!(at_steal < normal * 2.0, "roubo de voz: salto {at_steal} (normal {normal})");
+    }
+
+    #[test]
+    fn arp_does_not_allocate_per_step() {
+        let mut s = KvSynth::new(SR);
+        s.arp = Arp::UpDown;
+        s.arp_range = 4;
+        s.arp_bpm = 300.0;
+        for n in 40..100 {
+            s.note_on(n, 100);
+        }
+        render(&mut s, 4800);
+        let (cn, cs) = (s.arp_notes.capacity(), s.arp_seq.capacity());
+        render(&mut s, 48_000);
+        // as listas de trabalho continuam as mesmas (nada foi realocado no caminho)
+        assert_eq!((s.arp_notes.capacity(), s.arp_seq.capacity()), (cn, cs));
+        assert!(cs >= 128 * ARP_MAX_RANGE);
     }
 }

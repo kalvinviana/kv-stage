@@ -741,6 +741,11 @@ impl Biquad {
         let b0 = (1.0 + c) / 2.0 / a0;
         Self { b: [b0, -2.0 * b0, b0], a: [-2.0 * c / a0, (1.0 - alpha) / a0], z: [[0.0; 2]; 2] }
     }
+    /// Copia só os coeficientes de `o`, guardando o estado (trocar o ajuste sem estalar).
+    pub(crate) fn coefs_from(&mut self, o: &Biquad) {
+        self.b = o.b;
+        self.a = o.a;
+    }
     #[inline]
     pub(crate) fn run(&mut self, ch: usize, x: f32) -> f32 {
         let z = &mut self.z[ch];
