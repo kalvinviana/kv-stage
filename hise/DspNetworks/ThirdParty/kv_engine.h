@@ -647,14 +647,14 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("RotaryOn", { 0.0, 1.0, 1.0 }); registerCallback<31>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("RotaryFast", { 0.0, 1.0, 1.0 }); registerCallback<32>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("RotaryDrive", { 0.0, 1.0, 0.0 }); registerCallback<33>(p); p.setDefaultValue(0.2); data.add(std::move(p)); }
-		{ parameter::data p("OscMode", { 0.0, 9.0, 1.0 }); registerCallback<34>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OscMode", { 0.0, 15.0, 1.0 }); registerCallback<34>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Waveform", { 0.0, 4.0, 1.0 }); registerCallback<35>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Wavetable", { 0.0, 127.0, 1.0 }); registerCallback<36>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<37>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Pitch", { -24.0, 24.0, 0.0 }); registerCallback<38>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OscEnvAmount", { 0.0, 1.0, 0.0 }); registerCallback<39>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("FilterOn", { 0.0, 1.0, 1.0 }); registerCallback<40>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("FilterType", { 0.0, 4.0, 1.0 }); registerCallback<41>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("FilterType", { 0.0, 13.0, 1.0 }); registerCallback<41>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("Cutoff", { 20.0, 20000.0, 0.0 }); registerCallback<42>(p); p.setDefaultValue(20000.0); data.add(std::move(p)); }
 		{ parameter::data p("Resonance", { 0.0, 1.0, 0.0 }); registerCallback<43>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("FilterEnv", { 0.0, 1.0, 0.0 }); registerCallback<44>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -935,14 +935,14 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("OrganLayerAGain", { 0.0, 1.5, 0.0 }); registerCallback<319>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganLayerBGain", { 0.0, 1.5, 0.0 }); registerCallback<320>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganLayerCGain", { 0.0, 1.5, 0.0 }); registerCallback<321>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("SynBOscMode", { 0.0, 9.0, 1.0 }); registerCallback<322>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBOscMode", { 0.0, 15.0, 1.0 }); registerCallback<322>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBWaveform", { 0.0, 4.0, 1.0 }); registerCallback<323>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBWavetable", { 0.0, 127.0, 1.0 }); registerCallback<324>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBOscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<325>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBPitch", { -24.0, 24.0, 0.0 }); registerCallback<326>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBOscEnvAmount", { 0.0, 1.0, 0.0 }); registerCallback<327>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBFilterOn", { 0.0, 1.0, 1.0 }); registerCallback<328>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("SynBFilterType", { 0.0, 4.0, 1.0 }); registerCallback<329>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFilterType", { 0.0, 13.0, 1.0 }); registerCallback<329>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBCutoff", { 20.0, 20000.0, 0.0 }); registerCallback<330>(p); p.setDefaultValue(20000.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBResonance", { 0.0, 1.0, 0.0 }); registerCallback<331>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBFilterEnv", { 0.0, 1.0, 0.0 }); registerCallback<332>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -968,14 +968,14 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("SynBFmBright", { -24.0, 24.0, 0.0 }); registerCallback<352>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBFmGrain", { 0.0, 1.0, 0.0 }); registerCallback<353>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBFmAlgorithm", { 0.0, 40.0, 0.0 }); registerCallback<354>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("SynCOscMode", { 0.0, 9.0, 1.0 }); registerCallback<355>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCOscMode", { 0.0, 15.0, 1.0 }); registerCallback<355>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCWaveform", { 0.0, 4.0, 1.0 }); registerCallback<356>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCWavetable", { 0.0, 127.0, 1.0 }); registerCallback<357>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCOscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<358>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCPitch", { -24.0, 24.0, 0.0 }); registerCallback<359>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCOscEnvAmount", { 0.0, 1.0, 0.0 }); registerCallback<360>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCFilterOn", { 0.0, 1.0, 1.0 }); registerCallback<361>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("SynCFilterType", { 0.0, 4.0, 1.0 }); registerCallback<362>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFilterType", { 0.0, 13.0, 1.0 }); registerCallback<362>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCCutoff", { 20.0, 20000.0, 0.0 }); registerCallback<363>(p); p.setDefaultValue(20000.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCResonance", { 0.0, 1.0, 0.0 }); registerCallback<364>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCFilterEnv", { 0.0, 1.0, 0.0 }); registerCallback<365>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -1018,7 +1018,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("OrgBVibOn", { 0.0, 1.0, 1.0 }); registerCallback<402>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OrgBVibType", { 0.0, 5.0, 1.0 }); registerCallback<403>(p); p.setDefaultValue(5.0); data.add(std::move(p)); }
 		{ parameter::data p("OrgBOrganClick", { 0.0, 1.0, 0.0 }); registerCallback<404>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved403", { 0.0, 1.0, 0.0 }); registerCallback<405>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthFilterQuality", { 0.0, 1.0, 0.0 }); registerCallback<405>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved404", { 0.0, 1.0, 0.0 }); registerCallback<406>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved405", { 0.0, 1.0, 0.0 }); registerCallback<407>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved406", { 0.0, 1.0, 0.0 }); registerCallback<408>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }

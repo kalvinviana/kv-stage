@@ -26,7 +26,64 @@ pub enum Engine {
     Fm4,
     /// ring mod e AM
     RingAm,
+    // ---- motores dos clássicos (vintage) ----
+    /// DCO (Juno-60/106, JX-8P, Poly-61, DW-8000, Polysix): serra + pulso + sub-oscilador,
+    /// afinação estável; OSC CTRL = largura do pulso (PWM)
+    Dco,
+    /// PPG Wave / Microwave: wavetable em degraus de 8 bits, o envelope anda pela tabela
+    Ppg,
+    /// vetorial (Prophet VS, Wavestation): 4 ondas misturadas num "joystick" X/Y
+    Vector,
+    /// LA (D-50, MT-32): ataque curto "amostrado" + sustentação sintetizada
+    La,
+    /// iPD (Casio VZ): pares de módulos senoidais em fase, anel ou mistura
+    Ipd,
+    /// cordas e metais de divisão de oitava (Solina, ARP Omni, Polymoog, Crumar, Elka) com
+    /// o ensemble (três cópias moduladas) já dentro do motor; OSC CTRL = ensemble
+    Ensemble,
 }
+
+/// polyBLEP (borda de serra/pulso sem serrilhado)
+#[inline]
+fn blep(t: f32, dt: f32) -> f32 {
+    if t < dt {
+        let x = t / dt;
+        x + x - x * x - 1.0
+    } else if t > 1.0 - dt {
+        let x = (t - 1.0) / dt;
+        x * x + x + x + 1.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn saw_blep(ph: f32, dt: f32) -> f32 {
+    2.0 * ph - 1.0 - blep(ph, dt)
+}
+
+#[inline]
+fn pulse_blep(ph: f32, dt: f32, pw: f32) -> f32 {
+    let mut y = if ph < pw { 1.0 } else { -1.0 };
+    y += blep(ph, dt);
+    let mut t2 = ph - pw;
+    if t2 < 0.0 {
+        t2 += 1.0;
+    }
+    y - blep(t2, dt)
+}
+
+/// razões dos módulos do iPD (pares portadora/moduladora), escolhidas pela tabela % 8
+const IPD_RATIO: [[f32; 4]; 8] = [
+    [1.0, 1.0, 2.0, 1.0],
+    [1.0, 2.0, 1.0, 3.0],
+    [1.0, 3.0, 2.0, 5.0],
+    [1.0, 0.5, 1.0, 1.5],
+    [1.0, 1.41, 2.0, 2.82],
+    [1.0, 3.5, 1.0, 7.0],
+    [1.0, 4.0, 0.5, 1.0],
+    [1.0, 1.0, 1.005, 0.995],
+];
 
 /// Prepara as tabelas e as fontes do granular fora do áudio (chamar uma vez ao criar o motor).
 pub fn warm_up() {
@@ -442,6 +499,14 @@ pub struct ExtVoice {
     t: f32,
     op_ph: [f32; 4],
     op_fb: [f32; 2],
+    /// fases extras dos motores vintage (ensemble: 3 cópias x 2 pés; LA: parciais do ataque)
+    vph: [f32; 6],
+    /// LFOs internos (ensemble, vetor)
+    vlfo: [f32; 2],
+    /// passa-banda do ataque do LA
+    vbp: [f32; 2],
+    /// caminho aleatório do vetor
+    vwalk: [f32; 2],
 }
 
 impl Default for ExtVoice {
@@ -471,6 +536,10 @@ impl Default for ExtVoice {
             t: 0.0,
             op_ph: [0.0; 4],
             op_fb: [0.0; 2],
+            vph: [0.0; 6],
+            vlfo: [0.0; 2],
+            vbp: [0.0; 2],
+            vwalk: [0.0; 2],
         }
     }
 }
@@ -577,9 +646,23 @@ impl ExtVoice {
                 self.gclock = 1.0;
                 self.gscan = self.rnd().abs() * 0.5;
             }
+            Engine::Ensemble | Engine::La | Engine::Vector | Engine::Dco => {
+                // fases livres (cada cópia do ensemble começa num lugar), LFOs espalhados
+                self.ph = (self.rnd() * 0.5 + 0.5).fract();
+                self.ph2 = 0.0;
+                for k in 0..6 {
+                    self.vph[k] = self.rnd() * 0.5 + 0.5;
+                }
+                self.vlfo = [self.rnd() * 0.5 + 0.5, self.rnd() * 0.5 + 0.5];
+                self.vbp = [0.0; 2];
+                self.vwalk = [self.rnd() * 0.5 + 0.5, self.rnd() * 0.5 + 0.5];
+                let _ = vel;
+            }
             _ => {
                 self.ph = 0.0;
                 self.ph2 = 0.0;
+                self.op_ph = [0.0; 4];
+                self.op_fb = [0.0; 2];
             }
         }
     }
@@ -776,7 +859,223 @@ impl ExtVoice {
                 self.op_ph[1] = (p2 + (dt * r).min(0.45)).fract();
                 y
             }
+            Engine::Dco => self.dco(sub, dt, ctrl),
+            Engine::Ppg => {
+                // posição: OSC CTRL + envelope (sobe, desce ou fixo), em degraus como o PPG
+                let pos = match sub {
+                    1 => ctrl + env * (1.0 - ctrl),
+                    2 => ctrl * (1.0 - env),
+                    3 => ctrl + 0.25 * env,
+                    _ => ctrl,
+                }
+                .clamp(0.0, 1.0);
+                let pos = if sub == 4 { pos } else { (pos * (FRAMES - 1) as f32).round() / (FRAMES - 1) as f32 };
+                let y = Wavetables::get().sample(table, pos, self.ph, dt);
+                self.ph = (self.ph + dt).fract();
+                // conversor de 8 bits
+                (y * 127.0).round() / 127.0 * 1.3
+            }
+            Engine::Vector => self.vector(sub, table, dt, ctrl, env, sr),
+            Engine::La => self.la(sub, f, dt, ctrl, sr),
+            Engine::Ipd => {
+                let r = IPD_RATIO[table % 8];
+                let idx = ctrl * 4.0 * (0.3 + 0.7 * env);
+                let m1 = (TAU * self.op_ph[1]).sin();
+                let m2 = (TAU * self.op_ph[3]).sin();
+                let c1p = self.op_ph[0];
+                let c2p = self.op_ph[2];
+                let y = match sub {
+                    // fase: M2 -> M1 e M4 -> M3, linhas somadas
+                    0 => 0.6 * ((TAU * c1p + idx * m1).sin() + (TAU * c2p + idx * 0.6 * m2).sin()),
+                    // anel: cada par multiplica (sino/metal)
+                    1 => 0.8 * (TAU * c1p).sin() * (1.0 - ctrl + ctrl * m1) + 0.4 * (TAU * c2p).sin() * m2 * env,
+                    // fase + anel
+                    2 => {
+                        let a = (TAU * c1p + idx * m1).sin();
+                        a * (0.6 + 0.4 * m2 * ctrl)
+                    }
+                    // externo: a linha 2 modula a linha 1 (cascata longa, timbres agressivos)
+                    3 => {
+                        let b = (TAU * c2p + idx * 0.5 * m2).sin();
+                        (TAU * c1p + idx * (m1 + b) * 0.6).sin()
+                    }
+                    // mistura dos quatro (órgão/coral digital)
+                    _ => 0.45 * ((TAU * c1p).sin() + ctrl * m1 + (TAU * c2p).sin() * 0.7 + ctrl * 0.5 * m2),
+                };
+                for k in 0..4 {
+                    self.op_ph[k] = (self.op_ph[k] + (dt * r[k]).min(0.45)).fract();
+                }
+                y
+            }
+            Engine::Ensemble => self.ensemble(sub, dt, ctrl, sr),
         }
+    }
+
+    /// DCO: serra, pulso e sub (quadrada uma oitava abaixo) do mesmo contador, estável.
+    fn dco(&mut self, sub: u8, dt: f32, ctrl: f32) -> f32 {
+        let ph = self.ph;
+        let pw = 0.5 - 0.45 * ctrl.clamp(0.0, 1.0);
+        let saw = saw_blep(ph, dt);
+        let pul = pulse_blep(ph, dt, pw);
+        // sub: fase de meia velocidade
+        let sp = self.ph2;
+        let subo = pulse_blep(sp, dt * 0.5, 0.5);
+        let y = match sub {
+            0 => saw + 0.6 * subo,
+            1 => pul + 0.6 * subo,
+            2 => 0.75 * (saw + pul),
+            3 => 0.6 * (saw + pul) + 0.5 * subo,
+            _ => subo + 0.3 * saw,
+        };
+        self.ph += dt;
+        if self.ph >= 1.0 {
+            self.ph -= 1.0;
+        }
+        self.ph2 += dt * 0.5;
+        if self.ph2 >= 1.0 {
+            self.ph2 -= 1.0;
+        }
+        y * 0.75
+    }
+
+    /// Vetor: A, B, C, D = quatro tabelas (a escolhida e as de três famílias seguintes);
+    /// X e Y saem do OSC CTRL, do envelope ou de um movimento próprio.
+    fn vector(&mut self, sub: u8, table: usize, dt: f32, ctrl: f32, env: f32, sr: f32) -> f32 {
+        let (x, y) = match sub {
+            // X = OSC CTRL, Y = envelope
+            0 => (ctrl, env),
+            // círculo lento (OSC CTRL = velocidade)
+            1 => {
+                self.vlfo[0] = (self.vlfo[0] + (0.05 + 1.5 * ctrl) / sr).fract();
+                let a = TAU * self.vlfo[0];
+                (0.5 + 0.45 * a.cos(), 0.5 + 0.45 * a.sin())
+            }
+            // diagonal com o envelope
+            2 => (env * (0.3 + 0.7 * ctrl), env),
+            // fixo (OSC CTRL = X, Y no meio)
+            3 => (ctrl, 0.5),
+            // caminho aleatório lento
+            _ => {
+                if (self.t * sr) as u32 % 64 == 0 {
+                    let (a, b) = (self.rnd(), self.rnd());
+                    let k = (0.002 + 0.03 * ctrl) * 64.0 / (sr / 1000.0);
+                    self.vwalk[0] = (self.vwalk[0] + a * k).clamp(0.0, 1.0);
+                    self.vwalk[1] = (self.vwalk[1] + b * k).clamp(0.0, 1.0);
+                }
+                (self.vwalk[0], self.vwalk[1])
+            }
+        };
+        let w = Wavetables::get();
+        let t = table % TABLES;
+        let a = w.sample(t, 0.2, self.ph, dt);
+        let b = w.sample((t + 8) % TABLES, 0.5, self.ph, dt);
+        let c = w.sample((t + 16) % TABLES, 0.3, self.ph, dt);
+        let d = w.sample((t + 40) % TABLES, 0.6, self.ph, dt);
+        self.ph = (self.ph + dt).fract();
+        let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+        ((a * (1.0 - x) + b * x) * (1.0 - y) + (c * (1.0 - x) + d * x) * y) * 1.2
+    }
+
+    /// LA: os primeiros ~100 ms são um transiente (sopro, martelo, dedilhado, metal, sino)
+    /// e depois fica a parte sintetizada; OSC CTRL = nível do ataque.
+    fn la(&mut self, sub: u8, f: f32, dt: f32, ctrl: f32, sr: f32) -> f32 {
+        let t = self.t;
+        let lvl = 0.3 + 1.2 * ctrl;
+        // parte sintetizada
+        let body = match sub {
+            1 => pulse_blep(self.ph, dt, 0.3) * 0.7,
+            4 => (TAU * self.ph).sin() * 0.8 + saw_blep(self.ph, dt) * 0.15,
+            _ => saw_blep(self.ph, dt) * 0.7,
+        };
+        self.ph += dt;
+        if self.ph >= 1.0 {
+            self.ph -= 1.0;
+        }
+        let atk = match sub {
+            // sopro: ruído num passa-banda em 2,5x a nota
+            0 => {
+                let e = (-t / 0.12).exp();
+                if e < 1e-4 {
+                    0.0
+                } else {
+                    let g = (std::f32::consts::PI * (f * 2.5).min(sr * 0.4) / sr).tan();
+                    let k = 0.5;
+                    let x = self.rnd();
+                    let a1 = 1.0 / (1.0 + g * (g + k));
+                    let v3 = x - self.vbp[1];
+                    let v1 = a1 * self.vbp[0] + g * a1 * v3;
+                    let v2 = self.vbp[1] + g * v1;
+                    self.vbp = [2.0 * v1 - self.vbp[0], 2.0 * v2 - self.vbp[1]];
+                    v1 * e * 1.5
+                }
+            }
+            // martelo / dedilhado / metal / sino: parciais com queda rápida + clique
+            _ => {
+                const R: [[f32; 6]; 4] = [
+                    [3.1, 5.7, 8.9, 1.0, 2.0, 12.3],
+                    [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+                    [1.0, 2.76, 5.4, 8.93, 13.34, 3.9],
+                    [1.0, 2.0, 3.01, 4.17, 5.43, 6.8],
+                ];
+                const T: [f32; 4] = [0.04, 0.03, 0.3, 1.2];
+                let i = (sub as usize - 1).min(3);
+                let e = (-t / T[i]).exp();
+                if e < 1e-4 {
+                    0.0
+                } else {
+                    let mut y = 0.0;
+                    for k in 0..6 {
+                        let fr = f * R[i][k];
+                        if fr < sr * 0.45 {
+                            y += (TAU * self.vph[k]).sin() / (1.0 + k as f32 * 0.7);
+                        }
+                        self.vph[k] = (self.vph[k] + (fr / sr).min(0.45)).fract();
+                    }
+                    let click = if t < 0.004 { self.rnd() * (1.0 - t / 0.004) * 0.5 } else { 0.0 };
+                    (y * 0.6 + click) * e
+                }
+            }
+        };
+        // a sustentação entra enquanto o ataque some
+        let fade = if sub == 4 { 1.0 } else { (t / 0.06).min(1.0) * 0.7 + 0.3 };
+        body * fade + atk * lvl
+    }
+
+    /// Divisão de oitava + ensemble: 3 cópias de cada pé moduladas por dois LFOs (~0,6 e ~6 Hz),
+    /// como o ensemble de BBD das máquinas de cordas.
+    fn ensemble(&mut self, sub: u8, dt: f32, ctrl: f32, sr: f32) -> f32 {
+        // pés: (relação de frequência, nível) de cada registro
+        let feet: [(f32, f32); 2] = match sub {
+            0 => [(1.0, 0.8), (2.0, 0.55)],  // violino 8' + 4'
+            1 => [(1.0, 1.0), (2.0, 0.0)],   // viola 8'
+            2 => [(0.5, 0.8), (1.0, 0.6)],   // cello 16' + 8'
+            3 => [(0.5, 1.0), (1.0, 0.25)],  // contrabaixo 16'
+            _ => [(1.0, 0.8), (1.0, 0.8)],   // metais: serra + pulso
+        };
+        self.vlfo[0] = (self.vlfo[0] + 0.63 / sr).fract();
+        self.vlfo[1] = (self.vlfo[1] + 6.1 / sr).fract();
+        let depth = 0.004 * ctrl;
+        let mut y = 0.0;
+        for c in 0..3 {
+            let off = c as f32 / 3.0;
+            let m = 1.0 + depth * ((TAU * (self.vlfo[0] + off)).sin() + 0.25 * (TAU * (self.vlfo[1] + off)).sin());
+            for (j, &(r, lv)) in feet.iter().enumerate() {
+                if lv == 0.0 {
+                    continue;
+                }
+                let k = c * 2 + j;
+                let d = (dt * r * m).min(0.45);
+                let ph = self.vph[k];
+                let w = if sub == 4 && j == 1 { pulse_blep(ph, d, 0.25) } else { saw_blep(ph, d) };
+                y += w * lv;
+                let mut p = ph + d;
+                if p >= 1.0 {
+                    p -= 1.0;
+                }
+                self.vph[k] = p;
+            }
+        }
+        y * 0.3
     }
 
     fn physical(&mut self, sub: u8, f: f32, ctrl: f32, sr: f32) -> f32 {
@@ -892,7 +1191,10 @@ mod tests {
 
     #[test]
     fn every_engine_plays_in_tune_and_finite() {
-        let engines = [Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm];
+        let engines = [
+            Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm, Engine::Dco,
+            Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble,
+        ];
         for e in engines {
             for sub in 0..5u8 {
                 let mut v = ExtVoice::default();

@@ -278,6 +278,8 @@ pub const ORG_LAYER_IDX: [usize; 17] = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 
 pub const E_SYN_B: usize = P_EDIT_BASE + 120;
 pub const E_SYN_C: usize = P_EDIT_BASE + 153;
 pub const E_ORG_B: usize = P_EDIT_BASE + 186;
+/// QUALIDADE dos filtros de época do synth: 0 LEVE (1 passada), 1 ALTA (2 passadas, 2x)
+pub const E_SYN_FILTER_HQ: usize = P_EDIT_BASE + 203;
 const LAYER_NAMES: [&str; 3] = ["A", "B", "C"];
 
 const EDIT_PARAMS: [ParamInfo; 40] = [
@@ -418,14 +420,14 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("RotaryOn", 0.0, 1.0, 1.0),
     p("RotaryFast", 0.0, 1.0, 0.0),
     p("RotaryDrive", 0.0, 1.0, 0.2),
-    p("OscMode", 0.0, 9.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM
+    p("OscMode", 0.0, 15.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM, DCO, PPG, Vetor, LA, iPD, Ensemble
     p("Waveform", 0.0, 4.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine
     p("Wavetable", 0.0, 127.0, 0.0), // 1-64 do KV, 65+ do usuário (C:\\KV\\Biblioteca\\Wavetables)
     p("OscCtrl", 0.0, 1.0, 0.0),
     p("Pitch", -24.0, 24.0, 0.0),
     p("OscEnvAmount", 0.0, 1.0, 0.0),
     p("FilterOn", 0.0, 1.0, 1.0),
-    p("FilterType", 0.0, 4.0, 1.0), // LP12, LP24, Ladder, BP, HP
+    p("FilterType", 0.0, 13.0, 1.0), // LP12, LP24, Ladder, BP, HP, SEM, IR3109, MS-20, CS-80, SSM, CEM, Diodo, ARP, Digital
     p("Cutoff", 20.0, 20000.0, 20000.0),
     p("Resonance", 0.0, 1.0, 0.0),
     p("FilterEnv", 0.0, 1.0, 0.0),
@@ -504,6 +506,9 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == E_TEMPO {
             return Some(("TempoBpm".into(), 30.0, 300.0, 120.0));
+        }
+        if i == E_SYN_FILTER_HQ {
+            return Some(("SynthFilterQuality".into(), 0.0, 1.0, 0.0));
         }
         if (E_LAYER_ON..E_LAYER_GAIN + 9).contains(&i) {
             let gain = i >= E_LAYER_GAIN;
@@ -953,6 +958,12 @@ impl KvEngine {
                     l.set_arp_hold(on);
                 }
             }
+            E_SYN_FILTER_HQ => {
+                self.va.filter_hq = on;
+                for l in self.syn_l.iter_mut() {
+                    l.filter_hq = on;
+                }
+            }
             E_OSC_ENV_ON => {
                 self.va.osc_env_on = on;
                 for l in self.syn_l.iter_mut() {
@@ -1087,6 +1098,12 @@ impl KvEngine {
                     7 => ksyn::Engine::Physical,
                     8 => ksyn::Engine::Fm4,
                     9 => ksyn::Engine::RingAm,
+                    10 => ksyn::Engine::Dco,
+                    11 => ksyn::Engine::Ppg,
+                    12 => ksyn::Engine::Vector,
+                    13 => ksyn::Engine::La,
+                    14 => ksyn::Engine::Ipd,
+                    15 => ksyn::Engine::Ensemble,
                     _ => ksyn::Engine::Analog,
                 };
                 if eng != self.va.engine {
@@ -1125,6 +1142,15 @@ impl KvEngine {
                     2 => ksyn::Filter::Ladder,
                     3 => ksyn::Filter::BandPass,
                     4 => ksyn::Filter::HighPass,
+                    5 => ksyn::Filter::Sem,
+                    6 => ksyn::Filter::Ir3109,
+                    7 => ksyn::Filter::Ms20,
+                    8 => ksyn::Filter::Cs80,
+                    9 => ksyn::Filter::Ssm,
+                    10 => ksyn::Filter::Cem,
+                    11 => ksyn::Filter::Diode,
+                    12 => ksyn::Filter::Arp,
+                    13 => ksyn::Filter::Digital,
                     _ => ksyn::Filter::Lp24,
                 };
             }
