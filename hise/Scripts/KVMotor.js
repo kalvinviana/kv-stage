@@ -1446,14 +1446,18 @@ inline function loadFmBanks()
 	FmNamesTimer.startTimer(400);
 }
 
-// ---------- EDITAR: ajustes finos de cada seção (o painel continua igual) ----------
-// Uma página por cima das seções, com os botões do modelo escolhido; tudo fica salvo no preset.
+// ---------- EDITAR: uma página própria para cada módulo (o painel continua igual) ----------
+// O EDITAR de cada seção abre só a página daquele módulo, por cima, no topo (1170 x 700; os
+// efeitos à direita continuam à vista): ajustes finos em blocos, os efeitos do módulo e o
+// AMP / MICROFONE dele. O EDITAR do PIANO abre Piano, Piano elétrico ou Clavinet conforme o
+// timbre. MASTER (fita, transformador, calor) abre pelo botão MASTER de cada página.
+// Tudo fica salvo no preset.
 const var EDIT_PAGES = {
 	"piano": [
 		["PianoRelease", "RELEASE"], ["PianoSustain", "CAUDA"], ["PianoReleaseNoise", "SOM SOLTURA"],
-		["PianoResonance", "RESSONANCIA"], ["PianoPedalNoise", "RUIDO PEDAL"], ["PianoWidth", "ESTEREO"],
-		["PianoSoundboard", "TAMPO"], ["PianoWarmth", "CALOR"], ["PianoWarmthChar", "VALV/FITA/TRAFO", 1],
-		["PianoBassMono", "GRAVE NO CENTRO"], ["MasterWarmth", "CALOR MASTER"]
+		["PianoResonance", "RESSONANCIA"], ["PianoSoundboard", "TAMPO"], ["PianoPedalNoise", "RUIDO PEDAL"],
+		["PianoWidth", "ESTEREO"], ["PianoBassMono", "GRAVE CENTRO"],
+		["PianoWarmth", "CALOR"], ["PianoWarmthChar", "VALV/FITA/TRAFO", 1], ["MasterWarmth", "CALOR MASTER"]
 	],
 	"ep": [
 		["EpHardness", "MARTELO"], ["EpBark", "ROSNADO"], ["EpPickup", "CAPTADOR"], ["EpBell", "SINO"],
@@ -1466,20 +1470,55 @@ const var EDIT_PAGES = {
 	],
 	"organ": [
 		["OrganClick", "CLIQUE"], ["OrganLeak", "VAZAMENTO"], ["OrganPercLevel", "PERC VOLUME"], ["OrganPercDecay", "PERC DECAY"],
-		["RotaryDrive", "SATURACAO"], ["OrganWarmth", "CALOR"], ["OrganWarmthChar", "VALV/FITA/TRAFO", 1], ["LeslieSlow", "LESLIE LENTO"], ["LeslieFast", "LESLIE RAPIDO"],
-		["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA/TAMBOR"], ["LeslieMics", "MICROFONES"]
+		["OrganWarmth", "CALOR"], ["OrganWarmthChar", "VALV/FITA/TRAFO", 1],
+		["LeslieSlow", "LENTO"], ["LeslieFast", "RAPIDO"], ["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA/TAMBOR"],
+		["LeslieMics", "MICROFONES"], ["RotaryDrive", "SATURACAO"]
 	],
 	"synth": [
-		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV/FITA/TRAFO", 1], ["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"],
-		["SynthPolyphony", "POLIFONIA", 1]
+		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV/FITA/TRAFO", 1],
+		["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"],
+		["SynthPolyphony", "POLIFONIA", 1],
+		["VocOn", "LIGA", 1], ["VocSourceMode", "VOGAIS/MIC", 1], ["VocVowel", "VOGAL"], ["VocBands", "BANDAS", 1],
+		["VocFormant", "FORMANTE"], ["VocSibilance", "SIBILANCIA"], ["VocResponse", "RESPOSTA"], ["VocMix", "MISTURA"]
+	],
+	// MASTER: fita (estilo Studer/Ampex), transformador estilo Neve e o CALOR do master
+	"master": [
+		["TapeOn", "FITA", 1], ["TapeSpeedMode", "15 / 30 IPS", 1], ["TapeDrive", "NIVEL FITA"], ["TapeMix", "MISTURA"],
+		["TrafoOn", "TRAFO NEVE", 1], ["TrafoDrive", "DRIVE"], ["MasterWarmth", "CALOR MASTER"]
 	]
+};
+// blocos de cada página: [nome, quantos itens da lista, tipo]  (tipo: "k" knob, "r" chave do D6, "m" régua MUTE)
+const var EDIT_GROUPS = {
+	"piano": [["SOLTURA", 3, "k"], ["CORPO", 3, "k"], ["IMAGEM", 2, "k"], ["CALOR", 3, "k"]],
+	"ep": [["MARTELO E CAPTADOR", 4, "k"], ["DINAMICA", 4, "k"], ["TOM", 3, "k"], ["CALOR", 1, "k"]],
+	"clav": [["TOM", 4, "r"], ["CAPTADORES", 2, "r"], ["MUTE", 1, "m"], ["AJUSTES DO MODELO", 6, "k"]],
+	"organ": [["RODA DE TONS", 2, "k"], ["PERCUSSAO", 2, "k"], ["CALOR", 2, "k"], ["LESLIE", 6, "k"]],
+	"synth": [["CARATER", 3, "k"], ["FM", 2, "k"], ["DESEMPENHO", 1, "k"], ["VOCODER", 8, "k"]],
+	"master": [["FITA", 4, "k"], ["TRANSFORMADOR", 2, "k"], ["CALOR", 1, "k"]]
+};
+// FILTRO LEVE/ALTA do synth, quando o parâmetro existe (motores dos clássicos)
+if (isDefined(KVP["SynthFilterQuality"]))
+{
+	EDIT_PAGES["synth"].insert(6, ["SynthFilterQuality", "FILTRO LEVE/ALTA", 1]);
+	EDIT_GROUPS["synth"][2][1] = 2;
+}
+const var EDIT_TITLES = {"piano": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "master": "MASTER"};
+const var EDIT_SUBS = {
+	"piano": "Piano acustico escolhido no painel. Arraste para ajustar, duplo clique volta ao original.",
+	"ep": "Gravacao Nord + modelagem para o ajuste fino. Arraste para ajustar, duplo clique volta ao original.",
+	"clav": "Chaves do painel original do D6, regua MUTE e os ajustes do modelo.",
+	"organ": "Roda de tons, percussao e a caixa Leslie.",
+	"synth": "Carater analogico, FM, desempenho e o vocoder (mic: entrada e ganho no SETTINGS).",
+	"master": "Saida geral do KV Stage: fita, transformador e calor, depois dos efeitos."
 };
 // AMP (pré -> amplificador -> microfone) de cada seção, no conceito do Keyscape / Rhodes Vari-Amp
 const var AMP_FIELDS = [
-	["RigOn", "LIGADO", 1], ["RigPreType", "PRE", 1], ["RigPreDrive", "DRIVE PRE"], ["RigPreTone", "TOM PRE"],
-	["RigPreMix", "MISTURA PRE"], ["RigAmpType", "AMPLIFICADOR", 1], ["RigAmpGain", "GANHO AMP"], ["RigAmpMix", "MISTURA AMP"],
-	["RigMicType", "MICROFONE", 1], ["RigMicPos", "CENTRO/BORDA"], ["RigMicMix", "MISTURA MIC"], ["RigLevel", "VOLUME"]
+	["RigOn", "LIGADO", 1], ["RigPreType", "TIPO", 1], ["RigPreDrive", "DRIVE"], ["RigPreTone", "TOM"],
+	["RigPreMix", "MISTURA"], ["RigAmpType", "TIPO", 1], ["RigAmpGain", "GANHO"], ["RigAmpMix", "MISTURA"],
+	["RigMicType", "TIPO", 1], ["RigMicPos", "CENTRO/BORDA"], ["RigMicMix", "MISTURA"], ["RigLevel", "VOLUME"]
 ];
+// blocos do AMP na página: [nome, índices em AMP_FIELDS]
+const var AMP_GROUPS = [["PRE", [1, 2, 3, 4]], ["AMPLIFICADOR", [5, 6, 7]], ["MICROFONE", [8, 9, 10]], ["SAIDA", [0, 11]]];
 const var AMP_PRE_NAMES = ["Desligado", "Suitcase 79", "Suitcase 82", "Palco passivo", "Hot Rod", "Valvula 12AX7", "Transistor"];
 const var AMP_CAB_NAMES = ["Desligado", "Gabinete Suitcase", "Britanico 30W", "Americano limpo", "Duo valvulado", "Combo transistor", "PA limpo"];
 const var AMP_MIC_NAMES = ["Linha (sem mic)", "Dinamico", "Condensador", "Fita"];
@@ -1509,32 +1548,11 @@ inline function ampLoadUser()
 }
 ampLoadUser();
 reg ampPresetIndex = 0;
-const var AMP_SECTIONS = {"ampPiano": "Piano", "ampSynth": "Synth", "ampOrgan": "Organ"};
-const var AMP_BACK = {"piano": "ampPiano", "ep": "ampPiano", "clav": "ampPiano", "synth": "ampSynth", "organ": "ampOrgan"};
-reg ampReturnPage = "piano";
-for (k in ["ampPiano", "ampSynth", "ampOrgan"])
-{
-	var lst = [];
-	for (f in AMP_FIELDS)
-	{
-		var e = [AMP_SECTIONS[k] + f[0], f[1]];
-		if (f.length > 2) e.push(f[2]);
-		lst.push(e);
-	}
-	EDIT_PAGES[k] = lst;
-}
-// MASTER: fita (estilo Studer/Ampex), transformador estilo Neve e o CALOR do master
-EDIT_PAGES["master"] = [
-	["TapeOn", "FITA", 1], ["TapeSpeedMode", "15 / 30 IPS", 1], ["TapeDrive", "NIVEL NA FITA"], ["TapeMix", "MISTURA FITA"],
-	["TrafoOn", "TRAFO NEVE", 1], ["TrafoDrive", "DRIVE TRAFO"], ["MasterWarmth", "CALOR MASTER"]
-];
-// VOCODER do synth: VOGAIS (sem microfone, a roda de modulação move a vogal) ou MICROFONE
-EDIT_PAGES["vocoder"] = [
-	["VocOn", "VOCODER", 1], ["VocSourceMode", "VOGAIS / MIC", 1], ["VocVowel", "VOGAL A-E-I-O-U"], ["VocBands", "BANDAS", 1],
-	["VocFormant", "FORMANTE"], ["VocSibilance", "SIBILANCIA"], ["VocResponse", "RESPOSTA"], ["VocMix", "MISTURA"]
-];
-const var EDIT_TITLES = {"vocoder": "SYNTH - VOCODER", "master": "MASTER - FITA / TRANSFORMADOR / CALOR", "ampPiano": "PIANO - AMP / MICROFONE", "ampSynth": "SYNTH - AMP / MICROFONE", "ampOrgan": "ORGAO - AMP / MICROFONE", "clav": "CLAVINET D6 - CHAVES E AJUSTES", "piano": "PIANO - AJUSTES FINOS", "ep": "PIANO ELETRICO - AJUSTES FINOS", "organ": "ORGAO B3 / LESLIE - AJUSTES FINOS", "synth": "SYNTH - AJUSTES FINOS"};
+// seção do AMP e cadeia de efeitos (índice em FX_CHAIN) de cada página
+const var EDIT_AMP_SEC = {"piano": "Piano", "ep": "Piano", "clav": "Piano", "synth": "Synth", "organ": "Organ"};
+const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "organ": 3, "master": 0};
 reg editPage = "";
+reg editBack = "piano";   // de onde o MASTER foi aberto (VOLTAR)
 
 // botão EDITAR ao lado do nome de cada seção
 inline function makeEditButton(id, x, y)
@@ -1549,58 +1567,155 @@ inline function makeEditButton(id, x, y)
 const var EditPiano = makeEditButton("EditPiano", 680, 16);
 const var EditSynth = makeEditButton("EditSynth", 112, 364);
 const var EditOrgan = makeEditButton("EditOrgan", 112, 736);
+
+// ---------- a página (desenho) ----------
+// data: title, sub, info, boxes [[x, y, w, h, nome]], labels [[x, y, w, texto]], fx [[ligado, nome, tipo, valores]],
+// fxTitle, amp (true/false), ampLine (preset e o que está escolhido)
+const var EDIT_W = 1170;
+const var EDIT_H = 700;
 const var EditPanel = Content.addPanel("EditPanel", 10, 10);
-EditPanel.setPosition(10, 10, 1170, 700);
+EditPanel.setPosition(10, 10, EDIT_W, EDIT_H);
 EditPanel.set("saveInPreset", false);
 EditPanel.set("allowCallbacks", "Clicks Only");
 EditPanel.set("visible", false);
+EditPanel.data.title = "";
+EditPanel.data.sub = "";
+EditPanel.data.info = "";
+EditPanel.data.boxes = [];
+EditPanel.data.labels = [];
+EditPanel.data.fx = [];
+EditPanel.data.fxTitle = "";
+EditPanel.data.amp = false;
+EditPanel.data.ampLine = "";
 EditPanel.setPaintRoutine(function(g)
 {
-	g.fillAll(0xF0161616);
-	g.setColour(0xFFD52B2B);
-	g.drawRect([0, 0, this.getWidth(), this.getHeight()], 2);
+	var w = this.getWidth();
+	var h = this.getHeight();
+	// placa vermelha (Nord), com brilho em cima e sombra embaixo
+	g.setGradientFill([0xFFDC2F35, 0, 0, 0xFFB81E25, 0, h]);
+	g.fillRoundedRectangle([0, 0, w, h], 10);
+	g.setColour(0x47FFFFFF);
+	g.fillRect([6, 1, w - 12, 2]);
+	g.setColour(0xFF7D1216);
+	g.drawRoundedRectangle([1, 1, w - 2, h - 2], 10, 2);
+	g.fillRect([0, 82, w, 2]);
+	// cabeçalho: selo EDITAR, nome do módulo e a linha de ajuda
+	g.setColour(0xFF111111);
+	g.fillRoundedRectangle([28, 26, 70, 26], 4);
+	g.setFont("Arial Bold", 12);
+	g.setColour(0xFFFF5A50);
+	g.drawAlignedText("EDITAR", [28, 26, 70, 26], "centred");
 	g.setFont("Arial Bold", 26);
+	g.setColour(0x40000000);
+	g.drawAlignedText(this.data.title, [112, 16, 700, 34], "left");
 	g.setColour(0xFFFFFFFF);
-	g.drawAlignedText(this.data.title, [30, 20, 900, 40], "left");
-	g.setFont("Arial", 15);
-	g.setColour(0xFFB0B0B0);
-	g.drawAlignedText("Arraste para ajustar. Duplo clique volta ao original.", [30, 58, 900, 24], "left");
-	if (isDefined(this.data.info) && this.data.info != "")
+	g.drawAlignedText(this.data.title, [112, 14, 700, 34], "left");
+	g.setFont("Arial", 13);
+	g.setColour(0xFFFFE3E1);
+	g.drawAlignedText(this.data.sub, [112, 50, 1030, 20], "left");
+	// blocos
+	for (b in this.data.boxes)
 	{
-		g.setFont("Arial Bold", 16);
-		g.setColour(0xFFFF6A5A);
-		g.drawAlignedText(this.data.info, [30, 84, 1110, 24], "left");
+		g.setColour(0x24000000);
+		g.fillRoundedRectangle([b[0], b[1], b[2], b[3]], 8);
+		g.setColour(0x48FFFFFF);
+		g.drawRoundedRectangle([b[0], b[1], b[2], b[3]], 8, 1);
+		g.setFont("Arial Bold", 12);
+		g.setColour(0xFFFFFFFF);
+		g.drawAlignedText(b[4], [b[0], b[1] + 6, b[2], 16], "centred");
+	}
+	// nomes embaixo dos botões
+	g.setFont("Arial Bold", 11);
+	for (l in this.data.labels)
+	{
+		g.setColour(0xFFFFFFFF);
+		g.drawAlignedText(l[3], [l[0], l[1], l[2], 14], "centred");
+	}
+	// efeitos do módulo (resumo; os controles são os da coluna EFFECTS, que abre neste módulo)
+	var fx0 = 758;
+	g.setColour(0x33000000);
+	g.fillRoundedRectangle([fx0, 96, 384, 318], 8);
+	g.setColour(0x48FFFFFF);
+	g.drawRoundedRectangle([fx0, 96, 384, 318], 8, 1);
+	g.setFont("Arial Bold", 12);
+	g.setColour(0xFFFFFFFF);
+	g.drawAlignedText(this.data.fxTitle, [fx0 + 12, 104, 360, 16], "left");
+	var y = 128;
+	for (r in this.data.fx)
+	{
+		g.setColour(0x2E000000);
+		g.fillRoundedRectangle([fx0 + 10, y, 364, 42], 5);
+		g.setColour(r[0] ? 0xFFFF3B30 : 0xFF5C1014);
+		g.fillEllipse([fx0 + 20, y + 16, 10, 10]);
+		g.setFont("Arial Bold", 12);
+		g.setColour(0xFFFFFFFF);
+		g.drawAlignedText(r[1], [fx0 + 38, y, 76, 42], "left");
+		g.setColour(0xFF0B0B0B);
+		g.fillRoundedRectangle([fx0 + 116, y + 10, 92, 22], 3);
+		g.setFont("Source Code Pro", 12);
+		g.setColour(0xFFF2F2F2);
+		g.drawAlignedText(r[2], [fx0 + 120, y + 10, 86, 22], "left");
+		g.setFont("Source Code Pro", 11);
+		g.setColour(0xFFFFE3E1);
+		g.drawFittedText(r[3], [fx0 + 216, y + 2, 152, 38], "left", 2, 0.8);
+		y += 47;
+	}
+	// AMP / MICROFONE do módulo
+	if (this.data.amp)
+	{
+		g.setColour(0x30000000);
+		g.fillRoundedRectangle([28, 426, 1114, 176], 8);
+		g.setColour(0x48FFFFFF);
+		g.drawRoundedRectangle([28, 426, 1114, 176], 8, 1);
+		g.setFont("Arial Bold", 12);
+		g.setColour(0xFFFFFFFF);
+		g.drawAlignedText("AMP / MICROFONE", [42, 434, 200, 24], "left");
+		g.setColour(0xFF0B0B0B);
+		g.fillRoundedRectangle([190, 434, 560, 24], 4);
+		g.setFont("Source Code Pro", 12);
+		g.setColour(0xFFF2F2F2);
+		g.drawAlignedText(this.data.ampLine, [198, 434, 548, 24], "left");
+	}
+	// avisos (som gravado etc.)
+	if (this.data.info != "")
+	{
+		g.setFont("Arial Bold", 13);
+		g.setColour(0xFFFFFFFF);
+		g.drawAlignedText(this.data.info, [28, 612, 1114, 20], "left");
 	}
 });
-EditPanel.data.title = "";
 
+// knobs dos ajustes finos (filmstrip do painel) e do AMP
 const var EDIT_KNOBS = [];
-inline function makeEditKnob(n)
+for (i = 0; i < 16; i++)
 {
-	local k = Content.addKnob("EditKnob" + n, 0, 0);
-	k.set("parentComponent", "EditPanel");
-	k.setPosition(40 + (n % 6) * 185, 120 + Math.floor(n / 6) * 220, 150, 150);
-	k.set("saveInPreset", false);
-	k.set("showValuePopup", "Above");
-	k.set("itemColour", 0xFFD52B2B);
-	k.set("itemColour2", 0xFF808080);
-	k.set("textColour", 0xFFFFFFFF);
-	k.set("visible", false);
-	EDIT_KNOBS.push(k);
+	var ek = Content.addKnob("EditKnob" + i, 0, 0);
+	ek.set("parentComponent", "EditPanel");
+	ek.setPosition(0, 0, 56, 56);
+	ek.set("filmstripImage", "{PROJECT_FOLDER}kv/knob56.png");
+	ek.set("numStrips", 101);
+	ek.set("scaleFactor", 0.5);
+	ek.set("showTextBox", false);
+	ek.set("showValuePopup", "Above");
+	ek.set("saveInPreset", false);
+	ek.set("visible", false);
+	EDIT_KNOBS.push(ek);
 }
-for (i = 0; i < 12; i++) makeEditKnob(i);
-const var EditRestore = Content.addButton("EditRestore", 0, 0);
-EditRestore.set("parentComponent", "EditPanel");
-EditRestore.setPosition(780, 610, 170, 40);
-EditRestore.set("text", "RESTAURAR ORIGINAL");
-EditRestore.set("saveInPreset", false);
-EditRestore.set("isMomentary", true);
-const var EditClose = Content.addButton("EditClose", 0, 0);
-EditClose.setPosition(970, 610, 160, 40);
-EditClose.set("parentComponent", "EditPanel");
-EditClose.set("text", "FECHAR");
-EditClose.set("saveInPreset", false);
-EditClose.set("isMomentary", true);
+const var AMP_KNOBS = [];
+for (i = 0; i < AMP_FIELDS.length; i++)
+{
+	var ak = Content.addKnob("AmpKnob" + i, 0, 0);
+	ak.set("parentComponent", "EditPanel");
+	ak.setPosition(0, 0, 40, 40);
+	ak.set("filmstripImage", "{PROJECT_FOLDER}kv/knob40.png");
+	ak.set("numStrips", 101);
+	ak.set("scaleFactor", 0.5);
+	ak.set("showTextBox", false);
+	ak.set("showValuePopup", "Above");
+	ak.set("saveInPreset", false);
+	ak.set("visible", false);
+	AMP_KNOBS.push(ak);
+}
 
 // ---------- Clavinet D6: as chaves basculantes do painel original ----------
 // tom: BRILLIANT, TREBLE, MEDIUM, SOFT (combináveis). Captadores: chave A/B e chave C/D
@@ -1622,7 +1737,7 @@ inline function makeRocker(n, label, kind)
 {
 	local r = Content.addPanel("D6Rocker" + n, 0, 0);
 	r.set("parentComponent", "EditPanel");
-	r.setPosition(40 + n * 112 + (n >= 4 ? 40 : 0), 118, 92, 190);
+	r.setPosition(0, 0, 66, 162);
 	r.set("saveInPreset", false);
 	r.set("allowCallbacks", "Clicks Only");
 	r.set("visible", false);
@@ -1637,27 +1752,28 @@ inline function makeRocker(n, label, kind)
 		else on = d6PickupState(this.data.kind);
 		// moldura e a chave (preta, com a metade pressionada mais escura)
 		g.setColour(0xFF0E0E0E);
-		g.fillRoundedRectangle([14, 26, w - 28, 120], 6);
+		g.fillRoundedRectangle([8, 26, w - 16, 120], 6);
 		g.setColour(0xFF2A2A2A);
-		g.fillRoundedRectangle([18, on == 1 ? 30 : 86, w - 36, 56], 4);
+		g.fillRoundedRectangle([12, on == 1 ? 30 : 86, w - 24, 56], 4);
 		g.setColour(0xFF4A4A4A);
-		g.fillRoundedRectangle([18, on == 1 ? 86 : 30, w - 36, 56], 4);
+		g.fillRoundedRectangle([12, on == 1 ? 86 : 30, w - 24, 56], 4);
 		g.setColour(0x30FFFFFF);
-		g.fillRect([20, on == 1 ? 88 : 32, w - 40, 4]);
+		g.fillRect([14, on == 1 ? 88 : 32, w - 28, 4]);
 		g.setColour(0xFFFFFFFF);
-		g.setFont("Arial Bold", 13);
+		g.setFont("Arial Bold", 11);
 		if (this.data.kind == "tone")
 		{
 			g.drawAlignedText(this.data.label, [0, 0, w, 20], "centred");
 			g.setColour(on == 1 ? 0xFFFF3B3B : 0xFF551111);
-			g.fillEllipse([w / 2 - 6, 156, 12, 12]);
+			g.fillEllipse([w / 2 - 6, 148, 12, 12]);
 		}
 		else
 		{
 			var t = this.data.kind == "AB" ? ["A", "B"] : ["C", "D"];
+			g.setFont("Arial Bold", 13);
 			g.drawAlignedText(t[0], [0, 30, w, 50], "centred");
 			g.drawAlignedText(t[1], [0, 92, w, 50], "centred");
-			g.setFont("Arial", 12);
+			g.setFont("Arial Bold", 11);
 			g.drawAlignedText(this.data.label, [0, 0, w, 20], "centred");
 		}
 	});
@@ -1683,7 +1799,7 @@ makeRocker(5, "FASE", "CD");
 // régua MUTE (desliza da esquerda para a direita, como a alavanca do D6)
 const var D6Mute = Content.addKnob("D6Mute", 0, 0);
 D6Mute.set("parentComponent", "EditPanel");
-D6Mute.setPosition(800, 150, 330, 60);
+D6Mute.setPosition(0, 0, 150, 50);
 D6Mute.set("style", "Horizontal");
 D6Mute.set("text", "MUTE");
 D6Mute.set("min", 0);
@@ -1694,52 +1810,50 @@ D6Mute.set("visible", false);
 inline function onD6Mute(component, value) { kvSet("ClavMute", value); }
 D6Mute.setControlCallback(onD6Mute);
 
-// ---------- botões da página AMP ----------
-inline function makeEditButtonIn(id, text, x, w)
+// ---------- botões da página ----------
+inline function makeEditButtonIn(id, text, x, y, w, h)
 {
 	local b = Content.addButton(id, 0, 0);
 	b.set("parentComponent", "EditPanel");
-	b.setPosition(x, 610, w, 40);
+	b.setPosition(x, y, w, h);
 	b.set("text", text);
 	b.set("saveInPreset", false);
 	b.set("isMomentary", true);
 	return b;
 }
-const var AmpPageBtn = makeEditButtonIn("AmpPageBtn", "AMP / MIC", 40, 170);
-const var AmpPrev = makeEditButtonIn("AmpPrev", "<", 230, 50);
-const var AmpNext = makeEditButtonIn("AmpNext", ">", 290, 50);
-const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 360, 190);
-const var MasterBtn = makeEditButtonIn("MasterBtn", "MASTER", 570, 190);
-const var VocoderBtn = makeEditButtonIn("VocoderBtn", "VOCODER", 780, 190);
-const var PianoDirBtn = makeEditButtonIn("PianoDirBtn", "PASTA NORD", 780, 190);
+// rodapé: à esquerda os da página, à direita RESTAURAR / FECHAR
+const var MasterBtn = makeEditButtonIn("MasterBtn", "MASTER", 28, 642, 130, 36);
+const var BackBtn = makeEditButtonIn("BackBtn", "VOLTAR", 28, 642, 130, 36);
+const var PianoDirBtn = makeEditButtonIn("PianoDirBtn", "PASTA NORD", 170, 642, 160, 36);
 // sons do synth / órgão: grava a camada em edição como som do usuário, ou apaga o som do usuário
-const var SoundSave = makeEditButtonIn("SoundSave", "GRAVAR SOM", 360, 190);
-const var SoundDel = makeEditButtonIn("SoundDel", "APAGAR SOM", 570, 190);
-SoundSave.setPosition(360, 560, 190, 40);
-SoundDel.setPosition(570, 560, 190, 40);
-// uma fileira acima de RESTAURAR / FECHAR
-VocoderBtn.setPosition(780, 560, 170, 40);
-PianoDirBtn.setPosition(780, 560, 170, 40);
+const var SoundSave = makeEditButtonIn("SoundSave", "GRAVAR SOM", 170, 642, 160, 36);
+const var SoundDel = makeEditButtonIn("SoundDel", "APAGAR SOM", 342, 642, 160, 36);
+const var EditRestore = makeEditButtonIn("EditRestore", "RESTAURAR ORIGINAL", 812, 642, 180, 36);
+const var EditClose = makeEditButtonIn("EditClose", "FECHAR", 1004, 642, 138, 36);
+// AMP: preset < > e SALVAR, na linha do título do bloco
+const var AmpPrev = makeEditButtonIn("AmpPrev", "<", 760, 432, 40, 28);
+const var AmpNext = makeEditButtonIn("AmpNext", ">", 806, 432, 40, 28);
+const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 856, 432, 160, 28);
 
-inline function ampSection() { return AMP_SECTIONS[editPage]; }
+inline function ampSection() { return EDIT_AMP_SEC[editPage]; }
 inline function ampPresetCount() { return AMP_FACTORY.length + AMP_USER.length; }
 inline function ampPreset(i) { return i < AMP_FACTORY.length ? AMP_FACTORY[i] : AMP_USER[i - AMP_FACTORY.length]; }
-// mostra os nomes do que está escolhido (os botões giram por número)
+// linha do AMP: preset e os nomes do que está escolhido (os botões TIPO giram por número)
 inline function ampInfo()
 {
-	if (!isDefined(AMP_SECTIONS[editPage])) { EditPanel.data.info = ""; return; }
+	if (!isDefined(EDIT_AMP_SEC[editPage])) { EditPanel.data.ampLine = ""; return; }
 	local s = ampSection();
 	local pre = AMP_PRE_NAMES[Math.round(kvGet(s + "RigPreType"))];
 	local cab = AMP_CAB_NAMES[Math.round(kvGet(s + "RigAmpType"))];
 	local mic = AMP_MIC_NAMES[Math.round(kvGet(s + "RigMicType"))];
-	local on = kvGet(s + "RigOn") > 0.5 ? "LIGADO" : "DESLIGADO";
-	EditPanel.data.info = "PRESET: " + ampPreset(ampPresetIndex).nome + "   |   " + on + "   |   PRE: " + pre + "   |   AMP: " + cab + "   |   MIC: " + mic;
+	local on = kvGet(s + "RigOn") > 0.5 ? "" : "  (DESLIGADO)";
+	EditPanel.data.ampLine = ampPreset(ampPresetIndex).nome + on + "  |  " + pre + " > " + cab + " > " + mic;
 }
 inline function ampRefreshKnobs()
 {
-	local list = EDIT_PAGES[editPage];
+	local s = ampSection();
 	local i = 0;
-	for (i = 0; i < list.length; i++) EDIT_KNOBS[i].setValue(kvGet(list[i][0]));
+	for (i = 0; i < AMP_FIELDS.length; i++) AMP_KNOBS[i].setValue(kvGet(s + AMP_FIELDS[i][0]));
 	ampInfo();
 	EditPanel.repaint();
 }
@@ -1753,7 +1867,7 @@ inline function ampApplyPreset(i)
 }
 inline function onAmpStep(component, value)
 {
-	if (value < 0.5 || !isDefined(AMP_SECTIONS[editPage])) return;
+	if (value < 0.5 || !isDefined(EDIT_AMP_SEC[editPage])) return;
 	local n = ampPresetCount();
 	ampPresetIndex = (ampPresetIndex + (component == AmpNext ? 1 : n - 1)) % n;
 	ampApplyPreset(ampPresetIndex);
@@ -1763,7 +1877,7 @@ AmpNext.setControlCallback(onAmpStep);
 // salva o ajuste atual como preset do usuário (kvnord\amp-presets.json)
 inline function onAmpSave(component, value)
 {
-	if (value < 0.5 || !isDefined(AMP_SECTIONS[editPage])) return;
+	if (value < 0.5 || !isDefined(EDIT_AMP_SEC[editPage])) return;
 	local s = ampSection();
 	local v = [];
 	for (f in AMP_FIELDS) v.push(kvGet(s + f[0]));
@@ -1774,48 +1888,192 @@ inline function onAmpSave(component, value)
 	EditPanel.repaint();
 }
 AmpSave.setControlCallback(onAmpSave);
+inline function onAmpKnob(component, value)
+{
+	local i = AMP_KNOBS.indexOf(component);
+	if (i < 0 || !isDefined(EDIT_AMP_SEC[editPage])) return;
+	kvSet(ampSection() + AMP_FIELDS[i][0], value);
+	ampInfo();
+	EditPanel.repaint();
+}
+for (k in AMP_KNOBS) k.setControlCallback(onAmpKnob);
+
+// ---------- efeitos do módulo (resumo na página) ----------
+inline function fxRaw(chain, k)
+{
+	local n = chain + k;
+	if (!isDefined(KVP[n])) return -1;
+	return kvValues[KVP[n] - KVP_OFFSET];
+}
+inline function fxPct(chain, k)
+{
+	local n = chain + k;
+	if (!isDefined(KVP[n])) return "-";
+	local r = KVP_RANGE[KVP[n]];
+	return fmtNum((kvValues[KVP[n] - KVP_OFFSET] - r[0]) / (r[1] - r[0]) * 100, 0) + "%";
+}
+inline function fxName(list, v)
+{
+	local i = Math.round(v);
+	if (i < 0 || i >= list.length) return "-";
+	return list[i];
+}
+inline function editFxRows()
+{
+	local f = EDIT_FOCUS[editPage];
+	local chain = (f == 0 || FX_SEL[f] == 0) ? FX_CHAIN[f] : FX_LAYER_CHAIN[f][FX_SEL[f] - 1];
+	local rows = [];
+	rows.push([fxRaw(chain, "Mod1On") > 0.5, "MOD 1", fxName(LISTS.mod1, fxRaw(chain, "Mod1Type")), "RATE " + fxPct(chain, "Mod1Rate") + "  AMOUNT " + fxPct(chain, "Mod1Amount")]);
+	rows.push([fxRaw(chain, "Mod2On") > 0.5, "MOD 2", fxName(LISTS.mod2, fxRaw(chain, "Mod2Type")), "RATE " + fxPct(chain, "Mod2Rate") + "  AMOUNT " + fxPct(chain, "Mod2Amount")]);
+	rows.push([fxRaw(chain, "AmpOn") > 0.5, "AMP / EQ", fxName(LISTS.amp, fxRaw(chain, "AmpType")), "DRIVE " + fxPct(chain, "Drive") + "  BASS " + fxPct(chain, "Bass") + "  MID " + fxPct(chain, "Mid") + "  TREBLE " + fxPct(chain, "Treble")]);
+	rows.push([fxRaw(chain, "CompOn") > 0.5, "COMP", fxName(LISTS.comp, fxRaw(chain, "CompFast")), "AMOUNT " + fxPct(chain, "CompAmount")]);
+	rows.push([fxRaw(chain, "DelayOn") > 0.5, "DELAY", fxName(LISTS.delay, fxRaw(chain, "DelayPingPong")), "TIME " + fmtNum(fxRaw(chain, "DelayTime"), 0) + " ms  FEEDB " + fxPct(chain, "DelayFeedback") + "  MIX " + fxPct(chain, "DelayMix")]);
+	rows.push([fxRaw(chain, "ReverbOn") > 0.5, "REVERB", fxName(LISTS.reverb, fxRaw(chain, "ReverbType")), "MIX " + fxPct(chain, "ReverbMix")]);
+	EditPanel.data.fx = rows;
+	local camada = (f == 0) ? "SAIDA GERAL" : (FX_SEL[f] == 0 ? "TODAS AS CAMADAS" : "CAMADA " + LAYER_ABC[FX_SEL[f] - 1]);
+	EditPanel.data.fxTitle = "EFEITOS DO " + ["MASTER", "PIANO", "SYNTH", "ORGAO"][f] + "  (" + camada + ")";
+}
+// a coluna EFFECTS da direita passa a mostrar a cadeia do módulo em edição
+inline function editFocus(f)
+{
+	local i = 0;
+	focus = f;
+	for (i = 0; i < FOCUS.length; i++)
+	{
+		Content.getComponent(FOCUS[i]).setValue(i == f ? 1 : 0);
+		Content.getComponent(FOCUS[i] + "_Led").setValue(i == f ? 1 : 0);
+	}
+	refreshFx();
+}
+// o resumo acompanha o que muda na coluna EFFECTS enquanto a página está aberta
+EditPanel.setTimerCallback(function()
+{
+	if (editPage == "") { this.stopTimer(); return; }
+	editFxRows();
+	ampInfo();
+	this.repaint();
+});
+
+// ---------- montar a página ----------
+inline function editHideAll()
+{
+	for (k in EDIT_KNOBS) k.set("visible", false);
+	for (k in AMP_KNOBS) k.set("visible", false);
+	for (r in D6_ROCKERS) r.set("visible", false);
+	D6Mute.set("visible", false);
+}
+// distribui os blocos da esquerda (x 28..744) em fileiras e põe cada controle no lugar
+inline function editLayout(page)
+{
+	local list = EDIT_PAGES[page];
+	local boxes = [];
+	local labels = [];
+	local x = 28;
+	local y = 96;
+	local rowH = 0;
+	local idx = 0;
+	local rock = 0;
+	local j = 0;
+	for (g in EDIT_GROUPS[page])
+	{
+		local n = g[1];
+		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : 66);
+		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : 80);
+		local bw = n * cw + 20;
+		local bh = ih + 34;
+		if (x + bw > 744) { x = 28; y += rowH + 12; rowH = 0; }
+		boxes.push([x, y, bw, bh, g[0]]);
+		for (j = 0; j < n; j++)
+		{
+			local cx = x + 10 + j * cw;
+			local cy = y + 26;
+			if (g[2] == "r")
+			{
+				D6_ROCKERS[rock].setPosition(cx + 2, cy, 66, 162);
+				D6_ROCKERS[rock].set("visible", true);
+				rock++;
+			}
+			else if (g[2] == "m")
+			{
+				D6Mute.setPosition(cx + 10, cy + 30, 150, 50);
+				D6Mute.setValue(kvGet("ClavMute"));
+				D6Mute.set("visible", true);
+			}
+			else
+			{
+				local k = EDIT_KNOBS[idx];
+				local e = list[idx];
+				local r = KVP_RANGE[KVP[e[0]]];
+				k.set("min", r[0]);
+				k.set("max", r[1]);
+				k.set("defaultValue", r[2]);
+				k.set("stepSize", e.length > 2 ? e[2] : ((r[1] - r[0]) > 20 ? 1 : 0.01));
+				k.setPosition(cx + 5, cy + 2, 56, 56);
+				k.setValue(kvGet(e[0]));
+				k.set("visible", true);
+				labels.push([cx - 2, cy + 62, cw + 4, e[1]]);
+				idx++;
+			}
+		}
+		x += bw + 12;
+		if (bh > rowH) rowH = bh;
+	}
+	// AMP / MICROFONE embaixo (menos no MASTER)
+	if (isDefined(EDIT_AMP_SEC[page]))
+	{
+		local s = EDIT_AMP_SEC[page];
+		local ax = 42;
+		for (ag in AMP_GROUPS)
+		{
+			local bw2 = ag[1].length * 64 + 16;
+			boxes.push([ax, 466, bw2, 126, ag[0]]);
+			for (j = 0; j < ag[1].length; j++)
+			{
+				local fi = ag[1][j];
+				local f = AMP_FIELDS[fi];
+				local ak = AMP_KNOBS[fi];
+				local r2 = KVP_RANGE[KVP[s + f[0]]];
+				ak.set("min", r2[0]);
+				ak.set("max", r2[1]);
+				ak.set("defaultValue", r2[2]);
+				ak.set("stepSize", f.length > 2 ? f[2] : 0.01);
+				ak.setPosition(ax + 8 + j * 64 + 12, 496, 40, 40);
+				ak.setValue(kvGet(s + f[0]));
+				ak.set("visible", true);
+				labels.push([ax + 8 + j * 64, 542, 64, f[1]]);
+			}
+			ax += bw2 + 14;
+		}
+	}
+	EditPanel.data.boxes = boxes;
+	EditPanel.data.labels = labels;
+}
 
 inline function editOpen(page)
 {
 	editPage = page;
-	local list = EDIT_PAGES[page];
-	local i = 0;
-	for (i = 0; i < EDIT_KNOBS.length; i++)
-	{
-		local k = EDIT_KNOBS[i];
-		if (i < list.length)
-		{
-			local r = KVP_RANGE[KVP[list[i][0]]];
-			k.set("text", list[i][1]);
-			k.set("min", r[0]);
-			k.set("max", r[1]);
-			k.set("defaultValue", r[2]);
-			k.set("stepSize", list[i].length > 2 ? list[i][2] : ((r[1] - r[0]) > 20 ? 1 : 0.01));
-			k.setValue(kvGet(list[i][0]));
-			// no Clavinet a primeira fileira é das chaves do D6
-			local n = i + (page == "clav" ? 6 : 0);
-			k.setPosition(40 + (n % 6) * 185, 120 + Math.floor(n / 6) * 220, 150, 150);
-			k.set("visible", true);
-		}
-		else k.set("visible", false);
-	}
-	for (r in D6_ROCKERS) r.set("visible", page == "clav");
-	D6Mute.set("visible", page == "clav");
-	local isAmp = isDefined(AMP_SECTIONS[page]);
-	AmpPageBtn.set("text", (isAmp || page == "master" || page == "vocoder") ? "VOLTAR" : "AMP / MIC");
-	MasterBtn.set("visible", !isAmp && page != "master" && page != "vocoder");
-	VocoderBtn.set("visible", page == "synth");
+	editHideAll();
+	editLayout(page);
+	local hasAmp = isDefined(EDIT_AMP_SEC[page]);
+	MasterBtn.set("visible", page != "master");
+	BackBtn.set("visible", page == "master");
 	PianoDirBtn.set("visible", page == "piano" || page == "ep");
 	SoundSave.set("visible", page == "synth" || page == "organ");
 	SoundDel.set("visible", page == "synth" || page == "organ");
-	AmpPrev.set("visible", isAmp);
-	AmpNext.set("visible", isAmp);
-	AmpSave.set("visible", isAmp);
-	ampInfo();
-	if (page == "clav") { D6Mute.setValue(kvGet("ClavMute")); for (r in D6_ROCKERS) r.repaint(); }
+	AmpPrev.set("visible", hasAmp);
+	AmpNext.set("visible", hasAmp);
+	AmpSave.set("visible", hasAmp);
+	if (page == "clav") for (r in D6_ROCKERS) r.repaint();
 	EditPanel.data.title = EDIT_TITLES[page];
+	EditPanel.data.sub = EDIT_SUBS[page];
+	EditPanel.data.info = "";
+	EditPanel.data.amp = hasAmp;
+	editFocus(EDIT_FOCUS[page]);
+	editFxRows();
+	ampInfo();
 	EditPanel.set("visible", true);
 	EditPanel.repaint();
+	EditPanel.startTimer(250);
 }
 
 inline function onEditKnob(component, value)
@@ -1823,12 +2081,12 @@ inline function onEditKnob(component, value)
 	local i = EDIT_KNOBS.indexOf(component);
 	local list = EDIT_PAGES[editPage];
 	if (i >= 0 && i < list.length) kvSet(list[i][0], value);
-	if (isDefined(AMP_SECTIONS[editPage])) { ampInfo(); EditPanel.repaint(); }
 	// TIMBRE/ACOUSTICS no painel também mostram o resultado
 	if (editPage == "piano") showDisp("Disp_10");
 }
 for (k in EDIT_KNOBS) k.setControlCallback(onEditKnob);
 
+// RESTAURAR ORIGINAL: os ajustes finos da página (o AMP volta pelo preset "Desligado" ou pelos < >)
 inline function onEditRestore(component, value)
 {
 	if (value < 0.5 || editPage == "") return;
@@ -1841,37 +2099,26 @@ EditRestore.setControlCallback(onEditRestore);
 inline function onEditClose(component, value)
 {
 	if (value < 0.5) return;
+	EditPanel.stopTimer();
 	EditPanel.set("visible", false);
 	editPage = "";
 }
 EditClose.setControlCallback(onEditClose);
 
-// AMP / MIC abre a página do amplificador da seção; VOLTAR volta aos ajustes do instrumento
-inline function onAmpPage(component, value)
-{
-	if (value < 0.5 || editPage == "") return;
-	if (isDefined(AMP_SECTIONS[editPage]) || editPage == "master" || editPage == "vocoder") editOpen(ampReturnPage);
-	else
-	{
-		ampReturnPage = editPage;
-		editOpen(AMP_BACK[editPage]);
-	}
-}
-AmpPageBtn.setControlCallback(onAmpPage);
+// MASTER abre a página do master; VOLTAR volta ao módulo de onde veio
 inline function onMasterPage(component, value)
 {
-	if (value < 0.5 || editPage == "" || editPage == "master" || editPage == "vocoder") return;
-	ampReturnPage = editPage;
+	if (value < 0.5 || editPage == "" || editPage == "master") return;
+	editBack = editPage;
 	editOpen("master");
 }
 MasterBtn.setControlCallback(onMasterPage);
-inline function onVocoderPage(component, value)
+inline function onBackPage(component, value)
 {
-	if (value < 0.5 || editPage != "synth") return;
-	ampReturnPage = editPage;
-	editOpen("vocoder");
+	if (value < 0.5 || editPage != "master") return;
+	editOpen(editBack);
 }
-VocoderBtn.setControlCallback(onVocoderPage);
+BackBtn.setControlCallback(onBackPage);
 // PASTA NORD: escolhe a pasta com os pianos (.npno / .sfz, procura nas subpastas também)
 // SETTINGS (o painel; os controles ficam no fim do script)
 inline function pianoFolderText()
