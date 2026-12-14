@@ -608,5 +608,9 @@
   {"index": 606, "name": "OrganBMidFreq", "min": 200, "max": 8000, "def": 1000},
   {"index": 607, "name": "OrganBReverbIR", "min": 0, "max": 999, "def": 0},
   {"index": 608, "name": "OrganBModTrig", "min": 0, "max": 1, "def": 0},
-  {"index": 609, "name": "OrganBReserved29", "min": 0, "max": 1, "def": 0}
+  {"index": 609, "name": "OrganBReserved29", "min": 0, "max": 1, "def": 0},
+  {"index": 610, "name": "PianoRigCabIR", "min": 0, "max": 1000, "def": 0},
+  {"index": 611, "name": "SynthRigCabIR", "min": 0, "max": 1000, "def": 0},
+  {"index": 612, "name": "OrganRigCabIR", "min": 0, "max": 1000, "def": 0},
+  {"index": 613, "name": "LeslieIR", "min": 0, "max": 1000, "def": 0}
 ]

@@ -3,6 +3,7 @@
 //! seco/molhado. Tocar mais forte satura mais (as curvas são não lineares de verdade).
 //! Os modelos são nossos, com nomes genéricos; a voz de cada um segue o comportamento
 //! conhecido do equipamento que o inspirou (EQ, tipo de saturação, falante).
+use crate::irconv::{IrKey, IrKind, IrSlot};
 use crate::piano::Biquad;
 
 /// Pico típico de uma nota forte neste ponto do caminho (instrumento já com o volume interno).
@@ -71,6 +72,9 @@ pub struct AmpSim {
     /// ganho do amplificador (0 limpo .. 1 saturado)
     pub amp_gain: f32,
     pub cab_mix: f32,
+    /// IR do falante: 0 = modelado (filtros), 1 = IR de fábrica do gabinete escolhido,
+    /// 2.. = arquivo da lista de gabinetes (2 = o primeiro)
+    pub cab_ir: usize,
     pub mic: u8,
     /// 0 centro do cone .. 1 borda/distante
     pub mic_pos: f32,
@@ -96,6 +100,7 @@ pub struct AmpSim {
     refl_d: usize,
     refl_g: f32,
     dc: [f32; 4],
+    ir: IrSlot,
 }
 
 impl AmpSim {
@@ -110,6 +115,7 @@ impl AmpSim {
             cab: 0,
             amp_gain: 0.25,
             cab_mix: 1.0,
+            cab_ir: 0,
             mic: 0,
             mic_pos: 0.3,
             mic_mix: 1.0,
@@ -133,6 +139,7 @@ impl AmpSim {
             refl_d: 1,
             refl_g: 0.0,
             dc: [0.0; 4],
+            ir: IrSlot::new(sr),
         };
         a.update();
         a
@@ -271,6 +278,11 @@ impl AmpSim {
             6 => (Sat::Clean, 0.0, 0.0, vec![Biquad::highpass(sr, 50.0, 0.7), Biquad::lowpass(sr, 14000.0, 0.7)], 1.0),
             _ => (Sat::Clean, 0.0, 0.0, vec![], 1.0),
         };
+        self.ir.set(match (self.cab, self.cab_ir) {
+            (0, _) | (_, 0) => None,
+            (c, 1) => Some(IrKey::CabFactory(c)),
+            (_, i) => Some(IrKey::File(IrKind::Cab, i - 1)),
+        });
         self.amp_kind = kind;
         self.amp_bias = bias;
         self.amp_sag = sag;
@@ -317,6 +329,7 @@ impl AmpSim {
         if !self.on {
             return;
         }
+        self.ir.poll();
         let pre_on = self.pre > 0;
         let cab_on = self.cab > 0;
         let mic_on = self.mic > 0;
@@ -342,11 +355,14 @@ impl AmpSim {
                 let m = s[0].abs().max(s[1].abs());
                 self.sag_env += (m - self.sag_env) * self.k_sag;
                 let g = amp_drive / (1.0 + self.amp_sag * amp_drive * self.sag_env);
-                for (ch, x) in s.iter_mut().enumerate() {
-                    let dry = *x;
-                    let mut y = sat(self.amp_kind, dry * g, self.amp_bias) * amp_makeup;
-                    y = self.cab_eq.run(ch, y) * self.cab_makeup;
-                    *x = dry + (y - dry) * self.cab_mix;
+                let y = [sat(self.amp_kind, s[0] * g, self.amp_bias) * amp_makeup, sat(self.amp_kind, s[1] * g, self.amp_bias) * amp_makeup];
+                // falante: IR (se escolhido e já pronto) ou os filtros do modelo
+                let y = match self.ir.active() {
+                    Some(c) => c.run(y),
+                    None => [self.cab_eq.run(0, y[0]) * self.cab_makeup, self.cab_eq.run(1, y[1]) * self.cab_makeup],
+                };
+                for ch in 0..2 {
+                    s[ch] += (y[ch] - s[ch]) * self.cab_mix;
                 }
                 // a assimetria gera um pouco de DC
                 for ch in 0..2 {
@@ -448,6 +464,47 @@ mod tests {
                     assert!(db.abs() < 9.0, "pre {pre} cab {cab} mic {mic}: {db:.1} dB");
                 }
             }
+        }
+    }
+
+    /// espera o IR ficar pronto (ele abre num fio separado)
+    fn wait_ir(a: &mut AmpSim) {
+        for _ in 0..400 {
+            a.ir.poll();
+            if a.ir.active().is_some() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("IR não carregou");
+    }
+
+    #[test]
+    fn factory_cab_ir_is_near_unity_and_differs_from_filters() {
+        for cab in 1..7u8 {
+            let run = |ir: usize| {
+                let mut a = AmpSim::new(48_000.0);
+                a.on = true;
+                a.cab = cab;
+                a.cab_ir = ir;
+                a.update();
+                if ir > 0 {
+                    wait_ir(&mut a);
+                }
+                let mut l = sine(330.0, 0.3, 24_000);
+                let mut r = sine(550.0, 0.3, 24_000);
+                a.process(&mut l, &mut r);
+                (l, r)
+            };
+            let (fl, _) = run(0);
+            let (il, ir) = run(1);
+            assert!(il.iter().chain(&ir).all(|v| v.is_finite()));
+            let rms = |x: &[f32]| (x[4800..].iter().map(|v| v * v).sum::<f32>() / (x.len() - 4800) as f32).sqrt();
+            let db = 20.0 * (rms(&il) / (0.3 / 2f32.sqrt())).log10();
+            assert!(db.abs() < 9.0, "cab {cab}: {db:.1} dB");
+            // o canal direito tem o próprio sinal (não mistura L e R)
+            assert!((h(&ir[4800..], 550.0, 1.0) / h(&ir[4800..], 330.0, 1.0)) > 50.0);
+            assert_ne!(fl, il);
         }
     }
 }

@@ -219,7 +219,12 @@ pub const X_XFX_BASE: usize = P_EXT_BASE + 50;
 pub const XFX_PREFIX: [&str; 5] = ["PianoB", "SynthB", "SynthC", "SynthD", "OrganB"];
 /// (seção, camada) de cada cadeia extra; a cadeia c = 4 + posição aqui
 pub const XFX_LAYER: [(usize, usize); 5] = [(0, 1), (1, 1), (1, 2), (1, 3), (2, 1)];
-pub const NUM_PARAMS: usize = X_XFX_BASE + 5 * FX_STRIDE;
+/// IR do falante no AMP de cada seção (piano, synth, órgão) e da caixa Leslie:
+/// 0 = modelado, 1 = IR de fábrica, 2.. = arquivo (listas kvnord\\irs-gabinete.txt e irs-leslie.txt)
+pub const X_IR_BASE: usize = X_XFX_BASE + 5 * FX_STRIDE;
+pub const X_CAB_IR: usize = X_IR_BASE; // + seção
+pub const X_LES_IR: usize = X_IR_BASE + 3;
+pub const NUM_PARAMS: usize = X_IR_BASE + 4;
 pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
 pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
 pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;
@@ -519,6 +524,7 @@ fn rig_section(i: usize) -> Option<usize> {
         return Some((i - E_AMP_BASE) / AMP_STRIDE);
     }
     match i {
+        x if (X_CAB_IR..X_CAB_IR + 3).contains(&x) => Some(x - X_CAB_IR),
         E_PNO_WARMTH | E_PNO_WARM_CHAR | E_PNO_BASS_MONO => Some(SEC_PIANO),
         P_SYN_WARMTH | E_SYN_WARM_CHAR => Some(SEC_SYNTH),
         P_ORG_WARMTH | E_ORG_WARM_CHAR => Some(SEC_ORGAN),
@@ -543,6 +549,12 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         if (E_SYN_D..E_SYN_D + SYN_LAYER_IDX.len()).contains(&i) {
             let q = &MAIN_PARAMS[SYN_LAYER_IDX[i - E_SYN_D]];
             return Some((format!("SynD{}", q.name), q.min, q.max, q.def));
+        }
+        if i >= X_IR_BASE {
+            return Some(match i - X_IR_BASE {
+                s @ 0..=2 => (format!("{}RigCabIR", FX_PREFIX[s]), 0.0, 1000.0, 0.0),
+                _ => ("LeslieIR".into(), 0.0, 1000.0, 0.0),
+            });
         }
         if i >= X_XFX_BASE {
             let q = &FX_PARAMS[(i - X_XFX_BASE) % FX_STRIDE];
@@ -1016,7 +1028,7 @@ impl KvEngine {
         // o que vale para as duas camadas: Leslie e ajustes do órgão, toque e ajustes do piano,
         // e o synth inteiro para KB HOLD / ENVELOPE dos osciladores / roda
         let org_shared = matches!(i, P_ORG_ROT_ON | P_ORG_ROT_FAST | P_ORG_ROT_DRIVE)
-            || matches!(i, E_LES_SLOW | E_LES_FAST | E_LES_ACCEL | E_LES_BALANCE | E_LES_MICS)
+            || matches!(i, E_LES_SLOW | E_LES_FAST | E_LES_ACCEL | E_LES_BALANCE | E_LES_MICS | X_LES_IR)
             || matches!(i, E_ORG_LEAK | E_ORG_PERC_LEVEL | E_ORG_PERC_DECAY);
         if org_shared {
             std::mem::swap(&mut self.b3, &mut self.b3_b);
@@ -1181,7 +1193,13 @@ impl KvEngine {
                     l.vib_delay = d;
                 }
             }
-            x if (X_XFX_BASE..NUM_PARAMS).contains(&x) => {
+            x if (X_CAB_IR..X_CAB_IR + 3).contains(&x) => {
+                let a = &mut self.amp[x - X_CAB_IR];
+                a.cab_ir = v.round().max(0.0) as usize;
+                a.update();
+            }
+            X_LES_IR => self.b3.set_leslie_ir(v.round().max(0.0) as usize),
+            x if (X_XFX_BASE..X_IR_BASE).contains(&x) => {
                 let c = 4 + (x - X_XFX_BASE) / FX_STRIDE;
                 self.apply_fx(c, (x - X_XFX_BASE) % FX_STRIDE);
             }
@@ -2622,6 +2640,8 @@ mod tests {
         }
         assert_eq!(idx("SynDWaveform"), E_SYN_D + 1);
         assert_eq!(idx("OrganBReverbMix"), X_XFX_BASE + 4 * FX_STRIDE + FX_REV_MIX);
+        assert_eq!(idx("SynthRigCabIR"), X_CAB_IR + 1);
+        assert_eq!(idx("LeslieIR"), NUM_PARAMS - 1);
     }
 
     #[test]
