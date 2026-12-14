@@ -8,9 +8,21 @@ on:
       - "hise/DspNetworks/**"
       - "hise/Scripts/**"
       - ".github/workflows/kv-biblioteca.yml"
+  # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada)
+  pull_request:
+    paths:
+      - "tools/kv-biblioteca/**"
+      - "tools/kv-nord/**"
+      - "hise/DspNetworks/**"
+      - "hise/Scripts/**"
+      - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
 permissions:
   contents: write
+# um push novo no mesmo PR cancela a rodada anterior (no main, cada push publica: não cancela)
+concurrency:
+  group: kv-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: windows-latest
@@ -30,11 +42,16 @@ jobs:
       - name: Testar o motor KV
         working-directory: tools/kv-nord
         run: cargo test --release --lib
+      - name: Testar o kv-biblioteca
+        working-directory: tools/kv-biblioteca
+        run: cargo test --release
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: kv-biblioteca-windows
           path: tools/kv-biblioteca/target/release/kv-biblioteca.exe
       - name: Publicar o .exe no ramo "builds"
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           cp tools/kv-biblioteca/target/release/kv-biblioteca.exe "$RUNNER_TEMP/"

@@ -48,6 +48,10 @@ pub struct Vocoder {
     k_smooth: f32,
     vowel_used: f32,
     makeup: f32,
+    /// volume de volta em uso: segue `makeup` em rampa (trocar o nº de bandas não dá degrau)
+    makeup_now: f32,
+    /// ainda não tocou: os ajustes valem na hora, sem rampa
+    fresh: bool,
 }
 
 impl Vocoder {
@@ -63,9 +67,10 @@ impl Vocoder {
             sibilance: 0.3,
             response: 0.3,
             mix: 1.0,
-            centers: vec![],
-            ana: vec![],
-            syn: vec![],
+            // tamanho máximo já reservado: update() roda na thread de áudio e não pode alocar
+            centers: vec![0.0; MAX_BANDS],
+            ana: vec![[Biquad::flat(); 2]; MAX_BANDS],
+            syn: vec![[Biquad::flat(); 2]; MAX_BANDS],
             env: vec![0.0; MAX_BANDS],
             vowel_gain: vec![0.0; MAX_BANDS],
             gain: vec![0.0; MAX_BANDS],
@@ -75,8 +80,11 @@ impl Vocoder {
             k_smooth: 0.0,
             vowel_used: -1.0,
             makeup: 1.0,
+            makeup_now: 1.0,
+            fresh: true,
         };
         v.update();
+        v.makeup_now = v.makeup;
         v
     }
 
@@ -88,10 +96,18 @@ impl Vocoder {
         let ratio = (F_HI / F_LO).powf(1.0 / (n - 1) as f32);
         // Q da banda: as vizinhas se cruzam perto de -3 dB
         let q = (ratio.sqrt() / (ratio - 1.0)) * 1.4;
-        self.centers = (0..n).map(|i| F_LO * ratio.powi(i as i32)).collect();
-        self.ana = self.centers.iter().map(|&f| [Biquad::bandpass(sr, f, q), Biquad::bandpass(sr, f, q)]).collect();
-        self.syn = self.centers.iter().map(|&f| [Biquad::bandpass(sr, f, q), Biquad::bandpass(sr, f, q)]).collect();
-        self.sib_hp = Biquad::highpass(sr, 5000.0, 0.7);
+        // só os coeficientes mudam: o estado dos filtros fica (trocar o nº de bandas não estala)
+        self.centers.resize(n, 0.0);
+        for b in 0..n {
+            let f = F_LO * ratio.powi(b as i32);
+            self.centers[b] = f;
+            let bp = Biquad::bandpass(sr, f, q);
+            for k in 0..2 {
+                self.ana[b][k].coefs_from(&bp);
+                self.syn[b][k].coefs_from(&bp);
+            }
+        }
+        self.sib_hp.coefs_from(&Biquad::highpass(sr, 5000.0, 0.7));
         let resp = self.response.clamp(0.0, 1.0);
         self.k_att = 1.0 - (-1.0 / (0.002 * sr)).exp();
         self.k_rel = 1.0 - (-1.0 / ((0.015 + 0.25 * resp) * sr)).exp();
@@ -132,6 +148,10 @@ impl Vocoder {
         if !self.on {
             return;
         }
+        if self.fresh {
+            self.fresh = false;
+            self.makeup_now = self.makeup;
+        }
         let n = self.bands;
         let mic_mode = self.mic && mic.is_some();
         if !mic_mode {
@@ -168,8 +188,14 @@ impl Vocoder {
                 wl += yl * g;
                 wr += yr * g;
             }
-            wl *= self.makeup;
-            wr *= self.makeup;
+            if self.makeup_now != self.makeup {
+                self.makeup_now += (self.makeup - self.makeup_now) * self.k_smooth;
+                if (self.makeup - self.makeup_now).abs() < 1e-6 {
+                    self.makeup_now = self.makeup;
+                }
+            }
+            wl *= self.makeup_now;
+            wr *= self.makeup_now;
             if mic_mode && self.sibilance > 0.0 {
                 let s = self.sib_hp.run(0, m) * self.sibilance * 0.8;
                 wl += s;
@@ -280,5 +306,40 @@ mod tests {
         let o = l.clone();
         v.process(&mut l, &mut r, None);
         assert_eq!(l, o);
+    }
+
+    #[test]
+    fn changing_response_or_bands_while_playing_does_not_click() {
+        for change in 0..2 {
+            let mut v = Vocoder::new(SR);
+            v.on = true;
+            let cap = (v.ana.capacity(), v.syn.capacity(), v.centers.capacity());
+            let x: Vec<f32> = (0..48_000).map(|i| (std::f32::consts::TAU * 220.0 * i as f32 / SR).sin() * 0.3).collect();
+            let mut y = Vec::new();
+            for (k, blk) in x.chunks(256).enumerate() {
+                if k == 90 {
+                    if change == 0 {
+                        v.response = 0.9;
+                    } else {
+                        v.bands = 20;
+                    }
+                    v.update();
+                }
+                let mut l = blk.to_vec();
+                let mut r = blk.to_vec();
+                v.process(&mut l, &mut r, None);
+                y.extend_from_slice(&l);
+            }
+            let step = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
+            let at = 90 * 256;
+            let normal = step(&y[9600..at - 10]).max(step(&y[at + 4800..]));
+            let around = step(&y[at - 10..at + 4800]);
+            // antes os filtros voltavam a zero: ~25x o salto normal. Trocar o nº de bandas
+            // reafina todos os filtros (sobra uma pequena ondulação, sem degrau)
+            let limit = if change == 0 { 1.5 } else { 3.0 };
+            assert!(around < normal * limit, "mudança {change}: salto {around} (normal {normal})");
+            // nada foi realocado (update roda na thread de áudio)
+            assert_eq!((v.ana.capacity(), v.syn.capacity(), v.centers.capacity()), cap);
+        }
     }
 }
