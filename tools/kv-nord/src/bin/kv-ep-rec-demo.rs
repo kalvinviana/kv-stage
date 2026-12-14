@@ -1,5 +1,5 @@
 //! Piano elétrico pelo motor completo: gravação (.npno) ou modelo físico.
-//! Uso: kv-ep-rec-demo <1|2|3|5|6> <saida.wav> [arquivo.npno] [ajuste=valor ...]
+//! Uso: kv-ep-rec-demo <1|2|3|5|6> <saida.wav> [arquivo.npno ou .sfz] [ajuste=valor ...]
 //! ajustes: cor rosnado captador ataque grave agudo (0..1; grave/agudo em dB);
 //! AMP: amp pre predrive pretom premix cab ganho cabmix mic micpos micmix nivel
 use kv_nord::engine::*;
@@ -13,7 +13,7 @@ fn main() {
     e.set_param(P_SEC_BASE + SEC_ORGAN * SEC_STRIDE, 0.0);
     e.set_param(P_SEC_BASE + SEC_PIANO * SEC_STRIDE, 1.0);
     e.set_param(P_PNO_MODEL, model as f32);
-    if let Some(f) = a.get(3).filter(|f| f.ends_with(".npno")) {
+    if let Some(f) = a.get(3).filter(|f| f.ends_with(".npno") || f.ends_with(".sfz")) {
         e.load_piano(Path::new(&format!("EP{model}|{f}")));
         while e.ep_rec_status(ep_rec_slot(model as u8).unwrap()) != 2 && e.ep_rec_status(ep_rec_slot(model as u8).unwrap()) != -1 {
             std::thread::sleep(std::time::Duration::from_millis(50));

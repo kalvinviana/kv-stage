@@ -966,9 +966,13 @@ inline function findEpFiles()
 		{
 			if (EP_FILE[m] != "") break;
 			for (p in PIANOS)
-				if (p.model == 0 && p.path.indexOf(".npno") != -1 && p.nome.toLowerCase().indexOf(k) != -1 && epNameOk(m, p.nome.toLowerCase())) { EP_FILE[m] = p.path; break; }
+				if (p.model == 0 && (p.path.indexOf(".npno") != -1 || (m >= 5 && p.path.indexOf(".sfz") != -1)) && p.nome.toLowerCase().indexOf(k) != -1 && epNameOk(m, p.nome.toLowerCase())) { EP_FILE[m] = p.path; break; }
 		}
 	}
+	// CP-80 sem gravação Nord: as gravações livres do Greg Sullivan (SFZ + FLAC), se estiverem
+	// em C:\KV\KVStage\CP80 (github.com/sfzinstruments/GregSullivan.E-Pianos, pasta CP80)
+	local cp = FileSystem.fromAbsolutePath("C:/KV/KVStage/CP80/CP80.sfz");
+	if (EP_FILE[6] == "" && isDefined(cp) && cp.isFile()) EP_FILE[6] = cp.toString(0).replace("\\", "/");
 }
 findEpFiles();
 
