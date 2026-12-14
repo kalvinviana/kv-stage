@@ -224,7 +224,11 @@ pub const XFX_LAYER: [(usize, usize); 5] = [(0, 1), (1, 1), (1, 2), (1, 3), (2, 
 pub const X_IR_BASE: usize = X_XFX_BASE + 5 * FX_STRIDE;
 pub const X_CAB_IR: usize = X_IR_BASE; // + seção
 pub const X_LES_IR: usize = X_IR_BASE + 3;
-pub const NUM_PARAMS: usize = X_IR_BASE + 4;
+/// IR do corpo do piano (tampo/caixa), antes do AMP: 0 = desligado, 2.. = arquivo da lista de
+/// corpo (kvnord\\irs-corpo.txt, 2 = linha 1); e quanto dele entra (0..1)
+pub const X_BODY_IR: usize = X_IR_BASE + 4;
+pub const X_BODY_MIX: usize = X_IR_BASE + 5;
+pub const NUM_PARAMS: usize = X_IR_BASE + 6;
 pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
 pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
 pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;
@@ -534,6 +538,21 @@ fn rig_section(i: usize) -> Option<usize> {
     }
 }
 
+/// IR do corpo do piano (se escolhido e pronto): mistura o som com o IR.
+fn body_ir(slot: &mut crate::irconv::IrSlot, mix: f32, l: &mut [f32], r: &mut [f32]) {
+    if slot.wanted().is_none() {
+        return;
+    }
+    slot.poll();
+    if let Some(c) = slot.active() {
+        for i in 0..l.len() {
+            let y = c.run([l[i], r[i]]);
+            l[i] += (y[0] - l[i]) * mix;
+            r[i] += (y[1] - r[i]) * mix;
+        }
+    }
+}
+
 /// Cadeia de efeitos da camada `l` da seção `s` (a camada A usa a da seção).
 pub fn fx_chain_of(s: usize, l: usize) -> usize {
     if l == 0 {
@@ -555,7 +574,9 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         if i >= X_IR_BASE {
             return Some(match i - X_IR_BASE {
                 s @ 0..=2 => (format!("{}RigCabIR", FX_PREFIX[s]), 0.0, 1000.0, 0.0),
-                _ => ("LeslieIR".into(), 0.0, 1000.0, 0.0),
+                3 => ("LeslieIR".into(), 0.0, 1000.0, 0.0),
+                4 => ("PianoBodyIR".into(), 0.0, 1000.0, 0.0),
+                _ => ("PianoBodyMix".into(), 0.0, 1.0, 0.5),
             });
         }
         if i >= X_XFX_BASE {
@@ -815,6 +836,9 @@ pub struct KvEngine {
     warm: [Box<Warmth>; 4],
     /// AMP de cada seção (piano, synth, órgão)
     amp: [Box<AmpSim>; 3],
+    /// IR do corpo do piano: camada A (ou a seção toda) e camada B
+    body: [Box<crate::irconv::IrSlot>; 2],
+    body_mix: f32,
     /// FITA e TRANSFORMADOR no master
     tape: Box<Tape>,
     trafo: Box<Trafo>,
@@ -899,6 +923,8 @@ impl KvEngine {
             expression: 1.0,
             warm: [0, 1, 2, 3].map(|_| Box::new(Warmth::new(sample_rate))),
             amp: [0, 1, 2].map(|_| Box::new(AmpSim::new(sample_rate))),
+            body: [0, 1].map(|_| Box::new(crate::irconv::IrSlot::new(sample_rate))),
+            body_mix: 0.5,
             tape: Box::new(Tape::new(sample_rate)),
             trafo: Box::new(Trafo::new(sample_rate)),
             vocoder: Box::new(Vocoder::new(sample_rate)),
@@ -1210,6 +1236,14 @@ impl KvEngine {
                 a.update();
             }
             X_LES_IR => self.b3.set_leslie_ir(v.round().max(0.0) as usize),
+            X_BODY_IR => {
+                let i = v.round().max(0.0) as usize;
+                let key = (i >= 2).then_some(crate::irconv::IrKey::File(crate::irconv::IrKind::Body, i - 1));
+                for b in self.body.iter_mut() {
+                    b.set(key);
+                }
+            }
+            X_BODY_MIX => self.body_mix = v.clamp(0.0, 1.0),
             x if (X_XFX_BASE..X_IR_BASE).contains(&x) => {
                 let c = 4 + (x - X_XFX_BASE) / FX_STRIDE;
                 self.apply_fx(c, (x - X_XFX_BASE) % FX_STRIDE);
@@ -2120,6 +2154,9 @@ impl KvEngine {
                     let mic = if self.mic_on { Some(&self.mic[..n]) } else { None };
                     self.vocoder.process(&mut bl[..n], &mut br[..n], mic);
                 }
+                if s == SEC_PIANO {
+                    body_ir(&mut self.body[0], self.body_mix, &mut bl[..n], &mut br[..n]);
+                }
                 // AMP (pré → amplificador → microfone), depois o CALOR; os dois antes do volume
                 // da seção, então o caráter não muda com o fader
                 self.amp[s].process(&mut bl[..n], &mut br[..n]);
@@ -2158,6 +2195,9 @@ impl KvEngine {
                 if s == SEC_SYNTH && l == 0 {
                     let mic = if self.mic_on { Some(&self.mic[..n]) } else { None };
                     self.vocoder.process(xl, xr, mic);
+                }
+                if s == SEC_PIANO && l < 2 {
+                    body_ir(&mut self.body[l], self.body_mix, xl, xr);
                 }
                 if l == 0 {
                     self.amp[s].process(xl, xr);
@@ -2379,6 +2419,40 @@ mod tests {
         for n in [48, 55, 60, 64, 67] {
             e.note_on(n, 100);
         }
+    }
+
+    #[test]
+    fn piano_body_ir_mixes_and_off_is_untouched() {
+        let dir = std::env::temp_dir().join("kv_body_ir_test");
+        let _ = std::fs::create_dir_all(&dir);
+        let p = dir.join("tampo.wav");
+        let ir: Vec<f32> = (0..24_000).map(|i| ((i as f32) * 0.05).sin() * (-(i as f32) / 6000.0).exp()).collect();
+        crate::wav::write_pcm(&p, 48_000, 24, &[&ir, &ir], None).unwrap();
+        *crate::irconv::BODY_LIST.lock().unwrap() = vec![crate::irconv::IrEntry { path: p, folder: "Piano".into(), name: "tampo".into() }];
+        let play = |body: f32| {
+            let mut e = KvEngine::new(SR);
+            e.set_param(idx("PianoModel"), 1.0);
+            e.set_param(idx("PianoBodyIR"), body);
+            render(&mut e, 0.3); // tempo para o IR abrir
+            if body >= 2.0 {
+                for _ in 0..400 {
+                    render(&mut e, 0.01);
+                    if e.body[0].active().is_some() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                assert!(e.body[0].active().is_some());
+            }
+            e.note_on(60, 100);
+            render(&mut e, 0.5).0
+        };
+        let off = play(0.0);
+        let fab = play(1.0); // corpo não tem IR de fábrica: 1 = desligado
+        let on = play(2.0);
+        assert_eq!(off, fab);
+        assert!(on.iter().all(|v| v.is_finite()));
+        assert_ne!(off, on);
     }
 
     #[test]
@@ -2667,7 +2741,8 @@ mod tests {
         assert_eq!(idx("SynDWaveform"), E_SYN_D + 1);
         assert_eq!(idx("OrganBReverbMix"), X_XFX_BASE + 4 * FX_STRIDE + FX_REV_MIX);
         assert_eq!(idx("SynthRigCabIR"), X_CAB_IR + 1);
-        assert_eq!(idx("LeslieIR"), NUM_PARAMS - 1);
+        assert_eq!(idx("LeslieIR"), X_LES_IR);
+        assert_eq!(idx("PianoBodyMix"), NUM_PARAMS - 1);
     }
 
     #[test]

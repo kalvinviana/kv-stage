@@ -614,7 +614,9 @@ const var KVP = {
     PianoRigCabIR: 612,
     SynthRigCabIR: 613,
     OrganRigCabIR: 614,
-    LeslieIR: 615
+    LeslieIR: 615,
+    PianoBodyIR: 616,
+    PianoBodyMix: 617
 };
 const var KVP_OFFSET = 2;
 const var KVP_RANGE = [
@@ -1233,5 +1235,7 @@ const var KVP_RANGE = [
     [0, 1000, 0],
     [0, 1000, 0],
     [0, 1000, 0],
-    [0, 1000, 0]
+    [0, 1000, 0],
+    [0, 1000, 0],
+    [0, 1, 0.5]
 ];
