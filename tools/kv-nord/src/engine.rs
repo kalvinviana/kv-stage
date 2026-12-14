@@ -211,6 +211,9 @@ pub const X_FX_LAYERS: usize = P_EXT_BASE + 41;
 pub const X_ARP_PATTERN: usize = P_EXT_BASE + 44;
 pub const X_ARP_PLEN: usize = P_EXT_BASE + 45;
 pub const X_VIB_DELAY: usize = P_EXT_BASE + 46;
+/// microfone do VOCODER: que entrada (0 = 1+2, 1 = só a 1, 2 = só a 2) e ganho em dB
+pub const X_MIC_INPUT: usize = P_EXT_BASE + 47;
+pub const X_MIC_GAIN: usize = P_EXT_BASE + 48;
 /// cadeias de efeito das camadas: piano B, synth B, C e D, órgão B (a camada A usa a da seção)
 pub const X_XFX_BASE: usize = P_EXT_BASE + 50;
 pub const XFX_PREFIX: [&str; 5] = ["PianoB", "SynthB", "SynthC", "SynthD", "OrganB"];
@@ -557,6 +560,8 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
             X_ARP_PATTERN => ("ArpPattern".into(), 0.0, (crate::synth::ARP_PATTERNS.len() - 1) as f32, 0.0),
             X_ARP_PLEN => ("ArpPatternLength".into(), 1.0, 16.0, 8.0),
             X_VIB_DELAY => ("VibDelay".into(), 0.0, 3.0, 0.4),
+            X_MIC_INPUT => ("VocMicInput".into(), 0.0, 2.0, 0.0),
+            X_MIC_GAIN => ("VocMicGain".into(), 0.0, 24.0, 0.0),
             _ => (format!("Reserved{i}"), 0.0, 1.0, 0.0),
         })
     } else if i >= P_EDIT_BASE && i < NUM_PARAMS {
@@ -800,6 +805,8 @@ pub struct KvEngine {
     vocoder: Box<Vocoder>,
     mic: Vec<f32>,
     mic_on: bool,
+    mic_input: u8,
+    mic_gain: f32,
     pedal: bool,
     synth_pedal_held: [bool; 128],
     bpm: f32,
@@ -880,6 +887,8 @@ impl KvEngine {
             vocoder: Box::new(Vocoder::new(sample_rate)),
             mic: vec![0.0; 4096],
             mic_on: false,
+            mic_input: 0,
+            mic_gain: 1.0,
             pedal: false,
             synth_pedal_held: [false; 128],
             bpm: 120.0,
@@ -1163,6 +1172,8 @@ impl KvEngine {
                     l.arp_plen = p;
                 }
             }
+            X_MIC_INPUT => self.mic_input = v.round().clamp(0.0, 2.0) as u8,
+            X_MIC_GAIN => self.mic_gain = 10f32.powf(v.clamp(0.0, 24.0) / 20.0),
             X_VIB_DELAY => {
                 let d = v.clamp(0.0, 3.0);
                 self.va.vib_delay = d;
@@ -1989,8 +2000,13 @@ impl KvEngine {
         while done < n {
             let m = (n - done).min(self.mic.len());
             let (l, r) = (&mut left[done..done + m], &mut right[done..done + m]);
+            let g = self.mic_gain;
             for i in 0..m {
-                self.mic[i] = 0.5 * (l[i] + r[i]);
+                self.mic[i] = g * match self.mic_input {
+                    1 => l[i],
+                    2 => r[i],
+                    _ => 0.5 * (l[i] + r[i]),
+                };
             }
             l.fill(0.0);
             r.fill(0.0);
@@ -2662,6 +2678,26 @@ mod tests {
         let (todas, por) = (run(false), run(true));
         assert!(todas < 1e-3, "sem delay a cauda acaba: {todas}");
         assert!(por > 3.0 * todas.max(1e-5), "delay da camada B: {por} vs {todas}");
+    }
+
+    #[test]
+    fn entrada_do_microfone() {
+        // microfone só na entrada 2: "1+2" e "2" o ouvem, "1" não; o ganho multiplica
+        let run = |input: f32, gain: f32| {
+            let mut e = only(SEC_SYNTH);
+            e.set_param(idx("VocOn"), 1.0);
+            e.set_param(idx("VocSourceMode"), 1.0);
+            e.set_param(X_MIC_INPUT, input);
+            e.set_param(X_MIC_GAIN, gain);
+            e.apply_params();
+            let mut l = vec![0.0f32; 480];
+            let mut r: Vec<f32> = (0..480).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
+            e.render_with_input(&mut l, &mut r);
+            rms(&e.mic[..480])
+        };
+        let (mix, um, dois) = (run(0.0, 0.0), run(1.0, 0.0), run(2.0, 0.0));
+        assert!(um == 0.0 && dois > 0.3 && (mix - dois / 2.0).abs() < 1e-4, "{mix} {um} {dois}");
+        assert!((run(2.0, 20.0) / dois - 10.0).abs() < 1e-3);
     }
 
     #[test]

@@ -1325,10 +1325,16 @@ inline function initFromPanel()
 	kvSet("Analog", 0.5);
 }
 
+// ajustes do SETTINGS: ficam no arquivo de ajustes, não nos presets (trocar de preset não os muda)
+const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain"];
+const var SET_KEEP = [];
+
 inline function onState(component, value)
 {
 	if (!isDefined(value) || !Array.isArray(value) || value.length < 200) return;
 	local j = 0;
+	SET_KEEP.clear();
+	for (k in SET_PARAMS) SET_KEEP.push(kvGet(k));
 	// presets antigos (200 valores): os ajustes finos novos ficam no padrão
 	for (j = 0; j < KV_N; j++) kvValues[j] = j < value.length ? value[j] : KVP_RANGE[j + KVP_OFFSET][2];
 	// antes das camadas o fader mexia no volume da seção: passa para a camada A
@@ -1337,6 +1343,7 @@ inline function onState(component, value)
 		if (value.length < 410) kvValues[KVP[sn + "LayerAGain"] - KVP_OFFSET] = kvValues[KVP[sn + "Gain"] - KVP_OFFSET];
 		kvValues[KVP[sn + "Gain"] - KVP_OFFSET] = 1.0;
 	}
+	for (j = 0; j < SET_PARAMS.length; j++) kvValues[KVP[SET_PARAMS[j]] - KVP_OFFSET] = SET_KEEP[j];
 	pushAll();
 	LAYER.pno = 0; LAYER.syn = 0; LAYER.org = 0;
 	SYN_CD.l = 2;
@@ -1895,6 +1902,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawAlignedText("BIBLIOTECA NORD", [790, 66, 300, 24], "left");
 	g.drawAlignedText("PROGRAMAS NORD", [790, 362, 300, 24], "left");
 	g.drawAlignedText("ACEITAR DO TECLADO", [30, 590, 400, 24], "left");
+	g.drawAlignedText("MICROFONE DO VOCODER", [30, 474, 400, 24], "left");
 	g.setColour(0x40FFFFFF);
 	g.drawLine(480, 480, 66, 570, 1);
 	g.drawLine(770, 770, 66, 570, 1);
@@ -1926,7 +1934,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	{
 		g.setFont("Arial", 13);
 		g.setColour(0xFFB0B0B0);
-		g.drawMultiLineText("Nenhum programa Nord (.ns4p) na pasta ou nos backups.", [790, 400], 290, "left", 2);
+		g.drawMultiLineText("Nenhum programa Nord (.ns4p / .ns3f) na pasta ou nos backups.", [790, 400], 290, "left", 2);
 	}
 	g.setFont("Arial", 14);
 	// MIDI por seção
@@ -1935,6 +1943,9 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawAlignedText("PIANO", [500, 430, 80, 24], "left");
 	g.drawAlignedText("SYNTH", [500, 466, 80, 24], "left");
 	g.drawAlignedText("ORGAO", [500, 502, 80, 24], "left");
+	// microfone: vem da entrada do dispositivo escolhido em AUDIO
+	g.setFont("Arial", 12);
+	g.drawMultiLineText("O mic e a entrada do dispositivo acima (ASIO: entradas 1-2 da interface; Windows Audio: o mic padrao de gravacao do Windows).", [30, 546], 440, "left", 1);
 });
 
 // relê a lista de pianos e as gravações dos pianos elétricos
@@ -2281,7 +2292,6 @@ inline function applyNordProgram(p, arm)
 // ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
 // (tudo aqui funciona; as escolhas ficam em kvnord\settings.json e voltam ao abrir)
 const var SETTINGS_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/settings.json");
-const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
 inline function settingsSave()
 {
 	local o = {};
@@ -2304,7 +2314,7 @@ for (i = 0; i < KV_ZOOMS.length; i++)
 	if (KV_ZOOMS[i] <= KV_ZOOM_MAX) KV_ZOOMS_OK.push(KV_ZOOMS[i]);
 const var SetAudio = Content.addFloatingTile("SetAudio", 0, 0);
 SetAudio.set("parentComponent", "SettingsPanel");
-SetAudio.setPosition(20, 96, 440, 470);
+SetAudio.setPosition(20, 96, 440, 370);
 SetAudio.set("ContentType", "CustomSettings");
 SetAudio.setContentData({
 	"Type": "CustomSettings", "FontSize": 15,
@@ -2361,6 +2371,26 @@ const var SET_ACCEPT = [
 ];
 const var SET_ACCEPT_P = ["AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
 const var SetClose = setButton("SetClose", "FECHAR", 900, 700, 180, false);
+// microfone do VOCODER: que entrada e quanto ganho
+inline function setCombo(id, items, x, y, w)
+{
+	local c = Content.addComboBox(id, 0, 0);
+	c.set("parentComponent", "SettingsPanel");
+	c.setPosition(x, y, w, 28);
+	c.set("items", items);
+	c.set("saveInPreset", false);
+	return c;
+}
+const var SetMicIn = setCombo("SetMicIn", "Entradas 1 + 2\nSo a entrada 1\nSo a entrada 2", 30, 504, 200);
+const var SetMicGain = setCombo("SetMicGain", "Ganho 0 dB\nGanho +6 dB\nGanho +12 dB\nGanho +18 dB\nGanho +24 dB", 250, 504, 200);
+inline function onSetMic(component, value)
+{
+	if (component == SetMicIn) kvSet("VocMicInput", value - 1);
+	else kvSet("VocMicGain", (value - 1) * 6);
+	settingsSave();
+}
+SetMicIn.setControlCallback(onSetMic);
+SetMicGain.setControlCallback(onSetMic);
 
 inline function settingsShow()
 {
@@ -2371,6 +2401,8 @@ inline function settingsShow()
 		SET_CH[i].set("enabled", kvGet("MidiMulti") >= 0.5);
 	}
 	for (i = 0; i < 4; i++) SET_ACCEPT[i].setValue(kvGet(SET_ACCEPT_P[i]));
+	SetMicIn.setValue(Math.round(kvGet("VocMicInput")) + 1);
+	SetMicGain.setValue(Math.round(kvGet("VocMicGain") / 6) + 1);
 	SettingsPanel.set("visible", true);
 	SettingsPanel.repaint();
 }

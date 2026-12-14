@@ -1270,8 +1270,8 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("ArpPattern", { 0.0, 8.0, 0.0 }); registerCallback<456>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("ArpPatternLength", { 1.0, 16.0, 0.0 }); registerCallback<457>(p); p.setDefaultValue(8.0); data.add(std::move(p)); }
 		{ parameter::data p("VibDelay", { 0.0, 3.0, 0.0 }); registerCallback<458>(p); p.setDefaultValue(0.4); data.add(std::move(p)); }
-		{ parameter::data p("Reserved457", { 0.0, 1.0, 0.0 }); registerCallback<459>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("Reserved458", { 0.0, 1.0, 0.0 }); registerCallback<460>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("VocMicInput", { 0.0, 2.0, 0.0 }); registerCallback<459>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("VocMicGain", { 0.0, 24.0, 0.0 }); registerCallback<460>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved459", { 0.0, 1.0, 0.0 }); registerCallback<461>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoBMod1On", { 0.0, 1.0, 1.0 }); registerCallback<462>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoBMod1Type", { 0.0, 6.0, 1.0 }); registerCallback<463>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
