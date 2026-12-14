@@ -1312,6 +1312,25 @@ impl KvFx {
         f
     }
 
+    /// MIDI TRIG: os LFOs do EFFECT 1 e EFFECT 2 voltam ao começo (uma nota nova).
+    pub fn retrigger(&mut self) {
+        self.e1.lfo.phase = 0.0;
+        self.e2.lfo.phase = 0.0;
+        self.e2.lfo2.phase = 0.37;
+    }
+
+    /// A cadeia não tem nada para calcular (tudo desligado, ou a cauda já acabou).
+    pub fn sleeping(&self) -> bool {
+        let any = self.mod1 != Mod1::Off
+            || self.mod2 != Mod2::Off
+            || self.amp != Amp::Off
+            || self.comp_on
+            || self.delay_on
+            || self.reverb != Reverb::Off
+            || self.rev_smooth > 1e-4;
+        !any || self.quiet > self.tail_frames()
+    }
+
     /// Chame depois de mudar amp/eq.
     pub fn amp_changed(&mut self) {
         self.amp_dirty = true;

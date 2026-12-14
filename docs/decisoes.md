@@ -25,3 +25,11 @@
   efeitos por seção: vale a da primeira camada ligada de cada seção. Em SETTINGS: CRIAR PROGRAMA põe o som nos painéis e arma o STORE;
   IMPORTAR TUDO grava todos os programas da pasta nos bancos N1, N2... (depois do H), 10 por
   banco, arquivos N0001.preset..., nomes em kvnord\nord-programas.json.
+- **Tarefas sem PC (dez/2026):** parâmetros novos ficam depois dos 410 antigos (610 no total;
+  presets antigos abrem com os novos no padrão). LAYER SLCT: TODAS = uma cadeia de efeitos por
+  seção (som igual ao de antes, conferido bit a bit), ou cada camada com a sua cadeia e o seu
+  AMP/CALOR (cadeias PianoB, SynthB/C/D, OrganB). KEY ZONE por seção (visores A0/C8). 4ª camada
+  do synth (D): a 3ª coluna de fader/ON/SELECT é da C ou da D (SELECT da C de novo passa para a
+  D), até o layout novo ter lugar para um 4º fader. Arpejador com 8 padrões (pausa, acento,
+  oitava) e PTRN LNGTH 1..16; DLY TIME do vibrato 0..3 s; MIDI TRIG recomeça os LFOs do MOD 1/2.
+  Programas Nord com efeitos diferentes por camada ligam o LAYER SLCT por camada.

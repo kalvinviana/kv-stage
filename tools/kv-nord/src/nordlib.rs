@@ -485,13 +485,37 @@ pub fn parse_ns4p(b: &[u8]) -> Option<Ns4Program> {
     // volumes: o valor base (7 bits) do parâmetro "morph" de cada camada
     let lv = |b: &[u8], at: usize| bits(b, at, 7) as f32 / 127.0;
     p.levels = [lv(pno, 14), lv(pno, 45), lv(syn, 18), lv(syn, 49), lv(syn, 80), lv(org, 14), lv(org, 45)];
-    // efeitos: o KV tem uma cadeia por seção; vale a da primeira camada ligada
-    let first = |on: &[bool]| on.iter().position(|&x| x).unwrap_or(0);
-    let pl = first(&[p.piano[0].0, p.piano[1].0]);
-    fx_block_kv(&pno[37 + 55 * pl..92 + 55 * pl], "Piano", &mut p.fx);
-    let sl = first(&[p.synth[0].0, p.synth[1].0, p.synth[2].0]);
-    fx_block_kv(&syn[328 + 55 * sl..383 + 55 * sl], "Synth", &mut p.fx);
-    fx_block_kv(&org[80..135], "Organ", &mut p.fx);
+    // efeitos: cada camada tem o seu bloco; no KV a camada A usa a cadeia da seção e as outras
+    // a delas (LAYER SLCT por camada quando as camadas ligadas têm efeitos diferentes)
+    let pno_fx: Vec<&[u8]> = (0..2).map(|l| &pno[37 + 55 * l..92 + 55 * l]).collect();
+    let syn_fx: Vec<&[u8]> = (0..3).map(|l| &syn[328 + 55 * l..383 + 55 * l]).collect();
+    // o órgão do Stage 4 tem um bloco de efeitos para as duas camadas
+    let org_fx: Vec<&[u8]> = vec![&org[80..135], &org[80..135]];
+    let org_on = [p.organ[0].on, p.organ[1].on];
+    for (sec, blocks, on, names) in [
+        ("Piano", &pno_fx, &[p.piano[0].0, p.piano[1].0][..], &["Piano", "PianoB"][..]),
+        ("Synth", &syn_fx, &[p.synth[0].0, p.synth[1].0, p.synth[2].0][..], &["Synth", "SynthB", "SynthC"][..]),
+        ("Organ", &org_fx, &org_on[..], &["Organ", "OrganB"][..]),
+    ] {
+        for (l, b) in blocks.iter().enumerate() {
+            fx_block_kv(b, names[l], &mut p.fx);
+        }
+        let lit: Vec<&[u8]> = blocks.iter().zip(on).filter(|(_, &o)| o).map(|(b, _)| *b).collect();
+        let differ = lit.windows(2).any(|w| w[0] != w[1]);
+        p.fx.push((format!("{sec}FxLayers"), if differ { 1.0 } else { 0.0 }));
+        // com uma cadeia só (TODAS), vale a da primeira camada ligada
+        if !differ {
+            if let Some(first) = on.iter().position(|&x| x).filter(|&f| f > 0) {
+                let mut tmp = Vec::new();
+                fx_block_kv(blocks[first], sec, &mut tmp);
+                for (k, v) in tmp {
+                    if let Some(e) = p.fx.iter_mut().find(|e| e.0 == k) {
+                        e.1 = v;
+                    }
+                }
+            }
+        }
+    }
     // Leslie do órgão: ligada, rápida (Nord: 0/2 parada, 1 lenta, 3 rápida), drive
     p.fx.push(("RotaryOn".into(), bits(org, 80, 1) as f32));
     p.fx.push(("RotaryFast".into(), if bits(org, 81, 2) == 3 { 1.0 } else { 0.0 }));
@@ -1272,6 +1296,9 @@ pub(crate) mod tests {
         assert_eq!(fx("PianoReverbOn"), 1.0);
         assert_eq!(fx("PianoReverbType"), 4.0);
         assert_eq!(fx("SynthDelayOn"), 0.0);
+        assert_eq!(fx("PianoBDelayOn"), 0.0);
+        assert_eq!(fx("PianoFxLayers"), 0.0); // só a camada A do piano está ligada
+        assert_eq!(fx("SynthFxLayers"), 0.0);
         assert_eq!(fx("RotaryOn"), 1.0);
         assert_eq!(fx("RotaryFast"), 1.0);
         assert!(parse_ns4p(b"CBINxxxxns4p").is_none());

@@ -67,6 +67,21 @@ pub enum Arp {
     Gate,
 }
 
+/// PATTERN do arpejador: 16 passos (0 = pausa, 1 = nota, 2 = acento, 3 = uma oitava acima).
+/// O 0 é "sem padrão" (todos os passos tocam, sem acento). PTRN LNGTH escolhe quantos passos
+/// do padrão se repetem.
+pub const ARP_PATTERNS: [[u8; 16]; 9] = [
+    [1; 16],
+    [2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1],
+    [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+    [2, 0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1],
+    [2, 0, 0, 1, 0, 0, 1, 0, 2, 0, 0, 1, 0, 0, 1, 0],
+    [2, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0],
+    [1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3],
+    [2, 1, 3, 1, 2, 1, 3, 1, 2, 1, 3, 1, 2, 1, 3, 1],
+    [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0],
+];
+
 const MAX_VOICES: usize = 16;
 const MAX_OSC: usize = 7;
 
@@ -203,6 +218,11 @@ pub struct KvSynth {
     pub arp: Arp,
     pub arp_range: u8,
     pub arp_bpm: f32,
+    /// PATTERN (posição em ARP_PATTERNS) e PTRN LNGTH (1..16 passos)
+    pub arp_pattern: u8,
+    pub arp_plen: u8,
+    /// DLY TIME: segundos até o vibrato "DELAY" começar a entrar
+    pub vib_delay: f32,
     pub analog: f32,
     pub bend_cents: f32,
     lfo_ph: f32,
@@ -218,6 +238,7 @@ pub struct KvSynth {
     arp_dir: i32,
     arp_note: Option<u8>,
     arp_chord_on: bool,
+    arp_step: u32,
 }
 
 impl KvSynth {
@@ -263,6 +284,9 @@ impl KvSynth {
             arp: Arp::Off,
             arp_range: 1,
             arp_bpm: 120.0,
+            arp_pattern: 0,
+            arp_plen: 8,
+            vib_delay: 0.4,
             analog: 0.5,
             bend_cents: 0.0,
             lfo_ph: 0.0,
@@ -277,6 +301,7 @@ impl KvSynth {
             arp_dir: 1,
             arp_note: None,
             arp_chord_on: false,
+            arp_step: 0,
         }
     }
 
@@ -441,6 +466,7 @@ impl KvSynth {
                 self.arp_t = 1.0;
                 self.arp_i = -1;
                 self.arp_dir = 1;
+                self.arp_step = 0;
             }
             return;
         }
@@ -514,12 +540,22 @@ impl KvSynth {
             return;
         }
         self.arp_t -= 1.0;
+        // passo do PATTERN: pausa, nota, acento ou oitava acima
+        let pat = (self.arp_pattern as usize).min(ARP_PATTERNS.len() - 1);
+        let step = if pat == 0 { 1 } else { ARP_PATTERNS[pat][(self.arp_step % u32::from(self.arp_plen.clamp(1, 16))) as usize] };
+        self.arp_step = self.arp_step.wrapping_add(1);
+        if step == 0 {
+            self.arp_stop();
+            return;
+        }
+        let vk = if pat == 0 || step == 2 { 1.0 } else { 0.75 };
+        let up: i32 = if step == 3 { 12 } else { 0 };
         let mut notes: Vec<(u8, f32)> = self.held.clone();
         match self.arp {
             Arp::Poly | Arp::Gate => {
                 self.arp_stop();
                 for (n, v) in notes {
-                    self.voice_on(n, v);
+                    self.voice_on((i32::from(n) + up).min(127) as u8, v * vk);
                 }
                 self.arp_chord_on = true;
                 return;
@@ -571,7 +607,8 @@ impl KvSynth {
             self.voice_off(prev);
         }
         let (n, v) = seq[i as usize];
-        self.voice_on(n, v);
+        let n = (i32::from(n) + up).min(127) as u8;
+        self.voice_on(n, v * vk);
         self.arp_note = Some(n);
     }
 
@@ -652,7 +689,7 @@ impl KvSynth {
             let vib_amt = match self.vibrato {
                 Vibrato::Off => 0.0,
                 Vibrato::On => 1.0,
-                Vibrato::Delay => ((v.vib_time - 0.4) / 0.6).clamp(0.0, 1.0),
+                Vibrato::Delay => ((v.vib_time - self.vib_delay) / 0.6).clamp(0.0, 1.0),
                 Vibrato::Ctrl => self.vibrato_ctrl,
             };
             let mut cents = self.analog * 4.0 * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
