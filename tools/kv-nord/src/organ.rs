@@ -161,6 +161,22 @@ pub struct KvOrgan {
     refl: Vec<f32>,
     rw: usize,
     rng: u32,
+    /// teclas que ainda soam (bit = nota): o laço das teclas pula as paradas sem olhar
+    /// os 9 contatos de cada uma das 128 teclas a cada amostra
+    live: u128,
+    /// cache: ganho de cada drawbar (9 potências por amostra antes)
+    bar_key: [f32; 9],
+    bar_gain: [f32; 9],
+    /// cache do pré: (drive) -> (tanh(0,08·drive), g^0,65)
+    pre_key: f32,
+    pre_c: (f64, f32),
+    /// cache do Leslie: (aceleração) -> coeficientes de aceleração [corneta sobe, desce, tambor sobe, desce]
+    les_key: f32,
+    les_k: [f32; 4],
+    /// coeficiente do divisor de 800 Hz (fixo pela taxa)
+    les_xover: f32,
+    /// atrasos das reflexões (amostras), fixos pela taxa
+    refl_taps: [usize; 4],
     /// IR da caixa Leslie (microfones + sala): 0 = modelado, 1 = fábrica, 2.. = arquivo
     leslie_ir: usize,
     les_ir: IrSlot,
@@ -228,6 +244,15 @@ impl KvOrgan {
             refl: vec![0.0; (sr * 0.03) as usize],
             rw: 0,
             rng: 0xACE1_2468,
+            live: 0,
+            bar_key: [f32::NAN; 9],
+            bar_gain: [0.0; 9],
+            pre_key: f32::NAN,
+            pre_c: (0.0, 1.0),
+            les_key: f32::NAN,
+            les_k: [0.0; 4],
+            les_xover: 1.0 - (-TAU * 800.0 / sr).exp(),
+            refl_taps: [7.3f32, 13.1, 9.7, 17.9].map(|d| (d * (sr / 1000.0)) as usize),
             leslie_ir: 0,
             les_ir: IrSlot::new(sr),
             ir_tick: 0,
@@ -290,6 +315,7 @@ impl KvOrgan {
         }
         key.down = true;
         key.releasing = 0;
+        self.live |= 1u128 << (note & 127);
         self.rng = self.rng.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let seed = self.rng;
         for (b, c) in key.contacts.iter_mut().enumerate() {
@@ -363,9 +389,13 @@ impl KvOrgan {
         self.bus.iter_mut().for_each(|b| *b = 0.0);
         let mut gains = [0f32; 9];
         let perc_steals = self.percussion;
-        for b in 0..9 {
-            gains[b] = Self::drawbar_gain(self.drawbars[b]);
+        if self.bar_key != self.drawbars {
+            self.bar_key = self.drawbars;
+            for b in 0..9 {
+                self.bar_gain[b] = Self::drawbar_gain(self.drawbars[b]);
+            }
         }
+        gains.copy_from_slice(&self.bar_gain);
         if perc_steals {
             gains[8] = 0.0; // a percussão usa o contato do 1'
             if !self.perc_soft {
@@ -384,8 +414,15 @@ impl KvOrgan {
         };
         let b3 = self.model == OrganModel::B3;
         let mut rng = self.rng;
-        for key in self.keys.iter_mut() {
+        // só as teclas vivas, em ordem crescente (a mesma ordem de antes)
+        let mut live = self.live;
+        let mut pending = live;
+        while pending != 0 {
+            let n = pending.trailing_zeros() as usize;
+            pending &= pending - 1;
+            let key = &mut self.keys[n];
             if !key.down && key.releasing <= 0 && key.contacts.iter().all(|c| c.level <= 0.0) {
+                live &= !(1u128 << n);
                 continue;
             }
             for (b, c) in key.contacts.iter_mut().enumerate() {
@@ -437,6 +474,7 @@ impl KvOrgan {
                 key.releasing -= 1;
             }
         }
+        self.live = live;
         self.rng = rng;
         // ---- percussão: 2ª (4') ou 3ª (2 2/3') harmônica das teclas da vez ----
         if self.percussion && self.perc_env > 1e-4 {
@@ -455,20 +493,24 @@ impl KvOrgan {
         if !b3 {
             x = self.dividers();
         }
-        for w in 0..WHEELS {
-            if !b3 {
-                break;
+        if b3 {
+            // as rodas giram sempre (rotação do fasor, vetorizável); depois soma só as que tocam
+            let (re, im) = (&mut self.re[..WHEELS], &mut self.im[..WHEELS]);
+            let (rc, rs) = (&self.rot_c[..WHEELS], &self.rot_s[..WHEELS]);
+            for w in 0..WHEELS {
+                let (c, s) = (re[w], im[w]);
+                re[w] = c * rc[w] - s * rs[w];
+                im[w] = c * rs[w] + s * rc[w];
             }
-            let (c, s) = (self.re[w], self.im[w]);
-            let nr = c * self.rot_c[w] - s * self.rot_s[w];
-            let ni = c * self.rot_s[w] + s * self.rot_c[w];
-            self.re[w] = nr;
-            self.im[w] = ni;
-            let g = self.bus[w];
-            if g != 0.0 {
-                // senoide + harmônicos (cos 2θ = 2c²-1, sin 3θ = 3s-4s³)
-                let v = ni + self.h2[w] * (2.0 * nr * nr - 1.0) + self.h3[w] * (3.0 * ni - 4.0 * ni * ni * ni);
-                x += v * g * self.wheel_level[w];
+            let (bus, h2, h3, lvl) = (&self.bus[..WHEELS], &self.h2[..WHEELS], &self.h3[..WHEELS], &self.wheel_level[..WHEELS]);
+            for w in 0..WHEELS {
+                let g = bus[w];
+                if g != 0.0 {
+                    let (nr, ni) = (re[w], im[w]);
+                    // senoide + harmônicos (cos 2θ = 2c²-1, sin 3θ = 3s-4s³)
+                    let v = ni + h2[w] * (2.0 * nr * nr - 1.0) + h3[w] * (3.0 * ni - 4.0 * ni * ni * ni);
+                    x += v * g * lvl[w];
+                }
             }
         }
         self.renorm += 1;
@@ -500,11 +542,13 @@ impl KvOrgan {
             let tri = if self.sc_ph < 0.5 { 4.0 * self.sc_ph - 1.0 } else { 3.0 - 4.0 * self.sc_ph };
             let d = (0.5 + depth_ms * 0.5 * (1.0 + tri)) * sr / 1000.0;
             let pos = self.sc_w as f32 + len as f32 - d;
-            let i = pos.floor();
-            let fr = pos - i;
-            let i = i as usize % len;
-            let v = self.sc_buf[i] * (1.0 - fr) + self.sc_buf[(i + 1) % len] * fr;
-            self.sc_w = (self.sc_w + 1) % len;
+            // pos > 0: o cast já é o floor; um "if" no lugar do %
+            let i = pos as usize;
+            let fr = pos - i as f32;
+            let i = if i >= len { i - len } else { i };
+            let i1 = if i + 1 == len { 0 } else { i + 1 };
+            let v = self.sc_buf[i] * (1.0 - fr) + self.sc_buf[i1] * fr;
+            self.sc_w = if self.sc_w + 1 == len { 0 } else { self.sc_w + 1 };
             x = match self.scanner {
                 Scanner::C1 | Scanner::C2 | Scanner::C3 => 0.5 * (x + v) * 1.25,
                 _ => v,
@@ -515,7 +559,11 @@ impl KvOrgan {
         self.pre_x1 = x;
         self.pre_hp = hp;
         let g = 1.0 + 9.0 * self.drive * self.drive;
-        let y = ((hp * g + 0.08 * self.drive).tanh() - (0.08 * self.drive).tanh()) / g.powf(0.65);
+        if self.pre_key != self.drive {
+            self.pre_key = self.drive;
+            self.pre_c = (crate::fastmath::tanh64(f64::from(0.08 * self.drive)), g.powf(0.65));
+        }
+        let y = crate::fastmath::tanh_offset(hp * g, 0.08 * self.drive, self.pre_c.0) / self.pre_c.1;
         if !self.rotary {
             return [y, y];
         }
@@ -627,16 +675,21 @@ impl KvOrgan {
         } else {
             (self.leslie_slow, self.leslie_slow * 0.82)
         };
-        let acc = 3f32.powf((0.5 - self.leslie_accel) * 2.0);
-        let ka = |tau: f32| 1.0 - (-1.0 / (tau * acc * sr)).exp();
-        let hk = if ht > self.horn_speed { ka(0.65) } else { ka(0.9) };
-        let dk = if dt > self.drum_speed { ka(3.5) } else { ka(4.5) };
+        if self.les_key != self.leslie_accel {
+            self.les_key = self.leslie_accel;
+            let acc = 3f32.powf((0.5 - self.leslie_accel) * 2.0);
+            let ka = |tau: f32| 1.0 - (-1.0 / (tau * acc * sr)).exp();
+            self.les_k = [ka(0.65), ka(0.9), ka(3.5), ka(4.5)];
+        }
+        let [h_up, h_down, d_up, d_down] = self.les_k;
+        let hk = if ht > self.horn_speed { h_up } else { h_down };
+        let dk = if dt > self.drum_speed { d_up } else { d_down };
         self.horn_speed += (ht - self.horn_speed) * hk;
         self.drum_speed += (dt - self.drum_speed) * dk;
         self.horn_ph = (self.horn_ph + self.horn_speed / sr).fract();
         self.drum_ph = (self.drum_ph + self.drum_speed / sr).fract();
         // divisor 800 Hz (2ª ordem)
-        let a = 1.0 - (-TAU * 800.0 / sr).exp();
+        let a = self.les_xover;
         self.lp1 += (x - self.lp1) * a;
         self.lp2 += (self.lp1 - self.lp2) * a;
         let lo = self.lp2;
@@ -646,10 +699,14 @@ impl KvOrgan {
         self.drum_buf[self.lw] = lo;
         let read = |buf: &Vec<f32>, w: usize, d: f32| {
             let pos = w as f32 + len as f32 - d;
-            let i = pos.floor();
-            let fr = pos - i;
-            let i = i as usize % len;
-            buf[i] * (1.0 - fr) + buf[(i + 1) % len] * fr
+            // pos fica em (0, 2·len): o cast já é o floor, e um "if" no lugar da divisão
+            let mut i = pos as usize;
+            let fr = pos - i as f32;
+            while i >= len {
+                i -= len;
+            }
+            let i1 = if i + 1 == len { 0 } else { i + 1 };
+            buf[i] * (1.0 - fr) + buf[i1] * fr
         };
         let ms = sr / 1000.0;
         let mut out = [0f32; 2];
@@ -669,7 +726,7 @@ impl KvOrgan {
             let drum = dd * (0.7 + 0.3 * (0.5 + 0.5 * dp.cos()));
             out[c] = horn * hg + drum * dg;
         }
-        self.lw = (self.lw + 1) % len;
+        self.lw = if self.lw + 1 == len { 0 } else { self.lw + 1 };
         // IR da caixa e da sala no lugar das reflexões modeladas
         if self.leslie_ir > 0 {
             self.ir_tick = self.ir_tick.wrapping_add(1);
@@ -684,11 +741,15 @@ impl KvOrgan {
         let rl = self.refl.len();
         let mono = 0.5 * (out[0] + out[1]);
         self.refl[self.rw] = mono;
-        let tap = |d: f32| self.refl[(self.rw + rl - (d * ms) as usize) % rl];
+        let tap = |d: usize| {
+            let j = self.rw + rl - d;
+            self.refl[if j >= rl { j - rl } else { j }]
+        };
+        let [t1, t2, t3, t4] = self.refl_taps;
         let room = 0.5 + self.leslie_mics;
-        let r1 = (tap(7.3) * 0.18 + tap(13.1) * 0.12) * room;
-        let r2 = (tap(9.7) * 0.18 + tap(17.9) * 0.1) * room;
-        self.rw = (self.rw + 1) % rl;
+        let r1 = (tap(t1) * 0.18 + tap(t2) * 0.12) * room;
+        let r2 = (tap(t3) * 0.18 + tap(t4) * 0.1) * room;
+        self.rw = if self.rw + 1 == rl { 0 } else { self.rw + 1 };
         [out[0] + r1, out[1] + r2]
     }
 }

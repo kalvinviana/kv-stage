@@ -5,6 +5,7 @@
 //! Tudo desligado = o sinal passa intacto (bit a bit). Sem alocar no áudio: IRs são abertos e
 //! preparados num fio próprio e entregues prontos.
 
+use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -180,11 +181,21 @@ impl Delay {
         let n = self.buf.len();
         let d = d.clamp(1.0, (n - 3) as f32);
         let pos = self.w as f32 - 1.0 - d + n as f32;
-        let i = pos.floor();
-        let t = pos - i;
-        let i = i as usize;
-        let at = |k: usize| self.buf[(i + k + n - 1) % n];
-        let (y0, y1, y2, y3) = (at(0), at(1), at(2), at(3));
+        // pos >= 2: a parte inteira é o próprio cast (sem chamar floor(), que no x86-64 básico
+        // é uma função da libm). O índice inicial (i-1) cai em [0, 2n): um "if" no lugar da
+        // divisão inteira (%), que é cara. Mesmo resultado, bit a bit.
+        let i = pos as usize;
+        let t = pos - i as f32;
+        let mut j = i + n - 1;
+        while j >= n {
+            j -= n;
+        }
+        let b = &self.buf[..];
+        let next = |j: usize| if j + 1 == n { 0 } else { j + 1 };
+        let j1 = next(j);
+        let j2 = next(j1);
+        let j3 = next(j2);
+        let (y0, y1, y2, y3) = (b[j], b[j1], b[j2], b[j3]);
         let c1 = 0.5 * (y2 - y0);
         let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
         let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
@@ -193,7 +204,8 @@ impl Delay {
     #[inline]
     fn tap(&self, d: usize) -> f32 {
         let n = self.buf.len();
-        self.buf[(self.w + n - 1 - d.min(n - 1)) % n]
+        let j = self.w + n - 1 - d.min(n - 1);
+        self.buf[if j >= n { j - n } else { j }]
     }
     fn clear(&mut self) {
         self.buf.fill(0.0);
@@ -355,10 +367,35 @@ struct Effect1 {
     lamp_t: [f32; 2],
     /// condutância de cada fotocélula (0..1)
     ldr: [f32; 2],
+    /// coeficientes que só dependem da taxa (antes um exp() por amostra cada)
+    k: E1Consts,
+}
+#[derive(Clone, Copy)]
+struct E1Consts {
+    env_up: f32,
+    env_down: f32,
+    wah_glide: f32,
+    heat: f32,
+    cool: f32,
+    on: f32,
+    off: f32,
+}
+impl E1Consts {
+    fn new(sr: f32) -> Self {
+        Self {
+            env_up: 1.0 - pole(sr, 300.0),
+            env_down: 1.0 - pole(sr, 6.0),
+            wah_glide: 1.0 - pole(sr, 40.0),
+            heat: 1.0 - pole(sr, 1.0 / (TAU * 0.012)),
+            cool: 1.0 - pole(sr, 1.0 / (TAU * 0.040)),
+            on: 1.0 - pole(sr, 1.0 / (TAU * 0.006)),
+            off: 1.0 - pole(sr, 1.0 / (TAU * 0.035)),
+        }
+    }
 }
 impl Effect1 {
-    fn new() -> Self {
-        Self { lfo: Lfo::default(), ring: Lfo::default(), svf: [Svf::default(); 2], env: 0.0, pos: 0.0, lamp_t: [0.5; 2], ldr: [0.5; 2] }
+    fn new(sr: f32) -> Self {
+        Self { lfo: Lfo::default(), ring: Lfo::default(), svf: [Svf::default(); 2], env: 0.0, pos: 0.0, lamp_t: [0.5; 2], ldr: [0.5; 2], k: E1Consts::new(sr) }
     }
     #[inline]
     fn run(&mut self, t: Mod1, x: [f32; 2], rate: f32, amt: f32, bpm: f32, sr: f32) -> [f32; 2] {
@@ -390,11 +427,11 @@ impl Effect1 {
                     amt
                 } else {
                     let lvl = x[0].abs().max(x[1].abs());
-                    let k = if lvl > self.env { 1.0 - pole(sr, 300.0) } else { 1.0 - pole(sr, 6.0) };
+                    let k = if lvl > self.env { self.k.env_up } else { self.k.env_down };
                     self.env += (lvl - self.env) * k;
                     (self.env * (2.0 + 30.0 * amt)).min(1.0)
                 };
-                self.pos += (target - self.pos) * (1.0 - pole(sr, 40.0));
+                self.pos += (target - self.pos) * self.k.wah_glide;
                 let f = 380.0 * (2300.0f32 / 380.0).powf(self.pos);
                 let mut out = [0.0; 2];
                 for c in 0..2 {
@@ -411,10 +448,7 @@ impl Effect1 {
                 let p = self.lfo.tick(rate, sr);
                 let s = sin1(p);
                 let drive = [0.5 + 0.5 * s, 0.5 - 0.5 * s];
-                let k_heat = 1.0 - pole(sr, 1.0 / (TAU * 0.012));
-                let k_cool = 1.0 - pole(sr, 1.0 / (TAU * 0.040));
-                let k_on = 1.0 - pole(sr, 1.0 / (TAU * 0.006));
-                let k_off = 1.0 - pole(sr, 1.0 / (TAU * 0.035));
+                let E1Consts { heat: k_heat, cool: k_cool, on: k_on, off: k_off, .. } = self.k;
                 let mut out = [0.0; 2];
                 for c in 0..2 {
                     let target = drive[c] * drive[c];
@@ -455,6 +489,12 @@ struct Effect2 {
     speed: f32,
     xover: [Biquad; 4],
     det_ph: [f32; 2],
+    /// 1 - pole(9 kHz) do chorus e 1 - pole(0,7 Hz) da inércia do spin (fixos pela taxa)
+    k_chorus: f32,
+    k_spin: f32,
+    /// razões de afinação do detune para o AMOUNT atual (recalculadas só quando ele muda)
+    det_amt: f32,
+    det_r: [f32; 2],
 }
 impl Effect2 {
     fn new(sr: f32) -> Self {
@@ -471,6 +511,10 @@ impl Effect2 {
             speed: 0.8,
             xover: [Biquad::lp(sr, 800.0, 0.707), Biquad::lp(sr, 800.0, 0.707), Biquad::hp(sr, 800.0, 0.707), Biquad::hp(sr, 800.0, 0.707)],
             det_ph: [0.0, 0.5],
+            k_chorus: 1.0 - pole(sr, 9000.0),
+            k_spin: 1.0 - pole(sr, 0.7),
+            det_amt: f32::NAN,
+            det_r: [1.0; 2],
         }
     }
     fn clear(&mut self) {
@@ -488,7 +532,7 @@ impl Effect2 {
                 let p = self.lfo.tick(rate, sr);
                 let depth = (0.6 + 3.0 * amt) * ms;
                 let center = 7.0 * ms;
-                let a = 1.0 - pole(sr, 9000.0);
+                let a = self.k_chorus;
                 self.d[0].push(x[0]);
                 self.d[1].push(x[1]);
                 let wl = self.tone[0].lp(self.d[0].read(center + depth * sin1(p)), 1.0 - a);
@@ -504,7 +548,7 @@ impl Effect2 {
                     let m = 0.5 + 0.5 * tri1(p + c as f32 * 0.25);
                     let d = (0.25 + 4.0 * m * m) * ms;
                     let w = self.d[c].read(d);
-                    self.d[c].push(x[c] + (w * fbk).tanh() * 0.98);
+                    self.d[c].push(x[c] + (w * fbk).ftanh() * 0.98);
                     out[c] = (x[c] + w) * 0.6;
                 }
                 out
@@ -535,11 +579,13 @@ impl Effect2 {
                 };
                 let base = 120.0 * (12.0f32).powf(lamp);
                 const RATIO: [f32; 4] = [1.0, 1.9, 3.3, 5.7];
+                // os dois lados usam a mesma lâmpada: coeficientes calculados uma vez
+                let a = RATIO.map(|r| ap_coef(base * r, sr));
                 let mut out = [0.0; 2];
                 for c in 0..2 {
                     let mut y = x[c];
                     for (k, s) in self.ap[c].iter_mut().take(4).enumerate() {
-                        y = s.run(y, ap_coef(base * RATIO[k], sr));
+                        y = s.run(y, a[k]);
                     }
                     let throb = 1.0 - 0.12 * amt * lamp;
                     out[c] = (x[c] * (1.0 - 0.5 * amt) + y * (0.5 * amt + 0.25)) * throb;
@@ -548,7 +594,7 @@ impl Effect2 {
             }
             Mod2::Spin => {
                 // alto-falante giratório: corneta (agudos, Doppler + volume) e tambor (graves)
-                self.speed += (rate - self.speed) * (1.0 - pole(sr, 0.7));
+                self.speed += (rate - self.speed) * self.k_spin;
                 let ph = self.horn.tick(self.speed, sr);
                 let pd = self.drum.tick(self.speed * 0.86, sr);
                 let mono = 0.5 * (x[0] + x[1]);
@@ -571,10 +617,14 @@ impl Effect2 {
                 // AMOUNT: 3 a 25 cents para cima à esquerda e para baixo à direita
                 let cents = 3.0 + 22.0 * amt;
                 let win = 0.03 * sr;
+                if self.det_amt != amt {
+                    self.det_amt = amt;
+                    self.det_r = [2f32.powf(cents / 1200.0), 2f32.powf(-cents / 1200.0)];
+                }
                 let mut out = [0.0; 2];
                 for c in 0..2 {
                     self.d[c].push(x[c]);
-                    let r = 2f32.powf(if c == 0 { cents } else { -cents } / 1200.0);
+                    let r = self.det_r[c];
                     self.det_ph[c] = (self.det_ph[c] + (1.0 - r) / win).rem_euclid(1.0);
                     let mut w = 0.0;
                     for k in 0..2 {
@@ -621,6 +671,8 @@ struct AmpEq {
     gain: f32,
     comp: f32,
     asym: f32,
+    /// tanh(asym·0,3) em f64, para a curva da válvula
+    tb_asym: f64,
     filt_f: f32,
 }
 impl AmpEq {
@@ -633,6 +685,7 @@ impl AmpEq {
             gain: 1.0,
             comp: 1.0,
             asym: 0.0,
+            tb_asym: 0.0,
             filt_f: 20000.0,
         }
     }
@@ -656,6 +709,7 @@ impl AmpEq {
         // nível parecido com qualquer DRIVE
         self.comp = 1.0 / self.gain.powf(0.75);
         self.asym = asym;
+        self.tb_asym = crate::fastmath::tanh64(f64::from(asym * 0.3));
         self.filt_f = match t {
             Amp::LowPass => 20000.0 * (0.008f32).powf(drive),
             Amp::HighPass => 20.0 * (400.0f32).powf(drive),
@@ -675,7 +729,7 @@ impl AmpEq {
                     y = self.pre[c].run(y) * self.gain;
                     // válvula: curva assimétrica suave (gera pares), sem degrau
                     let a = self.asym;
-                    let s = (y + a * 0.3).tanh() - (a * 0.3).tanh();
+                    let s = crate::fastmath::tanh_offset(y, a * 0.3, self.tb_asym);
                     y = s * self.comp * (1.0 + 0.25 * a);
                     for f in self.cab[c].iter_mut() {
                         y = f.run(y);
@@ -696,6 +750,15 @@ impl AmpEq {
 struct Comp {
     env_db: f32,
     gain_db: f32,
+    /// [lento, rápido] x [ataque, soltura] e o alisamento do ganho (fixos pela taxa)
+    k_env: [[f32; 2]; 2],
+    k_gain: f32,
+}
+impl Comp {
+    fn new(sr: f32) -> Self {
+        let k = |t: f32| 1.0 - (-1.0 / (t * sr)).exp();
+        Self { env_db: -90.0, gain_db: 0.0, k_env: [[k(0.012), k(0.28)], [k(0.0008), k(0.06)]], k_gain: k(0.002) }
+    }
 }
 impl Comp {
     #[inline]
@@ -703,10 +766,11 @@ impl Comp {
         let thr = -8.0 - 28.0 * amt;
         let ratio = 2.0 + 6.0 * amt;
         let knee = 6.0;
-        let (att, rel) = if fast { (0.0008, 0.06) } else { (0.012, 0.28) };
+        let _ = sr;
+        let [k_att, k_rel] = self.k_env[fast as usize];
         let lvl = x[0].abs().max(x[1].abs()).max(1e-6);
         let db = 20.0 * lvl.log10();
-        let k = if db > self.env_db { 1.0 - (-1.0 / (att * sr)).exp() } else { 1.0 - (-1.0 / (rel * sr)).exp() };
+        let k = if db > self.env_db { k_att } else { k_rel };
         self.env_db += (db - self.env_db) * k;
         let over = self.env_db - thr;
         let red = if over <= -knee / 2.0 {
@@ -719,7 +783,7 @@ impl Comp {
         };
         let makeup = -thr * (1.0 - 1.0 / ratio) * 0.45;
         let target = makeup - red;
-        self.gain_db += (target - self.gain_db) * (1.0 - (-1.0 / (0.002 * sr)).exp());
+        self.gain_db += (target - self.gain_db) * self.k_gain;
         let g = 10f32.powf(self.gain_db / 20.0);
         [x[0] * g, x[1] * g]
     }
@@ -732,11 +796,23 @@ struct Echo {
     time: f32,
     lp: [OnePole; 2],
     hp: [OnePole; 2],
+    /// deslize do tempo (4 Hz) e o tom da repetição (6,5 kHz / 90 Hz), fixos pela taxa
+    k_time: f32,
+    a_lp: f32,
+    a_hp: f32,
 }
 impl Echo {
     fn new(sr: f32) -> Self {
         let n = (sr * 2.6) as usize;
-        Self { d: [Delay::new(n), Delay::new(n)], time: 375.0, lp: [OnePole::default(); 2], hp: [OnePole::default(); 2] }
+        Self {
+            d: [Delay::new(n), Delay::new(n)],
+            time: 375.0,
+            lp: [OnePole::default(); 2],
+            hp: [OnePole::default(); 2],
+            k_time: 1.0 - pole(sr, 4.0),
+            a_lp: pole(sr, 6500.0),
+            a_hp: pole(sr, 90.0),
+        }
     }
     fn clear(&mut self) {
         self.d[0].clear();
@@ -745,12 +821,11 @@ impl Echo {
     #[inline]
     fn run(&mut self, x: [f32; 2], ms: f32, fb: f32, mix: f32, pp: bool, sr: f32) -> [f32; 2] {
         // tempo muda deslizando (como fita), sem estalos
-        self.time += (ms - self.time) * (1.0 - pole(sr, 4.0));
+        self.time += (ms - self.time) * self.k_time;
         let d = self.time * sr / 1000.0;
         let wl = self.d[0].read(d);
         let wr = self.d[1].read(d);
-        let a_lp = pole(sr, 6500.0);
-        let a_hp = pole(sr, 90.0);
+        let (a_lp, a_hp) = (self.a_lp, self.a_hp);
         let tone = |c: usize, v: f32, s: &mut Self| {
             let l = s.lp[c].lp(v, a_lp);
             let h = s.hp[c].lp(l, a_hp);
@@ -761,11 +836,11 @@ impl Echo {
         let fb = fb.min(0.98);
         if pp {
             let mono = 0.5 * (x[0] + x[1]);
-            self.d[0].push((mono + fr * fb).tanh());
-            self.d[1].push((fl * fb).tanh());
+            self.d[0].push((mono + fr * fb).ftanh());
+            self.d[1].push((fl * fb).ftanh());
         } else {
-            self.d[0].push((x[0] + fl * fb).tanh());
-            self.d[1].push((x[1] + fr * fb).tanh());
+            self.d[0].push((x[0] + fl * fb).ftanh());
+            self.d[1].push((x[1] + fr * fb).ftanh());
         }
         let dg = (2.0 * (1.0 - mix)).min(1.0);
         let wg = (2.0 * mix).min(1.0);
@@ -817,6 +892,12 @@ struct Plate {
     spring_lp: [OnePole; 2],
     spring_hp: [Biquad; 2],
     pub rt60: f32,
+    // pré-calculados em `configure` (antes eram refeitos a cada amostra)
+    er_idx: [(usize, usize); 10],
+    diff_len: [usize; 4],
+    spring_len: [f32; 2],
+    spring_g: f32,
+    spring_lp_a: f32,
 }
 
 impl Plate {
@@ -848,6 +929,11 @@ impl Plate {
             spring_lp: [OnePole::default(); 2],
             spring_hp: [Biquad::hp(sr, 180.0, 0.7); 2],
             rt60: 1.0,
+            er_idx: [(0, 0); 10],
+            diff_len: [2; 4],
+            spring_len: [0.0331 * sr, 0.0377 * sr],
+            spring_g: 0.0,
+            spring_lp_a: pole(sr, 4200.0),
         }
     }
 
@@ -890,6 +976,15 @@ impl Plate {
             self.len[i] = FDN_BASE[i] as f32 * size * k;
             self.g[i] = 10f32.powf(-3.0 * self.len[i] / (rt * self.sr));
         }
+        let ms = self.sr / 1000.0;
+        for (e, &(t, _, _)) in self.er_idx.iter_mut().zip(ER_TAPS.iter()) {
+            *e = ((t * self.er_scale * ms) as usize, ((t * 1.13 + 0.9) * self.er_scale * ms) as usize);
+        }
+        let k = self.sr / 44_100.0 * self.size.clamp(0.5, 1.4);
+        for (l, &b) in self.diff_len.iter_mut().zip(DIFF_BASE.iter()) {
+            *l = (b as f32 * k).max(2.0) as usize;
+        }
+        self.spring_g = 10f32.powf(-3.0 * self.spring_len[0] / (self.rt60 * self.sr));
     }
 
     #[inline]
@@ -902,17 +997,15 @@ impl Plate {
         let input = if self.predelay >= 1.0 { self.pre.read(self.predelay) } else { mono };
         // reflexões iniciais
         self.er.push(input);
-        let ms = self.sr / 1000.0;
         let (mut el, mut er) = (0.0, 0.0);
-        for &(t, gl, gr) in ER_TAPS.iter() {
-            el += self.er.tap((t * self.er_scale * ms) as usize) * gl;
-            er += self.er.tap(((t * 1.13 + 0.9) * self.er_scale * ms) as usize) * gr;
+        for (&(il, ir), &(_, gl, gr)) in self.er_idx.iter().zip(ER_TAPS.iter()) {
+            el += self.er.tap(il) * gl;
+            er += self.er.tap(ir) * gr;
         }
         // difusão de entrada
-        let k = self.sr / 44_100.0 * self.size.clamp(0.5, 1.4);
         let mut d = input;
         for (i, line) in self.diff.iter_mut().enumerate() {
-            let len = (DIFF_BASE[i] as f32 * k).max(2.0) as usize;
+            let len = self.diff_len[i];
             let z = line.tap(len);
             let v = d + 0.62 * z;
             line.push(v);
@@ -958,8 +1051,8 @@ impl Plate {
     fn run_spring(&mut self, mono: f32) -> [f32; 2] {
         // mola: cadeia de passa-tudo forte (o "chirp") com realimentação, banda limitada
         let mut out = [0.0; 2];
-        let len = [0.0331 * self.sr, 0.0377 * self.sr];
-        let g = 10f32.powf(-3.0 * len[0] / (self.rt60 * self.sr));
+        let len = self.spring_len;
+        let g = self.spring_g;
         for c in 0..2 {
             let back = self.spring_d[c].read(len[c]);
             let mut y = mono + back * g;
@@ -967,9 +1060,9 @@ impl Plate {
             for s in self.chirp[c].iter_mut() {
                 y = s.run(y, a);
             }
-            let y = self.spring_lp[c].lp(y, pole(self.sr, 4200.0));
+            let y = self.spring_lp[c].lp(y, self.spring_lp_a);
             let y = self.spring_hp[c].run(y);
-            self.spring_d[c].push(flush(y.tanh()));
+            self.spring_d[c].push(flush(y.ftanh()));
             out[c] = y * 0.6;
         }
         out
@@ -1190,6 +1283,8 @@ pub struct KvFx {
     echo: Echo,
     plate: Plate,
     rev_smooth: f32,
+    /// 1 - pole(20 Hz): alisamento da mistura do reverb
+    k_rev: f32,
     quiet: usize,
     jobs: Sender<Job>,
     ready: Receiver<Box<IrKernel>>,
@@ -1247,13 +1342,14 @@ impl KvFx {
             ir_wanted: 0,
             ir: None,
             ir_color: [Biquad::flat(); 2],
-            e1: Effect1::new(),
+            e1: Effect1::new(sr),
             e2: Effect2::new(sr),
             ampeq: AmpEq::new(),
-            comp: Comp { env_db: -90.0, gain_db: 0.0 },
+            comp: Comp::new(sr),
             echo: Echo::new(sr),
             plate: Plate::new(sr),
             rev_smooth: 0.0,
+            k_rev: 1.0 - pole(sr, 20.0),
             quiet: 0,
             jobs,
             ready,
@@ -1376,7 +1472,7 @@ impl KvFx {
             y = self.echo.run(y, self.delay_ms, self.delay_fb, self.delay_mix, self.delay_pp, sr);
         }
         let target = if self.reverb != Reverb::Off { self.reverb_mix } else { 0.0 };
-        self.rev_smooth += (target - self.rev_smooth) * (1.0 - pole(sr, 20.0));
+        self.rev_smooth += (target - self.rev_smooth) * self.k_rev;
         if self.rev_smooth > 1e-4 || target > 0.0 {
             let m = self.rev_smooth;
             let wet = match (&mut self.ir, self.ir_wanted) {

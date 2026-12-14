@@ -7,6 +7,7 @@
 pub mod ampsim;
 pub mod clav;
 pub mod engine;
+pub mod fastmath;
 pub mod ep;
 pub mod eptone;
 pub mod fm;

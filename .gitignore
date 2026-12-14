@@ -10,4 +10,5 @@ Builds/
 *.dll
 *.exe
 target/
+target-avx2/
 tools/kv-nord/.cargo/

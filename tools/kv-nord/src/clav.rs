@@ -5,6 +5,7 @@
 //! abafa o som quase na hora ("tchk" característico). Dois captadores magnéticos perto do
 //! cavalete; a posição deles define o timbre (o seletor do D6: só um, os dois, fora de fase).
 
+use crate::fastmath::Tanh32;
 use std::f32::consts::TAU;
 
 const MAX_VOICES: usize = 24;
@@ -285,7 +286,7 @@ impl KvClav {
                     v.click *= v.click_mul;
                 }
                 // captador magnético: leve saturação
-                out[i] += (o * drive).tanh() / drive * 0.6;
+                out[i] += (o * drive).ftanh() / drive * 0.6;
                 peak = peak.max(y.abs());
             }
             if peak < 1e-5 && v.click < 1e-6 {
