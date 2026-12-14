@@ -29,6 +29,60 @@ pub enum Filter {
     Ladder,
     BandPass,
     HighPass,
+    // filtros de época (vafilter.rs): solver sem atraso, saturação em cada estágio
+    /// Oberheim SEM, 12 dB
+    Sem,
+    /// Roland IR3109 (Jupiter, Juno, SH-101), 24 dB OTA
+    Ir3109,
+    /// Korg MS-20, 12 dB que grita
+    Ms20,
+    /// Yamaha CS-80, 12 dB + passa-altas
+    Cs80,
+    /// SSM 2040/2044 (Prophet-5 rev 2, Polysix, PPG)
+    Ssm,
+    /// CEM 3320 (Prophet-5 rev 3, OB-Xa, Memorymoog)
+    Cem,
+    /// escada de diodos (TB-303, VCS3)
+    Diode,
+    /// ARP 4075 (2600, Odyssey)
+    Arp,
+    /// digital limpo (D-50, JD-800, M1, Waldorf)
+    Digital,
+}
+
+impl Filter {
+    /// Modelo do filtro de época (None = um dos filtros originais).
+    pub fn vintage(self) -> Option<&'static crate::vafilter::Model> {
+        use crate::vafilter as vf;
+        Some(match self {
+            Filter::Sem => &vf::SEM,
+            Filter::Ir3109 => &vf::IR3109,
+            Filter::Ms20 => &vf::MS20,
+            Filter::Cs80 => &vf::CS80,
+            Filter::Ssm => &vf::SSM,
+            Filter::Cem => &vf::CEM,
+            Filter::Diode => &vf::DIODE,
+            Filter::Arp => &vf::ARP,
+            Filter::Digital => &vf::DIGITAL,
+            _ => return None,
+        })
+    }
+}
+
+/// Filtro de época em um canal: LEVE = 2 passadas a 1x; ALTA = 3 passadas a 2x (entrada
+/// interpolada, saída com média das duas subamostras).
+#[inline]
+fn vintage_run(m: &crate::vafilter::Model, st: &mut crate::vafilter::State, xp: &mut f32, x: f32, fc: f32, res: f32, sr: f32, hq: bool) -> f32 {
+    if hq {
+        let g = (PI * fc / (2.0 * sr)).min(1.5).tan();
+        let a = crate::vafilter::run(m, st, 0.5 * (*xp + x), g, res, 3);
+        let b = crate::vafilter::run(m, st, x, g, res, 3);
+        *xp = x;
+        0.5 * (a + b)
+    } else {
+        *xp = x;
+        crate::vafilter::run(m, st, x, svf_g(fc, sr), res, 2)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -164,6 +218,8 @@ struct Voice {
     /// escada: [estado 0..4 | tanh do estado 4..8] por canal
     s: [[f32; 8]; 2],
     svf: [[f32; 2]; 4],
+    /// entrada anterior do filtro de época (modo ALTA, 2x)
+    xp: [f32; 2],
     // "analog"
     drift: f32,
     drift_target: f32,
@@ -198,6 +254,8 @@ pub struct KvSynth {
     keys_down: usize,
     pub filter_on: bool,
     pub filter: Filter,
+    /// filtros de época: false = LEVE (1 passada), true = ALTA (2 passadas, 2x)
+    pub filter_hq: bool,
     pub cutoff: f32,
     pub resonance: f32,
     pub filter_env: f32,
@@ -232,6 +290,7 @@ pub struct KvSynth {
     dc: [f32; 4],
     ext_svf: [[f32; 2]; 4],
     ext_ladder: [[f32; 8]; 2],
+    ext_xp: [f32; 2],
     /// ganhos de pan (cos, sin) de cada oscilador, calculados só quando a onda ou o unison mudam
     pan_gains: [(f32, f32); MAX_OSC],
     /// desafinação de cada oscilador do unison (não depende do OSC CTRL)
@@ -269,6 +328,7 @@ impl KvSynth {
             keys_down: 0,
             filter_on: true,
             filter: Filter::Lp24,
+            filter_hq: false,
             cutoff: 20000.0,
             resonance: 0.0,
             filter_env: 0.0,
@@ -301,6 +361,7 @@ impl KvSynth {
             dc: [0.0; 4],
             ext_svf: [[0.0; 2]; 4],
             ext_ladder: [[0.0; 8]; 2],
+            ext_xp: [0.0; 2],
             pan_gains: [(0.0, 0.0); MAX_OSC],
             uni_det: [0.0; MAX_OSC],
             pan_key: None,
@@ -859,6 +920,13 @@ impl KvSynth {
                 let fc = (self.cutoff * keytrack.min(4.0).max(0.25) * 2f32.powf(env_oct + cut_oct + vel_oct + self.analog * 0.08 * v.cut_var))
                     .clamp(20.0, sr * 0.45);
                 match self.filter {
+                    f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
+                        let m = f.vintage().unwrap();
+                        let hq = self.filter_hq;
+                        let [s0, s1] = &mut v.s;
+                        let [x0, x1] = &mut v.xp;
+                        (vintage_run(m, s0, x0, l, fc, res, sr, hq), vintage_run(m, s1, x1, rr, fc, res, sr, hq))
+                    }
                     Filter::Ladder => {
                         let [s0, s1] = &mut v.s;
                         (ladder(s0, l, fc, res, sr), ladder(s1, rr, fc, res, sr))
@@ -922,6 +990,13 @@ impl KvSynth {
         let fc = self.cutoff.clamp(20.0, sr * 0.45);
         let res = self.resonance.clamp(0.0, 1.0);
         match self.filter {
+            f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
+                let m = f.vintage().unwrap();
+                let hq = self.filter_hq;
+                let [a, b] = &mut self.ext_ladder;
+                let [x0, x1] = &mut self.ext_xp;
+                [vintage_run(m, a, x0, l, fc, res, sr, hq), vintage_run(m, b, x1, r, fc, res, sr, hq)]
+            }
             Filter::Ladder => {
                 let [a, b] = &mut self.ext_ladder;
                 [ladder(a, l, fc, res, sr), ladder(b, r, fc, res, sr)]
@@ -1074,7 +1149,10 @@ mod tests {
     #[test]
     fn every_wave_and_filter_is_finite() {
         let waves = [Wave::Saw, Wave::SuperSaw, Wave::Pulse, Wave::Triangle, Wave::Sine];
-        let filters = [Filter::Lp12, Filter::Lp24, Filter::Ladder, Filter::BandPass, Filter::HighPass];
+        let filters = [
+            Filter::Lp12, Filter::Lp24, Filter::Ladder, Filter::BandPass, Filter::HighPass, Filter::Sem, Filter::Ir3109, Filter::Ms20,
+            Filter::Cs80, Filter::Ssm, Filter::Cem, Filter::Diode, Filter::Arp, Filter::Digital,
+        ];
         for w in waves {
             for f in filters {
                 for res in [0.0, 1.0] {

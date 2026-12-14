@@ -21,6 +21,7 @@ pub mod piano;
 pub mod synth;
 pub mod tape;
 pub mod trafo;
+pub mod vafilter;
 pub mod vocoder;
 pub mod cp;
 pub mod synth_engines;
