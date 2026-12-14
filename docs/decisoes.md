@@ -19,5 +19,8 @@
   sem arquivo, toca o motor/modelo do KV. Timbre dentro de backup: `backup.ns4b::Piano/X.npno`.
 - **Programas Nord → programas do KV:** do `.ns4p` do Stage 4 o motor lê seções e camadas
   ligadas, piano e amostras (pelo hash do nome que o programa guarda) e o órgão (modelo,
-  drawbars, percussão, vibrato). O synth de oscilador ainda não é traduzido (começa no Synth
-  Init). Em SETTINGS: CRIAR PROGRAMA põe o som nos painéis e arma o STORE.
+  drawbars, percussão, vibrato), o synth de oscilador (tipo/forma, filtro, envelopes, LFO,
+  vibrato, unison, glide, já nos parâmetros do synth do KV) e o volume das camadas. Efeitos do
+  programa Nord ainda não. Em SETTINGS: CRIAR PROGRAMA põe o som nos painéis e arma o STORE;
+  IMPORTAR TUDO grava todos os programas da pasta nos bancos N1, N2... (depois do H), 10 por
+  banco, arquivos N0001.preset..., nomes em kvnord\nord-programas.json.

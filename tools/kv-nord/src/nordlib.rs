@@ -282,6 +282,105 @@ pub struct Ns4Program {
     /// camadas A/B/C do synth: ligada, hash da amostra (0 = oscilador, sem amostra)
     pub synth: [(bool, u32); 3],
     pub organ: [OrganLayer; 2],
+    /// som de cada camada do synth já nos parâmetros do synth do KV (nome, valor)
+    pub synth_kv: [Vec<(&'static str, f32)>; 3],
+    /// volume das camadas (0..1): piano A/B, synth A/B/C, órgão A/B
+    pub levels: [f32; 7],
+}
+
+/// Curva de 128 passos por pontos a cada 16 (interpolação logarítmica), como os botões do Nord:
+/// ataque 0,5 ms..45 s, decaimento/soltura 3 ms..45 s, corte 14 Hz..32 kHz, LFO 0,03..523 Hz.
+fn curve(anchors: &[f32; 9], raw: u32) -> f32 {
+    let x = (raw.min(127) as f32) / 16.0;
+    let i = (x.floor() as usize).min(7);
+    let t = if i == 7 { (raw.min(127) as f32 - 112.0) / 15.0 } else { x - i as f32 };
+    (anchors[i].ln() + (anchors[i + 1].ln() - anchors[i].ln()) * t).exp()
+}
+const ATTACK_MS: [f32; 9] = [0.5, 7.3, 54.0, 269.0, 1020.0, 3210.0, 8720.0, 21000.0, 45000.0];
+const DECAY_MS: [f32; 9] = [3.0, 23.0, 120.0, 467.0, 1490.0, 4100.0, 10000.0, 23000.0, 45000.0];
+const CUTOFF_HZ: [f32; 9] = [14.0, 35.0, 87.0, 220.0, 554.0, 1400.0, 3500.0, 8900.0, 32000.0];
+const LFO_HZ: [f32; 9] = [0.03, 0.1, 0.35, 1.2, 4.1, 14.0, 48.0, 165.0, 523.0];
+/// tamanhos das categorias WAVE do Nord (Bells/Tines, Acoustic, Digital, Organ, Keys)
+const WAVE_CATS: [u32; 5] = [6, 6, 14, 10, 10];
+
+fn signed(v: u32, n: usize) -> i32 {
+    let sh = 32 - n as u32;
+    ((v << sh) as i32) >> sh
+}
+
+/// Camada do synth do Nord (blocos 0x32 "layer" e 0x2F "sound") -> parâmetros do synth do KV.
+fn synth_layer_kv(syn: &[u8], l: usize) -> Vec<(&'static str, f32)> {
+    let ly = 248 + 408 * l;
+    let sd = 1472 + 384 * l;
+    let mut v: Vec<(&'static str, f32)> = Vec::new();
+    // oscilador: ANALOG (forma pela categoria), WAVE (wavetable), FM-H/FM-I (FM 2 operadores)
+    let osc_type = bits(syn, sd + 10, 2);
+    let cat = bits(syn, sd + 15, 3);
+    let wave = bits(syn, sd + 19, 6);
+    match osc_type {
+        1 | 2 => {
+            v.push(("OscMode", 2.0));
+            v.push(("Waveform", 4.0));
+        }
+        3 => {
+            let c = (cat as usize).min(4);
+            let flat: u32 = WAVE_CATS[..c].iter().sum::<u32>() + wave.min(WAVE_CATS[c] - 1);
+            v.push(("OscMode", 1.0));
+            v.push(("Wavetable", flat as f32));
+        }
+        _ => {
+            // KV: 0 Saw, 1 SuperSaw, 2 Pulse, 3 Triangle, 4 Sine
+            let w = match (cat, wave) {
+                (0, 0) | (4, _) => 4.0,
+                (0, 1) | (3, 0) => 3.0,
+                (0, 3..=5) | (3, 2) => 2.0,
+                (5, _) | (6, _) => 1.0,
+                _ => 0.0,
+            };
+            v.push(("OscMode", 0.0));
+            v.push(("Waveform", w));
+        }
+    }
+    v.push(("OscCtrl", bits(syn, sd + 25, 7) as f32 / 127.0));
+    let octave = signed(bits(syn, ly + 62, 4), 4);
+    let coarse = signed(bits(syn, sd + 63, 6), 6);
+    v.push(("Pitch", (coarse + 12 * octave).clamp(-24, 24) as f32));
+    let env_amt = signed(bits(syn, sd + 92, 7), 7) as f32 / 6.0;
+    v.push(("OscEnvAmount", (env_amt.abs() / 10.0).min(1.0)));
+    // filtro: Nord LP12, LP24, LPM, LP+HP, BP, HP -> KV LP12, LP24, Ladder, BP, HP
+    v.push(("FilterOn", bits(syn, sd + 340, 1) as f32));
+    v.push(("FilterType", [0.0, 1.0, 2.0, 1.0, 3.0, 4.0][(bits(syn, sd + 218, 3) as usize).min(5)]));
+    v.push(("Cutoff", curve(&CUTOFF_HZ, bits(syn, sd + 221, 7)).clamp(20.0, 20000.0)));
+    v.push(("Resonance", bits(syn, sd + 252, 7) as f32 / 127.0));
+    v.push(("FilterEnv", bits(syn, sd + 287, 7) as f32 / 127.0));
+    // envelope do volume: A, D (127 = segura), R
+    let (a, d, r) = (bits(syn, sd + 195, 7), bits(syn, sd + 202, 7), bits(syn, sd + 209, 7));
+    v.push(("Attack", (curve(&ATTACK_MS, a) / 1000.0).min(10.0)));
+    if d >= 127 {
+        v.push(("Decay", 45.0));
+        v.push(("Sustain", 1.0));
+    } else {
+        v.push(("Decay", (curve(&DECAY_MS, d) / 1000.0).min(45.0)));
+        v.push(("Sustain", 0.0));
+    }
+    v.push(("Release", (curve(&DECAY_MS, r) / 1000.0).min(10.0)));
+    // LFO: Nord off, OSC CTRL, PITCH, FILTER -> KV Cutoff 0, Pitch 1, OscCtrl 2, Off 3
+    v.push(("LfoDest", [3.0, 2.0, 1.0, 0.0][bits(syn, sd + 127, 2) as usize]));
+    // Nord tri, saw (desce), saw (sobe), quadrada, S/H -> KV tri 0, sobe 1, quadrada 2, S/H 3, desce 4
+    v.push(("LfoShape", [0.0, 4.0, 1.0, 2.0, 3.0][(bits(syn, sd + 129, 3) as usize).min(4)]));
+    v.push(("LfoRate", curve(&LFO_HZ, bits(syn, sd + 133, 7)).clamp(0.05, 20.0)));
+    v.push(("LfoAmount", bits(syn, sd + 164, 7) as f32 / 127.0));
+    // vozes
+    let mono = bits(syn, ly + 78, 1) != 0;
+    let legato = bits(syn, ly + 77, 1) != 0;
+    v.push(("VoiceMode", if mono && legato { 2.0 } else if mono { 1.0 } else { 0.0 }));
+    v.push(("Glide", bits(syn, ly + 81, 7) as f32 / 127.0));
+    v.push(("Unison", bits(syn, ly + 306, 2) as f32));
+    // vibrato: mesmos modos (desligado, ON, DLY, roda, A.T., pedal)
+    v.push(("VibMode", (bits(syn, ly + 72, 3) as f32).min(5.0)));
+    v.push(("VibRate", (2.0 + 6.0 * bits(syn, sd + 341, 7) as f32 / 127.0).clamp(0.5, 10.0)));
+    v.push(("VibDepth", (bits(syn, sd + 348, 6) as f32 * 1.6).min(100.0)));
+    v
 }
 
 /// Lê o essencial de um programa do Nord Stage 4 (`.ns4p`, 868 bytes): que seções e camadas
@@ -327,6 +426,12 @@ pub fn parse_ns4p(b: &[u8]) -> Option<Ns4Program> {
             perc: [pc & 8 != 0, pc & 4 != 0, pc & 2 != 0, pc & 1 != 0],
         };
     }
+    for l in 0..3 {
+        p.synth_kv[l] = synth_layer_kv(syn, l);
+    }
+    // volumes: o valor base (7 bits) do parâmetro "morph" de cada camada
+    let lv = |b: &[u8], at: usize| bits(b, at, 7) as f32 / 127.0;
+    p.levels = [lv(pno, 14), lv(pno, 45), lv(syn, 18), lv(syn, 49), lv(syn, 80), lv(org, 14), lv(org, 45)];
     Some(p)
 }
 
@@ -864,8 +969,14 @@ impl Catalog {
                                 )
                             })
                             .collect();
+                        let synv: Vec<String> = n
+                            .synth_kv
+                            .iter()
+                            .map(|l| format!("{{{}}}", l.iter().map(|(k, v)| format!("\"{k}\": {v}")).collect::<Vec<_>>().join(", ")))
+                            .collect();
+                        let lv = n.levels.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(", ");
                         format!(
-                            "{{\"secoes\": [{}, {}, {}], \"pno\": [{}, {}], \"syn\": [{}, {}, {}], \"org\": [{}]}}",
+                            "{{\"secoes\": [{}, {}, {}], \"pno\": [{}, {}], \"syn\": [{}, {}, {}], \"org\": [{}], \"synv\": [{}], \"niveis\": [{}]}}",
                             b(n.pno_on),
                             b(n.syn_on),
                             b(n.org_on),
@@ -874,7 +985,9 @@ impl Catalog {
                             b(n.synth[0].0),
                             b(n.synth[1].0),
                             b(n.synth[2].0),
-                            org.join(", ")
+                            org.join(", "),
+                            synv.join(", "),
+                            lv
                         )
                     }
                 };
@@ -1015,6 +1128,24 @@ pub(crate) mod tests {
         put(syn, 248 + 8, 1, 0); // camada A: amostra
         put(syn, 248 + 26, 32, name_hash(sample));
         put(syn, 656 + 8, 1, 1); // camada B: oscilador
+        // som da camada B: ANALOG triângulo, LP24 a 554 Hz, decaimento "segura", LFO no filtro
+        let sd = 1472 + 384;
+        put(syn, sd + 10, 2, 0);
+        put(syn, sd + 15, 3, 0);
+        put(syn, sd + 19, 6, 1);
+        put(syn, sd + 218, 3, 1);
+        put(syn, sd + 221, 7, 64);
+        put(syn, sd + 340, 1, 1);
+        put(syn, sd + 195, 7, 0);
+        put(syn, sd + 202, 7, 127);
+        put(syn, sd + 127, 2, 3);
+        put(syn, sd + 63, 6, 0b111_011); // -5 semitons
+        put(syn, 18, 7, 100); // volume da camada A
+        // camada C: WAVE, categoria Digital (2), onda 3 -> wavetable 6 + 6 + 3 = 15
+        let sc = 1472 + 2 * 384;
+        put(syn, sc + 10, 2, 3);
+        put(syn, sc + 15, 3, 2);
+        put(syn, sc + 19, 6, 3);
         let org = &mut pl[45..180];
         put(org, 9, 2, 0b10);
         for (i, d) in [8u32, 8, 8, 0, 0, 0, 0, 0, 0].iter().enumerate() {
@@ -1042,6 +1173,19 @@ pub(crate) mod tests {
         assert_eq!(p.organ[1].model, 1);
         assert!(p.organ[1].vib);
         assert_eq!(p.organ[1].perc, [true, true, false, false]);
+        let get = |l: usize, k: &str| p.synth_kv[l].iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
+        assert_eq!(get(1, "OscMode"), 0.0);
+        assert_eq!(get(1, "Waveform"), 3.0);
+        assert_eq!(get(1, "FilterType"), 1.0);
+        assert!((get(1, "Cutoff") - 554.0).abs() < 1.0);
+        assert_eq!(get(1, "Sustain"), 1.0);
+        assert!((get(1, "Attack") - 0.0005).abs() < 1e-6);
+        assert_eq!(get(1, "LfoDest"), 0.0);
+        assert_eq!(get(1, "Pitch"), -5.0);
+        assert_eq!(get(2, "OscMode"), 1.0);
+        assert_eq!(get(2, "Wavetable"), 15.0);
+        assert!((p.levels[2] - 100.0 / 127.0).abs() < 1e-6);
+        assert!(curve(&ATTACK_MS, 127) > 44_000.0 && curve(&CUTOFF_HZ, 0) < 14.1);
         assert!(parse_ns4p(b"CBINxxxxns4p").is_none());
     }
 

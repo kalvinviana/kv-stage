@@ -23,8 +23,11 @@ inline function kvSendNow(cmd)
 	KV_CMD.n = (KV_CMD.n % 999) + 1;
 	KV.setAttribute(0, KV_CMD.n);
 }
+// durante IMPORTAR TUDO os programas só são montados e gravados: nada é aberto no motor
+const var NORD_IMPORT = {on: false, i: 0};
 inline function kvSend(cmd)
 {
+	if (NORD_IMPORT.on) return;
 	if (KV_CMD.q.length == 0 && !KvCmdTimer.isTimerRunning())
 	{
 		kvSendNow(cmd);
@@ -1084,7 +1087,7 @@ inline function showPiano(name, cat)
 const var PIANO_A_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano-a.txt");
 inline function loadPianoPath(path)
 {
-	PIANO_A_FILE.writeString(path);
+	if (!NORD_IMPORT.on) PIANO_A_FILE.writeString(path);
 	kvSend(path);
 	KVPianoPath.setValue(path);
 }
@@ -1950,22 +1953,45 @@ EditOrgan.setControlCallback(onEditButton);
 // LOAD desfaz as mudanças (abre de novo); YES/+ e NO/- trocam o banco (NO cancela o STORE).
 // Cada programa é um preset do HISE (pasta UserPresets): A01, A02 ... H10.
 const var BANKS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+// depois do H vêm os bancos N1, N2... com os programas Nord importados (IMPORTAR TUDO no
+// SETTINGS), 10 por banco, na ordem da pasta. Arquivos N0001.preset...; nomes em
+// kvnord\nord-programas.json
+const var NORD_PROGS_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/nord-programas.json");
+const var NORD_PROGS = [];
+inline function loadNordProgs()
+{
+	NORD_PROGS.clear();
+	if (!isDefined(NORD_PROGS_FILE) || !NORD_PROGS_FILE.isFile()) return;
+	local o = NORD_PROGS_FILE.loadAsObject();
+	if (isDefined(o) && isDefined(o.lista)) for (e in o.lista) NORD_PROGS.push(e);
+}
+loadNordProgs();
+inline function bankCount() { return 8 + Math.ceil(NORD_PROGS.length / 10); }
+inline function bankName(b) { return b < 8 ? BANKS[b] : "N" + fmtNum(b - 7, 0); }
+inline function nordProgNum(i)
+{
+	local t = fmtNum(i + 1, 0);
+	while (t.length < 4) t = "0" + t;
+	return "N" + t;
+}
 const var PROG_BTN = ["Btn_6", "Btn_7", "Btn_8", "Btn_9", "Btn_10", "Btn_11", "Btn_12", "Btn_13", "Btn_14", "Btn_15"];
 const var PROG_LED = ["Led_2", "Led_3", "Led_4", "Led_5", "Led_6", "Led_7", "Led_8", "Led_9", "Led_10", "Led_11"];
 reg bank = 0;
 reg program = -1;
 reg storeArmed = false;
 
-inline function progName(b, n) { return BANKS[b] + (n < 9 ? "0" : "") + fmtNum(n + 1, 0); }
+inline function progName(b, n) { return b < 8 ? BANKS[b] + (n < 9 ? "0" : "") + fmtNum(n + 1, 0) : nordProgNum((b - 8) * 10 + n); }
 inline function progFile(b, n)
 {
 	return FileSystem.getFolder(FileSystem.UserPresets).getChildFile(progName(b, n) + ".preset");
 }
 inline function showProgram(msg)
 {
-	Content.getComponent("Screen_1_L1").set("text", "<  Banco " + BANKS[bank] + "  >");
+	Content.getComponent("Screen_1_L1").set("text", "<  Banco " + bankName(bank) + "  >");
 	local t = "- -";
 	if (program >= 0) t = progName(bank, program) + (progFile(bank, program).isFile() ? "" : "  (vazio)");
+	local ni = (bank - 8) * 10 + program;
+	if (bank >= 8 && program >= 0 && ni < NORD_PROGS.length) t = NORD_PROGS[ni].nome;
 	Content.getComponent("Screen_1_L2").set("text", "<  " + t + "  >");
 	Content.getComponent("Screen_1_L6").set("text", msg);
 	local i = 0;
@@ -2010,11 +2036,11 @@ inline function onProgramCmd(component, value)
 	{
 		if (program >= 0 && progFile(bank, program).isFile()) { Engine.loadUserPreset(progFile(bank, program)); showProgram("aberto de novo"); }
 	}
-	else if (id == "Btn_YES_1") { bank = (bank + 1) % 8; program = -1; showProgram(""); }
+	else if (id == "Btn_YES_1") { bank = (bank + 1) % bankCount(); program = -1; showProgram(""); }
 	else if (id == "Btn_NO_1")
 	{
 		if (storeArmed) { storeArmed = false; showProgram("cancelado"); }
-		else { bank = (bank + 7) % 8; program = -1; showProgram(""); }
+		else { bank = (bank + bankCount() - 1) % bankCount(); program = -1; showProgram(""); }
 	}
 }
 for (b in ["Btn_STORE_1", "Btn_SAVE_PROG_1", "Btn_LOAD_1", "Btn_YES_1", "Btn_NO_1"])
@@ -2053,7 +2079,8 @@ pushAll();
 // drawbars, percussão, vibrato). Pacotes de outros teclados: o piano e as amostras do meta.xml.
 // Timbre que não está na pasta: o piano elétrico cai no modelo do KV (Rhodes, Wurlitzer,
 // Clavinet, CP), o acústico no primeiro piano do mesmo tipo; a camada do synth no motor do synth.
-// O synth de oscilador do Nord ainda não é traduzido: a camada começa no Synth Init.
+// Camada de oscilador: o motor traduz o som do Nord (oscilador, filtro, envelopes, LFO, vibrato,
+// unison, glide) para os parâmetros do synth do KV ("synv"); volumes das camadas também.
 inline function nordFindPiano(path)
 {
 	local i = 0;
@@ -2078,7 +2105,24 @@ inline function modelForProgram(p)
 	if (p.pianoCat == "Electric") return 1;
 	return -1;
 }
-inline function applyNordProgram(p)
+// som do synth do Nord na camada l (valores já nos parâmetros do KV)
+inline function applySynthValues(l, vals, nome)
+{
+	LAYER.syn = l;
+	KV_BULK.on = true;
+	for (n in SYN_LAYER_P) kvSet(n, isDefined(vals[n]) ? vals[n] : KVP_RANGE[KVP[n]][2]);
+	KV_BULK.on = false;
+	synSample(l, "");
+	NAMES.syn[l] = nome;
+	NAMES.synIdx[l] = 0;
+}
+inline function setLayerLevel(sn, l, v)
+{
+	Content.getComponent(LAYERS[sn][l].f).setValue(v);
+	layerGain(sn, l, v);
+}
+// arm = true: arma o STORE no fim (CRIAR PROGRAMA); false: IMPORTAR TUDO grava sozinho
+inline function applyNordProgram(p, arm)
 {
 	local has = isDefined(p.ns4) && isDefined(p.ns4.secoes);
 	local secs = has ? p.ns4.secoes : [(p.pianos.length + p.faltando.length) > 0 ? 1 : 0, p.amostras.length > 0 ? 1 : 0, 0];
@@ -2101,11 +2145,14 @@ inline function applyNordProgram(p)
 		pianoIndex = i;
 		kvSet("PianoModel", PIANOS[i].model);
 		if (PIANOS[i].model == 0) loadPianoPath(PIANOS[i].path);
+		else KVPianoPath.setValue("");
 		showPiano(PIANOS[i].nome, PIANOS[i].cat);
 	}
+	else KVPianoPath.setValue(""); // o programa gravado não leva o piano do programa anterior
 	// piano B
 	local ib = p.pianos.length > 1 && p.pianos[1] != "" ? nordFindPiano(p.pianos[1]) : -1;
 	if (ib >= 0) { NAMES.pnoBIdx = ib; NAMES.pnoB = PIANOS[ib].nome; loadPianoB(PIANOS[ib].path); }
+	else { NAMES.pnoBIdx = -1; NAMES.pnoB = ""; NAMES.pnoBPath = ""; }
 	if (has) for (l = 0; l < 2; l++) { setBtn(LAYERS["Piano"][l].on, p.ns4.pno[l]); layerOn("Piano", l, p.ns4.pno[l]); }
 	// synth: amostra Nord na camada (ou o motor do synth)
 	local nf = SYN_FACTORY.length + SOUND_USER.syn.length;
@@ -2116,6 +2163,7 @@ inline function applyNordProgram(p)
 		local layerOnNow = has ? p.ns4.syn[l] : (l == 0 && k2 >= 0 ? 1 : -1);
 		LAYER.syn = l;
 		if (k2 >= 0) applySound("syn", nf + k2);
+		else if (has && isDefined(p.ns4.synv)) applySynthValues(l, p.ns4.synv[l], p.nome + " " + LAYER_ABC[l]);
 		else if (layerOnNow > 0) applySound("syn", 0);
 		if (layerOnNow >= 0) { setBtn(LAYERS["Synth"][l].on, layerOnNow); layerOn("Synth", l, layerOnNow); }
 	}
@@ -2143,8 +2191,20 @@ inline function applyNordProgram(p)
 		KVState.setValue(kvValues);
 		selectLayer("Organ", 0);
 	}
+	// volumes das camadas
+	if (has && isDefined(p.ns4.niveis))
+	{
+		local nv = p.ns4.niveis;
+		setLayerLevel("Piano", 0, nv[0]);
+		setLayerLevel("Piano", 1, nv[1]);
+		for (l = 0; l < 3; l++) setLayerLevel("Synth", l, nv[2 + l]);
+		setLayerLevel("Organ", 0, nv[5]);
+		setLayerLevel("Organ", 1, nv[6]);
+	}
+	KVState.setValue(kvValues);
 	saveNames();
 	updateScreens();
+	if (!arm) return;
 	// grava num programa do KV: escolha o número (como o STORE)
 	storeArmed = true;
 	showProgram("GRAVAR \"" + p.nome + "\": escolha o numero (NO cancela)");
@@ -2223,6 +2283,7 @@ const var SetScan = setButton("SetScan", "LER A PASTA DE NOVO", 790, 314, 290, f
 const var ProgPrev = setButton("ProgPrev", "<", 790, 436, 56, false);
 const var ProgNext = setButton("ProgNext", ">", 852, 436, 56, false);
 const var ProgMake = setButton("ProgMake", "CRIAR PROGRAMA", 914, 436, 166, false);
+const var ProgAll = setButton("ProgAll", "IMPORTAR TUDO (BANCOS N)", 790, 538, 290, false);
 // aceitar do teclado
 const var SET_ACCEPT = [
 	setButton("SetSus", "PEDAL SUSTAIN", 30, 626, 240, true),
@@ -2296,11 +2357,47 @@ ProgNext.setControlCallback(onProgBrowse);
 inline function onProgMake(component, value)
 {
 	if (value < 0.5 || CAT.programas.length == 0) return;
-	applyNordProgram(CAT.programas[NPROG.i % CAT.programas.length]);
+	applyNordProgram(CAT.programas[NPROG.i % CAT.programas.length], true);
 	SettingsPanel.set("visible", false);
 }
 ProgMake.setControlCallback(onProgMake);
 HOOK.catalog = function() { SettingsPanel.repaint(); };
+// IMPORTAR TUDO: cada programa Nord da pasta (e dos backups) vira um programa do KV nos bancos
+// N1, N2... Um por vez: monta o som nos painéis sem abrir arquivos no motor e grava o preset.
+const var ImportTimer = Engine.createTimerObject();
+ImportTimer.setTimerCallback(function()
+{
+	var i = NORD_IMPORT.i;
+	if (i >= CAT.programas.length)
+	{
+		this.stopTimer();
+		NORD_IMPORT.on = false;
+		var lista = [];
+		for (p in CAT.programas) lista.push({nome: p.nome, origem: p.origem});
+		NORD_PROGS_FILE.writeObject({lista: lista});
+		loadNordProgs();
+		// abre o primeiro importado (agora sim o motor abre piano e amostras)
+		bank = 8;
+		program = 0;
+		if (progFile(8, 0).isFile()) Engine.loadUserPreset(progFile(8, 0));
+		showProgram(fmtNum(lista.length, 0) + " programas Nord importados (bancos N1-N" + fmtNum(bankCount() - 8, 0) + ")");
+		SettingsPanel.repaint();
+		return;
+	}
+	applyNordProgram(CAT.programas[i], false);
+	Engine.saveUserPreset(nordProgNum(i));
+	NORD_IMPORT.i = i + 1;
+	Content.getComponent("Screen_1_L6").set("text", "Importando " + fmtNum(i + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
+});
+inline function onProgAll(component, value)
+{
+	if (value < 0.5 || CAT.programas.length == 0 || NORD_IMPORT.on) return;
+	NORD_IMPORT.on = true;
+	NORD_IMPORT.i = 0;
+	SettingsPanel.set("visible", false);
+	ImportTimer.startTimer(60);
+}
+ProgAll.setControlCallback(onProgAll);
 inline function onSetClose(component, value)
 {
 	if (value < 0.5) return;
