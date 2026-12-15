@@ -54,6 +54,7 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: bash
         run: |
+          VER=$(grep -m1 '^version' tools/kv-nord/Cargo.toml | cut -d'"' -f2)
           cp tools/kv-biblioteca/target/release/kv-biblioteca.exe "$RUNNER_TEMP/"
           cp tools/kv-nord/target/release/kv-nord-teste.exe tools/kv-nord/target/release/kv-engine-teste.exe tools/kv-nord/target/release/kv-nord-info.exe tools/kv-nord/target/release/kv_nord.dll "$RUNNER_TEMP/"
           mkdir -p "$RUNNER_TEMP/avx2"
@@ -70,6 +71,8 @@ jobs:
           # mesmo nome, outra pasta: é só copiar esta no lugar da normal em C:\KV\KVStage
           mkdir -p kv-nord/avx2
           cp "$RUNNER_TEMP/avx2/kv_nord.dll" kv-nord/avx2/
+          # qual versão e build estão nesta pasta (o mesmo texto que a tela SETTINGS mostra do motor)
+          echo "KV Stage ${VER}  build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" > kv-nord/versao.txt
           git add kv-biblioteca/kv-biblioteca.exe kv-nord/
-          git commit -m "kv-biblioteca.exe de ${GITHUB_SHA::7}" || echo "sem mudanças"
+          git commit -m "KV ${VER} build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" || echo "sem mudanças"
           git push origin builds

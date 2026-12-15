@@ -22,6 +22,7 @@ pub mod synth;
 pub mod tape;
 pub mod trafo;
 pub mod vafilter;
+pub mod versao;
 pub mod vocoder;
 pub mod cp;
 pub mod synth_engines;
@@ -392,6 +393,9 @@ pub extern "C" fn kve_new(sample_rate: f64) -> *mut engine::KvEngine {
         engine::diag::ENGINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord") } else { std::env::temp_dir() };
         engine::diag::start(dir.join("diag.txt"), sample_rate as f32);
+        // qual build está rodando, para a tela SETTINGS
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("versao-motor.txt"), versao::text());
         start_ir_scan(dir);
         Box::into_raw(Box::new(engine::KvEngine::new(sample_rate as f32)))
     })
