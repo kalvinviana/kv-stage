@@ -624,8 +624,9 @@ fn ns3_hash(id: u32) -> u32 {
 /// do Stage 4: o painel A vira a camada A de cada seção e o painel B a camada B (quando o
 /// painel B está ligado). Piano e amostra do synth pelo hash do nome; órgão (modelo, drawbars
 /// do preset em uso, vibrato, percussão), volumes e efeitos do painel A (a "fonte" de cada efeito
-/// diz em que seção ele fica; reverb e compressor valem para todas). O som do oscilador do synth
-/// ainda não é traduzido (fica o som inicial do synth do KV).
+/// diz em que seção ele fica; reverb e compressor valem para todas). O synth de cada painel
+/// também é traduzido (`ns3_synth_kv`): oscilador, filtro, envelopes, LFO, vozes, vibrato e
+/// arpejo.
 pub fn parse_ns3f(b: &[u8]) -> Option<Ns4Program> {
     if b.len() < 574 || &b[0..4] != b"CBIN" || !(&b[8..12] == b"ns3f" || &b[8..12] == b"ns3l") {
         return None;
@@ -663,6 +664,7 @@ pub fn parse_ns3f(b: &[u8]) -> Option<Ns4Program> {
             vib: fl & 0x10 != 0,
             perc: [b3 && fl & 8 != 0, b3 && fl & 4 != 0, b3 && fl & 2 != 0, b3 && fl & 1 != 0],
         };
+        p.synth_kv[l] = ns3_synth_kv(b, &|x| at(x, l));
         p.levels[l] = vol(0x43, l);
         p.levels[2 + l] = vol(0x52, l);
         p.levels[5 + l] = vol(0xb6, l);
@@ -714,6 +716,119 @@ pub fn parse_ns3f(b: &[u8]) -> Option<Ns4Program> {
     p.fx.push(("RotaryOn".into(), (bit(0x10b, 0, 1) != 0 && bit(0x10b, 1, 2) == 0) as u8 as f32));
     p.fx.push(("RotaryFast".into(), bit(0x34, 7, 1) as f32));
     Some(p)
+}
+
+/// Faixas das ondas WAVE do Stage 3 (início, fim, família de wavetables do KV mais parecida):
+/// harmônicos -> estilo PPG (7), órgão/flautas -> drawbars (4), clarinete/sax -> formantes (2),
+/// spectra -> PPG (7), serras/quadradas -> serra com filtro (6), pianos/DX/clavinet -> 6,
+/// sinos/barras/marimba -> metálica (5). As ondas do Nord não vêm junto: é a mais parecida.
+const NS3_WAVE_GROUPS: [(u32, u32, u32); 7] = [(0, 6, 7), (7, 11, 4), (12, 15, 2), (16, 22, 7), (23, 26, 6), (27, 38, 6), (39, 45, 5)];
+
+/// Synth de um painel do Stage 3 nos parâmetros do synth do KV. `at(x)` é o endereço em bits
+/// do byte x do painel. Endereços conferidos com Chris55/ns3-program-viewer (só consultado).
+fn ns3_synth_kv(b: &[u8], at: &dyn Fn(usize) -> usize) -> Vec<(&'static str, f32)> {
+    let f = |x: usize, off: usize, n: usize| bits(b, at(x) + off, n);
+    let n7 = |x: usize, off: usize| f(x, off, 7) as f32 / 127.0;
+    let mut v: Vec<(&'static str, f32)> = Vec::new();
+    // oscilador: Classic, Wave, Formant, Super, Sample
+    let osc_type = f(0x8d, 6, 3);
+    match osc_type {
+        1 | 2 => {
+            let w = if osc_type == 1 { f(0x8e, 4, 6) } else { f(0x8e, 6, 4) };
+            let table = if osc_type == 2 {
+                // vogais (Aaa, Eee, Iii, Ooo, Uuu, Yyy, AO, AE, OE) na família de formantes
+                2 * 8 + (w.min(8) * 8 / 9)
+            } else {
+                let &(a, z, fam) = NS3_WAVE_GROUPS.iter().find(|g| w <= g.1).unwrap_or(&NS3_WAVE_GROUPS[6]);
+                let w = w.clamp(a, z);
+                fam * 8 + ((w - a) * 8 / (z - a + 1)).min(7)
+            };
+            v.push(("OscMode", 1.0));
+            v.push(("Wavetable", table as f32));
+        }
+        3 => {
+            v.push(("OscMode", 0.0));
+            v.push(("Waveform", 1.0));
+        }
+        _ => {
+            // Classic: Sine, Triangle, Saw, Square, Pulse 33, Pulse 10, ESaw, ESquare
+            // -> KV 0 Saw, 1 SuperSaw, 2 Pulse, 3 Triangle, 4 Sine (a amostra também usa o filtro)
+            let w = [4.0, 3.0, 0.0, 2.0, 2.0, 2.0, 0.0, 2.0][(f(0x8e, 7, 3) as usize).min(7)];
+            v.push(("OscMode", 0.0));
+            v.push(("Waveform", w));
+        }
+    }
+    v.push(("OscCtrl", n7(0x90, 5)));
+    // oitava do painel do synth (0x56, 4 bits, 6 = 0)
+    v.push(("Pitch", ((f(0x56, 4, 4) as i32 - 6) * 12).clamp(-24, 24) as f32));
+    // botões duplos (0..120, 60 = 0): à esquerda quantidade do LFO, à direita do envelope de modulação
+    let dual = |x: usize, off: usize| {
+        let d = f(x, off, 7).min(120) as f32;
+        (((60.0 - d) / 60.0).max(0.0), ((d - 60.0) / 60.0).max(0.0))
+    };
+    let (osc_lfo, osc_env) = dual(0x94, 4);
+    let (flt_lfo, flt_env) = dual(0xa4, 3);
+    v.push(("OscEnvAmount", osc_env));
+    // filtro: LP12, LP24, Mini Moog, LP+HP, BP24, HP24 (mesma ordem do Stage 4)
+    let ftype = (f(0x98, 3, 3) as usize).min(5);
+    v.push(("FilterOn", 1.0));
+    v.push(("FilterType", [0.0, 1.0, 2.0, 1.0, 3.0, 4.0][ftype]));
+    v.push(("Cutoff", curve(&CUTOFF_HZ, f(0x98, 6, 7)).clamp(20.0, 20000.0)));
+    let res_raw = f(0x9c, 5, 7);
+    if ftype == 3 {
+        v.push(("Resonance", 0.0));
+        v.push(("HpCutoff", curve(&CUTOFF_HZ, res_raw).clamp(20.0, 4000.0)));
+    } else {
+        v.push(("Resonance", res_raw as f32 / 127.0));
+        v.push(("HpCutoff", 10.0));
+    }
+    v.push(("FilterEnv", flt_env));
+    // LFO: o do filtro vale mais; sem ele, o do oscilador (OSC CTRL)
+    let (dest, amt) = if flt_lfo > 0.0 { (0.0, flt_lfo) } else if osc_lfo > 0.0 { (2.0, osc_lfo) } else { (3.0, 0.0) };
+    v.push(("LfoDest", dest));
+    v.push(("LfoAmount", amt));
+    // Triangle, Saw, Neg Saw, Square, S/H -> KV tri 0, desce 4, sobe 1, quadrada 2, S/H 3
+    v.push(("LfoShape", [0.0, 4.0, 1.0, 2.0, 3.0][(f(0x86, 5, 3) as usize).min(4)]));
+    v.push(("LfoRate", curve(&LFO_HZ, f(0x87, 1, 7)).clamp(0.05, 20.0)));
+    // envelope do volume (decaimento 127 = segura)
+    let (a, d, r) = (f(0xa5, 6, 7), f(0xa6, 5, 7), f(0xa7, 4, 7));
+    v.push(("Attack", (curve(&ATTACK_MS, a) / 1000.0).min(10.0)));
+    if d >= 127 {
+        v.push(("Decay", 45.0));
+        v.push(("Sustain", 1.0));
+    } else {
+        v.push(("Decay", (curve(&DECAY_MS, d) / 1000.0).min(45.0)));
+        v.push(("Sustain", 0.0));
+    }
+    v.push(("Release", (curve(&DECAY_MS, r) / 1000.0).min(10.0)));
+    // envelope de modulação -> envelope do filtro
+    let (fa, fd, fr) = (f(0x8b, 0, 7), f(0x8b, 7, 7), f(0x8c, 6, 7));
+    v.push(("FEnvOn", 1.0));
+    v.push(("FEnvAttack", (curve(&ATTACK_MS, fa) / 1000.0).min(10.0)));
+    if fd >= 127 {
+        v.push(("FEnvDecay", 45.0));
+        v.push(("FEnvSustain", 1.0));
+    } else {
+        v.push(("FEnvDecay", (curve(&DECAY_MS, fd) / 1000.0).min(45.0)));
+        v.push(("FEnvSustain", 0.0));
+    }
+    v.push(("FEnvRelease", (curve(&DECAY_MS, fr) / 1000.0).min(10.0)));
+    // vozes: Poly, Legato, Mono -> KV 0 Poly, 2 Legato, 1 Mono
+    v.push(("VoiceMode", [0.0, 2.0, 1.0][(f(0x84, 7, 2) as usize).min(2)]));
+    v.push(("Glide", n7(0x84, 9)));
+    let uni = f(0x86, 0, 2) as usize;
+    v.push(("Unison", uni as f32));
+    v.push(("UniDetune", NORD_UNI_DETUNE[uni.min(3)]));
+    // vibrato: Off, Delay 1-3, Wheel, AT -> KV 0, DLY 2, roda 3, A.T. 4
+    v.push(("VibMode", [0.0, 2.0, 2.0, 2.0, 3.0, 4.0][(f(0x86, 2, 3) as usize).min(5)]));
+    // arpejador: liga, Up/Down/Up-Down/Random (os mesmos do KV), oitavas 1-4, velocidade
+    let arp_on = f(0x80, 1, 1) != 0;
+    v.push(("ArpMode", if arp_on { 1.0 + f(0x80, 5, 2) as f32 } else { 0.0 }));
+    v.push(("ArpRange", 1.0 + f(0x80, 3, 2) as f32));
+    v.push(("ArpSyncMode", 0.0));
+    // velocidade 0..127 -> 30..300 do KV (aproximado, como no Stage 4)
+    v.push(("ArpRate", 30.0 + f(0x81, 0, 7) as f32 * 270.0 / 127.0));
+    v
 }
 
 /// Programa do Stage 4 ou do Stage 3 (os outros teclados ainda não são lidos: só pelo pacote).
@@ -1548,6 +1663,50 @@ pub(crate) mod tests {
         put(&mut f, 0x10b * 8, 3, 0b100); // Leslie ligado, fonte órgão
         put(&mut f, 0x34 * 8 + 7, 1, 1);
         f
+    }
+
+    #[test]
+    fn stage3_synth_oscilador() {
+        // painel A: Classic Saw, LP24, corte 64 (554 Hz), RES 50, envelope do filtro +50%,
+        // volume A 32 (54 ms) D 127 (segura) R 64, Mono, unison 2, arpejo Down 2 oitavas, +1 oitava
+        let mut f = ns3f("EP1 Deep Timbre Lrg 6.1", "Studio Strings 4.0");
+        let a = |x: usize| x * 8;
+        put(&mut f, a(0x8d) + 6, 3, 0);
+        put(&mut f, a(0x8e) + 7, 3, 2);
+        put(&mut f, a(0x98) + 3, 3, 1);
+        put(&mut f, a(0x98) + 6, 7, 64);
+        put(&mut f, a(0x9c) + 5, 7, 50);
+        put(&mut f, a(0xa4) + 3, 7, 90);
+        put(&mut f, a(0xa5) + 6, 7, 32);
+        put(&mut f, a(0xa6) + 5, 7, 127);
+        put(&mut f, a(0xa7) + 4, 7, 64);
+        put(&mut f, a(0x84) + 7, 2, 2);
+        put(&mut f, a(0x86), 2, 2);
+        put(&mut f, a(0x80) + 1, 1, 1);
+        put(&mut f, a(0x80) + 5, 2, 1);
+        put(&mut f, a(0x80) + 3, 2, 1);
+        put(&mut f, a(0x56) + 4, 4, 7);
+        // painel B: WAVE "Wave Marimba" (44) -> família metálica
+        put(&mut f, (0x8d + 263) * 8 + 6, 3, 1);
+        put(&mut f, (0x8e + 263) * 8 + 4, 6, 44);
+        let p = parse_ns3f(&f).unwrap();
+        let get = |l: usize, k: &str| p.synth_kv[l].iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
+        assert_eq!(get(0, "OscMode"), 0.0);
+        assert_eq!(get(0, "Waveform"), 0.0);
+        assert_eq!(get(0, "FilterType"), 1.0);
+        assert!((get(0, "Cutoff") - 554.0).abs() < 1.0);
+        assert!((get(0, "Resonance") - 50.0 / 127.0).abs() < 1e-6);
+        assert!((get(0, "FilterEnv") - 0.5).abs() < 1e-6);
+        assert!((get(0, "Attack") - 0.054).abs() < 1e-3);
+        assert_eq!(get(0, "Sustain"), 1.0);
+        assert!((get(0, "Release") - 1.49).abs() < 0.01);
+        assert_eq!(get(0, "VoiceMode"), 1.0);
+        assert_eq!(get(0, "Unison"), 2.0);
+        assert_eq!(get(0, "ArpMode"), 2.0);
+        assert_eq!(get(0, "ArpRange"), 2.0);
+        assert_eq!(get(0, "Pitch"), 12.0);
+        assert_eq!(get(1, "OscMode"), 1.0);
+        assert_eq!(get(1, "Wavetable"), (5 * 8 + 5) as f32);
     }
 
     #[test]
