@@ -245,7 +245,46 @@ pub const XFX_LAYER: [(usize, usize); 5] = [(0, 1), (1, 1), (1, 2), (1, 3), (2, 
 pub const X_IR_BASE: usize = X_XFX_BASE + 5 * FX_STRIDE;
 pub const X_CAB_IR: usize = X_IR_BASE; // + seção
 pub const X_LES_IR: usize = X_IR_BASE + 3;
-pub const NUM_PARAMS: usize = X_IR_BASE + 4;
+/// O que os synths clássicos têm e o synth não tinha (DETUNE do unison, envelope do filtro,
+/// 2º oscilador, anel do CS-80, acento do 303...): um bloco por camada do synth, A sem
+/// prefixo e B/C/D com SynB/SynC/SynD. Os padrões deixam os sons antigos como eram, menos o
+/// DETUNE do unison, que agora fica na faixa dos originais.
+pub const X_SYN2_BASE: usize = X_IR_BASE + 4;
+pub const SYN2_PARAMS: [ParamInfo; 27] = [
+    p("UniDetune", 0.0, 100.0, crate::synth::UNI_DETUNE_DEFAULT),
+    p("FEnvOn", 0.0, 1.0, 0.0),
+    p("FEnvAttack", 0.0, 10.0, 0.0),
+    p("FEnvDecay", 0.0, 45.0, 45.0),
+    p("FEnvSustain", 0.0, 1.0, 1.0),
+    p("FEnvRelease", 0.0, 10.0, 0.05),
+    p("FEnvInvertOn", 0.0, 1.0, 0.0),
+    p("KeyTrack", 0.0, 1.0, 0.5),
+    p("VelAmp", 0.0, 1.0, 0.65),
+    p("VelFilter", 0.0, 1.0, 1.0),
+    p("EnvOscCtrl", -1.0, 1.0, 0.0),
+    p("Osc2Level", 0.0, 1.0, 0.0),
+    p("Osc2Waveform", 0.0, 4.0, 0.0), // Saw, Pulse, Triangle, Sine, Ring
+    p("Osc2Pitch", -24.0, 24.0, 0.0),
+    p("Osc2Detune", -50.0, 50.0, 0.0),
+    p("SubLevel", 0.0, 1.0, 0.0),
+    p("NoiseLevel", 0.0, 1.0, 0.0),
+    p("RingDepth", 0.0, 1.0, 0.0),
+    p("RingSpeed", 1.0, 2000.0, 30.0),
+    p("RingEnv", -1.0, 1.0, 0.0),
+    p("HpCutoff", 10.0, 4000.0, 10.0),
+    p("HpRes", 0.0, 1.0, 0.0),
+    p("GlideMode", 0.0, 1.0, 0.0), // sempre, só ligado (slide do 303)
+    p("NotePrioMode", 0.0, 2.0, 0.0), // última, mais grave, mais aguda
+    p("Accent", 0.0, 1.0, 0.0),
+    p("FilterDrive", 0.0, 1.0, 0.0),
+    p("FineTune", -50.0, 50.0, 0.0),
+];
+pub const SYN2_N: usize = SYN2_PARAMS.len();
+pub const NUM_PARAMS: usize = X_SYN2_BASE + 4 * SYN2_N;
+/// índice do parâmetro `name` do bloco dos clássicos na camada `l` (0 = A .. 3 = D)
+pub fn syn2_idx(l: usize, name: &str) -> usize {
+    X_SYN2_BASE + l * SYN2_N + SYN2_PARAMS.iter().position(|q| q.name == name).expect(name)
+}
 pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
 pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
 pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;
@@ -486,7 +525,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("Decay", 0.0, 45.0, 45.0),
     p("Sustain", 0.0, 1.0, 1.0),
     p("Release", 0.0, 10.0, 0.05),
-    p("VoiceMode", 0.0, 2.0, 0.0), // Poly, Mono, Legato
+    p("VoiceMode", 0.0, 3.0, 0.0), // Poly, Mono, Legato, Duo
     p("Glide", 0.0, 2.0, 0.0),
     p("Unison", 0.0, 3.0, 0.0),
     p("LfoShape", 0.0, 4.0, 0.0),
@@ -572,6 +611,11 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         if (E_SYN_D..E_SYN_D + SYN_LAYER_IDX.len()).contains(&i) {
             let q = &MAIN_PARAMS[SYN_LAYER_IDX[i - E_SYN_D]];
             return Some((format!("SynD{}", q.name), q.min, q.max, q.def));
+        }
+        if i >= X_SYN2_BASE {
+            let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
+            let q = &SYN2_PARAMS[k];
+            return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
         }
         if i >= X_IR_BASE {
             return Some(match i - X_IR_BASE {
@@ -1041,6 +1085,17 @@ impl KvEngine {
     }
 
     fn apply(&mut self, i: usize, v: f32) {
+        if (X_SYN2_BASE..NUM_PARAMS).contains(&i) {
+            let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
+            if l == 0 {
+                self.apply_syn2(k, v);
+            } else {
+                self.swap_syn(l - 1);
+                self.apply_syn2(k, v);
+                self.swap_syn(l - 1);
+            }
+            return;
+        }
         // camadas B/C do synth: o mesmo código da camada A, com a camada trocada de lugar
         for (l, base) in [(0usize, E_SYN_B), (1, E_SYN_C), (2, E_SYN_D)] {
             if (base..base + SYN_LAYER_IDX.len()).contains(&i) {
@@ -1087,6 +1142,57 @@ impl KvEngine {
                     std::mem::swap(&mut self.warm[s], &mut self.warm_x[j]);
                 }
             }
+        }
+    }
+
+    /// Um ajuste do bloco dos clássicos (posição `k` em SYN2_PARAMS) no synth `va`.
+    fn apply_syn2(&mut self, k: usize, v: f32) {
+        let s = &mut self.va;
+        let on = v >= 0.5;
+        let idx = v.round() as i32;
+        match SYN2_PARAMS[k].name {
+            "UniDetune" => s.uni_detune = v,
+            "FEnvOn" => s.fenv_own = on,
+            "FEnvAttack" => s.fenv_attack = v,
+            "FEnvDecay" => s.fenv_decay = v,
+            "FEnvSustain" => s.fenv_sustain = v,
+            "FEnvRelease" => s.fenv_release = v,
+            "FEnvInvertOn" => s.fenv_invert = on,
+            "KeyTrack" => s.key_track = v,
+            "VelAmp" => s.vel_amp = v,
+            "VelFilter" => s.vel_filter = v,
+            "EnvOscCtrl" => s.env_ctrl = v,
+            "Osc2Level" => s.osc2_level = v,
+            "Osc2Waveform" => {
+                s.osc2_wave = match idx {
+                    1 => ksyn::Osc2Wave::Pulse,
+                    2 => ksyn::Osc2Wave::Triangle,
+                    3 => ksyn::Osc2Wave::Sine,
+                    4 => ksyn::Osc2Wave::Ring,
+                    _ => ksyn::Osc2Wave::Saw,
+                }
+            }
+            "Osc2Pitch" => s.osc2_semis = v,
+            "Osc2Detune" => s.osc2_cents = v,
+            "SubLevel" => s.sub_level = v,
+            "NoiseLevel" => s.noise_level = v,
+            "RingDepth" => s.ring_depth = v,
+            "RingSpeed" => s.ring_speed = v,
+            "RingEnv" => s.ring_env = v,
+            "HpCutoff" => s.hp_cutoff = v,
+            "HpRes" => s.hp_res = v,
+            "GlideMode" => s.glide_legato_only = on,
+            "NotePrioMode" => {
+                s.priority = match idx {
+                    1 => ksyn::Priority::Low,
+                    2 => ksyn::Priority::High,
+                    _ => ksyn::Priority::Last,
+                }
+            }
+            "Accent" => s.accent = v,
+            "FilterDrive" => s.drive = v,
+            "FineTune" => s.fine_cents = v,
+            _ => {}
         }
     }
 
@@ -1429,7 +1535,8 @@ impl KvEngine {
             }
             P_SYN_VOICE => {
                 self.va.mono = idx >= 1;
-                self.va.legato = idx >= 2;
+                self.va.legato = idx == 2;
+                self.va.duo = idx == 3;
             }
             P_SYN_GLIDE => {
                 self.va.glide = v;
@@ -2700,7 +2807,9 @@ mod tests {
         assert_eq!(idx("SynDWaveform"), E_SYN_D + 1);
         assert_eq!(idx("OrganBReverbMix"), X_XFX_BASE + 4 * FX_STRIDE + FX_REV_MIX);
         assert_eq!(idx("SynthRigCabIR"), X_CAB_IR + 1);
-        assert_eq!(idx("LeslieIR"), NUM_PARAMS - 1);
+        assert_eq!(idx("LeslieIR"), X_LES_IR);
+        assert_eq!(idx("SynDFineTune"), NUM_PARAMS - 1);
+        assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }
 
     #[test]

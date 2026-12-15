@@ -355,6 +355,13 @@ const CUTOFF_HZ: [f32; 9] = [14.0, 35.0, 87.0, 220.0, 554.0, 1400.0, 3500.0, 890
 const LFO_HZ: [f32; 9] = [0.03, 0.1, 0.35, 1.2, 4.1, 14.0, 48.0, 165.0, 523.0];
 /// tamanhos das categorias WAVE do Nord (Bells/Tines, Acoustic, Digital, Organ, Keys)
 const WAVE_CATS: [u32; 5] = [6, 6, 14, 10, 10];
+/// família de wavetables do KV mais parecida com cada categoria WAVE do Nord (as ondas do Nord
+/// não vêm junto): sinos -> metálica (5), acústicas -> formantes (2), digitais -> estilo PPG
+/// (7), órgão -> drawbars (4), teclados -> serra com filtro ressonante (6)
+const WAVE_CAT_FAMILY: [u32; 5] = [5, 2, 7, 4, 6];
+/// DETUNE (cents de ponta a ponta) de cada nível de UNISON do Nord: aproximado, na faixa dos
+/// analógicos (5 a 15)
+const NORD_UNI_DETUNE: [f32; 4] = [crate::synth::UNI_DETUNE_DEFAULT, 6.0, 10.0, 15.0];
 
 fn signed(v: u32, n: usize) -> i32 {
     let sh = 32 - n as u32;
@@ -376,10 +383,12 @@ fn synth_layer_kv(syn: &[u8], l: usize) -> Vec<(&'static str, f32)> {
             v.push(("Waveform", 4.0));
         }
         3 => {
+            // a onda dentro da categoria escolhe a variação (0..7) da família parecida do KV
             let c = (cat as usize).min(4);
-            let flat: u32 = WAVE_CATS[..c].iter().sum::<u32>() + wave.min(WAVE_CATS[c] - 1);
+            let w = wave.min(WAVE_CATS[c] - 1);
+            let table = WAVE_CAT_FAMILY[c] * 8 + (w * 8 / WAVE_CATS[c]).min(7);
             v.push(("OscMode", 1.0));
-            v.push(("Wavetable", flat as f32));
+            v.push(("Wavetable", table as f32));
         }
         _ => {
             // KV: 0 Saw, 1 SuperSaw, 2 Pulse, 3 Triangle, 4 Sine
@@ -400,11 +409,20 @@ fn synth_layer_kv(syn: &[u8], l: usize) -> Vec<(&'static str, f32)> {
     v.push(("Pitch", (coarse + 12 * octave).clamp(-24, 24) as f32));
     let env_amt = signed(bits(syn, sd + 92, 7), 7) as f32 / 6.0;
     v.push(("OscEnvAmount", (env_amt.abs() / 10.0).min(1.0)));
-    // filtro: Nord LP12, LP24, LPM, LP+HP, BP, HP -> KV LP12, LP24, Ladder, BP, HP
+    // filtro: Nord LP12, LP24, LPM, LP+HP, BP, HP -> KV LP12, LP24, Ladder, LP24 + passa-altas, BP, HP
     v.push(("FilterOn", bits(syn, sd + 340, 1) as f32));
-    v.push(("FilterType", [0.0, 1.0, 2.0, 1.0, 3.0, 4.0][(bits(syn, sd + 218, 3) as usize).min(5)]));
+    let ftype = (bits(syn, sd + 218, 3) as usize).min(5);
+    v.push(("FilterType", [0.0, 1.0, 2.0, 1.0, 3.0, 4.0][ftype]));
     v.push(("Cutoff", curve(&CUTOFF_HZ, bits(syn, sd + 221, 7)).clamp(20.0, 20000.0)));
-    v.push(("Resonance", bits(syn, sd + 252, 7) as f32 / 127.0));
+    let res_raw = bits(syn, sd + 252, 7);
+    if ftype == 3 {
+        // LP+HP: o botão RES do Nord vira o corte do passa-altas (aproximado)
+        v.push(("Resonance", 0.0));
+        v.push(("HpCutoff", curve(&CUTOFF_HZ, res_raw).clamp(20.0, 4000.0)));
+    } else {
+        v.push(("Resonance", res_raw as f32 / 127.0));
+        v.push(("HpCutoff", 10.0));
+    }
     v.push(("FilterEnv", bits(syn, sd + 287, 7) as f32 / 127.0));
     // envelope do volume: A, D (127 = segura), R
     let (a, d, r) = (bits(syn, sd + 195, 7), bits(syn, sd + 202, 7), bits(syn, sd + 209, 7));
@@ -428,7 +446,9 @@ fn synth_layer_kv(syn: &[u8], l: usize) -> Vec<(&'static str, f32)> {
     let legato = bits(syn, ly + 77, 1) != 0;
     v.push(("VoiceMode", if mono && legato { 2.0 } else if mono { 1.0 } else { 0.0 }));
     v.push(("Glide", bits(syn, ly + 81, 7) as f32 / 127.0));
-    v.push(("Unison", bits(syn, ly + 306, 2) as f32));
+    let uni = bits(syn, ly + 306, 2) as usize;
+    v.push(("Unison", uni as f32));
+    v.push(("UniDetune", NORD_UNI_DETUNE[uni.min(3)]));
     // vibrato: mesmos modos (desligado, ON, DLY, roda, A.T., pedal)
     v.push(("VibMode", (bits(syn, ly + 72, 3) as f32).min(5.0)));
     v.push(("VibRate", (2.0 + 6.0 * bits(syn, sd + 341, 7) as f32 / 127.0).clamp(0.5, 10.0)));
@@ -1405,11 +1425,15 @@ pub(crate) mod tests {
         put(syn, sd + 127, 2, 3);
         put(syn, sd + 63, 6, 0b111_011); // -5 semitons
         put(syn, 18, 7, 100); // volume da camada A
-        // camada C: WAVE, categoria Digital (2), onda 3 -> wavetable 6 + 6 + 3 = 15
+        // camada C: WAVE, categoria Digital (2), onda 3 -> família PPG do KV (7), variação 1;
+        // filtro LP+HP com RES 64 (o passa-altas) e UNISON 2
         let sc = 1472 + 2 * 384;
         put(syn, sc + 10, 2, 3);
         put(syn, sc + 15, 3, 2);
         put(syn, sc + 19, 6, 3);
+        put(syn, sc + 218, 3, 3);
+        put(syn, sc + 252, 7, 64);
+        put(syn, 248 + 2 * 408 + 306, 2, 2);
         let org = &mut pl[45..180];
         put(org, 9, 2, 0b10);
         for (i, d) in [8u32, 8, 8, 0, 0, 0, 0, 0, 0].iter().enumerate() {
@@ -1510,7 +1534,15 @@ pub(crate) mod tests {
         assert_eq!(get(1, "LfoDest"), 0.0);
         assert_eq!(get(1, "Pitch"), -5.0);
         assert_eq!(get(2, "OscMode"), 1.0);
-        assert_eq!(get(2, "Wavetable"), 15.0);
+        // WAVE digital (categoria 2, onda 3) -> família PPG do KV, variação 1
+        assert_eq!(get(2, "Wavetable"), 57.0);
+        assert_eq!(get(1, "HpCutoff"), 10.0);
+        assert_eq!(get(2, "FilterType"), 1.0);
+        assert_eq!(get(2, "Resonance"), 0.0);
+        assert!((get(2, "HpCutoff") - 554.0).abs() < 1.0);
+        assert_eq!(get(2, "Unison"), 2.0);
+        assert_eq!(get(2, "UniDetune"), 10.0);
+        assert_eq!(get(1, "UniDetune"), crate::synth::UNI_DETUNE_DEFAULT);
         assert!((p.levels[2] - 100.0 / 127.0).abs() < 1e-6);
         assert!(curve(&ATTACK_MS, 127) > 44_000.0 && curve(&CUTOFF_HZ, 0) < 14.1);
         let fx = |k: &str| p.fx.iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
