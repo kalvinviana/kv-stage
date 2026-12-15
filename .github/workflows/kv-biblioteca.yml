@@ -7,6 +7,7 @@ on:
       - "tools/kv-nord/**"
       - "hise/DspNetworks/**"
       - "hise/Scripts/**"
+      - "tools/hise-check/**"
       - ".github/workflows/kv-biblioteca.yml"
   # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada)
   pull_request:
@@ -15,6 +16,7 @@ on:
       - "tools/kv-nord/**"
       - "hise/DspNetworks/**"
       - "hise/Scripts/**"
+      - "tools/hise-check/**"
       - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
 permissions:
@@ -29,6 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Checar os scripts do HISE (nomes repetidos, chaves, KVP)
+        run: python tools/hise-check/check_scripts.py hise
       - name: Compilar
         working-directory: tools/kv-biblioteca
         run: cargo build --release
