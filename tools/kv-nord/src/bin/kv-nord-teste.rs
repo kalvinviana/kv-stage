@@ -27,7 +27,7 @@ fn collect(p: &Path, out: &mut Vec<PathBuf>) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut out_path = PathBuf::from(r"C:\KV\Biblioteca\teste-desempenho.txt");
+    let mut out_path = kv_nord::paths::biblioteca().unwrap_or_else(std::env::temp_dir).join("teste-desempenho.txt");
     let mut files = Vec::new();
     let mut i = 0;
     while i < args.len() {
