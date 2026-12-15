@@ -62,7 +62,8 @@ struct KvEngineApi
 		return api;
 	}
 
-	static File folder() { return File("C:\\KV\\KVStage"); }
+	// raiz C:\KV, ou a da variável de ambiente KV_ROOT (a mesma que o motor usa)
+	static File folder() { return File(SystemStats::getEnvironmentVariable("KV_ROOT", "C:\\KV")).getChildFile("KVStage"); }
 
 private:
 	static KvEngineApi open()
@@ -148,6 +149,13 @@ template <int NV> struct kv_engine : public data::base
 				api.loadPiano(engine, p.toRawUTF8());
 			if (fmLoaded)
 				loadFm();
+			// leitura da pasta NORD pedida antes de o motor existir (na abertura do .exe o
+			// script pede o SCAN antes do prepare): roda agora, uma vez só
+			if (pendingScan.isNotEmpty())
+			{
+				api.loadPiano(engine, pendingScan.toRawUTF8());
+				pendingScan.clear();
+			}
 		}
 	}
 
@@ -1835,6 +1843,8 @@ private:
 		}
 		if (engine != nullptr && api.ok())
 			api.loadPiano(engine, path.toRawUTF8());
+		else if (path.startsWith("SCAN|"))
+			pendingScan = path;
 	}
 
 	void loadFm()
@@ -1853,6 +1863,7 @@ private:
 	void* engine = nullptr;
 	double sampleRate = 0.0;
 	StringArray loadedTags, loadedPaths;
+	String pendingScan;
 	float values[NumEngineParams];
 };
 }

@@ -85,6 +85,15 @@ const IPD_RATIO: [[f32; 4]; 8] = [
     [1.0, 1.0, 1.005, 0.995],
 ];
 
+/// Ligado pela DLL (kve_new): no tempo real a thread de áudio nunca gera as tabelas; enquanto
+/// a thread do `warm_up` não termina (~0,2-0,4 s depois de criar o motor), wavetable, PPG,
+/// vetor e granular ficam mudos em vez de travar o áudio. Fora da DLL (testes, kv-golden,
+/// kv-bench) as tabelas são geradas na hora, como antes, e o som não muda.
+pub static REALTIME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+static WAVETABLES: OnceLock<Wavetables> = OnceLock::new();
+static GRAINS: OnceLock<GrainSources> = OnceLock::new();
+
 /// Prepara as tabelas e as fontes do granular fora do áudio (chamar uma vez ao criar o motor).
 pub fn warm_up() {
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -93,8 +102,8 @@ pub fn warm_up() {
             Wavetables::get();
             GrainSources::get();
             // nomes das wavetables do usuário para o painel (65 em diante)
-            if cfg!(windows) {
-                let _ = std::fs::write("C:\\KV\\KVStage\\kvnord\\wavetables.txt", user_wavetable_names().join("\r\n"));
+            if crate::paths::root().is_some() {
+                let _ = std::fs::write(crate::paths::kvnord().join("wavetables.txt"), user_wavetable_names().join("\r\n"));
             }
         });
     });
@@ -223,10 +232,9 @@ pub const USER_TABLES: usize = 64;
 /// Pasta das wavetables do usuário: arquivos .wav com um ciclo, ou vários ciclos de 2048
 /// amostras seguidos (formato do Serum/Vital).
 pub fn wavetable_folder() -> std::path::PathBuf {
-    if cfg!(windows) {
-        std::path::PathBuf::from("C:\\KV\\Biblioteca\\Wavetables")
-    } else {
-        std::env::temp_dir().join("kv-wavetables")
+    match crate::paths::biblioteca() {
+        Some(b) => b.join("Wavetables"),
+        None => std::env::temp_dir().join("kv-wavetables"),
     }
 }
 
@@ -337,8 +345,17 @@ impl Wavetables {
     }
 
     pub fn get() -> &'static Wavetables {
-        static W: OnceLock<Wavetables> = OnceLock::new();
-        W.get_or_init(Wavetables::build)
+        WAVETABLES.get_or_init(Wavetables::build)
+    }
+
+    /// Para a thread de áudio: no tempo real devolve None enquanto as tabelas não estão prontas.
+    #[inline]
+    pub fn try_get() -> Option<&'static Wavetables> {
+        if REALTIME.load(std::sync::atomic::Ordering::Relaxed) {
+            WAVETABLES.get()
+        } else {
+            Some(Self::get())
+        }
     }
 
     #[inline]
@@ -373,9 +390,17 @@ const GRAIN_BASE: f32 = 261.63;
 const GRAIN_SR: f32 = 48_000.0;
 
 impl GrainSources {
+    #[inline]
+    fn try_get() -> Option<&'static GrainSources> {
+        if REALTIME.load(std::sync::atomic::Ordering::Relaxed) {
+            GRAINS.get()
+        } else {
+            Some(Self::get())
+        }
+    }
+
     fn get() -> &'static GrainSources {
-        static G: OnceLock<GrainSources> = OnceLock::new();
-        G.get_or_init(|| {
+        GRAINS.get_or_init(|| {
             let n = (GRAIN_SR * 2.0) as usize;
             let mut rng = 0x1357_9BDFu32;
             let mut rnd = move || {
@@ -444,7 +469,7 @@ impl GrainSources {
             }
             src.push(v);
             // 4 arquivo do usuário (se existir)
-            let user = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord\\granular.wav") } else { std::env::temp_dir().join("kv-granular.wav") };
+            let user = if crate::paths::root().is_some() { crate::paths::kvnord().join("granular.wav") } else { std::env::temp_dir().join("kv-granular.wav") };
             let w = crate::wav::read(&user).ok().and_then(|w| {
                 let mono: Vec<f32> = (0..w.frames()).map(|i| w.channels.iter().map(|c| c[i]).sum::<f32>() / w.channels.len() as f32).collect();
                 let r = crate::wav::resample(&mono, w.sample_rate, GRAIN_SR as u32);
@@ -684,7 +709,7 @@ impl ExtVoice {
         match eng {
             Engine::Analog => 0.0,
             Engine::Wavetable => {
-                let y = Wavetables::get().sample(table, ctrl, self.ph, dt);
+                let y = Wavetables::try_get().map_or(0.0, |w| w.sample(table, ctrl, self.ph, dt));
                 self.ph = (self.ph + dt).fract();
                 y * 1.3
             }
@@ -776,7 +801,7 @@ impl ExtVoice {
                 y * 0.65
             }
             Engine::Granular => {
-                let gs = GrainSources::get();
+                let Some(gs) = GrainSources::try_get() else { return 0.0 };
                 let src = &gs.src[(sub as usize).min(gs.src.len() - 1)];
                 let ratio = f / GRAIN_BASE;
                 // ~30 grãos por segundo, 50-150 ms, posição andando devagar + espalhamento
@@ -870,7 +895,7 @@ impl ExtVoice {
                 }
                 .clamp(0.0, 1.0);
                 let pos = if sub == 4 { pos } else { (pos * (FRAMES - 1) as f32).round() / (FRAMES - 1) as f32 };
-                let y = Wavetables::get().sample(table, pos, self.ph, dt);
+                let y = Wavetables::try_get().map_or(0.0, |w| w.sample(table, pos, self.ph, dt));
                 self.ph = (self.ph + dt).fract();
                 // conversor de 8 bits
                 (y * 127.0).round() / 127.0 * 1.3
@@ -965,7 +990,10 @@ impl ExtVoice {
                 (self.vwalk[0], self.vwalk[1])
             }
         };
-        let w = Wavetables::get();
+        let Some(w) = Wavetables::try_get() else {
+            self.ph = (self.ph + dt).fract();
+            return 0.0;
+        };
         let t = table % TABLES;
         let a = w.sample(t, 0.2, self.ph, dt);
         let b = w.sample((t + 8) % TABLES, 0.5, self.ph, dt);

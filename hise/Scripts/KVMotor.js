@@ -8,6 +8,9 @@
 // - Coluna de efeitos: edita a cadeia da seção em foco (MASTER, PIANO, SYNTH, ORGAN).
 // ============================================================================
 include("KVParams.js");
+// raiz do KV Stage: único lugar para trocar se a pasta não for C:\KV (no motor e no módulo do
+// HISE vale a variável de ambiente KV_ROOT)
+const var KV_ROOT = "C:/KV";
 
 const var KV = Synth.getEffect("HardcodedMasterFX1");
 // pedidos ao motor: o texto vai em kvnord\piano.txt e o parâmetro 0 muda (o motor lê o arquivo).
@@ -19,7 +22,7 @@ const var KV_CMD = {n: 0, q: []};
 const var KvCmdTimer = Engine.createTimerObject();
 inline function kvSendNow(cmd)
 {
-	FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano.txt").writeString(cmd);
+	FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/piano.txt").writeString(cmd);
 	KV_CMD.n = (KV_CMD.n % 999) + 1;
 	KV.setAttribute(0, KV_CMD.n);
 }
@@ -356,7 +359,7 @@ inline function fileLines(f)
 const var WT_NAMES = [];
 inline function loadWtNames()
 {
-	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/wavetables.txt");
+	local f = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/wavetables.txt");
 	WT_NAMES.clear();
 	for (t in fileLines(f)) WT_NAMES.push(t);
 }
@@ -370,7 +373,7 @@ inline function wavetableName(i)
 const var IR_NAMES = [];
 inline function loadIrNames()
 {
-	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/irs.txt");
+	local f = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/irs.txt");
 	IR_NAMES.clear();
 	for (t in fileLines(f)) IR_NAMES.push(t);
 }
@@ -817,8 +820,8 @@ const var ORG_FACTORY = [
 	{nome: "Pipe Organ 1", v: {OrganModel: 3}},
 	{nome: "Pipe Organ 2", v: {OrganModel: 4}}
 ];
-const var SOUND_FILE = {syn: FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/synth-sons.json"),
-	org: FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/orgao-sons.json")};
+const var SOUND_FILE = {syn: FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/synth-sons.json"),
+	org: FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/orgao-sons.json")};
 const var SOUND_USER = {syn: [], org: []};
 inline function loadUserSounds()
 {
@@ -1235,7 +1238,7 @@ const var MODELS = [
 ];
 // pasta dos pianos escolhida no botão PASTA NORD (fica salva em kvnord\pasta-pianos.txt);
 // sem ela, usa a lista do kv-biblioteca
-const var PIANO_DIR_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/pasta-pianos.txt");
+const var PIANO_DIR_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/pasta-pianos.txt");
 inline function scanPianoDir(dir)
 {
 	for (w in ["*.npno", "*.sfz"])
@@ -1244,7 +1247,7 @@ inline function scanPianoDir(dir)
 }
 // catálogo da pasta NORD que o motor grava (pianos, amostras e programas, inclusive o que está
 // dentro de backups .ns4b e pacotes .ns4pbundle; ver nordlib.rs)
-const var CATALOG_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/catalogo.json");
+const var CATALOG_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/catalogo.json");
 const var CAT = {pasta: "", token: "", lendo: false, programas: [], pacotes: [], erros: []};
 const var NPROG = {i: 0};
 inline function baseName(path)
@@ -1291,7 +1294,7 @@ inline function loadLibrary()
 		local d = FileSystem.fromAbsolutePath(PIANO_DIR_FILE.loadAsString().trim());
 		if (isDefined(d) && d.isDirectory()) { scanPianoDir(d); return; }
 	}
-	local f = FileSystem.fromAbsolutePath("C:/KV/Biblioteca/biblioteca.json");
+	local f = FileSystem.fromAbsolutePath(KV_ROOT + "/Biblioteca/biblioteca.json");
 	if (!isDefined(f) || !f.isFile()) return;
 	local lib = f.loadAsObject();
 	local base = lib.pasta.replace("\\", "/");
@@ -1329,7 +1332,7 @@ inline function findEpFiles()
 	}
 	// CP-80 sem gravação Nord: as gravações livres do Greg Sullivan (SFZ + FLAC), se estiverem
 	// em C:\KV\KVStage\CP80 (github.com/sfzinstruments/GregSullivan.E-Pianos, pasta CP80)
-	local cp = FileSystem.fromAbsolutePath("C:/KV/KVStage/CP80/CP80.sfz");
+	local cp = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/CP80/CP80.sfz");
 	if (EP_FILE[6] == "" && isDefined(cp) && cp.isFile()) EP_FILE[6] = cp.toString(0).replace("\\", "/");
 }
 findEpFiles();
@@ -1348,7 +1351,7 @@ inline function showPiano(name, cat)
 
 // o último piano da camada A fica em kvnord\piano-a.txt (piano.txt guarda só o último pedido,
 // que pode ser de outra coisa) e abre de novo quando o KV Stage abre
-const var PIANO_A_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/piano-a.txt");
+const var PIANO_A_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/piano-a.txt");
 inline function loadPianoPath(path)
 {
 	if (!NORD_IMPORT.on) PIANO_A_FILE.writeString(path);
@@ -1633,7 +1636,7 @@ const var FmNamesTimer = Engine.createTimerObject();
 FmNamesTimer.setTimerCallback(function()
 {
 	this.stopTimer();
-	var f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/fm-nomes.txt");
+	var f = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/fm-nomes.txt");
 	if (isDefined(f) && f.isFile())
 	{
 		FM_NAMES.clear();
@@ -1649,13 +1652,13 @@ FmNamesTimer.setTimerCallback(function()
 inline function loadFmBanks()
 {
 	local list = "";
-	local dir = FileSystem.fromAbsolutePath("C:/KV/Biblioteca/DX7");
+	local dir = FileSystem.fromAbsolutePath(KV_ROOT + "/Biblioteca/DX7");
 	if (isDefined(dir) && dir.isDirectory())
 	{
 		local files = FileSystem.findFiles(dir, "*.syx", true);
 		for (f in files) list += f.toString(0) + "\n";
 	}
-	FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/fm.txt").writeString(list);
+	FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/fm.txt").writeString(list);
 	KV.setAttribute(1, Math.randInt(1, 999));
 	FmNamesTimer.startTimer(400);
 }
@@ -1778,7 +1781,7 @@ const var AMP_FACTORY = [
 	{nome: "Orgao valvulado", v: [1, 5, 0.45, 0, 1, 4, 0.4, 1, 2, 0.5, 1, 0]},
 	{nome: "Synth no Britanico", v: [1, 5, 0.5, 0.2, 1, 2, 0.5, 1, 1, 0.3, 1, 0]}
 ];
-const var AMP_USER_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/amp-presets.json");
+const var AMP_USER_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/amp-presets.json");
 const var AMP_USER = [];
 inline function ampLoadUser()
 {
@@ -2966,7 +2969,7 @@ for (k in AMP_KNOBS) k.setControlCallback(onAmpKnob);
 // duração) e grava em kvnord\irs-gabinete.txt / irs-leslie.txt uma linha "pasta|nome" por IR.
 // Parâmetro: 0 = modelado (filtros), 1 = IR de fábrica, 2.. = IR da lista (2 = linha 1).
 // PASTA < > passa por MODELADO, FABRICA e cada pasta; IR < > anda dentro da pasta. Fica no preset.
-const var IR_FILES = ["C:/KV/KVStage/kvnord/irs-gabinete.txt", "C:/KV/KVStage/kvnord/irs-leslie.txt"];
+const var IR_FILES = [KV_ROOT + "/KVStage/kvnord/irs-gabinete.txt", KV_ROOT + "/KVStage/kvnord/irs-leslie.txt"];
 const var IR_TITLES = ["IR DO FALANTE", "IR DA LESLIE"];
 const var IR_FACTORY_TEXT = ["", "Caixa 122 + sala"];
 // [pastas], [[índice da pasta, nome]]
@@ -3443,7 +3446,7 @@ inline function pianoFolderText()
 const var KV_VER = {programa: Engine.getVersion(), motor: ""};
 inline function versaoLer()
 {
-	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/versao-motor.txt");
+	local f = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/versao-motor.txt");
 	KV_VER.motor = (isDefined(f) && f.isFile()) ? f.loadAsString().trim() : "";
 }
 inline function versaoMotorTexto()
@@ -3610,7 +3613,7 @@ const var BANKS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 // depois do H vêm os bancos N1, N2... com os programas Nord importados (IMPORTAR TUDO no
 // SETTINGS), 10 por banco, na ordem da pasta. Arquivos N0001.preset...; nomes em
 // kvnord\nord-programas.json
-const var NORD_PROGS_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/nord-programas.json");
+const var NORD_PROGS_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/nord-programas.json");
 const var NORD_PROGS = [];
 inline function loadNordProgs()
 {
@@ -3635,7 +3638,7 @@ reg program = -1;
 // gravação esperando: mode "" (nenhuma), "store" (STORE: escolhendo o lugar) ou "save" (SAVE PROG
 // por cima de um programa que já existe); dest = número escolhido no STORE; name = nome dado
 const var PST = {mode: "", dest: -1, name: ""};
-const var PROG_NAMES_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/programas-kv.json");
+const var PROG_NAMES_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/programas-kv.json");
 const var PROG_NAMES = {o: {}};
 inline function loadProgNames()
 {
@@ -3921,7 +3924,7 @@ ARROW["Screen_4_L2"] = function(dir) { stepDisp("Disp_44", dir); updateScreens()
 // Teclado: digitar já busca, Enter escolhe, Backspace/← volta, Esc fecha.
 // Cada linha da lista: [tipo, texto, direita, ação, valor, favorito, atual]
 // tipo 0 = separador, 1 = grupo (valor = nível que abre), 2 = item, 3 = aviso
-const var TL_FAV_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/favoritos.json");
+const var TL_FAV_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/favoritos.json");
 const var TL_FAV = {prog: [], pno: [], syn: [], org: []};
 inline function tlFavLoad()
 {
@@ -4581,20 +4584,20 @@ Rodas.setPaintRoutine(function(g)
 {
 	var h = this.getHeight();
 	var pad = 14;
-	var k = 0;
-	for (k = 0; k < 2; k++)
+	var wi = 0;
+	for (wi = 0; wi < 2; wi++)
 	{
-		var x = k == 0 ? 3 : 47;
+		var x = wi == 0 ? 3 : 47;
 		var ww = 37;
-		var v = k == 0 ? WHEEL.pb : WHEEL.mod;
+		var v = wi == 0 ? WHEEL.pb : WHEEL.mod;
 		var top = pad;
 		var span = h - 2 * pad;
 		var my = top + (1 - v) * span;
-		var base = k == 0 ? top + span / 2 : top + span;
+		var base = wi == 0 ? top + span / 2 : top + span;
 		// faixa acesa do centro (pitch) ou de baixo (mod) até a marca
 		g.setColour(0x40FF3B30);
 		g.fillRect([x + 4, Math.min(my, base), ww - 8, Math.abs(base - my)]);
-		if (k == 0)
+		if (wi == 0)
 		{
 			// centro da roda de pitch
 			g.setColour(0x80FFFFFF);
@@ -4605,8 +4608,8 @@ Rodas.setPaintRoutine(function(g)
 		g.setColour(0xFFFFFFFF);
 		g.fillRoundedRectangle([x + 3, my - 2, ww - 6, 4], 2);
 		// direção
-		if (k == 0 && v > 0.52) g.fillTriangle([x + ww / 2 - 5, Math.max(1, my - 14), 10, 8], 0);
-		if (k == 0 && v < 0.48) g.fillTriangle([x + ww / 2 - 5, Math.min(h - 9, my + 6), 10, 8], Math.PI);
+		if (wi == 0 && v > 0.52) g.fillTriangle([x + ww / 2 - 5, Math.max(1, my - 14), 10, 8], 0);
+		if (wi == 0 && v < 0.48) g.fillTriangle([x + ww / 2 - 5, Math.min(h - 9, my + 6), 10, 8], Math.PI);
 	}
 	g.setFont("Arial Bold", 9);
 	g.setColour(0xB0FFFFFF);
@@ -4802,7 +4805,7 @@ inline function applyNordProgram(p, arm)
 
 // ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
 // (tudo aqui funciona; as escolhas ficam em kvnord\settings.json e voltam ao abrir)
-const var SETTINGS_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/settings.json");
+const var SETTINGS_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/settings.json");
 inline function settingsSave()
 {
 	local o = {};
@@ -4979,8 +4982,8 @@ HOOK.catalog = function() { SettingsPanel.repaint(); };
 const var ImportTimer = Engine.createTimerObject();
 ImportTimer.setTimerCallback(function()
 {
-	var i = NORD_IMPORT.i;
-	if (i >= CAT.programas.length)
+	var ni = NORD_IMPORT.i;
+	if (ni >= CAT.programas.length)
 	{
 		this.stopTimer();
 		NORD_IMPORT.on = false;
@@ -4996,10 +4999,10 @@ ImportTimer.setTimerCallback(function()
 		SettingsPanel.repaint();
 		return;
 	}
-	applyNordProgram(CAT.programas[i], false);
-	Engine.saveUserPreset(nordProgNum(i));
-	NORD_IMPORT.i = i + 1;
-	kvTela("Screen_1_L6", "Importando " + fmtNum(i + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
+	applyNordProgram(CAT.programas[ni], false);
+	Engine.saveUserPreset(nordProgNum(ni));
+	NORD_IMPORT.i = ni + 1;
+	kvTela("Screen_1_L6", "Importando " + fmtNum(ni + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
 });
 inline function onProgAll(component, value)
 {
