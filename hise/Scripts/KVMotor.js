@@ -1662,6 +1662,18 @@ const var EDIT_PAGES = {
 		["VocOn", "LIGA", 1], ["VocSourceMode", "VOGAIS / MIC", 1], ["VocVowel", "VOGAL"], ["VocBands", "BANDAS", 1],
 		["VocFormant", "FORMANTE"], ["VocSibilance", "SIBILANCIA"], ["VocResponse", "RESPOSTA"], ["VocMix", "MISTURA"]
 	],
+	// CLASSICOS: o que os synths de época têm a mais (DETUNE do unison, envelope do filtro,
+	// 2º oscilador, anel do CS-80, acento do 303...); vale para a camada em edição
+	"synthc": [
+		["UniDetune", "DETUNE UNISON"], ["FineTune", "AFINACAO FINA"],
+		["FEnvOn", "ENV PROPRIO", 1], ["FEnvAttack", "ATTACK"], ["FEnvDecay", "DECAY"], ["FEnvSustain", "SUSTAIN"],
+		["FEnvRelease", "RELEASE"], ["FEnvInvertOn", "INVERTIDO", 1],
+		["KeyTrack", "TECLADO"], ["VelFilter", "FORCA NO FILTRO"], ["FilterDrive", "DRIVE"], ["HpCutoff", "PASSA-ALTAS"], ["HpRes", "RES PASSA-ALTAS"],
+		["RingDepth", "ANEL"], ["RingSpeed", "VELOCIDADE"], ["RingEnv", "ENV NO ANEL"],
+		["Osc2Level", "OSC 2 NIVEL"], ["Osc2Waveform", "SERRA/PULSO/TRI/SENO/ANEL", 1], ["Osc2Pitch", "OSC 2 SEMITONS", 1], ["Osc2Detune", "OSC 2 CENTS"],
+		["SubLevel", "SUB OSC"], ["NoiseLevel", "RUIDO"], ["EnvOscCtrl", "ENV NO OSC CTRL"],
+		["VelAmp", "FORCA NO VOLUME"], ["Accent", "ACENTO 303"], ["GlideMode", "GLIDE SEMPRE / LIGADO", 1], ["NotePrioMode", "ULTIMA/GRAVE/AGUDA", 1]
+	],
 	// MASTER: fita (estilo Studer/Ampex), transformador estilo Neve e o CALOR do master
 	"master": [
 		["TapeOn", "FITA", 1], ["TapeSpeedMode", "15 / 30 IPS", 1], ["TapeDrive", "NIVEL FITA"], ["TapeMix", "MISTURA"],
@@ -1675,6 +1687,8 @@ const var EDIT_GROUPS = {
 	"clav": [["TOM", 4, "r"], ["CAPTADORES", 2, "r"], ["MUTE", 1, "m"], ["AJUSTES DO MODELO", 6, "k"]],
 	"organ": [["RODA DE TONS", 2, "k"], ["PERCUSSAO", 2, "k"], ["CALOR", 2, "k"], ["LESLIE", 6, "k"]],
 	"synthx": [["CARATER", 3, "k"], ["FM", 2, "k"], ["DESEMPENHO", 1, "k"], ["VOCODER", 8, "k"]],
+	"synthc": [["UNISON", 2, "k"], ["ENVELOPE DO FILTRO", 6, "k"], ["FILTRO", 5, "k"], ["ANEL (CS-80)", 3, "k"],
+		["OSCILADORES", 7, "k"], ["TOQUE E VOZ", 4, "k"]],
 	"master": [["FITA", 4, "k"], ["TRANSFORMADOR", 2, "k"], ["CALOR", 1, "k"]]
 };
 // FILTRO LEVE/ALTA do synth, quando o parâmetro existe (motores dos clássicos)
@@ -1683,7 +1697,7 @@ if (isDefined(KVP["SynthFilterQuality"]))
 	EDIT_PAGES["synthx"].insert(6, ["SynthFilterQuality", "FILTRO LEVE / ALTA", 1]);
 	EDIT_GROUPS["synthx"][2][1] = 2;
 }
-const var EDIT_TITLES = {"piano": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "synthx": "SYNTH - SAIDA", "master": "MASTER"};
+const var EDIT_TITLES = {"piano": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "synthx": "SYNTH - SAIDA", "synthc": "SYNTH - CLASSICOS", "master": "MASTER"};
 const var EDIT_SUBS = {
 	"piano": "Piano acustico escolhido no painel. Arraste para ajustar, duplo clique volta ao original.",
 	"ep": "Gravacao Nord + modelagem para o ajuste fino. Arraste para ajustar, duplo clique volta ao original.",
@@ -1691,6 +1705,7 @@ const var EDIT_SUBS = {
 	"organ": "Roda de tons, percussao e a caixa Leslie.",
 	"synth": "",
 	"synthx": "Carater analogico, FM, desempenho e o vocoder (mic: entrada e ganho no SETTINGS).",
+	"synthc": "Unison, envelope do filtro, 2o oscilador, anel do CS-80 e acento do 303 da camada em edicao.",
 	"master": "Saida geral do KV Stage: fita, transformador e calor, depois dos efeitos."
 };
 // AMP (pré -> amplificador -> microfone) de cada seção, no conceito do Keyscape / Rhodes Vari-Amp
@@ -1732,7 +1747,7 @@ ampLoadUser();
 reg ampPresetIndex = 0;
 // seção do AMP e cadeia de efeitos (índice em FX_CHAIN) de cada página
 const var EDIT_AMP_SEC = {"piano": "Piano", "ep": "Piano", "clav": "Piano", "synthx": "Synth", "organ": "Organ"};
-const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2, "organ": 3, "master": 0};
+const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2, "synthc": 2, "organ": 3, "master": 0};
 reg editPage = "";
 reg editBack = "piano";   // de onde o MASTER foi aberto (VOLTAR)
 
@@ -2429,6 +2444,8 @@ inline function synPlan(ci, om, ft, slots, pick, opts)
 const var InstPrev = makeEditButtonIn("InstPrev", "<", 798, 36, 32, 30);
 const var InstNext = makeEditButtonIn("InstNext", ">", 1110, 36, 32, 30);
 const var SaidaBtn = makeEditButtonIn("SaidaBtn", "SAIDA / AMP / VOCODER", 514, 642, 230, 36);
+// CLASSICOS: a página dos ajustes que os synths de época têm a mais (no alto, antes do INSTRUMENTO)
+const var ClassicBtn = makeEditButtonIn("ClassicBtn", "CLASSICOS: ENV FILTRO / OSC 2 / ANEL", 470, 36, 316, 30);
 const var SY_ADD = [];
 const var SY_PREV = [];
 const var SY_NEXT = [];
@@ -2461,6 +2478,7 @@ synHideExtra();
 InstPrev.set("visible", false);
 InstNext.set("visible", false);
 SaidaBtn.set("visible", false);
+ClassicBtn.set("visible", false);
 
 inline function synSave() { KVSynEdit.setValue({inst: SYN_ED.inst, slots: SYN_ED.slots}); }
 inline function synLoad()
@@ -3110,13 +3128,14 @@ inline function editOpen(page)
 	if (page == "synth") synOpen();
 	else editLayout(page);
 	local hasAmp = isDefined(EDIT_AMP_SEC[page]);
-	local syn = page == "synth" || page == "synthx";
-	MasterBtn.set("visible", page != "master" && page != "synthx");
-	BackBtn.set("visible", page == "master" || page == "synthx");
+	local syn = page == "synth" || page == "synthx" || page == "synthc";
+	MasterBtn.set("visible", page != "master" && page != "synthx" && page != "synthc");
+	BackBtn.set("visible", page == "master" || page == "synthx" || page == "synthc");
 	PianoDirBtn.set("visible", page == "piano" || page == "ep");
 	SoundSave.set("visible", syn || page == "organ");
 	SoundDel.set("visible", syn || page == "organ");
 	SaidaBtn.set("visible", page == "synth");
+	ClassicBtn.set("visible", page == "synth");
 	InstPrev.set("visible", page == "synth");
 	InstNext.set("visible", page == "synth");
 	EditPanel.data.noFx = page == "synth";
@@ -3165,7 +3184,7 @@ inline function onEditClose(component, value)
 	if (value < 0.5) return;
 	EditPanel.stopTimer();
 	EditPanel.set("visible", false);
-	if (editPage == "synth" || editPage == "synthx") syncSynthPanel();
+	if (editPage == "synth" || editPage == "synthx" || editPage == "synthc") syncSynthPanel();
 	editPage = "";
 }
 EditClose.setControlCallback(onEditClose);
@@ -3182,7 +3201,7 @@ inline function onBackPage(component, value)
 {
 	if (value < 0.5) return;
 	if (editPage == "master") editOpen(editBack);
-	else if (editPage == "synthx") editOpen("synth");
+	else if (editPage == "synthx" || editPage == "synthc") editOpen("synth");
 }
 BackBtn.setControlCallback(onBackPage);
 // SAIDA / AMP / VOCODER: a segunda página do synth (caráter, FM, vocoder, AMP e efeitos)
@@ -3192,6 +3211,12 @@ inline function onSaidaPage(component, value)
 	editOpen("synthx");
 }
 SaidaBtn.setControlCallback(onSaidaPage);
+inline function onClassicPage(component, value)
+{
+	if (value < 0.5 || editPage != "synth") return;
+	editOpen("synthc");
+}
+ClassicBtn.setControlCallback(onClassicPage);
 // PASTA NORD: escolhe a pasta com os pianos (.npno / .sfz, procura nas subpastas também)
 // SETTINGS (o painel; os controles ficam no fim do script)
 inline function pianoFolderText()
@@ -3304,7 +3329,7 @@ PianoDirBtn.setControlCallback(onPianoDir);
 inline function onSoundSave(component, value)
 {
 	if (value < 0.5) return;
-	local t = (editPage == "synth" || editPage == "synthx") ? "syn" : "org";
+	local t = (editPage == "synth" || editPage == "synthx" || editPage == "synthc") ? "syn" : "org";
 	saveUserSound(t);
 	EditPanel.data.info = "Gravado como \"" + (t == "syn" ? NAMES.syn[LAYER.syn] : NAMES.org[LAYER.org]) + "\" (camada " + LAYER_ABC[t == "syn" ? LAYER.syn : LAYER.org] + ")";
 	EditPanel.repaint();
@@ -3313,7 +3338,7 @@ SoundSave.setControlCallback(onSoundSave);
 inline function onSoundDel(component, value)
 {
 	if (value < 0.5) return;
-	local t = (editPage == "synth" || editPage == "synthx") ? "syn" : "org";
+	local t = (editPage == "synth" || editPage == "synthx" || editPage == "synthc") ? "syn" : "org";
 	EditPanel.data.info = deleteUserSound(t) ? "Som apagado" : "Sons de fabrica nao podem ser apagados";
 	EditPanel.repaint();
 }
