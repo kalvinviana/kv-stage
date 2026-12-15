@@ -607,6 +607,33 @@ inline function synColumn()
 }
 const var HOOK = {}; // funções definidas mais adiante (piano)
 
+// ---------- setas < > das telas: clique na metade esquerda volta um, na direita avança um ----------
+// (botão direito também volta). As áreas de clique ficam por cima das linhas das telas e são
+// criadas aqui, antes das páginas EDITAR e SETTINGS, para ficarem por baixo delas.
+// O que cada linha troca fica em ARROW, preenchido mais adiante (timbres, bibliotecas, programas).
+const var ARROW = {};
+inline function makeArrowZone(id)
+{
+	local d = Content.getComponent(id);
+	local p = Content.addPanel(id + "_arrows", d.get("x"), d.get("y"));
+	p.setPosition(d.get("x"), d.get("y"), d.get("width"), d.get("height"));
+	p.set("allowCallbacks", "Clicks Only");
+	p.set("saveInPreset", false);
+	p.set("bgColour", 0x00000000);
+	p.set("itemColour", 0x00000000);
+	p.set("itemColour2", 0x00000000);
+	p.set("borderSize", 0);
+	p.data.line = id;
+	p.setMouseCallback(function(event)
+	{
+		if (!event.clicked) return;
+		var dir = (event.rightClick || event.x < this.getWidth() / 2) ? -1 : 1;
+		if (isDefined(ARROW[this.data.line])) ARROW[this.data.line](dir);
+	});
+}
+for (id in ["Screen_1_L1", "Screen_1_L2", "Screen_2_L1", "Screen_2_L2", "Screen_3_L1", "Screen_3_L2", "Screen_3_L3",
+	"Screen_4_L1", "Screen_4_L2"]) makeArrowZone(id);
+
 // ---------- sons do synth e do órgão (SAVE/+ e DEL/– de cada seção) ----------
 // fábrica + os do usuário (GRAVAR SOM no EDITAR), em kvnord\synth-sons.json / orgao-sons.json
 const var SYN_FACTORY = [
@@ -740,6 +767,16 @@ inline function soundAt(t, i)
 	if (i < nf + nu) return SOUND_USER[t][i - nf];
 	return NORD_SMP[i - nf - nu];
 }
+// biblioteca de onde vem o som i: Fábrica, Meus sons ou a categoria da amostra da pasta NORD
+inline function soundGroup(t, i)
+{
+	local nf = soundList(t).length;
+	local nu = SOUND_USER[t].length;
+	if (i < nf) return "Fábrica";
+	if (i < nf + nu) return "Meus sons";
+	local c = NORD_SMP[i - nf - nu].cat;
+	return (isDefined(c) && c != "") ? "Nord " + c : "Nord";
+}
 // amostra Nord na camada l do synth ("" = volta para o motor do synth)
 inline function synSample(l, path)
 {
@@ -783,7 +820,7 @@ inline function updateScreens()
 	Content.getComponent("Screen_1_L5").set("text", "Organ: " + layerNames("Organ", NAMES.org));
 	local ls = LAYER.syn;
 	Content.getComponent("Screen_3_L1").set("text", "<  " + NAMES.syn[ls] + "  >");
-	Content.getComponent("Screen_3_L3").set("text", "Camada " + LAYER_ABC[ls] + "   " + fmtNum(NAMES.synIdx[ls] + 1, 0) + " / " + fmtNum(soundCount("syn"), 0) + (NAMES.synSmp[ls] != "" ? "   amostra Nord" : ""));
+	Content.getComponent("Screen_3_L3").set("text", "<  " + soundGroup("syn", NAMES.synIdx[ls]) + "  >   " + LAYER_ABC[ls] + "  " + fmtNum(NAMES.synIdx[ls] + 1, 0) + "/" + fmtNum(soundCount("syn"), 0));
 	Content.getComponent("Screen_3_L4").set("text", "Ligadas: " + onLayers("Synth"));
 	local lo = LAYER.org;
 	local db = "";
@@ -2610,6 +2647,117 @@ for (b in ["Btn_STORE_1", "Btn_SAVE_PROG_1", "Btn_LOAD_1", "Btn_YES_1", "Btn_NO_
 	Content.getComponent(b).set("saveInPreset", false);
 	Content.getComponent(b).setControlCallback(onProgramCmd);
 }
+
+// ---------- o que cada seta faz ----------
+// tela PROGRAM: banco (inclusive os bancos N da pasta NORD) e programa
+inline function progSlots(b)
+{
+	if (b < 8) return 10;
+	return Math.min(10, NORD_PROGS.length - (b - 8) * 10);
+}
+inline function openProgram(b, n)
+{
+	bank = b;
+	program = n;
+	if (storeArmed) { showProgram("GRAVAR: escolha o numero (NO cancela)"); return; }
+	local f = progFile(bank, n);
+	if (f.isFile())
+	{
+		Engine.loadUserPreset(f);
+		showProgram("");
+	}
+	else showProgram("vazio: use STORE para gravar aqui");
+}
+ARROW["Screen_1_L1"] = function(dir)
+{
+	bank = (bank + dir + bankCount()) % bankCount();
+	program = -1;
+	showProgram(storeArmed ? "GRAVAR: escolha o numero (NO cancela)" : "");
+};
+inline function progArrow(dir)
+{
+	local b = bank;
+	local n = program < 0 ? (dir > 0 ? -1 : progSlots(b)) : program;
+	n = n + dir;
+	// passou do fim (ou do começo) do banco: vai para o banco seguinte (ou anterior)
+	local tries = 0;
+	while ((n < 0 || n >= progSlots(b)) && tries < bankCount())
+	{
+		b = (b + dir + bankCount()) % bankCount();
+		n = dir > 0 ? 0 : progSlots(b) - 1;
+		tries++;
+	}
+	if (n < 0 || n >= progSlots(b)) return;
+	openProgram(b, n);
+}
+ARROW["Screen_1_L2"] = function(dir) { progArrow(dir); };
+// piano: linha 1 = biblioteca (categoria), linha 2 = timbre
+inline function pianoUsable(i) { return LAYER.pno == 0 || PIANOS[i].model == 0; }
+inline function pianoCatStep(dir)
+{
+	local n = PIANOS.length;
+	if (n == 0) { Content.getComponent("Screen_2_L3").set("text", "biblioteca vazia"); return; }
+	local cur = LAYER.pno == 1 ? NAMES.pnoBIdx : pianoIndex;
+	if (cur < 0) cur = 0;
+	local cat = PIANOS[cur].cat;
+	local j = -1;
+	local k = 0;
+	local i = 0;
+	// o próximo piano (na direção da seta) de outra biblioteca
+	for (k = 1; k < n; k++)
+	{
+		i = ((cur + dir * k) % n + n) % n;
+		if (pianoUsable(i) && PIANOS[i].cat != cat) { j = i; break; }
+	}
+	if (j < 0) { Content.getComponent("Screen_2_L3").set("text", "só tem uma biblioteca"); return; }
+	// voltando: vai para o primeiro piano daquela biblioteca
+	if (dir < 0)
+	{
+		for (k = 1; k < n; k++)
+		{
+			i = ((j - 1) % n + n) % n;
+			if (PIANOS[i].cat != PIANOS[j].cat) break;
+			if (pianoUsable(i)) j = i;
+			else break;
+		}
+	}
+	// pianoStep(1) avança para j a partir do anterior
+	if (LAYER.pno == 1) NAMES.pnoBIdx = (j - 1 + n) % n;
+	else pianoIndex = (j - 1 + n) % n;
+	pianoStep(1);
+}
+ARROW["Screen_2_L1"] = function(dir) { pianoCatStep(dir); };
+ARROW["Screen_2_L2"] = function(dir) { pianoStep(dir); };
+// synth: linha 1 = som, linha 2 = oscilador (no FM, a voz do DX7), linha 3 = biblioteca
+inline function soundGroupStep(t, dir)
+{
+	local n = soundCount(t);
+	local cur = t == "syn" ? NAMES.synIdx[LAYER.syn] : NAMES.orgIdx[LAYER.org];
+	local g = soundGroup(t, cur);
+	local j = -1;
+	local k = 0;
+	local i = 0;
+	for (k = 1; k < n; k++)
+	{
+		i = ((cur + dir * k) % n + n) % n;
+		if (soundGroup(t, i) != g) { j = i; break; }
+	}
+	if (j < 0) return;
+	if (dir < 0)
+		while (soundGroup(t, ((j - 1) % n + n) % n) == soundGroup(t, j) && ((j - 1) % n + n) % n != cur) j = ((j - 1) % n + n) % n;
+	applySound(t, j);
+}
+ARROW["Screen_3_L1"] = function(dir) { soundStep("syn", dir); };
+ARROW["Screen_3_L2"] = function(dir)
+{
+	if (fmMode()) stepDisp("Disp_33", dir);
+	else stepDisp("Disp_15", dir);
+	showFmName();
+};
+ARROW["Screen_3_L3"] = function(dir) { soundGroupStep("syn", dir); };
+// órgão: linha 1 = som, linha 2 = modelo (B3, Vox, Farfisa, tubos)
+ARROW["Screen_4_L1"] = function(dir) { soundStep("org", dir); };
+ARROW["Screen_4_L2"] = function(dir) { stepDisp("Disp_44", dir); updateScreens(); };
 
 initFromPanel();
 Content.getComponent("Disp_2").set("text", "INT");
