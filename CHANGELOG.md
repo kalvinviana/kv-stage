@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.9.0 (15/12/2026, PRs #15 e #18, commit b3e29a2)
+- Synth com o que os clássicos têm: DETUNE do uníssono (5 a 15 cents), envelope do filtro separado, anel do CS-80, sync do P5 pelo envelope, acento e slide do 303, DUO do Odyssey, 2º oscilador, sub, ruído, passa-altas, drive, acompanhamento do teclado, força da nota e afinação fina; grão do FM ligado nos DX (#15).
+- Leitura dos programas do Stage 4 corrigida: ondas WAVE, filtro LP+HP e uníssono (#15).
+- Página CLASSICOS no EDITAR do synth (#15).
+- Amostras Nord do synth passam pelo filtro, envelopes, LFO, vibrato, glide e uníssono, como no Stage 4 (#18).
+- Arpejador no TEMPO (1/4 a 1/32) e MORPH: roda, aftertouch e pedal movem corte, ressonância, OSC CTRL, envelope do filtro, LFO e volume; página MORPH / ARPEJO (#18).
+
 ## 0.8.0 (15/12/2026, PR #16, commit 3809cc3)
 - SETTINGS mostra a versão do programa e o build do motor que está rodando, e avisa quando a `kv_nord.dll` é de outra versão.
 - Começa a numeração das versões, com este histórico.
