@@ -45,3 +45,16 @@
 - **IR de gabinete e da Leslie** (dez/2026): o AMP de cada seção e a caixa Leslie aceitam IR no lugar dos filtros do falante e das reflexões da sala (`PianoRigCabIR`/`SynthRigCabIR`/`OrganRigCabIR` e `LeslieIR`: 0 = modelado, 1 = IR de fábrica, 2.. = arquivo). A saturação do amplificador continua modelada; o IR entra no lugar do falante e só vale com um gabinete escolhido. Convolução sem atraso (64 amostras direto, depois blocos de 64 e de 1024), preparada fora da thread de áudio (src/irconv.rs). Os IRs de fábrica são gerados pelo próprio motor (resposta do falante em fase mínima + reflexões da caixa; Leslie com dois microfones e sala curta), então não há arquivos nem licenças de terceiros. Com o IR desligado o som é idêntico bit a bit (159 cenários do kv-golden). CPU (kv-bench): ~0,4% de um núcleo por AMP com IR, ~1,5% na Leslie com IR.
 - **Pastas de IR organizadas** (dez/2026): `C:\KV\IR\<Tipo>\<Pasta>\arquivo.wav`, com Tipo = Reverb, Gabinete, Leslie ou Corpo (vale também Cab/Speaker, Rotary, Body, Sala/Room/Hall/Plate/Mola) e Pasta = instrumento ou marca. As pastas antigas "IR..." em C:\KV continuam lidas. Arquivo fora de pasta de tipo é classificado pela duração: menos de 300 ms vai para gabinete, o resto para reverb. O motor grava `kvnord\irs-<tipo>.txt` ("pasta|nome", nome limpo); `irs.txt` continua com os nomes do reverb. No EDITAR, o bloco IR DO FALANTE (à direita do AMP) e IR DA LESLIE (página do órgão) escolhem em dois níveis: PASTA < > passa por MODELADO, FABRICA e cada pasta; IR < > anda dentro da pasta. Corpo do piano já é separado, mas ainda não tem onde tocar.
 - **Setas das telas** (dez/2026): o `<  >` das linhas das telas agora responde ao clique (metade esquerda volta, metade direita avança; botão direito também volta). PROGRAM: linha 1 troca o banco (inclusive N1, N2... da pasta NORD), linha 2 o programa (abre na hora e passa para o banco seguinte no fim). PIANO: linha 1 a biblioteca (categoria), linha 2 o timbre (camada A ou B). SYNTH: linha 1 o som, linha 2 o oscilador (no FM, a voz do DX7), linha 3 a biblioteca (Fábrica, Meus sons, Nord + categoria). ORGAN: linha 1 o som, linha 2 o modelo. SAVE/DEL e YES/NO continuam fazendo o mesmo. As áreas de clique são criadas antes das páginas EDITAR e SETTINGS, para ficarem por baixo delas (`KVMotor.js`, ARROW).
+
+## Janela ajustável e letreiro maior (15/12/2026)
+
+- O standalone do HISE não deixa puxar a borda da janela (a janela só muda de tamanho pelo zoom).
+  Por isso há um canto de arrastar (três riscos, embaixo à direita, `JanelaCanto` no fim do
+  KVMotor.js): arrastar muda `Settings.setZoomLevel` em passos de 1/32, a janela acompanha e a
+  proporção fica a mesma. Limites: 50% até o maior zoom que cabe na tela (`KV_ZOOM_FIT`). Duplo
+  clique volta a 100% (ou ao maior da lista que caiba). O HISE guarda o zoom para a próxima abertura;
+  ao abrir, só desce se não couber mais na tela.
+- Um zoom livre (ex. 90,6%) não está na lista do SETTINGS; a lista continua com os valores fixos.
+- Letreiro: as 16 linhas das 4 telas passaram a ocupar a tela inteira (medida na bg.png), em branco
+  e negrito, com letra 17 a 24 (antes 12 e 16). `kvTela(id, texto)` põe o texto e diminui a letra
+  só daquela linha quando o texto não cabe, em vez de cortar. Todo texto das telas passa por ela.
