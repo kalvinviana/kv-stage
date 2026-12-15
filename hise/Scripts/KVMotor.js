@@ -446,6 +446,8 @@ inline function formatValue(e, v)
 	else if (e.fmt == "note") s = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][Math.round(v) % 12] + fmtNum(Math.floor(Math.round(v) / 12) - 1, 0);
 	else if (e.fmt == "leslie") s = fmtNum(1950 * Math.pow(3, (0.5 - v) * 2), 0) + " ms";
 	else if (e.fmt == "grain") s = v < 0.01 ? "OFF" : fmtNum(v * 12, 0) + " bit";
+	else if (e.fmt == "cent") s = (v > 0 ? "+" : "") + fmtNum(v, 0) + " c";
+	else if (e.fmt == "spct") s = (v > 0 ? "+" : "") + fmtNum(v * 100, 0) + " %";
 	else s = fmtNum(v, 2);
 	if (isDefined(e.tag)) s = e.tag + s;
 	return s;
@@ -2011,7 +2013,7 @@ const var EK_SIZE = 46; // ajustes finos (antes 56)
 const var EK_COL = 72;  // largura de cada coluna de knob, com o nome embaixo em até 2 linhas
 const var AK_SIZE = 34; // AMP / MICROFONE (antes 40)
 const var EDIT_KNOBS = [];
-for (i = 0; i < 40; i++)
+for (i = 0; i < 48; i++)
 {
 	var ek = Content.addKnob("EditKnob" + i, 0, 0);
 	ek.set("parentComponent", "EditPanel");
@@ -2170,6 +2172,10 @@ const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 856, 432, 160, 
 // Itens: parâmetro, formato do visor, passo (s), meio do knob (m) e y (1 = atualiza o painel, 2 = remonta a página)
 LISTS["synArp"] = ["OFF", "UP", "DOWN", "UP/DN", "RND", "POLY", "GATE"];
 LISTS["synQual"] = ["LEVE", "ALTA"];
+LISTS["osc2Wave"] = ["SERRA", "PULSO", "TRI", "SENO", "ANEL"];
+LISTS["glideMode"] = ["SEMPRE", "LIGADO"];
+LISTS["notePrio"] = ["ULTIMA", "GRAVE", "AGUDA"];
+LISTS["arpSync"] = ["LIVRE", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"];
 const var SYN_CTRL = ["SYNC", "DETUNE", "PW", "FOLD", "FEEDB"];
 const var SYN_IT = {
 	"osc": {p: "OscMode", e: {list: "osc"}, s: 1, y: 2},
@@ -2209,7 +2215,49 @@ const var SYN_IT = {
 	"fmpatch": {p: "FmPatch", f: "fmpatch", s: 1, y: 1},
 	"fmalg": {p: "FmAlgorithm", f: "fmalg", s: 1, y: 0},
 	"fmbright": {p: "FmBright", e: {fmt: "bright"}, s: 1, y: 1},
-	"fmgrain": {p: "FmGrain", e: {fmt: "grain"}, y: 1}
+	"fmgrain": {p: "FmGrain", e: {fmt: "grain"}, y: 1},
+	// o que os clássicos têm a mais (motor 0.9.0): DETUNE, envelope do filtro, 2º oscilador, anel...
+	// (c = ajuste do bloco dos clássicos, que o FM-X de 8 operadores não usa)
+	"async": {p: "ArpSyncMode", e: {list: "arpSync"}, s: 1, y: 0},
+	"det": {p: "UniDetune", e: {fmt: "cent"}, s: 1, y: 0, c: 1},
+	"fine": {p: "FineTune", e: {fmt: "cent"}, s: 1, y: 0, c: 1},
+	"feon": {p: "FEnvOn", e: {list: "onoff"}, s: 1, y: 0, c: 1},
+	"fea": {p: "FEnvAttack", e: {fmt: "time"}, m: 1, y: 0, c: 1},
+	"fed": {p: "FEnvDecay", e: {fmt: "time"}, m: 2, y: 0, c: 1},
+	"fes": {p: "FEnvSustain", e: {fmt: "pct"}, y: 0, c: 1},
+	"fer": {p: "FEnvRelease", e: {fmt: "time"}, m: 1, y: 0, c: 1},
+	"ktrk": {p: "KeyTrack", e: {fmt: "pct"}, y: 0, c: 1},
+	"velf": {p: "VelFilter", e: {fmt: "pct"}, y: 0, c: 1},
+	"vela": {p: "VelAmp", e: {fmt: "pct"}, y: 0, c: 1},
+	"hpc": {p: "HpCutoff", e: {fmt: "hz"}, s: 1, m: 200, y: 0, c: 1},
+	"hpr": {p: "HpRes", e: {fmt: "ten"}, y: 0, c: 1},
+	"ring": {p: "RingDepth", e: {fmt: "pct"}, y: 0, c: 1},
+	"rspd": {p: "RingSpeed", e: {fmt: "hz1"}, m: 30, y: 0, c: 1},
+	"renv": {p: "RingEnv", e: {fmt: "spct"}, y: 0, c: 1},
+	"o2lvl": {p: "Osc2Level", e: {fmt: "ten"}, y: 0, c: 1},
+	"o2wave": {p: "Osc2Waveform", e: {list: "osc2Wave"}, s: 1, y: 0, c: 1},
+	"o2pitch": {p: "Osc2Pitch", e: {fmt: "semi"}, s: 1, y: 0, c: 1},
+	"o2det": {p: "Osc2Detune", e: {fmt: "cent"}, s: 1, y: 0, c: 1},
+	"sub": {p: "SubLevel", e: {fmt: "ten"}, y: 0, c: 1},
+	"noise": {p: "NoiseLevel", e: {fmt: "ten"}, y: 0, c: 1},
+	"acc": {p: "Accent", e: {fmt: "pct"}, y: 0, c: 1},
+	"gmode": {p: "GlideMode", e: {list: "glideMode"}, s: 1, y: 0, c: 1},
+	"prio": {p: "NotePrioMode", e: {list: "notePrio"}, s: 1, y: 0, c: 1}
+};
+// blocos que o instrumento não tem por padrão: ao TIRAR, voltam ao valor neutro (o som deixa de usar)
+const var SYN_EXTRA_KIND = {"osc2": 1, "fenv": 1, "hpf": 1, "ring": 1, "toque": 1, "mix": 1};
+// ajustes "como no original" postos ao escolher o instrumento (e no RESTAURAR ORIGINAL):
+// sem força da nota onde o original não tinha, prioridade grave no Minimoog, slide só ligado no 303
+const var SYN_INST_DEF = {
+	"MINIMOOG": {NotePrioMode: 1, VelAmp: 0, VelFilter: 0},
+	"PROPHET-5": {VelAmp: 0, VelFilter: 0},
+	"JUPITER-8": {VelAmp: 0, VelFilter: 0},
+	"JUNO-106": {VelAmp: 0, VelFilter: 0},
+	"OB-X": {VelAmp: 0, VelFilter: 0},
+	"MS-20": {VelAmp: 0, VelFilter: 0},
+	"ARP ODYSSEY": {VelAmp: 0, VelFilter: 0},
+	"TB-303": {GlideMode: 1, VelAmp: 0, VelFilter: 0},
+	"SOLINA": {VelAmp: 0, VelFilter: 0}
 };
 // o bloco do filtro com os nomes de cada modelo: [título, CUTOFF, RESONANCE, ENV]
 const var FILTER_MODEL = [
@@ -2238,68 +2286,90 @@ const var SYN_INST = [
 		["LFO", [["lshape", "FORMA"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DESTINO"]], "lfo"],
 		["VOZ", [["voice", "MODO"], ["glide", "GLIDE"], ["uni", "UNISON"]], "voz"],
 		["VIBRATO", [["vib", "MODO"], ["vrate", "RATE"], ["vdepth", "DEPTH"], ["vdelay", "DELAY"]], "vib"],
-		["ARPEJO", [["arp", "MODO"], ["arange", "RANGE"], ["arate", "RATE"], ["apat", "PADRAO"], ["alen", "PASSOS"], ["ahold", "HOLD"]], "arp"],
+		["ARPEJO", [["arp", "MODO"], ["arange", "RANGE"], ["arate", "RATE"], ["async", "NO TEMPO"], ["apat", "PADRAO"], ["alen", "PASSOS"], ["ahold", "HOLD"]], "arp"],
 		["FM-X (DX7)", [["fmpatch", "VOZ DX7"], ["fmalg", "ALGORITMO"], ["fmbright", "BRILHO"], ["fmgrain", "GRAO"]], "fm"]]},
 	{n: "MINIMOOG", e: 0, f: 2, flt: 1, b: [
 		["CONTROLLERS", [["pitch", "TUNE"], ["glide", "GLIDE"], ["voice", "MODE"]], "voz"],
 		["OSCILLATOR BANK", [["wave", "WAVEFORM"], ["ctrl", "WAVE MOD"], ["oenv", "OSC ENV"], ["analog", "DRIFT"]], "osc"],
 		["MODULATION (OSC 3)", [["lshape", "WAVEFORM"], ["lrate", "RATE"], ["lamt", "MOD MIX"], ["ldest", "DEST"]], "lfo"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
+		["MIXER (OSC 2 / NOISE)", [["o2lvl", "OSC 2"], ["o2wave", "OSC 2 WAVE"], ["o2pitch", "OSC 2 RANGE"], ["o2det", "OSC 2 FREQ"], ["noise", "NOISE"]], "osc2"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KBD CONTROL"]], "flt"],
+		["FILTER CONTOUR", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"]], "fenv"],
 		["LOUDNESS CONTOUR", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["VIBRATO", [["vib", "MODE"], ["vrate", "RATE"], ["vdepth", "DEPTH"]], "vib"]]},
 	{n: "PROPHET-5", e: 0, f: 10, flt: 1, b: [
-		["OSCILLATOR", [["wave", "WAVE"], ["ctrl", "PW / SYNC"], ["pitch", "FREQUENCY"], ["oenv", "POLY-MOD"], ["analog", "SLOP"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
-		["ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["OSCILLATOR A", [["wave", "WAVE"], ["ctrl", "PW / SYNC"], ["pitch", "FREQUENCY"], ["oenv", "POLY-MOD"], ["analog", "SLOP"]], "osc"],
+		["OSCILLATOR B / MIXER", [["o2lvl", "OSC B"], ["o2wave", "WAVE"], ["o2pitch", "FREQUENCY"], ["o2det", "FINE"], ["noise", "NOISE"]], "osc2"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KEYBOARD"]], "flt"],
+		["FILTER ENVELOPE", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["AMPLIFIER ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO (WHEEL-MOD)", [["lshape", "WAVE"], ["lrate", "FREQUENCY"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
-		["GLIDE / UNISON", [["voice", "MODE"], ["glide", "GLIDE"], ["uni", "UNISON"]], "voz"],
+		["GLIDE / UNISON", [["voice", "MODE"], ["glide", "GLIDE"], ["uni", "UNISON"], ["det", "DETUNE"]], "voz"],
 		["VIBRATO", [["vib", "MODE"], ["vrate", "RATE"], ["vdepth", "DEPTH"]], "vib"]]},
 	{n: "JUPITER-8", e: 0, f: 6, flt: 1, b: [
-		["VCO", [["wave", "WAVEFORM"], ["ctrl", "PW / CROSS"], ["pitch", "RANGE"], ["oenv", "ENV MOD"], ["analog", "DRIFT"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
-		["ENV", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["VCO-1", [["wave", "WAVEFORM"], ["ctrl", "PW / CROSS"], ["pitch", "RANGE"], ["oenv", "ENV MOD"], ["analog", "DRIFT"]], "osc"],
+		["VCO-2 / MIXER", [["o2lvl", "VCO-2"], ["o2wave", "WAVEFORM"], ["o2pitch", "RANGE"], ["o2det", "FINE TUNE"], ["noise", "NOISE"]], "osc2"],
+		["HPF", [["hpc", "CUTOFF"]], "hpf"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KEY FOLLOW"]], "flt"],
+		["ENV-1 (VCF)", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["ENV-2 (VCA)", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO", [["lshape", "WAVEFORM"], ["lrate", "RATE"], ["lamt", "MOD DEPTH"], ["ldest", "DEST"]], "lfo"],
-		["ASSIGN", [["voice", "MODE"], ["glide", "PORTAMENTO"], ["uni", "UNISON"]], "voz"],
-		["ARPEGGIO", [["arp", "MODE"], ["arange", "RANGE"], ["arate", "RATE"]], "arp"]]},
+		["ASSIGN", [["voice", "MODE"], ["glide", "PORTAMENTO"], ["uni", "UNISON"], ["det", "DETUNE"]], "voz"],
+		["ARPEGGIO", [["arp", "MODE"], ["arange", "RANGE"], ["arate", "RATE"], ["async", "CLOCK"]], "arp"]]},
 	{n: "JUNO-106", e: 10, f: 6, flt: 1, b: [
 		["DCO", [["wave", "WAVE"], ["ctrl", "PWM"], ["pitch", "RANGE"], ["oenv", "ENV"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
+		["NOISE", [["noise", "NOISE"]], "mix"],
+		["HPF", [["hpc", "HPF"]], "hpf"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KYBD"]], "flt"],
 		["ENV", [["att", "A"], ["dec", "D"], ["sus", "S"], ["rel", "R"]], "env"],
 		["LFO", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
 		["VOZ", [["voice", "MODE"], ["glide", "PORTAMENTO"]], "voz"],
-		["ARPEGGIO", [["arp", "MODE"], ["arange", "RANGE"], ["arate", "RATE"]], "arp"]]},
+		["ARPEGGIO", [["arp", "MODE"], ["arange", "RANGE"], ["arate", "RATE"], ["async", "NO TEMPO"]], "arp"]]},
 	{n: "OB-X", e: 0, f: 5, flt: 1, b: [
-		["OSCILLATORS", [["wave", "WAVE"], ["ctrl", "PW / SYNC"], ["pitch", "FREQUENCY"], ["oenv", "ENV"], ["analog", "DRIFT"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
-		["ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["OSCILLATOR 1", [["wave", "WAVE"], ["ctrl", "PW / SYNC"], ["pitch", "FREQUENCY"], ["oenv", "ENV"], ["analog", "DRIFT"]], "osc"],
+		["OSCILLATOR 2", [["o2lvl", "OSC 2"], ["o2pitch", "FREQUENCY"], ["o2det", "DETUNE"]], "osc2"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KEYBOARD"]], "flt"],
+		["FILTER ENVELOPE", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["VOLUME ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["MODULATION", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "DEPTH"], ["ldest", "DEST"]], "lfo"],
-		["VOICE", [["voice", "MODE"], ["glide", "PORTAMENTO"], ["uni", "UNISON"]], "voz"],
+		["VOICE", [["voice", "MODE"], ["glide", "PORTAMENTO"], ["uni", "UNISON"], ["det", "DETUNE"]], "voz"],
 		["VIBRATO", [["vib", "MODE"], ["vrate", "RATE"], ["vdepth", "DEPTH"]], "vib"]]},
 	{n: "CS-80", e: 0, f: 8, flt: 1, b: [
 		["VCO", [["wave", "WAVE"], ["ctrl", "PW"], ["pitch", "FEET"], ["oenv", "EG"], ["analog", "DRIFT"]], "osc"],
+		["HPF", [["hpc", "CUTOFF"], ["hpr", "RESONANCE"]], "hpf"],
 		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
+		["VCF EG", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fer", "RELEASE"]], "fenv"],
 		["VCA ENV", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["RING MODULATOR", [["ring", "MODULATION DEPTH"], ["rspd", "SPEED"], ["renv", "ATTACK / DECAY"]], "ring"],
 		["SUB OSC", [["lshape", "FUNCTION"], ["lrate", "SPEED"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
-		["VOICE", [["voice", "MODE"], ["glide", "PORTAMENTO"]], "voz"],
+		["VOICE", [["voice", "MODE"], ["glide", "PORTAMENTO"], ["det", "DETUNE"]], "voz"],
+		["TOUCH RESPONSE", [["velf", "BRILLIANCE"], ["vela", "LEVEL"]], "toque"],
 		["TOUCH VIBRATO", [["vib", "MODE"], ["vrate", "SPEED"], ["vdepth", "DEPTH"]], "vib"]]},
 	{n: "MS-20", e: 0, f: 7, flt: 1, b: [
-		["VCO", [["wave", "WAVE FORM"], ["ctrl", "PW"], ["pitch", "PITCH"], ["oenv", "EG INT"]], "osc"],
+		["VCO 1", [["wave", "WAVE FORM"], ["ctrl", "PW"], ["pitch", "PITCH"], ["oenv", "EG INT"]], "osc"],
+		["VCO 2", [["o2lvl", "VCO 2 LEVEL"], ["o2wave", "WAVE FORM"], ["o2pitch", "PITCH"], ["o2det", "FINE"]], "osc2"],
+		["HPF", [["hpc", "CUTOFF FREQ"], ["hpr", "PEAK"]], "hpf"],
 		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
-		["EG", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["EG 1", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fer", "RELEASE"]], "fenv"],
+		["EG 2", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["MG", [["lshape", "WAVE FORM"], ["lrate", "FREQUENCY"], ["lamt", "MG INT"], ["ldest", "DEST"]], "lfo"],
 		["PORTAMENTO", [["glide", "PORTAMENTO"], ["voice", "MODE"]], "voz"]]},
 	{n: "ARP ODYSSEY", e: 0, f: 12, flt: 1, b: [
-		["VCO", [["wave", "WAVE"], ["ctrl", "PW / SYNC"], ["pitch", "TUNE"], ["oenv", "ENV"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
+		["VCO 1", [["wave", "WAVE"], ["ctrl", "PW / SYNC"], ["pitch", "TUNE"], ["oenv", "ENV"]], "osc"],
+		["VCO 2 / MIXER", [["o2lvl", "VCO 2"], ["o2wave", "WAVE / RING"], ["o2pitch", "COARSE"], ["o2det", "FINE"], ["noise", "NOISE"]], "osc2"],
+		["HPF", [["hpc", "HPF"]], "hpf"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KYBD CV"]], "flt"],
+		["AR (VCF)", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fer", "RELEASE"]], "fenv"],
 		["ADSR", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO", [["lshape", "WAVE"], ["lrate", "SPEED"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
-		["PORTAMENTO", [["glide", "PORTAMENTO"], ["voice", "MODE"]], "voz"]]},
+		["PORTAMENTO / DUO", [["glide", "PORTAMENTO"], ["voice", "MODE"]], "voz"]]},
 	{n: "TB-303", e: 0, f: 11, flt: 1, b: [
 		["VCO", [["wave", "WAVEFORM"], ["pitch", "TUNING"]], "osc"],
 		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
 		["ENV", [["dec", "DECAY"]], "env"],
-		["SLIDE", [["glide", "SLIDE"], ["voice", "MODE"]], "voz"],
-		["SEQUENCER (ARP)", [["arp", "MODE"], ["arate", "TEMPO"], ["apat", "PATTERN"], ["alen", "STEPS"]], "arp"]]},
+		["ACCENT", [["acc", "ACCENT"]], "toque"],
+		["SLIDE", [["glide", "SLIDE"], ["gmode", "QUANDO"], ["voice", "MODE"]], "voz"],
+		["SEQUENCER (ARP)", [["arp", "MODE"], ["arate", "TEMPO"], ["async", "NO TEMPO"], ["apat", "PATTERN"], ["alen", "STEPS"]], "arp"]]},
 	{n: "DX7", e: 3, f: 1, flt: 0, b: [
 		["VOICE", [["fmpatch", "VOICE"], ["fmalg", "ALGORITHM"], ["fmbright", "OP LEVEL"], ["fmgrain", "12 BIT"], ["pitch", "TRANSPOSE"]], "osc"],
 		["EG", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
@@ -2307,25 +2377,29 @@ const var SYN_INST = [
 		["POLY / MONO", [["voice", "MODE"], ["glide", "PORTAMENTO"]], "voz"]]},
 	{n: "PPG WAVE", e: 11, f: 9, flt: 1, b: [
 		["WAVES", [["wave", "ENV WAVES"], ["table", "WAVETABLE"], ["ctrl", "OSC CTRL"], ["pitch", "TUNE"], ["oenv", "ENV"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
-		["ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KEYTRACK"]], "flt"],
+		["ENV 1 (VCF)", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["ENV 2 (VCA)", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
 		["VOZ", [["voice", "MODE"], ["glide", "GLIDE"]], "voz"]]},
 	{n: "PROPHET VS", e: 12, f: 10, flt: 1, b: [
 		["VECTOR", [["wave", "VECTOR"], ["table", "WAVES"], ["ctrl", "OSC CTRL"], ["pitch", "TUNE"], ["oenv", "ENV"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
-		["ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KEYBOARD"]], "flt"],
+		["FILTER ENVELOPE", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["AMP ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
-		["VOZ", [["voice", "MODE"], ["glide", "GLIDE"], ["uni", "UNISON"]], "voz"]]},
+		["VOZ", [["voice", "MODE"], ["glide", "GLIDE"], ["uni", "UNISON"], ["det", "DETUNE"]], "voz"]]},
 	{n: "D-50", e: 13, f: 13, flt: 1, b: [
 		["PARTIAL (LA)", [["wave", "WAVE"], ["ctrl", "OSC CTRL"], ["pitch", "COARSE"], ["oenv", "PITCH ENV"]], "osc"],
-		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"]], "flt"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KEY FOLLOW"]], "flt"],
+		["TVF ENV", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
 		["TVA ENV", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "DEPTH"], ["ldest", "DEST"]], "lfo"],
 		["VOZ", [["voice", "MODE"], ["glide", "PORTAMENTO"]], "voz"],
 		["VIBRATO", [["vib", "MODE"], ["vrate", "RATE"], ["vdepth", "DEPTH"]], "vib"]]},
 	{n: "CASIO CZ", e: 4, f: 1, flt: 0, b: [
 		["DCO / DCW", [["wave", "WAVEFORM"], ["ctrl", "DCW"], ["oenv", "DCW ENV"], ["pitch", "OCTAVE"]], "osc"],
+		["NOISE MOD", [["noise", "NOISE"]], "mix"],
 		["DCA ENV", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["VIBRATO", [["vib", "MODE"], ["vrate", "RATE"], ["vdepth", "DEPTH"], ["vdelay", "DELAY"]], "vib"],
 		["VOZ", [["voice", "MODE"], ["glide", "PORTAMENTO"]], "voz"]]},
@@ -2333,7 +2407,8 @@ const var SYN_INST = [
 		["iPD", [["wave", "MODE"], ["table", "RATIO"], ["ctrl", "OSC CTRL"], ["oenv", "ENV"], ["pitch", "OCTAVE"]], "osc"],
 		["ENV", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "DEPTH"], ["ldest", "DEST"]], "lfo"],
-		["VOZ", [["voice", "MODE"], ["glide", "PORTAMENTO"]], "voz"]]},
+		["VOZ", [["voice", "MODE"], ["glide", "PORTAMENTO"]], "voz"],
+		["KEY VELOCITY", [["vela", "AMP"], ["velf", "TIMBRE"]], "toque"]]},
 	{n: "SOLINA", e: 15, f: 1, flt: 1, b: [
 		["ENSEMBLE", [["wave", "VOICES"], ["ctrl", "OSC CTRL"], ["pitch", "TUNE"]], "osc"],
 		["@F", [["cut", "@C"], ["res", "@R"]], "flt"],
@@ -2365,6 +2440,9 @@ inline function synShow(id, om)
 	if (id == "table") return om == 1 || om == 8 || om == 11 || om == 12 || om == 14;
 	if (id == "ctrl" || id == "oenv") return om != 3;
 	if (id == "qual") return isDefined(KVP["SynthFilterQuality"]);
+	// o 2º oscilador só existe no motor ANALOG; os ajustes dos clássicos não valem no FM-X (DX7)
+	if (id == "o2lvl" || id == "o2wave" || id == "o2pitch" || id == "o2det" || id == "sub") return om == 0;
+	if (isDefined(SYN_IT[id]) && isDefined(SYN_IT[id].c)) return om != 3;
 	return true;
 }
 inline function synTitle(t, ft) { return t == "@F" ? FILTER_MODEL[ft][0] : t; }
@@ -2404,10 +2482,16 @@ inline function synOptions(ci, slots, s)
 				else if (kind == "osc") ok = SYN_INST[j].e != SYN_INST[ci].e;
 				else ok = !synHasKind(ci, kind);
 				local key = kind == "flt" ? "f" + SYN_INST[j].f : (kind == "osc" ? "e" + SYN_INST[j].e : kind);
-				if (ok && kind != other && !isDefined(seen[key]))
+				if (ok && kind != other)
 				{
-					seen[key] = 1;
-					list.push(j * 16 + k);
+					if (!isDefined(seen[key]))
+					{
+						seen[key] = list.length;
+						list.push(j * 16 + k);
+					}
+					// do mesmo tipo, fica o bloco mais completo (o HPF do CS-80 tem ressonância)
+					else if (kind != "flt" && kind != "osc" && SYN_INST[j].b[k][1].length > synSlotBlock(list[seen[key]])[1].length)
+						list[seen[key]] = j * 16 + k;
 				}
 			}
 		}
@@ -2603,7 +2687,7 @@ inline function synHeader()
 	local l = LAYER.syn;
 	local ci = SYN_ED.inst[l];
 	EditPanel.data.title = "SYNTH  -  CAMADA " + LAYER_ABC[l];
-	EditPanel.data.sub = "Motor " + LISTS.osc[Math.round(kvGet("OscMode"))] + " + filtro " + LISTS.filter[Math.round(kvGet("FilterType"))] + (ci > 0 ? ". Embaixo: EMPRESTAR um bloco de outro instrumento." : ". LIVRE mostra todos os ajustes.");
+	EditPanel.data.sub = "Motor " + LISTS.osc[Math.round(kvGet("OscMode"))] + " + filtro " + LISTS.filter[Math.round(kvGet("FilterType"))] + (ci > 0 ? ". Embaixo: EMPRESTAR um bloco de outro instrumento." : ". LIVRE mostra os ajustes basicos; os dos classicos ficam em CLASSICOS.");
 	EditPanel.data.head = {inst: SYN_INST[ci].n, hybrid: synHybrid(l)};
 }
 // põe os knobs e os botões das vagas no lugar
@@ -2694,6 +2778,18 @@ inline function synRefresh()
 	EditPanel.repaint();
 }
 // escolher o instrumento: põe o motor e o filtro dele e esvazia as vagas
+// valor "original" de um ajuste no instrumento (SYN_INST_DEF) ou o padrão do motor
+inline function synDefault(p, name)
+{
+	if (isDefined(SYN_INST_DEF[name]) && isDefined(SYN_INST_DEF[name][p])) return SYN_INST_DEF[name][p];
+	return KVP_RANGE[KVP[p]][2];
+}
+inline function synInstDefaults(ci)
+{
+	if (ci <= 0 || !isDefined(SYN_INST_DEF[SYN_INST[ci].n])) return;
+	local d = SYN_INST_DEF[SYN_INST[ci].n];
+	for (pn in ["NotePrioMode", "VelAmp", "VelFilter", "GlideMode"]) if (isDefined(d[pn])) kvSet(pn, d[pn]);
+}
 inline function synSetInst(ci)
 {
 	local l = LAYER.syn;
@@ -2706,6 +2802,7 @@ inline function synSetInst(ci)
 		kvSet("OscMode", SYN_INST[ci].e);
 		kvSet("FilterType", SYN_INST[ci].f);
 		kvSet("FilterOn", SYN_INST[ci].flt);
+		synInstDefaults(ci);
 		syncSynthPanel();
 	}
 	synSave();
@@ -2735,10 +2832,19 @@ inline function synTake(s)
 {
 	local l = LAYER.syn;
 	local cur = SYN_INST[SYN_ED.inst[l]];
-	local kind = synSlotBlock(SYN_ED.slots[l][s])[2];
+	local code = SYN_ED.slots[l][s];
+	local kind = synSlotBlock(code)[2];
 	SYN_ED.slots[l][s] = -1;
 	if (kind == "osc") kvSet("OscMode", cur.e);
 	if (kind == "flt") { kvSet("FilterType", cur.f); kvSet("FilterOn", cur.flt); }
+	if (isDefined(SYN_EXTRA_KIND[kind]))
+	{
+		// bloco que o instrumento não tem: volta ao neutro, a não ser que a página também mostre o ajuste
+		local keep = {};
+		for (b in cur.b) for (it in b[1]) keep[it[0]] = 1;
+		for (it in synSlotBlock(code)[1])
+			if (!isDefined(keep[it[0]])) kvSet(SYN_IT[it[0]].p, synDefault(SYN_IT[it[0]].p, cur.n));
+	}
 	syncSynthPanel();
 }
 inline function onSlotButton(component, value)
@@ -2795,6 +2901,7 @@ inline function synRestore()
 		local p = SYN_IT[id].p;
 		if (p != "OscMode" && p != "FilterType" && p != "FilterOn") kvSet(p, KVP_RANGE[KVP[p]][2]);
 	}
+	synInstDefaults(SYN_ED.inst[LAYER.syn]);
 	syncSynthPanel();
 }
 
