@@ -1630,7 +1630,7 @@ const var EDIT_PAGES = {
 		["PianoRelease", "RELEASE"], ["PianoSustain", "CAUDA"], ["PianoReleaseNoise", "SOM SOLTURA"],
 		["PianoResonance", "RESSONANCIA"], ["PianoSoundboard", "TAMPO"], ["PianoPedalNoise", "RUIDO PEDAL"],
 		["PianoWidth", "ESTEREO"], ["PianoBassMono", "GRAVE CENTRO"],
-		["PianoWarmth", "CALOR"], ["PianoWarmthChar", "VALV/FITA/TRAFO", 1], ["MasterWarmth", "CALOR MASTER"]
+		["PianoWarmth", "CALOR"], ["PianoWarmthChar", "VALV / FITA / TRAFO", 1], ["MasterWarmth", "CALOR MASTER"]
 	],
 	"ep": [
 		["EpHardness", "MARTELO"], ["EpBark", "ROSNADO"], ["EpPickup", "CAPTADOR"], ["EpBell", "SINO"],
@@ -1643,15 +1643,15 @@ const var EDIT_PAGES = {
 	],
 	"organ": [
 		["OrganClick", "CLIQUE"], ["OrganLeak", "VAZAMENTO"], ["OrganPercLevel", "PERC VOLUME"], ["OrganPercDecay", "PERC DECAY"],
-		["OrganWarmth", "CALOR"], ["OrganWarmthChar", "VALV/FITA/TRAFO", 1],
-		["LeslieSlow", "LENTO"], ["LeslieFast", "RAPIDO"], ["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA/TAMBOR"],
+		["OrganWarmth", "CALOR"], ["OrganWarmthChar", "VALV / FITA / TRAFO", 1],
+		["LeslieSlow", "LENTO"], ["LeslieFast", "RAPIDO"], ["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA / TAMBOR"],
 		["LeslieMics", "MICROFONES"], ["RotaryDrive", "SATURACAO"]
 	],
 	"synth": [
-		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV/FITA/TRAFO", 1],
+		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV / FITA / TRAFO", 1],
 		["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"],
 		["SynthPolyphony", "POLIFONIA", 1],
-		["VocOn", "LIGA", 1], ["VocSourceMode", "VOGAIS/MIC", 1], ["VocVowel", "VOGAL"], ["VocBands", "BANDAS", 1],
+		["VocOn", "LIGA", 1], ["VocSourceMode", "VOGAIS / MIC", 1], ["VocVowel", "VOGAL"], ["VocBands", "BANDAS", 1],
 		["VocFormant", "FORMANTE"], ["VocSibilance", "SIBILANCIA"], ["VocResponse", "RESPOSTA"], ["VocMix", "MISTURA"]
 	],
 	// MASTER: fita (estilo Studer/Ampex), transformador estilo Neve e o CALOR do master
@@ -1672,7 +1672,7 @@ const var EDIT_GROUPS = {
 // FILTRO LEVE/ALTA do synth, quando o parâmetro existe (motores dos clássicos)
 if (isDefined(KVP["SynthFilterQuality"]))
 {
-	EDIT_PAGES["synth"].insert(6, ["SynthFilterQuality", "FILTRO LEVE/ALTA", 1]);
+	EDIT_PAGES["synth"].insert(6, ["SynthFilterQuality", "FILTRO LEVE / ALTA", 1]);
 	EDIT_GROUPS["synth"][2][1] = 2;
 }
 const var EDIT_TITLES = {"piano": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "master": "MASTER"};
@@ -1688,7 +1688,7 @@ const var EDIT_SUBS = {
 const var AMP_FIELDS = [
 	["RigOn", "LIGADO", 1], ["RigPreType", "TIPO", 1], ["RigPreDrive", "DRIVE"], ["RigPreTone", "TOM"],
 	["RigPreMix", "MISTURA"], ["RigAmpType", "TIPO", 1], ["RigAmpGain", "GANHO"], ["RigAmpMix", "MISTURA"],
-	["RigMicType", "TIPO", 1], ["RigMicPos", "CENTRO/BORDA"], ["RigMicMix", "MISTURA"], ["RigLevel", "VOLUME"]
+	["RigMicType", "TIPO", 1], ["RigMicPos", "CENTRO / BORDA"], ["RigMicMix", "MISTURA"], ["RigLevel", "VOLUME"]
 ];
 // blocos do AMP na página: [nome, índices em AMP_FIELDS]
 const var AMP_GROUPS = [["PRE", [1, 2, 3, 4]], ["AMPLIFICADOR", [5, 6, 7]], ["MICROFONE", [8, 9, 10]], ["SAIDA", [0, 11]]];
@@ -1798,12 +1798,15 @@ EditPanel.setPaintRoutine(function(g)
 		g.setColour(0xFFFFFFFF);
 		g.drawAlignedText(b[4], [b[0], b[1] + 6, b[2], 16], "centred");
 	}
-	// nomes embaixo dos botões
+	// nomes embaixo dos botões: [x, y, largura, texto, altura]; com altura de 2 linhas o nome
+	// comprido quebra em duas (e só encolhe um pouco se ainda não couber), em vez de ser cortado
 	g.setFont("Arial Bold", 11);
 	for (l in this.data.labels)
 	{
 		g.setColour(0xFFFFFFFF);
-		g.drawAlignedText(l[3], [l[0], l[1], l[2], 14], "centred");
+		var lh = l.length > 4 ? l[4] : 14;
+		if (lh > 20) g.drawFittedText(l[3], [l[0], l[1], l[2], lh], "centredTop", 2, 0.8);
+		else g.drawAlignedText(l[3], [l[0], l[1], l[2], lh], "centred");
 	}
 	// efeitos do módulo (resumo; os controles são os da coluna EFFECTS, que abre neste módulo)
 	var fx0 = 758;
@@ -1869,12 +1872,16 @@ EditPanel.setPaintRoutine(function(g)
 });
 
 // knobs dos ajustes finos (filmstrip do painel) e do AMP
+// tamanho dos knobs das páginas EDITAR (menores que os do painel, para tudo caber inteiro)
+const var EK_SIZE = 46; // ajustes finos (antes 56)
+const var EK_COL = 72;  // largura de cada coluna de knob, com o nome embaixo em até 2 linhas
+const var AK_SIZE = 34; // AMP / MICROFONE (antes 40)
 const var EDIT_KNOBS = [];
 for (i = 0; i < 16; i++)
 {
 	var ek = Content.addKnob("EditKnob" + i, 0, 0);
 	ek.set("parentComponent", "EditPanel");
-	ek.setPosition(0, 0, 56, 56);
+	ek.setPosition(0, 0, EK_SIZE, EK_SIZE);
 	ek.set("filmstripImage", "{PROJECT_FOLDER}kv/knob56.png");
 	ek.set("numStrips", 101);
 	ek.set("scaleFactor", 0.5);
@@ -1889,7 +1896,7 @@ for (i = 0; i < AMP_FIELDS.length; i++)
 {
 	var ak = Content.addKnob("AmpKnob" + i, 0, 0);
 	ak.set("parentComponent", "EditPanel");
-	ak.setPosition(0, 0, 40, 40);
+	ak.setPosition(0, 0, AK_SIZE, AK_SIZE);
 	ak.set("filmstripImage", "{PROJECT_FOLDER}kv/knob40.png");
 	ak.set("numStrips", 101);
 	ak.set("scaleFactor", 0.5);
@@ -2301,11 +2308,13 @@ inline function editLayout(page)
 	local idx = 0;
 	local rock = 0;
 	local j = 0;
+	local lesEnd = 456;
+	local lesY = 222;
 	for (g in EDIT_GROUPS[page])
 	{
 		local n = g[1];
-		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : 66);
-		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : 80);
+		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : EK_COL);
+		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : EK_SIZE + 34);
 		local bw = n * cw + 20;
 		local bh = ih + 34;
 		if (x + bw > 744) { x = 28; y += rowH + 12; rowH = 0; }
@@ -2335,13 +2344,14 @@ inline function editLayout(page)
 				k.set("max", r[1]);
 				k.set("defaultValue", r[2]);
 				k.set("stepSize", e.length > 2 ? e[2] : ((r[1] - r[0]) > 20 ? 1 : 0.01));
-				k.setPosition(cx + 5, cy + 2, 56, 56);
+				k.setPosition(cx + (cw - EK_SIZE) / 2, cy + 2, EK_SIZE, EK_SIZE);
 				k.setValue(kvGet(e[0]));
 				k.set("visible", true);
-				labels.push([cx - 2, cy + 62, cw + 4, e[1]]);
+				labels.push([cx, cy + EK_SIZE + 5, cw, e[1], 26]);
 				idx++;
 			}
 		}
+		if (g[0] == "LESLIE") { lesEnd = x + bw; lesY = y; }
 		x += bw + 12;
 		if (bh > rowH) rowH = bh;
 	}
@@ -2364,10 +2374,10 @@ inline function editLayout(page)
 				ak.set("max", r2[1]);
 				ak.set("defaultValue", r2[2]);
 				ak.set("stepSize", f.length > 2 ? f[2] : 0.01);
-				ak.setPosition(ax + 8 + j * 64 + 12, 496, 40, 40);
+				ak.setPosition(ax + 8 + j * 64 + (64 - AK_SIZE) / 2, 494, AK_SIZE, AK_SIZE);
 				ak.setValue(kvGet(s + f[0]));
 				ak.set("visible", true);
-				labels.push([ax + 8 + j * 64, 542, 64, f[1]]);
+				labels.push([ax + 8 + j * 64, 494 + AK_SIZE + 4, 64, f[1], 26]);
 			}
 			ax += bw2 + 14;
 		}
@@ -2375,7 +2385,7 @@ inline function editLayout(page)
 		irPlace(0, 930, 466, boxes, labels);
 	}
 	// IR da Leslie, ao lado do bloco LESLIE
-	if (page == "organ") irPlace(1, 456 + 12, 222, boxes, labels);
+	if (page == "organ") irPlace(1, lesEnd + 12, lesY, boxes, labels);
 	EditPanel.data.boxes = boxes;
 	EditPanel.data.labels = labels;
 }
@@ -2596,9 +2606,14 @@ EditSynth.setControlCallback(onEditButton);
 EditOrgan.setControlCallback(onEditButton);
 
 // ---------- PROGRAMAS: 8 bancos (A-H) x 10 programas, nos botões do painel ----------
-// 1-10 escolhe; STORE e depois o número grava ali; SAVE PROG grava no programa atual;
-// LOAD desfaz as mudanças (abre de novo); YES/+ e NO/- trocam o banco (NO cancela o STORE).
-// Cada programa é um preset do HISE (pasta UserPresets): A01, A02 ... H10.
+// 1-10 abre o programa. Gravar, como no Nord:
+//   STORE  -> escolha o lugar (1-10; setas ou YES/NO trocam o banco) -> STORE ou YES grava, NO cancela
+//   SAVE PROG -> grava as mudanças no programa aberto (se ele já tem algo, pede YES antes)
+//   LOAD   -> abre de novo o programa atual, desfazendo as mudanças não gravadas
+// YES/+ e NO/- trocam o banco quando não há gravação esperando confirmação.
+// Cada programa é um preset do HISE (pasta UserPresets): A01, A02 ... H10. O nome de cada um
+// (os timbres ligados na hora de gravar, ou o nome do programa Nord) fica em kvnord\programas-kv.json.
+// Os bancos N1, N2... são da pasta NORD e não recebem gravação (seriam apagados no próximo IMPORTAR TUDO).
 const var BANKS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 // depois do H vêm os bancos N1, N2... com os programas Nord importados (IMPORTAR TUDO no
 // SETTINGS), 10 por banco, na ordem da pasta. Arquivos N0001.preset...; nomes em
@@ -2625,37 +2640,96 @@ const var PROG_BTN = ["Btn_6", "Btn_7", "Btn_8", "Btn_9", "Btn_10", "Btn_11", "B
 const var PROG_LED = ["Led_2", "Led_3", "Led_4", "Led_5", "Led_6", "Led_7", "Led_8", "Led_9", "Led_10", "Led_11"];
 reg bank = 0;
 reg program = -1;
-reg storeArmed = false;
+// gravação esperando: mode "" (nenhuma), "store" (STORE: escolhendo o lugar) ou "save" (SAVE PROG
+// por cima de um programa que já existe); dest = número escolhido no STORE; name = nome dado
+const var PST = {mode: "", dest: -1, name: ""};
+const var PROG_NAMES_FILE = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/programas-kv.json");
+const var PROG_NAMES = {o: {}};
+inline function loadProgNames()
+{
+	if (!isDefined(PROG_NAMES_FILE) || !PROG_NAMES_FILE.isFile()) return;
+	local o = PROG_NAMES_FILE.loadAsObject();
+	if (isDefined(o) && isDefined(o.nomes)) PROG_NAMES.o = o.nomes;
+}
+loadProgNames();
 
 inline function progName(b, n) { return b < 8 ? BANKS[b] + (n < 9 ? "0" : "") + fmtNum(n + 1, 0) : nordProgNum((b - 8) * 10 + n); }
 inline function progFile(b, n)
 {
 	return FileSystem.getFolder(FileSystem.UserPresets).getChildFile(progName(b, n) + ".preset");
 }
+// o que aparece na linha 2: "A03 Royal Grand + Pad", "A04 (vazio)" ou o nome do programa Nord
+inline function progLabel(b, n)
+{
+	local ni = (b - 8) * 10 + n;
+	if (b >= 8 && ni < NORD_PROGS.length) return NORD_PROGS[ni].nome;
+	local k = progName(b, n);
+	if (!progFile(b, n).isFile()) return k + " (vazio)";
+	local nm = PROG_NAMES.o[k];
+	return (isDefined(nm) && nm != "") ? k + " " + nm : k;
+}
+// nome automático: o que está ligado (piano, synth e órgão da camada A)
+inline function progAutoName()
+{
+	local t = "";
+	if (kvGet("PianoOn") > 0.5 && NAMES.pnoA != "") t = NAMES.pnoA;
+	if (kvGet("SynthOn") > 0.5) t += (t == "" ? "" : " + ") + NAMES.syn[0];
+	if (kvGet("OrganOn") > 0.5) t += (t == "" ? "" : " + ") + NAMES.org[0];
+	return t == "" ? "Programa" : t;
+}
 inline function showProgram(msg)
 {
 	kvTela("Screen_1_L1", "<  Banco " + bankName(bank) + "  >");
+	local n = PST.mode == "store" ? PST.dest : program;
 	local t = "- -";
-	if (program >= 0) t = progName(bank, program) + (progFile(bank, program).isFile() ? "" : "  (vazio)");
-	local ni = (bank - 8) * 10 + program;
-	if (bank >= 8 && program >= 0 && ni < NORD_PROGS.length) t = NORD_PROGS[ni].nome;
+	if (PST.mode == "store" && n < 0) t = "escolha 1 a 10";
+	else if (n >= 0) t = progLabel(bank, n);
 	kvTela("Screen_1_L2", "<  " + t + "  >");
 	kvTela("Screen_1_L6", msg);
 	local i = 0;
-	for (i = 0; i < 10; i++) Content.getComponent(PROG_LED[i]).setValue(i == program ? 1 : 0);
+	for (i = 0; i < 10; i++) Content.getComponent(PROG_LED[i]).setValue(i == n ? 1 : 0);
 }
-inline function onProgram(component, value)
+inline function progNoStore() { showProgram("Banco " + bankName(bank) + " é da pasta NORD: grave em A a H"); }
+inline function storeStart(name)
 {
-	if (value < 0.5) return;
-	local n = PROG_BTN.indexOf(component.get("id"));
+	PST.mode = "store";
+	PST.dest = -1;
+	PST.name = name;
+	showProgram("GRAVAR: escolha o número (NO cancela)");
+}
+inline function storePick(n)
+{
+	if (bank >= 8) { PST.dest = -1; progNoStore(); return; }
+	PST.dest = n;
+	showProgram((progFile(bank, n).isFile() ? "SUBSTITUIR? " : "") + "STORE ou YES grava, NO cancela");
+}
+inline function progCancel(msg)
+{
+	PST.mode = "";
+	PST.dest = -1;
+	PST.name = "";
+	showProgram(msg);
+}
+inline function progSave(b, n, name)
+{
+	local k = progName(b, n);
+	Engine.saveUserPreset(k);
+	PROG_NAMES.o[k] = name != "" ? name : progAutoName();
+	PROG_NAMES_FILE.writeObject({nomes: PROG_NAMES.o});
+	bank = b;
 	program = n;
-	if (storeArmed)
-	{
-		storeArmed = false;
-		Engine.saveUserPreset(progName(bank, n));
-		showProgram("gravado em " + progName(bank, n));
-		return;
-	}
+	progCancel("gravado em " + k);
+}
+// STORE / SAVE PROG / YES confirmando: grava se há um lugar escolhido
+inline function progConfirm()
+{
+	if (PST.mode == "store" && PST.dest >= 0 && bank < 8) { progSave(bank, PST.dest, PST.name); return true; }
+	if (PST.mode == "save" && program >= 0 && bank < 8) { progSave(bank, program, ""); return true; }
+	return false;
+}
+inline function progOpen(n)
+{
+	program = n;
 	local f = progFile(bank, n);
 	if (f.isFile())
 	{
@@ -2664,30 +2738,78 @@ inline function onProgram(component, value)
 	}
 	else showProgram("vazio: use STORE para gravar aqui");
 }
+inline function onProgram(component, value)
+{
+	if (value < 0.5) return;
+	local n = PROG_BTN.indexOf(component.get("id"));
+	if (PST.mode == "store") { storePick(n); return; }
+	if (PST.mode == "save") { PST.mode = ""; }
+	progOpen(n);
+}
 for (b in PROG_BTN)
 {
 	Content.getComponent(b).set("isMomentary", true);
 	Content.getComponent(b).setControlCallback(onProgram);
 }
+inline function progBank(dir)
+{
+	bank = (bank + dir + bankCount()) % bankCount();
+	if (PST.mode == "store")
+	{
+		PST.dest = -1;
+		program = -1;
+		showProgram(bank >= 8 ? "Banco " + bankName(bank) + " é da pasta NORD: grave em A a H" : "GRAVAR: escolha o número (NO cancela)");
+	}
+	else
+	{
+		PST.mode = "";
+		program = -1;
+		showProgram("");
+	}
+}
 inline function onProgramCmd(component, value)
 {
 	if (value < 0.5) return;
 	local id = component.get("id");
-	if (id == "Btn_STORE_1") { storeArmed = !storeArmed; showProgram(storeArmed ? "GRAVAR: escolha o numero (NO cancela)" : ""); }
+	if (id == "Btn_STORE_1")
+	{
+		if (progConfirm()) return;
+		if (PST.mode == "store") progCancel("cancelado");
+		else storeStart("");
+	}
 	else if (id == "Btn_SAVE_PROG_1")
 	{
-		if (program >= 0) { Engine.saveUserPreset(progName(bank, program)); showProgram("gravado em " + progName(bank, program)); }
-		else { storeArmed = true; showProgram("GRAVAR: escolha o numero (NO cancela)"); }
+		if (progConfirm()) return;
+		if (PST.mode != "") return;
+		if (program < 0) storeStart("");
+		else if (bank >= 8) progNoStore();
+		else if (progFile(bank, program).isFile())
+		{
+			PST.mode = "save";
+			showProgram("SUBSTITUIR " + progName(bank, program) + "? YES grava, NO cancela");
+		}
+		else progSave(bank, program, "");
 	}
 	else if (id == "Btn_LOAD_1")
 	{
-		if (program >= 0 && progFile(bank, program).isFile()) { Engine.loadUserPreset(progFile(bank, program)); showProgram("aberto de novo"); }
+		if (PST.mode != "") progCancel("");
+		if (program >= 0 && progFile(bank, program).isFile())
+		{
+			Engine.loadUserPreset(progFile(bank, program));
+			showProgram("mudanças desfeitas");
+		}
+		else showProgram("escolha um programa (1 a 10)");
 	}
-	else if (id == "Btn_YES_1") { bank = (bank + 1) % bankCount(); program = -1; showProgram(""); }
+	else if (id == "Btn_YES_1")
+	{
+		if (progConfirm()) return;
+		if (PST.mode == "save") return;
+		progBank(1);
+	}
 	else if (id == "Btn_NO_1")
 	{
-		if (storeArmed) { storeArmed = false; showProgram("cancelado"); }
-		else { bank = (bank + bankCount() - 1) % bankCount(); program = -1; showProgram(""); }
+		if (PST.mode != "") progCancel("cancelado");
+		else progBank(-1);
 	}
 }
 for (b in ["Btn_STORE_1", "Btn_SAVE_PROG_1", "Btn_LOAD_1", "Btn_YES_1", "Btn_NO_1"])
@@ -2706,27 +2828,17 @@ inline function progSlots(b)
 }
 inline function openProgram(b, n)
 {
+	if (PST.mode == "store") { bank = b; storePick(n); return; }
+	PST.mode = "";
 	bank = b;
-	program = n;
-	if (storeArmed) { showProgram("GRAVAR: escolha o numero (NO cancela)"); return; }
-	local f = progFile(bank, n);
-	if (f.isFile())
-	{
-		Engine.loadUserPreset(f);
-		showProgram("");
-	}
-	else showProgram("vazio: use STORE para gravar aqui");
+	progOpen(n);
 }
-ARROW["Screen_1_L1"] = function(dir)
-{
-	bank = (bank + dir + bankCount()) % bankCount();
-	program = -1;
-	showProgram(storeArmed ? "GRAVAR: escolha o numero (NO cancela)" : "");
-};
+ARROW["Screen_1_L1"] = function(dir) { progBank(dir); };
 inline function progArrow(dir)
 {
 	local b = bank;
-	local n = program < 0 ? (dir > 0 ? -1 : progSlots(b)) : program;
+	local cur = PST.mode == "store" ? PST.dest : program;
+	local n = cur < 0 ? (dir > 0 ? -1 : progSlots(b)) : cur;
 	n = n + dir;
 	// passou do fim (ou do começo) do banco: vai para o banco seguinte (ou anterior)
 	local tries = 0;
@@ -2974,9 +3086,8 @@ inline function applyNordProgram(p, arm)
 	saveNames();
 	updateScreens();
 	if (!arm) return;
-	// grava num programa do KV: escolha o número (como o STORE)
-	storeArmed = true;
-	showProgram("GRAVAR \"" + p.nome + "\": escolha o numero (NO cancela)");
+	// grava num programa do KV: escolha o número (como o STORE), com o nome do programa Nord
+	storeStart(p.nome);
 }
 
 // ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
