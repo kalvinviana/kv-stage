@@ -35,7 +35,7 @@ começo de `render_add` (209 de 209 cenários acusam).
 | `kv-ir-gabinete` (IRs de gabinete e Leslie) | 1 por processo | ao escolher um IR de gabinete/Leslie |
 | `kv-piano-loader` | 1 por tocador de amostras (11 por motor: piano A/B, 5 gravações de EP, 4 amostras do synth) | ao abrir um piano/amostra; separadas para abrirem em paralelo |
 | wavetables e granular | 1, uma vez | ao criar o motor (~0,2–0,4 s); termina |
-| diagnóstico | 1 por processo | grava `kvnord\diagnostico.txt` uma vez por segundo |
+| diagnóstico | 1 por processo | grava o `diag.txt` (pasta do kvnord) uma vez por segundo |
 | busca da pasta NORD (`lib.rs`) | 1 por pedido | ao pedir a lista; termina |
 
 As paradas ficam esperando no canal (não gastam CPU). Pendente, se fizer diferença no PC:
