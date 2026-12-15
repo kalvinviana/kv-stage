@@ -70,8 +70,58 @@ inline function kvZoomQueCabe()
 	return melhor;
 }
 const var KV_ZOOM_MAX = kvZoomQueCabe();
-if (Settings.getZoomLevel() > KV_ZOOM_MAX + 0.001)
+// maior zoom livre que cabe (o canto de arrastar, no fim do script, vai até ele)
+inline function kvZoomLivre()
+{
+	local area = Content.getScreenBounds(false);
+	local z = Math.min((area[2] - 16) / KV_UI_W, (area[3] - 48) / KV_UI_H);
+	return Math.max(KV_ZOOMS[0], Math.min(2.0, z));
+}
+const var KV_ZOOM_FIT = kvZoomLivre();
+if (Settings.getZoomLevel() > KV_ZOOM_FIT + 0.001)
 	Settings.setZoomLevel(KV_ZOOM_MAX);
+
+// ---------- LETREIRO: as linhas das 4 telas, maiores e mais claras ----------
+// Cada linha ocupa a largura toda da sua tela (medida na imagem de fundo), em branco e negrito.
+// [x, y, largura, altura, tamanho da letra]. Texto comprido não é cortado: kvTela diminui a
+// letra só daquela linha até caber (até 11), e volta ao tamanho normal quando o texto encurta.
+const var KV_TELA = {
+	"Screen_1_L1": [180, 28, 312, 30, 24], "Screen_1_L2": [180, 60, 312, 30, 24],
+	"Screen_1_L3": [180, 98, 312, 24, 17], "Screen_1_L4": [180, 122, 312, 24, 17],
+	"Screen_1_L5": [180, 146, 312, 24, 17], "Screen_1_L6": [180, 170, 312, 24, 17],
+	"Screen_2_L1": [766, 82, 218, 30, 22], "Screen_2_L2": [766, 116, 218, 28, 20],
+	"Screen_2_L3": [766, 152, 218, 26, 17],
+	"Screen_3_L1": [278, 428, 254, 30, 24], "Screen_3_L2": [278, 462, 254, 30, 22],
+	"Screen_3_L3": [278, 498, 254, 26, 17], "Screen_3_L4": [278, 526, 254, 26, 17],
+	"Screen_4_L1": [200, 802, 218, 30, 22], "Screen_4_L2": [200, 836, 218, 28, 19],
+	"Screen_4_L3": [200, 872, 218, 26, 17]
+};
+inline function kvTela(id, txt)
+{
+	local l = Content.getComponent(id);
+	local t = KV_TELA[id];
+	local s = t[4];
+	local maxW = t[2] - 12; // bordas internas da linha
+	// as setas ficam a um espaço do nome ("< Nome >"), sobra mais lugar para a letra grande
+	local tx = ("" + txt).replace("<  ", "< ").replace("  >", " >");
+	// 5% de folga para o negrito
+	while (s > 11 && Engine.getStringWidth(tx, l.get("fontName"), s, 0) * 1.05 > maxW) s -= 1;
+	if (l.get("fontSize") != s) l.set("fontSize", s);
+	l.set("text", tx);
+}
+inline function kvTelaEstilo(id)
+{
+	local l = Content.getComponent(id);
+	local t = KV_TELA[id];
+	l.setPosition(t[0], t[1], t[2], t[3]);
+	l.set("fontStyle", "Bold");
+	l.set("textColour", 0xFFFFFFFF);
+	kvTela(id, l.get("text"));
+}
+const var KV_TELA_IDS = ["Screen_1_L1", "Screen_1_L2", "Screen_1_L3", "Screen_1_L4", "Screen_1_L5", "Screen_1_L6",
+	"Screen_2_L1", "Screen_2_L2", "Screen_2_L3", "Screen_3_L1", "Screen_3_L2", "Screen_3_L3", "Screen_3_L4",
+	"Screen_4_L1", "Screen_4_L2", "Screen_4_L3"];
+for (i = 0; i < KV_TELA_IDS.length; i++) kvTelaEstilo(KV_TELA_IDS[i]);
 
 // o sampler antigo e seus efeitos não são mais usados (o motor toca o piano)
 Synth.getChildSynth("Sampler1").setBypassed(true);
@@ -268,13 +318,12 @@ inline function fmMode() { return kvGet("OscMode") == 3; }
 const var FM_NAMES = [];
 inline function showFmName()
 {
-	local l = Content.getComponent("Screen_3_L2");
 	if (fmMode())
 	{
 		local k = Math.round(kvGet("FmPatch"));
-		l.set("text", "<  " + (k < FM_NAMES.length ? FM_NAMES[k] : "Voz " + fmtNum(k + 1, 0)) + "  >");
+		kvTela("Screen_3_L2", "<  " + (k < FM_NAMES.length ? FM_NAMES[k] : "Voz " + fmtNum(k + 1, 0)) + "  >");
 	}
-	else l.set("text", "<  " + LISTS.osc[Math.round(kvGet("OscMode"))] + "  >");
+	else kvTela("Screen_3_L2", "<  " + LISTS.osc[Math.round(kvGet("OscMode"))] + "  >");
 }
 
 // linhas de um arquivo de texto (vazio ou sem arquivo = lista vazia; não trava a abertura)
@@ -815,19 +864,19 @@ inline function layerNames(s, arr)
 }
 inline function updateScreens()
 {
-	Content.getComponent("Screen_1_L3").set("text", "Piano: " + layerNames("Piano", [NAMES.pnoA, NAMES.pnoB]));
-	Content.getComponent("Screen_1_L4").set("text", "Synth: " + layerNames("Synth", NAMES.syn));
-	Content.getComponent("Screen_1_L5").set("text", "Organ: " + layerNames("Organ", NAMES.org));
+	kvTela("Screen_1_L3", "Piano: " + layerNames("Piano", [NAMES.pnoA, NAMES.pnoB]));
+	kvTela("Screen_1_L4", "Synth: " + layerNames("Synth", NAMES.syn));
+	kvTela("Screen_1_L5", "Organ: " + layerNames("Organ", NAMES.org));
 	local ls = LAYER.syn;
-	Content.getComponent("Screen_3_L1").set("text", "<  " + NAMES.syn[ls] + "  >");
-	Content.getComponent("Screen_3_L3").set("text", "<  " + soundGroup("syn", NAMES.synIdx[ls]) + "  >   " + LAYER_ABC[ls] + "  " + fmtNum(NAMES.synIdx[ls] + 1, 0) + "/" + fmtNum(soundCount("syn"), 0));
-	Content.getComponent("Screen_3_L4").set("text", "Ligadas: " + onLayers("Synth"));
+	kvTela("Screen_3_L1", "<  " + NAMES.syn[ls] + "  >");
+	kvTela("Screen_3_L3", "<  " + soundGroup("syn", NAMES.synIdx[ls]) + "  >   " + LAYER_ABC[ls] + "  " + fmtNum(NAMES.synIdx[ls] + 1, 0) + "/" + fmtNum(soundCount("syn"), 0));
+	kvTela("Screen_3_L4", "Ligadas: " + onLayers("Synth"));
 	local lo = LAYER.org;
 	local db = "";
 	for (k = 1; k <= 9; k++) db += fmtNum(Math.round(kvGet("Drawbar" + k)), 0);
-	Content.getComponent("Screen_4_L1").set("text", "<  " + NAMES.org[lo] + "  >");
-	Content.getComponent("Screen_4_L2").set("text", "<  " + LISTS.model[Math.round(kvGet("OrganModel"))] + " " + db + "  >");
-	Content.getComponent("Screen_4_L3").set("text", "Camada " + LAYER_ABC[lo] + "   " + fmtNum(NAMES.orgIdx[lo] + 1, 0) + " / " + fmtNum(soundCount("org"), 0));
+	kvTela("Screen_4_L1", "<  " + NAMES.org[lo] + "  >");
+	kvTela("Screen_4_L2", "<  " + LISTS.model[Math.round(kvGet("OrganModel"))] + " " + db + "  >");
+	kvTela("Screen_4_L3", "Camada " + LAYER_ABC[lo] + "   " + fmtNum(NAMES.orgIdx[lo] + 1, 0) + " / " + fmtNum(soundCount("org"), 0));
 }
 
 // painel volta a mostrar a camada escolhida
@@ -974,7 +1023,7 @@ inline function showTranspose()
 CONTROL["Btn_1"] = function(v) { if (v > 0.5) { kvSet("Transpose", kvGet("Transpose") - 1); showTranspose(); } };
 CONTROL["Btn_2"] = function(v) { if (v > 0.5) { kvSet("Transpose", kvGet("Transpose") + 1); showTranspose(); } };
 CONTROL["Btn_3"] = function(v) { kvSet("MasterFxOn", v); };
-CONTROL["Btn_4"] = function(v) { if (v > 0.5) { kvSet("Panic", (kvGet("Panic") + 1) % 1000); Content.getComponent("Screen_1_L6").set("text", "PANIC: todas as notas soltas"); } };
+CONTROL["Btn_4"] = function(v) { if (v > 0.5) { kvSet("Panic", (kvGet("Panic") + 1) % 1000); kvTela("Screen_1_L6", "PANIC: todas as notas soltas"); } };
 const var tapTimes = [];
 CONTROL["Btn_5"] = function(v)
 {
@@ -1248,8 +1297,8 @@ findEpFiles();
 
 inline function showPiano(name, cat)
 {
-	Content.getComponent("Screen_2_L1").set("text", "<  " + cat + "  >");
-	Content.getComponent("Screen_2_L2").set("text", "<  " + name + "  >");
+	kvTela("Screen_2_L1", "<  " + cat + "  >");
+	kvTela("Screen_2_L2", "<  " + name + "  >");
 	if (LAYER.pno == 0) NAMES.pnoA = name;
 	else NAMES.pnoB = name;
 	saveNames();
@@ -1295,7 +1344,7 @@ inline function nordScan()
 	CAT.lendo = true;
 	scanWait = 0;
 	kvSend("SCAN|" + CAT.token + "|" + nordFolderSetting());
-	Content.getComponent("Screen_1_L6").set("text", "Pasta NORD: lendo...");
+	kvTela("Screen_1_L6", "Pasta NORD: lendo...");
 	if (isDefined(HOOK.catalog)) HOOK.catalog();
 	ScanTimer.startTimer(500);
 }
@@ -1318,7 +1367,7 @@ inline function catalogReady()
 	local t = "NORD: " + fmtNum(PIANOS.length - MODELS.length, 0) + " pianos, " + fmtNum(NORD_SMP.length, 0) + " amostras, "
 		+ fmtNum(CAT.programas.length, 0) + " programas";
 	if (PIANOS.length == MODELS.length && NORD_SMP.length == 0) t = CAT.erros.length > 0 ? CAT.erros[0] : "NORD: nada encontrado (tocando os modelos)";
-	Content.getComponent("Screen_1_L6").set("text", t);
+	kvTela("Screen_1_L6", t);
 	updateScreens();
 	if (isDefined(HOOK.catalog)) HOOK.catalog();
 }
@@ -1339,7 +1388,7 @@ ScanTimer.setTimerCallback(function()
 		// 3 minutos sem resposta: kv_nord.dll antiga (sem leitura da pasta) ou pasta enorme
 		this.stopTimer();
 		CAT.lendo = false;
-		Content.getComponent("Screen_1_L6").set("text", "Pasta NORD: o motor não respondeu (atualize a kv_nord.dll)");
+		kvTela("Screen_1_L6", "Pasta NORD: o motor não respondeu (atualize a kv_nord.dll)");
 		if (isDefined(HOOK.catalog)) HOOK.catalog();
 	}
 });
@@ -1378,35 +1427,35 @@ inline function pianoBStep(dir)
 		i = (i + dir + n) % n;
 		if (PIANOS[i].model == 0) break;
 	}
-	if (PIANOS[i].model != 0) { Content.getComponent("Screen_2_L3").set("text", "sem pianos de amostras"); return; }
+	if (PIANOS[i].model != 0) { kvTela("Screen_2_L3", "sem pianos de amostras"); return; }
 	NAMES.pnoBIdx = i;
 	showPiano(PIANOS[i].nome, PIANOS[i].cat);
-	Content.getComponent("Screen_2_L3").set("text", "Camada B   " + fmtNum(i + 1, 0) + " / " + fmtNum(n, 0));
+	kvTela("Screen_2_L3", "Camada B   " + fmtNum(i + 1, 0) + " / " + fmtNum(n, 0));
 	PianoTimer.startTimer(700);
 }
 HOOK.pianoLayer = function()
 {
 	if (LAYER.pno == 1)
 	{
-		Content.getComponent("Screen_2_L1").set("text", "<  Camada B  >");
-		Content.getComponent("Screen_2_L2").set("text", "<  " + (NAMES.pnoB == "" ? "escolha com SAVE/+" : NAMES.pnoB) + "  >");
-		Content.getComponent("Screen_2_L3").set("text", "Camada B");
+		kvTela("Screen_2_L1", "<  Camada B  >");
+		kvTela("Screen_2_L2", "<  " + (NAMES.pnoB == "" ? "escolha com SAVE/+" : NAMES.pnoB) + "  >");
+		kvTela("Screen_2_L3", "Camada B");
 	}
 	else if (pianoIndex >= 0)
 	{
-		Content.getComponent("Screen_2_L1").set("text", "<  " + PIANOS[pianoIndex].cat + "  >");
-		Content.getComponent("Screen_2_L2").set("text", "<  " + PIANOS[pianoIndex].nome + "  >");
-		Content.getComponent("Screen_2_L3").set("text", "Camada A   " + fmtNum(pianoIndex + 1, 0) + " / " + fmtNum(PIANOS.length, 0));
+		kvTela("Screen_2_L1", "<  " + PIANOS[pianoIndex].cat + "  >");
+		kvTela("Screen_2_L2", "<  " + PIANOS[pianoIndex].nome + "  >");
+		kvTela("Screen_2_L3", "Camada A   " + fmtNum(pianoIndex + 1, 0) + " / " + fmtNum(PIANOS.length, 0));
 	}
 };
 
 inline function pianoStep(dir)
 {
-	if (PIANOS.length == 0) { Content.getComponent("Screen_2_L3").set("text", "biblioteca vazia"); return; }
+	if (PIANOS.length == 0) { kvTela("Screen_2_L3", "biblioteca vazia"); return; }
 	if (LAYER.pno == 1) { pianoBStep(dir); return; }
 	pianoIndex = (pianoIndex + dir + PIANOS.length) % PIANOS.length;
 	showPiano(PIANOS[pianoIndex].nome, PIANOS[pianoIndex].cat);
-	Content.getComponent("Screen_2_L3").set("text", "Camada A   " + fmtNum(pianoIndex + 1, 0) + " / " + fmtNum(PIANOS.length, 0));
+	kvTela("Screen_2_L3", "Camada A   " + fmtNum(pianoIndex + 1, 0) + " / " + fmtNum(PIANOS.length, 0));
 	PianoTimer.startTimer(700);
 }
 CONTROL["Btn_SAVE_1"] = function(v) { if (v > 0.5) pianoStep(1); };
@@ -2585,13 +2634,13 @@ inline function progFile(b, n)
 }
 inline function showProgram(msg)
 {
-	Content.getComponent("Screen_1_L1").set("text", "<  Banco " + bankName(bank) + "  >");
+	kvTela("Screen_1_L1", "<  Banco " + bankName(bank) + "  >");
 	local t = "- -";
 	if (program >= 0) t = progName(bank, program) + (progFile(bank, program).isFile() ? "" : "  (vazio)");
 	local ni = (bank - 8) * 10 + program;
 	if (bank >= 8 && program >= 0 && ni < NORD_PROGS.length) t = NORD_PROGS[ni].nome;
-	Content.getComponent("Screen_1_L2").set("text", "<  " + t + "  >");
-	Content.getComponent("Screen_1_L6").set("text", msg);
+	kvTela("Screen_1_L2", "<  " + t + "  >");
+	kvTela("Screen_1_L6", msg);
 	local i = 0;
 	for (i = 0; i < 10; i++) Content.getComponent(PROG_LED[i]).setValue(i == program ? 1 : 0);
 }
@@ -2696,7 +2745,7 @@ inline function pianoUsable(i) { return LAYER.pno == 0 || PIANOS[i].model == 0; 
 inline function pianoCatStep(dir)
 {
 	local n = PIANOS.length;
-	if (n == 0) { Content.getComponent("Screen_2_L3").set("text", "biblioteca vazia"); return; }
+	if (n == 0) { kvTela("Screen_2_L3", "biblioteca vazia"); return; }
 	local cur = LAYER.pno == 1 ? NAMES.pnoBIdx : pianoIndex;
 	if (cur < 0) cur = 0;
 	local cat = PIANOS[cur].cat;
@@ -2709,7 +2758,7 @@ inline function pianoCatStep(dir)
 		i = ((cur + dir * k) % n + n) % n;
 		if (pianoUsable(i) && PIANOS[i].cat != cat) { j = i; break; }
 	}
-	if (j < 0) { Content.getComponent("Screen_2_L3").set("text", "só tem uma biblioteca"); return; }
+	if (j < 0) { kvTela("Screen_2_L3", "só tem uma biblioteca"); return; }
 	// voltando: vai para o primeiro piano daquela biblioteca
 	if (dir < 0)
 	{
@@ -2771,7 +2820,7 @@ if (PIANO_A_FILE.isFile() && PIANO_A_FILE.loadAsString().trim() != "") kvSend(PI
 else KV.setAttribute(0, Math.randInt(1, 999)); // versões antigas: o último pedido de piano.txt
 // e lê a pasta NORD de novo (pega timbres novos; o catálogo anterior já está nos painéis)
 nordScan();
-Content.getComponent("Screen_1_L6").set("text", "Piano: abrindo...");
+kvTela("Screen_1_L6", "Piano: abrindo...");
 onFocus(Content.getComponent("Focus_Piano"), 1);
 showProgram("");
 refreshDisplays();
@@ -3128,7 +3177,7 @@ ImportTimer.setTimerCallback(function()
 	applyNordProgram(CAT.programas[i], false);
 	Engine.saveUserPreset(nordProgNum(i));
 	NORD_IMPORT.i = i + 1;
-	Content.getComponent("Screen_1_L6").set("text", "Importando " + fmtNum(i + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
+	kvTela("Screen_1_L6", "Importando " + fmtNum(i + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
 });
 inline function onProgAll(component, value)
 {
@@ -3153,6 +3202,73 @@ inline function onSettingsBtn(component, value)
 }
 Content.getComponent("Btn_SETTINGS_1").set("isMomentary", true);
 Content.getComponent("Btn_SETTINGS_1").setControlCallback(onSettingsBtn);
+
+// ---------- JANELA: canto de arrastar ----------
+// O standalone do HISE não deixa puxar a borda da janela. Este canto (embaixo à direita, criado
+// por último para ficar por cima de tudo) faz o mesmo: arrastar muda o zoom, a janela acompanha
+// e a proporção da interface fica sempre a mesma. Vai de 50% até o maior tamanho que cabe na tela.
+// Duplo clique volta a 100% (ou ao maior da lista que caiba). O HISE guarda o zoom para a
+// próxima vez que o programa abrir.
+const var KV_GRIP = 26;
+const var JanelaCanto = Content.addPanel("JanelaCanto", KV_UI_W - KV_GRIP, KV_UI_H - KV_GRIP);
+JanelaCanto.setPosition(KV_UI_W - KV_GRIP, KV_UI_H - KV_GRIP, KV_GRIP, KV_GRIP);
+JanelaCanto.set("allowCallbacks", "Clicks, Hover & Dragging");
+JanelaCanto.set("saveInPreset", false);
+JanelaCanto.set("tooltip", "Arraste para mudar o tamanho da janela (duplo clique: 100%)");
+JanelaCanto.setMouseCursor("BottomRightCornerResizeCursor", Colours.white, [0, 0]);
+JanelaCanto.data.ox = 0;
+JanelaCanto.data.oy = 0;
+JanelaCanto.data.hover = false;
+JanelaCanto.setPaintRoutine(function(g)
+{
+	var w = this.getWidth();
+	g.setColour(this.data.hover ? 0xEEFFFFFF : 0x99FFFFFF);
+	// três riscos na diagonal, como o canto de redimensionar das janelas
+	g.drawLine(w - 3, w - 7, w - 7, w - 3, 2.0);
+	g.drawLine(w - 3, w - 13, w - 13, w - 3, 2.0);
+	g.drawLine(w - 3, w - 19, w - 19, w - 3, 2.0);
+});
+// zoom que deixa o canto da interface embaixo do mouse; ax/ay em pontos da interface
+inline function kvZoomDoMouse(ax, ay)
+{
+	local z = Settings.getZoomLevel();
+	local zx = (ax + JanelaCanto.data.ox) * z / KV_UI_W;
+	local zy = (ay + JanelaCanto.data.oy) * z / KV_UI_H;
+	local nz = Math.abs(zx - z) > Math.abs(zy - z) ? zx : zy;
+	nz = Math.round(nz * 32) / 32; // passos de 1/32 (cerca de 48 pontos de largura)
+	return Math.max(KV_ZOOMS[0], Math.min(KV_ZOOM_FIT, nz));
+}
+inline function kvZoomPadrao()
+{
+	return KV_ZOOM_FIT >= 1.0 ? 1.0 : KV_ZOOM_MAX;
+}
+JanelaCanto.setMouseCallback(function(event)
+{
+	var px = KV_UI_W - KV_GRIP;
+	var py = KV_UI_H - KV_GRIP;
+	if (event.doubleClick)
+	{
+		Settings.setZoomLevel(kvZoomPadrao());
+		return;
+	}
+	if (event.clicked)
+	{
+		// distância do mouse até o canto, para a janela não pular no primeiro movimento
+		this.data.ox = KV_UI_W - (px + event.x);
+		this.data.oy = KV_UI_H - (py + event.y);
+		return;
+	}
+	if (isDefined(event.hover) && event.hover != this.data.hover && !event.drag)
+	{
+		this.data.hover = event.hover;
+		this.repaint();
+	}
+	if (event.drag)
+	{
+		var nz = kvZoomDoMouse(px + event.x, py + event.y);
+		if (Math.abs(nz - Settings.getZoomLevel()) > 0.001) Settings.setZoomLevel(nz);
+	}
+});
 
 // fim da abertura: grava o estado uma vez
 KV_BULK.on = false;
