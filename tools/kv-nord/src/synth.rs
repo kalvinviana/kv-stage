@@ -12,6 +12,8 @@ use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 pub use crate::synth_engines::Engine;
 use crate::synth_engines::ExtVoice;
+use crate::piano::{Bank, SmpVoice};
+use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Wave {
@@ -122,6 +124,25 @@ pub enum Arp {
     Gate,
 }
 
+/// Forma do 2º oscilador (só no motor ANALOG). RING = anel do OSC 1 com o OSC 2 (como o MS-20).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Osc2Wave {
+    Saw,
+    Pulse,
+    Triangle,
+    Sine,
+    Ring,
+}
+
+/// Prioridade de nota no MONO/LEGATO (sem arpejo): a última tocada, a mais grave
+/// (Minimoog, MS-20) ou a mais aguda.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Priority {
+    Last,
+    Low,
+    High,
+}
+
 /// PATTERN do arpejador: 16 passos (0 = pausa, 1 = nota, 2 = acento, 3 = uma oitava acima).
 /// O 0 é "sem padrão" (todos os passos tocam, sem acento). PTRN LNGTH escolhe quantos passos
 /// do padrão se repetem.
@@ -138,7 +159,23 @@ pub const ARP_PATTERNS: [[u8; 16]; 9] = [
 ];
 
 const MAX_VOICES: usize = 16;
+/// RANGE do arpejador: até 4 oitavas
+const ARP_MAX_RANGE: usize = 4;
 const MAX_OSC: usize = 7;
+/// DETUNE padrão do unison em cents, de ponta a ponta (os analógicos ficam entre 5 e 15)
+pub const UNI_DETUNE_DEFAULT: f32 = 12.0;
+/// força a partir da qual a nota é acentuada (ACCENT)
+const ACCENT_VEL: f32 = 96.0 / 127.0;
+/// MORPH: destinos que a roda, o aftertouch e o pedal movem (em cada camada)
+pub const MORPH_N: usize = 6;
+pub const MORPH_CUTOFF: usize = 0;
+pub const MORPH_RES: usize = 1;
+pub const MORPH_CTRL: usize = 2;
+pub const MORPH_FENV: usize = 3;
+pub const MORPH_LFO: usize = 4;
+pub const MORPH_VOL: usize = 5;
+/// SINCRONIA do arpejador: passos por tempo (0 = LIVRE, pelo RATE); 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32
+const ARP_SYNC_STEPS: [f32; 7] = [0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
 
 #[inline]
 fn blep(t: f32, dt: f32) -> f32 {
@@ -228,6 +265,22 @@ struct Voice {
     age: u64,
     vib_time: f32,
     rng: u32,
+    /// o que a voz somou na saída no último quadro (para tirá-la sem estalo ao roubar a voz)
+    last: [f32; 2],
+    /// 2º oscilador, sub-oscilador e anel (CS-80)
+    osc2: Osc,
+    sub_ph: f32,
+    ring_ph: f32,
+    /// passa-altas antes do filtro (Juno, Jupiter, CS-80, MS-20)
+    hp: [[f32; 2]; 2],
+    /// DUO: o 2º oscilador toca a nota mais aguda
+    freq2: f32,
+    target_freq2: f32,
+    /// ACCENT (TB-303): envelope do acento e o capacitor que o suaviza (o "uau" de acentos seguidos)
+    acc_env: f32,
+    acc_cap: f32,
+    /// amostra Nord tocada como oscilador (camada do synth com amostra)
+    smp: SmpVoice,
 }
 
 pub struct KvSynth {
@@ -285,6 +338,62 @@ pub struct KvSynth {
     pub vib_delay: f32,
     pub analog: f32,
     pub bend_cents: f32,
+    // ---- o que os clássicos têm e o synth não tinha ----
+    /// DETUNE do unison: distância em cents da cópia mais grave à mais aguda
+    pub uni_detune: f32,
+    /// envelope próprio do filtro (false = o filtro segue o envelope do volume, como antes)
+    pub fenv_own: bool,
+    pub fenv_attack: f32,
+    pub fenv_decay: f32,
+    pub fenv_sustain: f32,
+    pub fenv_release: f32,
+    /// envelope do filtro invertido (fecha o filtro em vez de abrir)
+    pub fenv_invert: bool,
+    /// quanto o corte acompanha o teclado (0 = nada, 0,5 = metade, 1 = inteiro)
+    pub key_track: f32,
+    /// quanto a força da nota muda o volume e o corte (0 = nada, como a maioria dos analógicos)
+    pub vel_amp: f32,
+    pub vel_filter: f32,
+    /// envelope do filtro no OSC CTRL (no sync: o Poly-Mod do Prophet-5); -1..1
+    pub env_ctrl: f32,
+    /// 2º oscilador (só ANALOG): nível, forma, semitons e cents
+    pub osc2_level: f32,
+    pub osc2_wave: Osc2Wave,
+    pub osc2_semis: f32,
+    pub osc2_cents: f32,
+    /// sub-oscilador (quadrada uma oitava abaixo, só ANALOG) e ruído (todos os motores)
+    pub sub_level: f32,
+    pub noise_level: f32,
+    /// modulador em anel depois do filtro (CS-80): profundidade, velocidade (Hz) e quanto o
+    /// envelope do filtro muda a velocidade (-1..1 = -4..+4 oitavas)
+    pub ring_depth: f32,
+    pub ring_speed: f32,
+    pub ring_env: f32,
+    /// passa-altas antes do filtro: corte (Hz; até 12 Hz = desligado) e ressonância
+    pub hp_cutoff: f32,
+    pub hp_res: f32,
+    /// glide só entre notas ligadas (slide do TB-303) em vez de sempre
+    pub glide_legato_only: bool,
+    pub priority: Priority,
+    /// DUO (ARP Odyssey): mono, o OSC 1 na nota mais grave e o OSC 2 na mais aguda
+    pub duo: bool,
+    /// ACCENT (TB-303): notas com força >= 96 abrem o filtro e sobem o volume
+    pub accent: f32,
+    /// DRIVE: saturação antes do filtro (0 = limpo)
+    pub drive: f32,
+    /// afinação fina em cents (-50..50)
+    pub fine_cents: f32,
+    /// SINCRONIA do arpejador (0 = LIVRE; 1..6 = divisão do TEMPO) e o TEMPO global
+    pub arp_sync: u8,
+    pub tempo: f32,
+    /// MORPH: valor das fontes (0 roda, 1 aftertouch, 2 pedal) e quanto cada uma move cada destino
+    pub morph_src: [f32; 3],
+    pub morph: [[f32; MORPH_N]; 3],
+    morph_s: [f32; 3],
+    /// amostra Nord no lugar do oscilador (vem do tocador de amostras da camada)
+    smp: Option<Arc<Bank>>,
+    /// ganho da amostra no fim da voz (iguala o volume ao do tocador de amostras)
+    pub smp_gain: f32,
     lfo_ph: f32,
     lfo_sh: f32,
     dc: [f32; 4],
@@ -295,7 +404,8 @@ pub struct KvSynth {
     pan_gains: [(f32, f32); MAX_OSC],
     /// desafinação de cada oscilador do unison (não depende do OSC CTRL)
     uni_det: [f32; MAX_OSC],
-    pan_key: Option<(Wave, usize, u8)>,
+    /// (super-saw?, nº de cópias, DETUNE) de quando `pan_gains`/`uni_det` foram calculados
+    pan_key: Option<(bool, usize, u32)>,
     vib_ph: f32,
     // teclas seguras (para mono e arpejo), em ordem de toque
     held: Vec<(u8, f32)>,
@@ -305,6 +415,12 @@ pub struct KvSynth {
     arp_note: Option<u8>,
     arp_chord_on: bool,
     arp_step: u32,
+    /// listas de trabalho do arpejador, já com espaço reservado (a thread de áudio não aloca)
+    arp_notes: Vec<(u8, f32)>,
+    arp_seq: Vec<(u8, f32)>,
+    /// sobra da voz roubada, que cai a zero em ~3 ms em vez de sumir de uma vez (estalo)
+    steal_tail: [f32; 2],
+    steal_k: f32,
 }
 
 impl KvSynth {
@@ -356,6 +472,41 @@ impl KvSynth {
             vib_delay: 0.4,
             analog: 0.5,
             bend_cents: 0.0,
+            uni_detune: UNI_DETUNE_DEFAULT,
+            fenv_own: false,
+            fenv_attack: 0.0,
+            fenv_decay: 45.0,
+            fenv_sustain: 1.0,
+            fenv_release: 0.05,
+            fenv_invert: false,
+            key_track: 0.5,
+            vel_amp: 0.65,
+            vel_filter: 1.0,
+            env_ctrl: 0.0,
+            osc2_level: 0.0,
+            osc2_wave: Osc2Wave::Saw,
+            osc2_semis: 0.0,
+            osc2_cents: 0.0,
+            sub_level: 0.0,
+            noise_level: 0.0,
+            ring_depth: 0.0,
+            ring_speed: 30.0,
+            ring_env: 0.0,
+            hp_cutoff: 10.0,
+            hp_res: 0.0,
+            glide_legato_only: false,
+            priority: Priority::Last,
+            duo: false,
+            accent: 0.0,
+            drive: 0.0,
+            fine_cents: 0.0,
+            arp_sync: 0,
+            tempo: 120.0,
+            morph_src: [0.0; 3],
+            morph: [[0.0; MORPH_N]; 3],
+            morph_s: [0.0; 3],
+            smp: None,
+            smp_gain: 1.0,
             lfo_ph: 0.0,
             lfo_sh: 0.0,
             dc: [0.0; 4],
@@ -373,6 +524,10 @@ impl KvSynth {
             arp_note: None,
             arp_chord_on: false,
             arp_step: 0,
+            arp_notes: Vec::with_capacity(128),
+            arp_seq: Vec::with_capacity(128 * ARP_MAX_RANGE),
+            steal_tail: [0.0; 2],
+            steal_k: (-1.0 / (0.003 * sample_rate)).exp(),
         }
     }
 
@@ -387,11 +542,34 @@ impl KvSynth {
         self.voices.iter().filter(|v| v.active).count()
     }
 
-    fn note_freq(&self, n: u8) -> f32 {
-        440.0 * 2f32.powf((f32::from(n) - 69.0 + self.pitch_semis) / 12.0)
+    /// Troca a amostra que a camada toca no lugar do oscilador (None = oscilador). Devolve a
+    /// anterior para ser liberada fora da thread de áudio.
+    pub fn set_sample(&mut self, bank: Option<Arc<Bank>>) -> Option<Arc<Bank>> {
+        let same = match (&self.smp, &bank) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        if same {
+            return None;
+        }
+        // as notas que liam o banco anterior param de ler (os índices são de outro banco)
+        for v in self.voices.iter_mut() {
+            v.smp.ok = false;
+        }
+        std::mem::replace(&mut self.smp, bank)
     }
 
-    fn start_voice(&mut self, note: u8, vel: f32, glide_from: Option<f32>) {
+    /// A camada toca uma amostra no lugar do oscilador?
+    pub fn has_sample(&self) -> bool {
+        self.smp.is_some()
+    }
+
+    fn note_freq(&self, n: u8) -> f32 {
+        440.0 * 2f32.powf((f32::from(n) - 69.0 + self.pitch_semis + self.fine_cents * 0.01) / 12.0)
+    }
+
+    fn start_voice(&mut self, note: u8, vel: f32, glide_from: Option<f32>) -> usize {
         // voz livre, senão a mais antiga (prefere as que já soltaram); POLIFONIA limita quantas
         // tocam juntas (dosa a CPU): no limite, a mais antiga cede o lugar
         let playing = self.voices.iter().filter(|v| v.active).count();
@@ -407,9 +585,15 @@ impl KvSynth {
             idx = Some(best.1);
         }
         let i = idx.unwrap();
+        if self.voices[i].active {
+            // voz roubada ainda soando: a saída dela não pode sumir de um quadro para o outro
+            self.steal_tail[0] += self.voices[i].last[0];
+            self.steal_tail[1] += self.voices[i].last[1];
+        }
         self.clock += 1;
         let f = self.note_freq(note);
         let r = [self.rand(), self.rand(), self.rand()];
+        let smp = self.smp.as_ref().map(|b| b.smp_start(note, vel, self.sr)).unwrap_or_default();
         let mut osc = [Osc::default(); MAX_OSC];
         for (k, o) in osc.iter_mut().enumerate() {
             // fases livres como nos analógicos (as serras do super-saw começam espalhadas)
@@ -431,6 +615,10 @@ impl KvSynth {
             cut_var: (r[2] - 0.5) * 2.0,
             age: self.clock,
             rng: (r[0] * 1e9) as u32 | 1,
+            freq2: f,
+            target_freq2: f,
+            acc_env: if self.accent > 0.0 && vel >= ACCENT_VEL { 1.0 } else { 0.0 },
+            smp,
             ..Default::default()
         };
         if self.engine != Engine::Analog {
@@ -438,6 +626,24 @@ impl KvSynth {
             let seed = (r[1] * 1e9) as u32;
             self.ext[i].start(self.engine, sub, f, vel, self.sr, seed);
         }
+        i
+    }
+
+    /// MONO/LEGATO sem arpejo: a nota que o OSC 1 toca (pela prioridade) e a do OSC 2 (no DUO,
+    /// a mais aguda; senão a mesma). `None` sem teclas seguras.
+    fn mono_pick(&self) -> Option<(u8, u8)> {
+        let last = self.held.last()?.0;
+        let lo = self.held.iter().map(|x| x.0).min()?;
+        let hi = self.held.iter().map(|x| x.0).max()?;
+        if self.duo {
+            return Some((lo, hi));
+        }
+        let n = match self.priority {
+            Priority::Last => last,
+            Priority::Low => lo,
+            Priority::High => hi,
+        };
+        Some((n, n))
     }
 
     fn sub(&self) -> u8 {
@@ -452,24 +658,37 @@ impl KvSynth {
 
     fn voice_on(&mut self, note: u8, vel: f32) {
         if self.mono {
+            let (n1, n2) = if self.arp == Arp::Off { self.mono_pick().unwrap_or((note, note)) } else { (note, note) };
             let cur = self.voices.iter().position(|v| v.active && v.gate);
             if let Some(i) = cur {
                 let glide = self.glide > 0.0;
-                let f = self.note_freq(note);
+                let (f, f2) = (self.note_freq(n1), self.note_freq(n2));
+                let keep = (self.priority != Priority::Last || self.duo) && self.voices[i].note == n1 && self.voices[i].target_freq2 == f2;
+                if keep {
+                    // a nota que soa não mudou (prioridade grave/aguda): nada a refazer
+                    return;
+                }
+                let accent = self.accent > 0.0 && vel >= ACCENT_VEL;
                 let v = &mut self.voices[i];
-                v.note = note;
+                v.note = n1;
                 v.target_freq = f;
+                v.target_freq2 = f2;
                 if !glide {
                     v.freq = f;
+                    v.freq2 = f2;
                 }
                 if !self.legato {
                     v.amp.stage = 1;
                     v.fenv.stage = 1;
                     v.vel = vel;
+                    if accent {
+                        v.acc_env = 1.0;
+                    }
                 }
                 return;
             }
-            // voz solta ainda soando: glide a partir dela
+            // voz solta ainda soando: glide a partir dela (no GLIDE "só ligado", não)
+            let glide_from = self.glide > 0.0 && !self.glide_legato_only;
             let from = self.voices.iter().filter(|v| v.active).max_by_key(|v| v.age).map(|v| v.freq);
             for v in self.voices.iter_mut() {
                 if v.active {
@@ -478,7 +697,11 @@ impl KvSynth {
                     v.fenv.stage = 3;
                 }
             }
-            return self.start_voice(note, vel, if self.glide > 0.0 { from } else { None });
+            let i = self.start_voice(n1, vel, if glide_from { from } else { None });
+            let f2 = self.note_freq(n2);
+            self.voices[i].freq2 = f2;
+            self.voices[i].target_freq2 = f2;
+            return;
         }
         // a mesma nota tocada de novo: reaproveita a voz
         for v in self.voices.iter_mut() {
@@ -493,18 +716,19 @@ impl KvSynth {
 
     fn voice_off(&mut self, note: u8) {
         if self.mono {
-            // volta para a última tecla ainda segura
-            if let Some(&(n, vel)) = self.held.last() {
-                if self.arp == Arp::Off {
-                    let f = self.note_freq(n);
+            // volta para a tecla ainda segura que a prioridade escolhe
+            if self.arp == Arp::Off {
+                if let Some((n, n2)) = self.mono_pick() {
+                    let (f, f2) = (self.note_freq(n), self.note_freq(n2));
                     let glide = self.glide > 0.0;
                     if let Some(v) = self.voices.iter_mut().find(|v| v.active && v.gate) {
                         v.note = n;
                         v.target_freq = f;
+                        v.target_freq2 = f2;
                         if !glide {
                             v.freq = f;
+                            v.freq2 = f2;
                         }
-                        let _ = vel;
                     }
                     return;
                 }
@@ -602,7 +826,11 @@ impl KvSynth {
             return;
         }
         // colcheias no andamento
-        self.arp_t += self.arp_bpm.max(10.0) / 60.0 * 2.0 / self.sr;
+        let rate = match self.arp_sync as usize {
+            0 => self.arp_bpm,
+            k => self.tempo.clamp(30.0, 300.0) * ARP_SYNC_STEPS[k.min(6)] * 0.5,
+        };
+        self.arp_t += rate.max(10.0) / 60.0 * 2.0 / self.sr;
         let gate_off = self.arp_t >= 0.5;
         if gate_off && matches!(self.arp, Arp::Gate | Arp::Poly) && self.arp_chord_on && self.arp == Arp::Gate {
             self.arp_stop();
@@ -621,21 +849,27 @@ impl KvSynth {
         }
         let vk = if pat == 0 || step == 2 { 1.0 } else { 0.75 };
         let up: i32 = if step == 3 { 12 } else { 0 };
-        let mut notes: Vec<(u8, f32)> = self.held.clone();
+        // listas reaproveitadas (sem alocar na thread de áudio)
+        let mut notes = std::mem::take(&mut self.arp_notes);
+        notes.clear();
+        notes.extend_from_slice(&self.held);
         match self.arp {
             Arp::Poly | Arp::Gate => {
                 self.arp_stop();
-                for (n, v) in notes {
+                for &(n, v) in &notes {
                     self.voice_on((i32::from(n) + up).min(127) as u8, v * vk);
                 }
+                self.arp_notes = notes;
                 self.arp_chord_on = true;
                 return;
             }
             _ => {}
         }
-        notes.sort_by_key(|x| x.0);
-        let mut seq = Vec::with_capacity(notes.len() * 4);
-        for o in 0..self.arp_range.max(1) {
+        // as notas seguras não se repetem: a ordenação instável dá o mesmo resultado e não aloca
+        notes.sort_unstable_by_key(|x| x.0);
+        let mut seq = std::mem::take(&mut self.arp_seq);
+        seq.clear();
+        for o in 0..self.arp_range.clamp(1, ARP_MAX_RANGE as u8) {
             for (n, v) in &notes {
                 let nn = i32::from(*n) + 12 * i32::from(o);
                 if nn <= 127 {
@@ -643,7 +877,9 @@ impl KvSynth {
                 }
             }
         }
+        self.arp_notes = notes;
         if seq.is_empty() {
+            self.arp_seq = seq;
             return;
         }
         let len = seq.len() as i32;
@@ -678,6 +914,7 @@ impl KvSynth {
             self.voice_off(prev);
         }
         let (n, v) = seq[i as usize];
+        self.arp_seq = seq;
         let n = (i32::from(n) + up).min(127) as u8;
         self.voice_on(n, v * vk);
         self.arp_note = Some(n);
@@ -728,20 +965,67 @@ impl KvSynth {
             2 => 3,
             _ => 4,
         };
-        let res = self.resonance.clamp(0.0, 1.0);
+        // MORPH: as fontes andam suavizadas (~5 ms) e somam um deslocamento em cada destino
+        let mk = 1.0 - (-1.0 / (0.005 * sr)).exp();
+        let mut mo = [0f32; MORPH_N];
+        for src in 0..3 {
+            self.morph_s[src] += (self.morph_src[src].clamp(0.0, 1.0) - self.morph_s[src]) * mk;
+            let x = self.morph_s[src];
+            if x > 1e-4 {
+                for (d, m) in mo.iter_mut().enumerate() {
+                    *m += x * self.morph[src][d];
+                }
+            }
+        }
+        let res = (self.resonance + mo[MORPH_RES]).clamp(0.0, 1.0);
+        let fenv_amt = self.filter_env + mo[MORPH_FENV];
+        let lfo_amt = self.lfo_amount + mo[MORPH_LFO];
+        let morph_vol = (1.0 + mo[MORPH_VOL]).max(0.0);
+        let smp_bank = self.smp.as_deref();
+        let smp_gain = self.smp_gain;
         let glide_k = if self.glide > 0.0 { 1.0 - (-1.0 / (self.glide * sr * 0.3)).exp() } else { 1.0 };
         let (a, d, s, r) = (self.attack, self.decay, self.sustain, self.release);
+        // envelope do filtro: o próprio, ou o do volume (como sempre foi)
+        let (fa, fd, fs, fr) = if self.fenv_own { (self.fenv_attack, self.fenv_decay, self.fenv_sustain, self.fenv_release) } else { (a, d, s, r) };
+        let fe_sign = if self.fenv_invert { -1.0 } else { 1.0 };
         let bend = 2f32.powf(self.bend_cents / 1200.0);
         let sub = self.sub();
+        let kt = self.key_track.clamp(0.0, 1.0);
+        let kt_lim = 16f32.powf(kt);
+        let vel_amp = self.vel_amp.clamp(0.0, 1.0);
+        let vel_filter = self.vel_filter.clamp(0.0, 1.0);
+        // passa-altas antes do filtro: coeficientes uma vez por quadro
+        let hp = if self.hp_cutoff > 12.0 { Some(svf_coef(svf_g(self.hp_cutoff.min(sr * 0.45), sr), 0.5 + self.hp_res.clamp(0.0, 1.0) * 8.0)) } else { None };
+        let drive = self.drive.clamp(0.0, 1.0);
+        let (drive_g, drive_out) = (1.0 + 5.0 * drive, 1.5 / (1.5 + 5.0 * drive));
+        // ACCENT: o envelope do acento cai em ~0,15 s; o capacitor o segue mais devagar com mais ressonância
+        let acc_k = (-1.0 / (0.15 * sr)).exp();
+        let acc_cap_k = 1.0 - (-1.0 / ((0.005 + 0.06 * res) * sr)).exp();
+        // 2º oscilador: no DUO sem nível ajustado, toca com o nível e a forma do OSC 1
+        let (osc2_level, osc2_wave) = if self.mono && self.duo && self.osc2_level <= 0.0 {
+            (1.0, match self.wave {
+                Wave::Saw | Wave::SuperSaw => Osc2Wave::Saw,
+                Wave::Pulse => Osc2Wave::Pulse,
+                Wave::Triangle => Osc2Wave::Triangle,
+                Wave::Sine => Osc2Wave::Sine,
+            })
+        } else {
+            (self.osc2_level.clamp(0.0, 1.0), self.osc2_wave)
+        };
+        let osc2_ratio = 2f32.powf((self.osc2_semis + self.osc2_cents / 100.0) / 12.0);
+        let duo = self.mono && self.duo;
         // ganhos de pan de cada oscilador: só dependem da onda e do nº de osciladores, então
         // são recalculados quando eles mudam, não a cada amostra/voz/oscilador
-        if self.pan_key != Some((self.wave, uni, self.unison)) {
-            self.pan_key = Some((self.wave, uni, self.unison));
+        let key = (self.wave == Wave::SuperSaw, uni, self.uni_detune.to_bits());
+        if self.pan_key != Some(key) {
+            self.pan_key = Some(key);
             let n_osc = if self.wave == Wave::SuperSaw { MAX_OSC.min(7) } else { uni };
+            // DETUNE: cents da cópia mais grave à mais aguda
+            let span = self.uni_detune.clamp(0.0, 100.0) * 0.5;
             for k in 0..n_osc {
                 self.uni_det[k] = if n_osc > 1 {
                     let x = k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0;
-                    x * 0.012 * (1.0 + self.unison as f32 * 0.5)
+                    2f32.powf(x * span / 1200.0) - 1.0
                 } else {
                     0.0
                 };
@@ -766,12 +1050,15 @@ impl KvSynth {
             }
             let v = &mut self.voices[vi];
             let amp = v.amp.run(a, d, s, r, sr);
-            let fe = v.fenv.run(a, d, s, r, sr);
+            let fe = v.fenv.run(fa, fd, fs, fr, sr);
             if v.amp.stage == 0 {
                 v.active = false;
                 continue;
             }
             v.freq += (v.target_freq - v.freq) * glide_k;
+            v.freq2 += (v.target_freq2 - v.freq2) * glide_k;
+            v.acc_env *= acc_k;
+            v.acc_cap += (v.acc_env - v.acc_cap) * acc_cap_k;
             // deriva analógica: alvo novo a cada ~0,4 s, seguido devagar
             v.drift_t += 1;
             if v.drift_t > (sr * 0.4) as u32 {
@@ -791,17 +1078,37 @@ impl KvSynth {
                 Vibrato::Ctrl => self.vibrato_ctrl,
             };
             let mut cents = self.analog * 4.0 * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
-            let mut ctrl = self.osc_ctrl;
-            let mut cut_oct = 0.0;
+            let mut ctrl = (self.osc_ctrl + mo[MORPH_CTRL]).clamp(0.0, 1.0);
+            let mut cut_oct = mo[MORPH_CUTOFF] * 5.0;
             match self.lfo_dest {
-                LfoDest::Pitch => cents += lfo * self.lfo_amount * 1200.0,
-                LfoDest::OscCtrl => ctrl = (ctrl + lfo * self.lfo_amount * 0.5).clamp(0.0, 1.0),
-                LfoDest::Cutoff => cut_oct += lfo * self.lfo_amount * 4.0,
+                LfoDest::Pitch => cents += lfo * lfo_amt * 1200.0,
+                LfoDest::OscCtrl => ctrl = (ctrl + lfo * lfo_amt * 0.5).clamp(0.0, 1.0),
+                LfoDest::Cutoff => cut_oct += lfo * lfo_amt * 4.0,
                 LfoDest::Off => {}
+            }
+            // envelope do filtro no OSC CTRL (Poly-Mod do Prophet-5 varrendo o sync)
+            if self.env_ctrl != 0.0 {
+                ctrl = (ctrl + self.env_ctrl * fe).clamp(0.0, 1.0);
             }
             let f = v.freq * bend * 2f32.powf(cents / 1200.0);
             // ---- osciladores ----
-            let (l, rr) = if self.engine != Engine::Analog {
+            let (l, rr) = if let Some(bank) = smp_bank {
+                // amostra Nord no lugar do oscilador: lida na altura da voz (unison com DETUNE)
+                let n_osc = uni;
+                let (mut l, mut rr) = (0f32, 0f32);
+                for k in 0..n_osc {
+                    let [a, b] = bank.smp_read(&mut v.smp, k, f * (1.0 + uni_det[k]));
+                    if n_osc == 1 {
+                        l += a;
+                        rr += b;
+                    } else {
+                        l += a * pan_g[k].0 * std::f32::consts::SQRT_2;
+                        rr += b * pan_g[k].1 * std::f32::consts::SQRT_2;
+                    }
+                }
+                let norm = 1.0 / (n_osc as f32).sqrt();
+                (l * norm, rr * norm)
+            } else if self.engine != Engine::Analog {
                 let ex = &mut self.ext[vi];
                 ex.set_held(v.gate);
                 let y = ex.tick(self.engine, sub, self.table, f, ctrl, fe.max(amp * 0.5), sr);
@@ -910,14 +1217,53 @@ impl KvSynth {
                 let norm = if self.wave == Wave::SuperSaw { 0.5 } else { 1.0 / (n_osc as f32).sqrt() };
                 l *= norm * std::f32::consts::SQRT_2;
                 rr *= norm * std::f32::consts::SQRT_2;
+                // 2º oscilador (no DUO, na nota mais aguda) e sub-oscilador, no centro
+                if osc2_level > 0.0 {
+                    let f2 = if duo { f * (v.freq2 / v.freq.max(1.0)) } else { f } * osc2_ratio;
+                    let dt2 = (f2 / sr).min(0.45);
+                    let y2 = if osc2_wave == Osc2Wave::Ring {
+                        // anel: OSC 1 vezes uma quadrada do OSC 2
+                        let q = simple_osc(&mut v.osc2, dt2, Osc2Wave::Pulse);
+                        (l + rr) * 0.5 * q
+                    } else {
+                        simple_osc(&mut v.osc2, dt2, osc2_wave)
+                    } * osc2_level;
+                    l += y2;
+                    rr += y2;
+                }
+                if self.sub_level > 0.0 {
+                    let mut o = Osc { ph: v.sub_ph, ..Default::default() };
+                    let y = simple_osc(&mut o, (f * 0.5 / sr).min(0.45), Osc2Wave::Pulse) * self.sub_level;
+                    v.sub_ph = o.ph;
+                    l += y;
+                    rr += y;
+                }
                 (l, rr)
             };
+            // ruído (todos os motores)
+            let (l, rr) = if self.noise_level > 0.0 {
+                v.rng ^= v.rng << 13;
+                v.rng ^= v.rng >> 17;
+                v.rng ^= v.rng << 5;
+                let n = ((v.rng as f32 / u32::MAX as f32) * 2.0 - 1.0) * self.noise_level;
+                (l + n, rr + n)
+            } else {
+                (l, rr)
+            };
+            // passa-altas antes do filtro
+            let (l, rr) = match hp {
+                Some(c) => (svf_run(&mut v.hp[0], l, c).2, svf_run(&mut v.hp[1], rr, c).2),
+                None => (l, rr),
+            };
+            // DRIVE antes do filtro
+            let (l, rr) = if drive > 0.0 { ((l * drive_g).ftanh() * drive_out, (rr * drive_g).ftanh() * drive_out) } else { (l, rr) };
             // ---- filtro ----
             let (l, rr) = if self.filter_on {
-                let keytrack = (f / 261.6).powf(0.5);
-                let env_oct = self.filter_env * fe * 7.0;
-                let vel_oct = (v.vel - 0.7) * 0.6;
-                let fc = (self.cutoff * keytrack.min(4.0).max(0.25) * 2f32.powf(env_oct + cut_oct + vel_oct + self.analog * 0.08 * v.cut_var))
+                let keytrack = (f / 261.6).powf(kt);
+                let env_oct = fenv_amt * fe * fe_sign * 7.0;
+                let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter;
+                let acc_oct = self.accent * v.acc_cap * 2.5;
+                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * 2f32.powf(env_oct + cut_oct + vel_oct + acc_oct + self.analog * 0.08 * v.cut_var))
                     .clamp(20.0, sr * 0.45);
                 match self.filter {
                     f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
@@ -964,11 +1310,33 @@ impl KvSynth {
             } else {
                 (l, rr)
             };
-            // circuito: satura de leve os picos da ressonância
-            let (l, rr) = ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25);
-            let g = amp * (0.35 + 0.65 * v.vel) * 0.33;
+            // modulador em anel depois do filtro (CS-80); o envelope do filtro muda a velocidade
+            let (l, rr) = if self.ring_depth > 0.0 {
+                let depth = self.ring_depth.clamp(0.0, 1.0);
+                let speed = self.ring_speed * if self.ring_env != 0.0 { 2f32.powf(self.ring_env * fe * 4.0) } else { 1.0 };
+                v.ring_ph = (v.ring_ph + speed / sr).fract();
+                let m = 1.0 - depth + depth * (v.ring_ph * TAU).sin();
+                (l * m, rr * m)
+            } else {
+                (l, rr)
+            };
+            // circuito: satura de leve os picos da ressonância (a amostra passa limpa)
+            let (l, rr, out_g) = if smp_bank.is_some() { (l, rr, smp_gain) } else { ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25, 1.0) };
+            let acc_g = 1.0 + self.accent * 0.9 * v.acc_env;
+            let g = amp * ((1.0 - vel_amp) + vel_amp * v.vel) * 0.33 * acc_g * morph_vol * out_g;
+            v.last = [l * g, rr * g];
             out_l += l * g;
             out_r += rr * g;
+        }
+        if self.steal_tail != [0.0; 2] {
+            out_l += self.steal_tail[0];
+            out_r += self.steal_tail[1];
+            for t in self.steal_tail.iter_mut() {
+                *t *= self.steal_k;
+                if t.abs() < 1e-7 {
+                    *t = 0.0;
+                }
+            }
         }
         // bloqueio de corrente contínua (pulso estreito), ~8 Hz
         let k = 1.0 - TAU * 8.0 / sr;
@@ -1025,6 +1393,35 @@ impl KvSynth {
             }
         }
     }
+}
+
+/// Oscilador simples (2º oscilador e sub): serra, quadrada, triângulo ou senoide, sem serrilhado.
+#[inline]
+fn simple_osc(o: &mut Osc, dt: f32, w: Osc2Wave) -> f32 {
+    let p = o.ph;
+    let y = match w {
+        Osc2Wave::Saw => 2.0 * p - 1.0 - blep(p, dt),
+        Osc2Wave::Pulse | Osc2Wave::Ring => {
+            let mut y = if p < 0.5 { 1.0 } else { -1.0 };
+            y += blep(p, dt);
+            let t2 = if p < 0.5 { p + 0.5 } else { p - 0.5 };
+            y - blep(t2, dt)
+        }
+        Osc2Wave::Triangle => {
+            let mut sq = if p < 0.5 { 1.0 } else { -1.0 };
+            sq += blep(p, dt);
+            let t2 = if p < 0.5 { p + 0.5 } else { p - 0.5 };
+            sq -= blep(t2, dt);
+            o.tri = o.tri * 0.9995 + sq * 4.0 * dt;
+            o.tri
+        }
+        Osc2Wave::Sine => (TAU * p).sin(),
+    };
+    o.ph += dt;
+    if o.ph >= 1.0 {
+        o.ph -= 1.0;
+    }
+    y
 }
 
 /// Coeficientes do filtro de estado variável (Simper) para um corte e um Q.
@@ -1232,5 +1629,256 @@ mod tests {
         s.note_off(67);
         render(&mut s, 48_000);
         assert_eq!(s.active_voices(), 0);
+    }
+
+    /// maior salto entre duas amostras seguidas
+    fn max_step(x: &[f32]) -> f32 {
+        x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn stolen_voice_fades_instead_of_clicking() {
+        // POLIFONIA 2 com release longo: a 3ª nota rouba uma voz que ainda soa forte
+        let mut s = KvSynth::new(SR);
+        s.wave = Wave::Sine;
+        s.filter_on = false;
+        s.analog = 0.0;
+        s.attack = 0.01;
+        s.release = 3.0;
+        s.max_voices = 2;
+        s.note_on(60, 127);
+        s.note_on(64, 127);
+        let a = render(&mut s, 4800);
+        s.note_on(67, 127);
+        let b = render(&mut s, 4800);
+        // senoide até ~400 Hz: o passo normal é pequeno; o roubo sem rampa saltaria a amplitude da voz
+        let normal = max_step(&a[2400..]);
+        let at_steal = max_step(&[&a[4790..], &b[..200]].concat());
+        assert!(at_steal < normal * 2.0, "roubo de voz: salto {at_steal} (normal {normal})");
+    }
+
+    #[test]
+    fn arp_does_not_allocate_per_step() {
+        let mut s = KvSynth::new(SR);
+        s.arp = Arp::UpDown;
+        s.arp_range = 4;
+        s.arp_bpm = 300.0;
+        for n in 40..100 {
+            s.note_on(n, 100);
+        }
+        render(&mut s, 4800);
+        let (cn, cs) = (s.arp_notes.capacity(), s.arp_seq.capacity());
+        render(&mut s, 48_000);
+        // as listas de trabalho continuam as mesmas (nada foi realocado no caminho)
+        assert_eq!((s.arp_notes.capacity(), s.arp_seq.capacity()), (cn, cs));
+        assert!(cs >= 128 * ARP_MAX_RANGE);
+    }
+
+    fn clean(w: Wave) -> KvSynth {
+        let mut s = KvSynth::new(SR);
+        s.analog = 0.0;
+        s.filter_on = false;
+        s.wave = w;
+        s
+    }
+
+    #[test]
+    fn unison_detune_fica_na_faixa_dos_originais() {
+        for u in 1..=3u8 {
+            let mut s = clean(Wave::Saw);
+            s.unison = u;
+            s.note_on(60, 100);
+            render(&mut s, 16);
+            let n = usize::from(u) + 1;
+            let span = 1200.0 * ((1.0 + s.uni_det[n - 1]) / (1.0 + s.uni_det[0])).log2();
+            assert!((span - UNI_DETUNE_DEFAULT).abs() < 0.05, "unison {u}: {span} cents");
+        }
+        // DETUNE ajustável
+        let mut s = clean(Wave::Saw);
+        s.unison = 1;
+        s.uni_detune = 40.0;
+        s.note_on(60, 100);
+        render(&mut s, 16);
+        let span = 1200.0 * ((1.0 + s.uni_det[1]) / (1.0 + s.uni_det[0])).log2();
+        assert!((span - 40.0).abs() < 0.05, "{span}");
+    }
+
+    #[test]
+    fn envelope_proprio_do_filtro_fecha_com_o_volume_sustentado() {
+        let mut s = clean(Wave::Saw);
+        s.filter_on = true;
+        s.filter = Filter::Lp24;
+        s.cutoff = 200.0;
+        s.filter_env = 0.8;
+        s.fenv_own = true;
+        s.fenv_decay = 0.15;
+        s.fenv_sustain = 0.0;
+        s.note_on(48, 100);
+        let x = render(&mut s, 48_000);
+        let (early, late) = (&x[480..4800], &x[38_400..]);
+        let bright = |y: &[f32]| mag(y, 130.8 * 12.0) / mag(y, 130.8).max(1e-9);
+        assert!(bright(early) > 4.0 * bright(late), "{} {}", bright(early), bright(late));
+        // o volume continua (sustain do volume = 1)
+        assert!(rms(late) > 0.3 * rms(early));
+        // invertido: o filtro começa fechado e abre
+        s.fenv_invert = true;
+        s.cutoff = 4000.0;
+        s.all_notes_off();
+        render(&mut s, 24_000);
+        s.note_on(48, 100);
+        let x = render(&mut s, 48_000);
+        assert!(bright(&x[480..4800]) < bright(&x[38_400..]));
+    }
+
+    #[test]
+    fn anel_do_cs80_cria_bandas_laterais() {
+        let mut s = clean(Wave::Sine);
+        s.ring_depth = 1.0;
+        s.ring_speed = 100.0;
+        s.note_on(69, 100);
+        let x = render(&mut s, 48_000);
+        let seg = &x[4800..];
+        assert!(mag(seg, 340.0) > 4.0 * mag(seg, 440.0), "{} {}", mag(seg, 340.0), mag(seg, 440.0));
+        assert!(mag(seg, 540.0) > 4.0 * mag(seg, 440.0));
+    }
+
+    #[test]
+    fn acento_do_303_sobe_volume_e_abre_o_filtro() {
+        let run = |vel: u8| {
+            let mut s = clean(Wave::Saw);
+            s.filter_on = true;
+            s.filter = Filter::Diode;
+            s.cutoff = 300.0;
+            s.vel_amp = 0.0;
+            s.vel_filter = 0.0;
+            s.accent = 1.0;
+            s.note_on(36, vel);
+            let x = render(&mut s, 4800);
+            rms(&x[240..])
+        };
+        assert!(run(127) > 1.3 * run(80), "{} {}", run(127), run(80));
+    }
+
+    #[test]
+    fn forca_da_nota_desligada_nao_muda_o_volume() {
+        let run = |vel: u8, va: f32| {
+            let mut s = clean(Wave::Saw);
+            s.vel_amp = va;
+            s.note_on(60, vel);
+            rms(&render(&mut s, 9600)[2400..])
+        };
+        assert!((run(127, 0.0) - run(30, 0.0)).abs() < 1e-3);
+        assert!(run(127, 0.65) > 1.5 * run(30, 0.65));
+    }
+
+    #[test]
+    fn duo_toca_as_duas_notas_e_prioridade_grave() {
+        let mut s = clean(Wave::Sine);
+        s.mono = true;
+        s.duo = true;
+        s.note_on(57, 100); // 220
+        s.note_on(69, 100); // 440
+        let x = render(&mut s, 24_000);
+        let seg = &x[4800..];
+        assert_eq!(s.active_voices(), 1);
+        assert!(mag(seg, 220.0) > 0.05 && mag(seg, 440.0) > 0.05, "{} {}", mag(seg, 220.0), mag(seg, 440.0));
+        // prioridade grave: a nota mais aguda depois não toma o lugar
+        let mut s = clean(Wave::Sine);
+        s.mono = true;
+        s.priority = Priority::Low;
+        s.note_on(57, 100);
+        s.note_on(69, 100);
+        let x = render(&mut s, 24_000);
+        let seg = &x[4800..];
+        assert!(mag(seg, 220.0) > 10.0 * mag(seg, 440.0));
+        // soltar a grave passa para a aguda
+        s.note_off(57);
+        let x = render(&mut s, 24_000);
+        assert!(mag(&x[4800..], 440.0) > 10.0 * mag(&x[4800..], 220.0));
+    }
+
+    #[test]
+    fn slide_so_entre_notas_ligadas() {
+        let mut s = clean(Wave::Sine);
+        s.mono = true;
+        s.legato = true;
+        s.glide = 0.3;
+        s.glide_legato_only = true;
+        s.note_on(57, 100);
+        render(&mut s, 4800);
+        s.note_off(57);
+        render(&mut s, 2400);
+        // nota separada: começa já afinada (sem glide a partir da voz solta)
+        s.note_on(69, 100);
+        let x = render(&mut s, 4800);
+        assert!(mag(&x[..2400], 440.0) > 4.0 * mag(&x[..2400], 220.0));
+    }
+
+    #[test]
+    fn extras_dos_classicos_sao_finitos() {
+        for w2 in [Osc2Wave::Saw, Osc2Wave::Pulse, Osc2Wave::Triangle, Osc2Wave::Sine, Osc2Wave::Ring] {
+            let mut s = KvSynth::new(SR);
+            s.osc2_level = 0.8;
+            s.osc2_wave = w2;
+            s.osc2_semis = 7.0;
+            s.sub_level = 0.5;
+            s.noise_level = 0.3;
+            s.hp_cutoff = 300.0;
+            s.hp_res = 0.5;
+            s.drive = 1.0;
+            s.env_ctrl = 0.8;
+            s.ring_depth = 0.5;
+            s.ring_env = 0.5;
+            s.fine_cents = 20.0;
+            s.note_on(60, 100);
+            s.note_on(64, 127);
+            let x = render(&mut s, 9600);
+            assert!(x.iter().all(|v| v.is_finite() && v.abs() < 8.0));
+            assert!(rms(&x) > 0.01);
+        }
+    }
+
+    #[test]
+    fn arpejo_segue_o_tempo() {
+        // 1/16 no TEMPO 120 = 8 passos por segundo, mesmo com o RATE em 30
+        let mut s = KvSynth::new(SR);
+        s.arp = Arp::Up;
+        s.arp_bpm = 30.0;
+        s.arp_sync = 4;
+        s.tempo = 120.0;
+        s.note_on(60, 100);
+        s.note_on(64, 100);
+        let mut starts = 0;
+        let mut last = 0u64;
+        for _ in 0..SR as usize {
+            s.render_frame();
+            if s.clock != last {
+                starts += 1;
+                last = s.clock;
+            }
+        }
+        assert!((7..=9).contains(&starts), "{starts}");
+        // TEMPO 60: metade
+        s.tempo = 60.0;
+        starts = 0;
+        for _ in 0..SR as usize {
+            s.render_frame();
+            if s.clock != last {
+                starts += 1;
+                last = s.clock;
+            }
+        }
+        assert!((3..=5).contains(&starts), "{starts}");
+    }
+
+    #[test]
+    fn passa_altas_tira_o_grave() {
+        let run = |hp: f32| {
+            let mut s = clean(Wave::Saw);
+            s.hp_cutoff = hp;
+            s.note_on(36, 100);
+            mag(&render(&mut s, 24_000)[4800..], 65.4)
+        };
+        assert!(run(1000.0) < 0.1 * run(10.0));
     }
 }

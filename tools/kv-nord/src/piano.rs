@@ -666,6 +666,77 @@ struct Voice {
     extra_mul: f32,
 }
 
+/// Uma nota do banco tocada como oscilador do synth (amostra Nord numa camada do synth): a voz do
+/// synth lê a amostra na altura dela (glide, vibrato, LFO e bend mudam a velocidade de leitura) e
+/// passa pelo filtro, envelopes e AMP do synth, como no Nord Stage 4.
+#[derive(Clone, Copy, Default)]
+pub struct SmpVoice {
+    stroke: u16,
+    /// posição de cada cópia do unison
+    pos: [f64; 4],
+    /// passo de leitura por Hz tocado
+    base: f64,
+    pub ok: bool,
+}
+
+impl Bank {
+    /// Começa a nota `note` com a força `vel` (0..1): escolhe a camada de força e a amostra.
+    pub fn smp_start(&self, note: u8, vel: f32, out_sr: f32) -> SmpVoice {
+        let Some(km) = self.keys.get(note as usize & 127) else { return SmpVoice::default() };
+        let Some(root) = km.root else { return SmpVoice::default() };
+        if km.normal.is_empty() {
+            return SmpVoice::default();
+        }
+        let loud = vel.clamp(0.0, 1.0).powf(1.6);
+        let [(stroke, _), _] = KvPiano::layers(&km.normal, &self.strokes, loud);
+        let s = &self.strokes[stroke as usize];
+        let (root, cents) = match s.root {
+            Some(r) => (r, s.tune),
+            None => (root, km.cents),
+        };
+        let semis = f64::from(note) - f64::from(root) + f64::from(cents) / 100.0;
+        let nominal = 440.0 * 2f64.powf((f64::from(note) - 69.0) / 12.0);
+        SmpVoice { stroke, pos: [0.0; 4], base: f64::from(s.sr) / f64::from(out_sr) * 2f64.powf(semis / 12.0) / nominal, ok: true }
+    }
+
+    /// Lê a cópia `k` da nota tocada em `hz` (interpolação de Hermite, estéreo) e avança.
+    #[inline]
+    pub fn smp_read(&self, v: &mut SmpVoice, k: usize, hz: f32) -> [f32; 2] {
+        if !v.ok {
+            return [0.0; 2];
+        }
+        let Some(s) = self.strokes.get(v.stroke as usize) else {
+            v.ok = false;
+            return [0.0; 2];
+        };
+        let p = v.pos[k];
+        let i = p as usize;
+        if i + 2 >= s.frames {
+            return [0.0; 2];
+        }
+        let t = (p - i as f64) as f32;
+        let pcm = &s.pcm;
+        let at = |j: usize, c: usize| f32::from(pcm[2 * j + c]);
+        let i0 = i.saturating_sub(1);
+        let mut out = [0f32; 2];
+        for (c, o) in out.iter_mut().enumerate() {
+            let (y0, y1, y2, y3) = (at(i0, c), at(i, c), at(i + 1, c), at(i + 2, c));
+            let c1 = 0.5 * (y2 - y0);
+            let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+            let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            *o = (((c3 * t + c2) * t + c1) * t + y1) * (MASTER / 8192.0);
+        }
+        let mut np = p + v.base * f64::from(hz.max(1.0));
+        if let Some((ls, le)) = s.looping {
+            if le > ls && np >= le as f64 {
+                np -= (le - ls) as f64;
+            }
+        }
+        v.pos[k] = np;
+        out
+    }
+}
+
 // ---------------- filtros do timbre e efeitos internos ----------------
 
 #[derive(Clone, Copy, Default)]
@@ -740,6 +811,11 @@ impl Biquad {
         let a0 = 1.0 + alpha;
         let b0 = (1.0 + c) / 2.0 / a0;
         Self { b: [b0, -2.0 * b0, b0], a: [-2.0 * c / a0, (1.0 - alpha) / a0], z: [[0.0; 2]; 2] }
+    }
+    /// Copia só os coeficientes de `o`, guardando o estado (trocar o ajuste sem estalar).
+    pub(crate) fn coefs_from(&mut self, o: &Biquad) {
+        self.b = o.b;
+        self.a = o.a;
     }
     #[inline]
     pub(crate) fn run(&mut self, ch: usize, x: f32) -> f32 {
@@ -997,6 +1073,17 @@ impl KvPiano {
 
     pub fn status(&self) -> i32 {
         self.status.load(Ordering::Acquire)
+    }
+
+    /// O banco que está tocando (recebe o novo, se acabou de carregar), para o synth ler.
+    pub fn current_bank(&mut self) -> Option<Arc<Bank>> {
+        self.poll();
+        self.banks[self.current].clone()
+    }
+
+    /// Devolve um banco que o synth largou: é liberado fora da thread de áudio.
+    pub fn recycle(&self, bank: Arc<Bank>) {
+        let _ = self.jobs.send(Job::Drop(bank));
     }
 
     pub fn current_loaded(&self) -> bool {
@@ -1625,6 +1712,96 @@ mod tests {
 
     fn rms(x: &[f32]) -> f32 {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
+    }
+
+    // ---- amostra Nord tocada pelo synth (filtro, envelopes, LFO, vibrato, MORPH) ----
+
+    fn synth_with_sample() -> crate::synth::KvSynth {
+        let mut s = crate::synth::KvSynth::new(48_000.0);
+        s.analog = 0.0;
+        s.filter_on = false;
+        s.release = 0.05;
+        s.set_sample(Some(Arc::new(fake_bank())));
+        s
+    }
+
+    fn synth_render(s: &mut crate::synth::KvSynth, n: usize) -> Vec<f32> {
+        (0..n).map(|_| s.render_frame()[0]).collect()
+    }
+
+    #[test]
+    fn amostra_no_synth_toca_na_altura_certa() {
+        let mut s = synth_with_sample();
+        s.note_on(62, 100);
+        let x = synth_render(&mut s, 24_000);
+        let f = freq(&x[4800..]);
+        assert!((f - 293.66).abs() < 1.0, "{f}");
+        // bend de uma oitava: a leitura acompanha
+        s.bend_cents = 1200.0;
+        let x = synth_render(&mut s, 24_000);
+        let f = freq(&x[4800..]);
+        assert!((f - 587.33).abs() < 2.0, "{f}");
+    }
+
+    #[test]
+    fn amostra_passa_pelo_filtro_e_pelo_envelope() {
+        let mut s = synth_with_sample();
+        s.note_on(60, 127);
+        let open = rms(&synth_render(&mut s, 24_000)[4800..]);
+        assert!(open > 0.01, "{open}");
+        // filtro fechado em 60 Hz: a nota de 261 Hz quase some
+        s.filter_on = true;
+        s.cutoff = 60.0;
+        s.key_track = 0.0;
+        let closed = rms(&synth_render(&mut s, 24_000)[4800..]);
+        assert!(closed < open * 0.2, "{closed} {open}");
+        // soltou: o envelope do synth (release curto) apaga a amostra
+        s.filter_on = false;
+        s.note_off(60);
+        synth_render(&mut s, 24_000);
+        let after = rms(&synth_render(&mut s, 4800));
+        assert!(after < open * 0.01, "{after}");
+        // ataque lento: começa baixo
+        let mut s = synth_with_sample();
+        s.attack = 1.0;
+        s.note_on(60, 127);
+        let start = rms(&synth_render(&mut s, 960));
+        assert!(start < open * 0.1, "{start}");
+    }
+
+    #[test]
+    fn morph_da_roda_move_volume_e_corte() {
+        let mut s = synth_with_sample();
+        s.note_on(60, 127);
+        let base = rms(&synth_render(&mut s, 24_000)[4800..]);
+        // roda no fundo com MORPH VOL -1: silêncio
+        s.morph[0][crate::synth::MORPH_VOL] = -1.0;
+        s.morph_src[0] = 1.0;
+        let quiet = rms(&synth_render(&mut s, 24_000)[4800..]);
+        assert!(quiet < base * 0.01, "{quiet} {base}");
+        // roda abre o filtro: fechado em 60 Hz sem roda, aberto 5 oitavas acima com ela
+        s.morph[0][crate::synth::MORPH_VOL] = 0.0;
+        s.morph[0][crate::synth::MORPH_CUTOFF] = 1.0;
+        s.filter_on = true;
+        s.cutoff = 60.0;
+        s.key_track = 0.0;
+        let with_wheel = rms(&synth_render(&mut s, 24_000)[4800..]);
+        s.morph_src[0] = 0.0;
+        let without = rms(&synth_render(&mut s, 24_000)[4800..]);
+        assert!(with_wheel > without * 3.0, "{with_wheel} {without}");
+    }
+
+    #[test]
+    fn volume_da_amostra_no_synth_igual_ao_tocador() {
+        // mesmo nível de antes (tocador de amostras) com força máxima e o envelope aberto
+        let mut p = with_bank();
+        p.note_on(60, 127);
+        let old = rms(&render(&mut p, 24_000)[4800..]);
+        let mut s = synth_with_sample();
+        s.smp_gain = 1.0 / 0.33;
+        s.note_on(60, 127);
+        let new = rms(&synth_render(&mut s, 24_000)[4800..]);
+        assert!((new / old - 1.0).abs() < 0.35, "{new} {old}");
     }
 
     #[test]

@@ -37,6 +37,21 @@ pub mod diag {
     pub static SECTIONS: AtomicU32 = AtomicU32::new(0);
     pub static LAST_NOTE: AtomicU32 = AtomicU32::new(0);
     pub static ENGINES: AtomicU32 = AtomicU32::new(0);
+    /// erros do motor pegos na fronteira com o HISE (ver `crate::guard`)
+    pub static FAULTS: AtomicU32 = AtomicU32::new(0);
+    pub static LAST_FAULT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+    /// Anota um erro (pânico) do motor; aparece no diag.txt.
+    pub fn fault(onde: &str, msg: &str) {
+        FAULTS.fetch_add(1, Ordering::Relaxed);
+        // try_lock: pode ser a thread de áudio, que não espera
+        if let Ok(mut g) = LAST_FAULT.try_lock() {
+            g.clear();
+            g.push_str(onde);
+            g.push_str(": ");
+            g.push_str(msg);
+        }
+    }
 
     pub fn peak(a: &AtomicU32, v: f32) {
         let old = f32::from_bits(a.load(Ordering::Relaxed));
@@ -72,6 +87,12 @@ pub mod diag {
                         sec & 1, (sec >> 1) & 1, (sec >> 2) & 1,
                         (sec >> 3) & 1, (sec >> 4) & 1, (sec >> 5) & 1,
                     );
+                    let mut txt = txt;
+                    let faults = FAULTS.load(Ordering::Relaxed);
+                    if faults > 0 {
+                        let last = LAST_FAULT.lock().map(|g| g.clone()).unwrap_or_default();
+                        txt.push_str(&format!("erros do motor (o programa seguiu): {faults} (ultimo: {last})\r\n"));
+                    }
                     let _ = std::fs::write(&path, txt);
                 }
             });
@@ -224,11 +245,71 @@ pub const XFX_LAYER: [(usize, usize); 5] = [(0, 1), (1, 1), (1, 2), (1, 3), (2, 
 pub const X_IR_BASE: usize = X_XFX_BASE + 5 * FX_STRIDE;
 pub const X_CAB_IR: usize = X_IR_BASE; // + seção
 pub const X_LES_IR: usize = X_IR_BASE + 3;
+/// O que os synths clássicos têm e o synth não tinha (DETUNE do unison, envelope do filtro,
+/// 2º oscilador, anel do CS-80, acento do 303...): um bloco por camada do synth, A sem
+/// prefixo e B/C/D com SynB/SynC/SynD. Os padrões deixam os sons antigos como eram, menos o
+/// DETUNE do unison, que agora fica na faixa dos originais.
+pub const X_SYN2_BASE: usize = X_IR_BASE + 4;
+pub const SYN2_PARAMS: [ParamInfo; 46] = [
+    p("UniDetune", 0.0, 100.0, crate::synth::UNI_DETUNE_DEFAULT),
+    p("FEnvOn", 0.0, 1.0, 0.0),
+    p("FEnvAttack", 0.0, 10.0, 0.0),
+    p("FEnvDecay", 0.0, 45.0, 45.0),
+    p("FEnvSustain", 0.0, 1.0, 1.0),
+    p("FEnvRelease", 0.0, 10.0, 0.05),
+    p("FEnvInvertOn", 0.0, 1.0, 0.0),
+    p("KeyTrack", 0.0, 1.0, 0.5),
+    p("VelAmp", 0.0, 1.0, 0.65),
+    p("VelFilter", 0.0, 1.0, 1.0),
+    p("EnvOscCtrl", -1.0, 1.0, 0.0),
+    p("Osc2Level", 0.0, 1.0, 0.0),
+    p("Osc2Waveform", 0.0, 4.0, 0.0), // Saw, Pulse, Triangle, Sine, Ring
+    p("Osc2Pitch", -24.0, 24.0, 0.0),
+    p("Osc2Detune", -50.0, 50.0, 0.0),
+    p("SubLevel", 0.0, 1.0, 0.0),
+    p("NoiseLevel", 0.0, 1.0, 0.0),
+    p("RingDepth", 0.0, 1.0, 0.0),
+    p("RingSpeed", 1.0, 2000.0, 30.0),
+    p("RingEnv", -1.0, 1.0, 0.0),
+    p("HpCutoff", 10.0, 4000.0, 10.0),
+    p("HpRes", 0.0, 1.0, 0.0),
+    p("GlideMode", 0.0, 1.0, 0.0), // sempre, só ligado (slide do 303)
+    p("NotePrioMode", 0.0, 2.0, 0.0), // última, mais grave, mais aguda
+    p("Accent", 0.0, 1.0, 0.0),
+    p("FilterDrive", 0.0, 1.0, 0.0),
+    p("FineTune", -50.0, 50.0, 0.0),
+    // arpejador no TEMPO: 0 LIVRE (pelo RATE), 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32
+    p("ArpSyncMode", 0.0, 6.0, 0.0),
+    // MORPH: quanto a roda (Wheel), o aftertouch (At) e o pedal (Pedal) movem cada destino
+    p("MorphWheelCutoff", -1.0, 1.0, 0.0),
+    p("MorphWheelRes", -1.0, 1.0, 0.0),
+    p("MorphWheelCtrl", -1.0, 1.0, 0.0),
+    p("MorphWheelFEnv", -1.0, 1.0, 0.0),
+    p("MorphWheelLfo", -1.0, 1.0, 0.0),
+    p("MorphWheelVol", -1.0, 1.0, 0.0),
+    p("MorphAtCutoff", -1.0, 1.0, 0.0),
+    p("MorphAtRes", -1.0, 1.0, 0.0),
+    p("MorphAtCtrl", -1.0, 1.0, 0.0),
+    p("MorphAtFEnv", -1.0, 1.0, 0.0),
+    p("MorphAtLfo", -1.0, 1.0, 0.0),
+    p("MorphAtVol", -1.0, 1.0, 0.0),
+    p("MorphPedalCutoff", -1.0, 1.0, 0.0),
+    p("MorphPedalRes", -1.0, 1.0, 0.0),
+    p("MorphPedalCtrl", -1.0, 1.0, 0.0),
+    p("MorphPedalFEnv", -1.0, 1.0, 0.0),
+    p("MorphPedalLfo", -1.0, 1.0, 0.0),
+    p("MorphPedalVol", -1.0, 1.0, 0.0),
+];
+pub const SYN2_N: usize = SYN2_PARAMS.len();
 /// IR do corpo do piano (tampo/caixa), antes do AMP: 0 = desligado, 2.. = arquivo da lista de
 /// corpo (kvnord\\irs-corpo.txt, 2 = linha 1); e quanto dele entra (0..1)
-pub const X_BODY_IR: usize = X_IR_BASE + 4;
-pub const X_BODY_MIX: usize = X_IR_BASE + 5;
-pub const NUM_PARAMS: usize = X_IR_BASE + 6;
+pub const X_BODY_IR: usize = X_SYN2_BASE + 4 * SYN2_N;
+pub const X_BODY_MIX: usize = X_BODY_IR + 1;
+pub const NUM_PARAMS: usize = X_BODY_IR + 2;
+/// índice do parâmetro `name` do bloco dos clássicos na camada `l` (0 = A .. 3 = D)
+pub fn syn2_idx(l: usize, name: &str) -> usize {
+    X_SYN2_BASE + l * SYN2_N + SYN2_PARAMS.iter().position(|q| q.name == name).expect(name)
+}
 pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
 pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
 pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;
@@ -469,7 +550,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("Decay", 0.0, 45.0, 45.0),
     p("Sustain", 0.0, 1.0, 1.0),
     p("Release", 0.0, 10.0, 0.05),
-    p("VoiceMode", 0.0, 2.0, 0.0), // Poly, Mono, Legato
+    p("VoiceMode", 0.0, 3.0, 0.0), // Poly, Mono, Legato, Duo
     p("Glide", 0.0, 2.0, 0.0),
     p("Unison", 0.0, 3.0, 0.0),
     p("LfoShape", 0.0, 4.0, 0.0),
@@ -571,12 +652,21 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
             let q = &MAIN_PARAMS[SYN_LAYER_IDX[i - E_SYN_D]];
             return Some((format!("SynD{}", q.name), q.min, q.max, q.def));
         }
+        if i == X_BODY_IR {
+            return Some(("PianoBodyIR".into(), 0.0, 1000.0, 0.0));
+        }
+        if i == X_BODY_MIX {
+            return Some(("PianoBodyMix".into(), 0.0, 1.0, 0.5));
+        }
+        if i >= X_SYN2_BASE {
+            let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
+            let q = &SYN2_PARAMS[k];
+            return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
+        }
         if i >= X_IR_BASE {
             return Some(match i - X_IR_BASE {
                 s @ 0..=2 => (format!("{}RigCabIR", FX_PREFIX[s]), 0.0, 1000.0, 0.0),
-                3 => ("LeslieIR".into(), 0.0, 1000.0, 0.0),
-                4 => ("PianoBodyIR".into(), 0.0, 1000.0, 0.0),
-                _ => ("PianoBodyMix".into(), 0.0, 1.0, 0.5),
+                _ => ("LeslieIR".into(), 0.0, 1000.0, 0.0),
             });
         }
         if i >= X_XFX_BASE {
@@ -793,7 +883,6 @@ pub struct KvEngine {
     /// ela toca no lugar do oscilador; sem amostra (ou se não abrir) volta para o motor do synth
     syn_smp: [KvPiano; 4],
     syn_smp_on: [std::sync::atomic::AtomicBool; 4],
-    smp_buf: [Vec<f32>; 8],
     /// camadas [seção][A, B, C, D] (só o synth tem C e D)
     layer_on: [[bool; 4]; 3],
     layer_gain: [[f32; 4]; 3],
@@ -852,6 +941,11 @@ pub struct KvEngine {
     synth_pedal_held: [bool; 128],
     bpm: f32,
     buf: [Vec<f32>; 2],
+    /// erros seguidos no áudio (ver `kve_render`): no limite o motor se cala
+    pub render_faults: u32,
+    /// testes: força um erro no render
+    #[cfg(test)]
+    pub test_panic: bool,
 }
 
 impl KvEngine {
@@ -893,7 +987,6 @@ impl KvEngine {
                 p
             }),
             syn_smp_on: [0, 1, 2, 3].map(|_| std::sync::atomic::AtomicBool::new(false)),
-            smp_buf: [0, 1, 2, 3, 4, 5, 6, 7].map(|_| vec![0.0; 4096]),
             layer_on: [[true, false, false, false]; 3],
             layer_gain: [[1.0; 4]; 3],
             layer_smooth: [[1.0, 0.0, 0.0, 0.0]; 3],
@@ -936,6 +1029,9 @@ impl KvEngine {
             synth_pedal_held: [false; 128],
             bpm: 120.0,
             buf: [vec![0.0; 4096], vec![0.0; 4096]],
+            render_faults: 0,
+            #[cfg(test)]
+            test_panic: false,
         };
         e.apply_params();
         e
@@ -1038,6 +1134,17 @@ impl KvEngine {
     }
 
     fn apply(&mut self, i: usize, v: f32) {
+        if (X_SYN2_BASE..X_BODY_IR).contains(&i) {
+            let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
+            if l == 0 {
+                self.apply_syn2(k, v);
+            } else {
+                self.swap_syn(l - 1);
+                self.apply_syn2(k, v);
+                self.swap_syn(l - 1);
+            }
+            return;
+        }
         // camadas B/C do synth: o mesmo código da camada A, com a camada trocada de lugar
         for (l, base) in [(0usize, E_SYN_B), (1, E_SYN_C), (2, E_SYN_D)] {
             if (base..base + SYN_LAYER_IDX.len()).contains(&i) {
@@ -1084,6 +1191,70 @@ impl KvEngine {
                     std::mem::swap(&mut self.warm[s], &mut self.warm_x[j]);
                 }
             }
+        }
+    }
+
+    /// Um ajuste do bloco dos clássicos (posição `k` em SYN2_PARAMS) no synth `va`.
+    fn apply_syn2(&mut self, k: usize, v: f32) {
+        let s = &mut self.va;
+        let on = v >= 0.5;
+        let idx = v.round() as i32;
+        match SYN2_PARAMS[k].name {
+            "UniDetune" => s.uni_detune = v,
+            "FEnvOn" => s.fenv_own = on,
+            "FEnvAttack" => s.fenv_attack = v,
+            "FEnvDecay" => s.fenv_decay = v,
+            "FEnvSustain" => s.fenv_sustain = v,
+            "FEnvRelease" => s.fenv_release = v,
+            "FEnvInvertOn" => s.fenv_invert = on,
+            "KeyTrack" => s.key_track = v,
+            "VelAmp" => s.vel_amp = v,
+            "VelFilter" => s.vel_filter = v,
+            "EnvOscCtrl" => s.env_ctrl = v,
+            "Osc2Level" => s.osc2_level = v,
+            "Osc2Waveform" => {
+                s.osc2_wave = match idx {
+                    1 => ksyn::Osc2Wave::Pulse,
+                    2 => ksyn::Osc2Wave::Triangle,
+                    3 => ksyn::Osc2Wave::Sine,
+                    4 => ksyn::Osc2Wave::Ring,
+                    _ => ksyn::Osc2Wave::Saw,
+                }
+            }
+            "Osc2Pitch" => s.osc2_semis = v,
+            "Osc2Detune" => s.osc2_cents = v,
+            "SubLevel" => s.sub_level = v,
+            "NoiseLevel" => s.noise_level = v,
+            "RingDepth" => s.ring_depth = v,
+            "RingSpeed" => s.ring_speed = v,
+            "RingEnv" => s.ring_env = v,
+            "HpCutoff" => s.hp_cutoff = v,
+            "HpRes" => s.hp_res = v,
+            "GlideMode" => s.glide_legato_only = on,
+            "NotePrioMode" => {
+                s.priority = match idx {
+                    1 => ksyn::Priority::Low,
+                    2 => ksyn::Priority::High,
+                    _ => ksyn::Priority::Last,
+                }
+            }
+            "Accent" => s.accent = v,
+            "FilterDrive" => s.drive = v,
+            "FineTune" => s.fine_cents = v,
+            "ArpSyncMode" => s.arp_sync = idx.clamp(0, 6) as u8,
+            n if n.starts_with("Morph") => {
+                let src = if n.starts_with("MorphWheel") { 0 } else if n.starts_with("MorphAt") { 1 } else { 2 };
+                let d = match n.trim_start_matches("MorphWheel").trim_start_matches("MorphAt").trim_start_matches("MorphPedal") {
+                    "Cutoff" => ksyn::MORPH_CUTOFF,
+                    "Res" => ksyn::MORPH_RES,
+                    "Ctrl" => ksyn::MORPH_CTRL,
+                    "FEnv" => ksyn::MORPH_FENV,
+                    "Lfo" => ksyn::MORPH_LFO,
+                    _ => ksyn::MORPH_VOL,
+                };
+                s.morph[src][d] = v;
+            }
+            _ => {}
         }
     }
 
@@ -1176,7 +1347,13 @@ impl KvEngine {
                     self.panic();
                 }
             }
-            E_TEMPO => self.bpm = v.clamp(30.0, 300.0),
+            E_TEMPO => {
+                self.bpm = v.clamp(30.0, 300.0);
+                self.va.tempo = self.bpm;
+                for l in 0..3 {
+                    self.syn_l[l].tempo = self.bpm;
+                }
+            }
             x if (E_LAYER_ON..E_LAYER_ON + 9).contains(&x) => {
                 let (s, l) = ((x - E_LAYER_ON) / 3, (x - E_LAYER_ON) % 3);
                 if self.layer_on[s][l] && !on {
@@ -1434,7 +1611,8 @@ impl KvEngine {
             }
             P_SYN_VOICE => {
                 self.va.mono = idx >= 1;
-                self.va.legato = idx >= 2;
+                self.va.legato = idx == 2;
+                self.va.duo = idx == 3;
             }
             P_SYN_GLIDE => {
                 self.va.glide = v;
@@ -1808,15 +1986,20 @@ impl KvEngine {
         }
     }
 
-    /// Solta a nota nas camadas do synth que estão no modo analógico (não FM).
-    fn syn_va_off(&mut self, n: u8) {
-        if !self.fm_mode {
-            self.va.note_off(n);
-        }
+    /// MORPH: valor de uma fonte (0 roda, 1 aftertouch, 2 pedal) em todas as camadas do synth.
+    fn set_morph_src(&mut self, src: usize, v: f32) {
+        self.va.morph_src[src] = v;
         for l in 0..3 {
-            if !self.fm_mode_l[l] {
-                self.syn_l[l].note_off(n);
-            }
+            self.syn_l[l].morph_src[src] = v;
+        }
+    }
+
+    /// Solta a nota nas camadas do synth que tocam pelo synth (oscilador ou amostra Nord; no FM a
+    /// nota não está lá e soltar não muda nada).
+    fn syn_va_off(&mut self, n: u8) {
+        self.va.note_off(n);
+        for l in 0..3 {
+            self.syn_l[l].note_off(n);
         }
     }
 
@@ -1906,7 +2089,8 @@ impl KvEngine {
                 for l in 0..3 {
                     if lon[l + 1] {
                         if self.smp_live(l + 1) {
-                            self.syn_smp[l + 1].note_on(n, velocity);
+                            // amostra Nord: toca pelo synth (filtro, envelopes, LFO e vibrato)
+                            self.syn_l[l].note_on(n, velocity);
                         } else if self.fm_mode_l[l] {
                             self.fm_l[l].note_on(n, velocity);
                         } else {
@@ -1932,7 +2116,10 @@ impl KvEngine {
                     None => self.ep.note_on(n, velocity),
                 },
                 SEC_PIANO => self.piano.note_on(n, velocity),
-                SEC_SYNTH if self.smp_live(0) => self.syn_smp[0].note_on(n, velocity),
+                SEC_SYNTH if self.smp_live(0) => {
+                    self.synth_pedal_held[n as usize] = false;
+                    self.va.note_on(n, velocity)
+                }
                 SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
                 SEC_SYNTH => {
                     self.synth_pedal_held[n as usize] = false;
@@ -1977,6 +2164,7 @@ impl KvEngine {
                 // aftertouch: vibrato do synth, como a roda
                 if at {
                     let v = value as f32 / 127.0;
+                    self.set_morph_src(1, v);
                     self.va.vibrato_ctrl = v;
                     self.fm.mod_wheel = v;
                     for l in 0..3 {
@@ -1989,6 +2177,8 @@ impl KvEngine {
             11 => {
                 if expr {
                     self.expression = value as f32 / 127.0;
+                    // o pedal de expressão também é fonte do MORPH
+                    self.set_morph_src(2, self.expression);
                 }
                 return;
             }
@@ -2023,6 +2213,7 @@ impl KvEngine {
                 }
             }
             1 => {
+                self.set_morph_src(0, value as f32 / 127.0);
                 self.va.vibrato_ctrl = value as f32 / 127.0;
                 self.fm.mod_wheel = value as f32 / 127.0;
                 self.vocoder.wheel = value as f32 / 127.0;
@@ -2097,6 +2288,10 @@ impl KvEngine {
 
     /// Soma tudo em `left`/`right` (não apaga o que já havia).
     pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
+        #[cfg(test)]
+        if self.test_panic {
+            panic!("erro de teste no render");
+        }
         self.apply_params();
         let n = left.len().min(right.len());
         diag::RENDERS.fetch_add(1, Ordering::Relaxed);
@@ -2294,21 +2489,18 @@ impl KvEngine {
             for l in 0..nl {
                 live[l] = !skip && live_of(g[l]);
             }
-            // amostras Nord das camadas do synth: calculadas por bloco, somadas quadro a quadro
+            // amostras Nord das camadas do synth: o synth da camada lê a amostra no lugar do
+            // oscilador (o banco novo entra assim que abrir; o anterior é liberado fora do áudio)
             let mut smp = [false; 4];
             if s == SEC_SYNTH {
                 for l in 0..4 {
-                    // a camada com amostra é sempre calculada (mesmo com o synth parado) para a
-                    // amostra nova entrar assim que abrir; sem vozes o tocador não gasta nada
-                    if !self.syn_smp_on[l].load(Ordering::Acquire) {
-                        continue;
+                    let bank = if self.syn_smp_on[l].load(Ordering::Acquire) { self.syn_smp[l].current_bank() } else { None };
+                    smp[l] = bank.is_some();
+                    let syn = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+                    syn.smp_gain = SMP_TRIM / 0.33;
+                    if let Some(old) = syn.set_sample(bank) {
+                        self.syn_smp[l].recycle(old);
                     }
-                    let (a, b) = self.smp_buf.split_at_mut(2 * l + 1);
-                    let (sl, sr) = (&mut a[2 * l], &mut b[0]);
-                    sl[..n].fill(0.0);
-                    sr[..n].fill(0.0);
-                    self.syn_smp[l].render_add(&mut sl[..n], &mut sr[..n]);
-                    smp[l] = live[l] && self.syn_smp[l].current_loaded();
                 }
             }
             for l in 0..nl {
@@ -2325,16 +2517,14 @@ impl KvEngine {
                     }
                     let [a, b] = if s == SEC_ORGAN {
                         if l == 0 { self.b3.render_frame() } else { self.b3_b.render_frame() }
-                    } else if smp[l] {
-                        [self.smp_buf[2 * l][i] * SMP_TRIM, self.smp_buf[2 * l + 1][i] * SMP_TRIM]
                     } else if l == 0 {
-                        if self.fm_mode {
+                        if self.fm_mode && !smp[0] {
                             let [a, b] = self.fm.render_frame();
                             self.va.post_filter(a, b)
                         } else {
                             self.va.render_frame()
                         }
-                    } else if self.fm_mode_l[l - 1] {
+                    } else if self.fm_mode_l[l - 1] && !smp[l] {
                         let [a, b] = self.fm_l[l - 1].render_frame();
                         self.syn_l[l - 1].post_filter(a, b)
                     } else {
@@ -2742,7 +2932,10 @@ mod tests {
         assert_eq!(idx("OrganBReverbMix"), X_XFX_BASE + 4 * FX_STRIDE + FX_REV_MIX);
         assert_eq!(idx("SynthRigCabIR"), X_CAB_IR + 1);
         assert_eq!(idx("LeslieIR"), X_LES_IR);
+        assert_eq!(idx("SynDMorphPedalVol"), X_BODY_IR - 1);
         assert_eq!(idx("PianoBodyMix"), NUM_PARAMS - 1);
+        assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
+        assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }
 
     #[test]
