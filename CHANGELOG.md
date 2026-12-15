@@ -1,0 +1,39 @@
+# Versões do KV Stage
+
+Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). Cada versão tem uma tag `vX.Y.Z` no GitHub. A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
+
+## 0.8.0 (15/12/2026)
+- SETTINGS mostra a versão do programa e o build do motor que está rodando, e avisa quando a `kv_nord.dll` é de outra versão.
+- Começa a numeração das versões, com este histórico e as tags.
+
+## 0.7.0 (15/12/2026, PR #14)
+- EDITAR do synth por instrumento: seletor INSTRUMENTO com LIVRE e 16 clássicos, nomes do painel original e bloco do filtro conforme o modelo.
+- EMPRESTAR: duas vagas para blocos de outro instrumento, com a etiqueta de origem, a marca HIBRIDO e o botão TIRAR.
+- Caráter, vocoder, AMP e efeitos do synth na página SAIDA / AMP / VOCODER.
+
+## 0.6.0 (14/12/2026, PR #13)
+- STORE, SAVE PROG e LOAD com confirmação, como no Nord, e nome em cada programa.
+- Knobs menores nas páginas EDITAR, com os nomes inteiros.
+
+## 0.5.0 (14/12/2026, PR #12)
+- Janela ajustável arrastando o canto de baixo à direita.
+- Letreiro das telas maior e em negrito.
+
+## 0.4.0 (14/12/2026, PR #11)
+- As setas das telas trocam banco, programa, timbre e biblioteca.
+
+## 0.3.0 (14/12/2026, PR #10)
+- Mais robustez: testes em cada PR, erros do motor sem fechar o programa e menos estalos.
+
+## 0.2.0 (14/12/2026, PRs #2 a #8)
+- Pianos elétricos Yamaha CP-70 e CP-80 (#2).
+- Pasta NORD nos painéis: timbres, backups, amostras no synth e programas Nord (#3).
+- Synth com filtros e motores dos clássicos dos anos 70 a 90 e 66 presets (#4).
+- Efeito por camada, zonas, 4ª camada do synth, arpejador, outras fontes de amostras, programas do Stage 3 e microfone do vocoder (#5).
+- Motor mais leve no synth (#6).
+- EDITAR com uma página para cada módulo (#7).
+- IR de gabinete e da Leslie, com pastas de IR organizadas (#8).
+
+## 0.1.0 (até 14/12/2026, PR #1)
+- Base do KV Stage: piano, órgão, synth (com FM-X de 8 operadores e bancos do DX7), efeitos e Modo Show.
+- Motor com cerca de 1/3 menos CPU nos efeitos e timbres (#1).

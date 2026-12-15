@@ -3226,6 +3226,24 @@ inline function pianoFolderText()
 	return "(procurando a pasta NORD)";
 }
 
+// VERSAO: a do programa vem do projeto do HISE (project_info.xml, a mesma do motor no Cargo.toml);
+// o build do motor é gravado pela kv_nord.dll ao abrir (kvnord\versao-motor.txt: commit, rodada do
+// GitHub Actions e data). Numeração e o que entrou em cada versão: CHANGELOG.md.
+const var KV_VER = {programa: Engine.getVersion(), motor: ""};
+inline function versaoLer()
+{
+	local f = FileSystem.fromAbsolutePath("C:/KV/KVStage/kvnord/versao-motor.txt");
+	KV_VER.motor = (isDefined(f) && f.isFile()) ? f.loadAsString().trim() : "";
+}
+inline function versaoMotorTexto()
+{
+	if (KV_VER.motor == "") return "motor: sem informacao de build (kv_nord.dll anterior a 0.8.0)";
+	// a DLL de outra versão do programa: avisa para trocar
+	if (KV_VER.motor.indexOf("motor " + KV_VER.programa + " ") != 0) return KV_VER.motor + "   (outra versao: atualize a kv_nord.dll)";
+	return KV_VER.motor;
+}
+versaoLer();
+
 const var SettingsPanel = Content.addPanel("SettingsPanel", 220, 170);
 SettingsPanel.setPosition(220, 170, 1100, 760);
 SettingsPanel.set("saveInPreset", false);
@@ -3239,6 +3257,13 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.setFont("Arial Bold", 26);
 	g.setColour(0xFFFFFFFF);
 	g.drawAlignedText("SETTINGS", [30, 16, 600, 36], "left");
+	// versão do programa e build do motor, no alto à direita
+	g.setFont("Arial Bold", 15);
+	g.setColour(0xFFFFFFFF);
+	g.drawAlignedText("KV STAGE  VERSAO " + KV_VER.programa, [330, 14, 750, 20], "right");
+	g.setFont("Source Code Pro", 12);
+	g.setColour(0xFFB0B0B0);
+	g.drawFittedText(versaoMotorTexto(), [330, 36, 750, 18], "right", 1, 0.8);
 	// títulos dos blocos
 	g.setFont("Arial Bold", 17);
 	g.setColour(0xFFFF6A5A);
@@ -3960,6 +3985,7 @@ inline function settingsShow()
 	for (i = 0; i < 4; i++) SET_ACCEPT[i].setValue(kvGet(SET_ACCEPT_P[i]));
 	SetMicIn.setValue(Math.round(kvGet("VocMicInput")) + 1);
 	SetMicGain.setValue(Math.round(kvGet("VocMicGain") / 6) + 1);
+	versaoLer();
 	SettingsPanel.set("visible", true);
 	SettingsPanel.repaint();
 }
