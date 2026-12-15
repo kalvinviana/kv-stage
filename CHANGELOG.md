@@ -4,7 +4,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 
 ## 0.12.0 (15/12/2026)
 - Listas nas telas, como no OD Stage: clicar no meio de uma frase abre a lista dentro da própria tela, no nível daquela linha (bancos e programas, bibliotecas e pianos, grupos e sons do synth e do órgão, motores, vozes FM e modelos). ◀ volta um nível, a lupa busca em tudo da seção mostrando de onde é cada item (banco, biblioteca, bundle, grupo), o item que está tocando fica aceso e a estrela marca favoritos, que aparecem no alto da lista. As pontas da frase continuam sendo as setas < >.
-- EDITAR com knobs maiores: cada página usa o maior tamanho que cabe sem cortar nada (piano e master 64, piano elétrico 60, órgão 58; as páginas muito cheias ficam como antes).
+- EDITAR com knobs maiores: cada página usa o maior tamanho que cabe sem cortar nada (master 64, piano elétrico 60, piano e órgão 58, com o IR do corpo ao lado; as páginas muito cheias ficam como antes).
 - Rodas de pitch e mod com marca da posição e seta para onde a roda de pitch está indo.
 - Teclado de 88 teclas (A0 a C8) no lugar das teclas desenhadas, sem a caixa cinza.
 

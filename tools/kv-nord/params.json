@@ -796,5 +796,7 @@
   {"index": 794, "name": "SynDMorphPedalCtrl", "min": -1, "max": 1, "def": 0},
   {"index": 795, "name": "SynDMorphPedalFEnv", "min": -1, "max": 1, "def": 0},
   {"index": 796, "name": "SynDMorphPedalLfo", "min": -1, "max": 1, "def": 0},
-  {"index": 797, "name": "SynDMorphPedalVol", "min": -1, "max": 1, "def": 0}
+  {"index": 797, "name": "SynDMorphPedalVol", "min": -1, "max": 1, "def": 0},
+  {"index": 798, "name": "PianoBodyIR", "min": 0, "max": 1000, "def": 0},
+  {"index": 799, "name": "PianoBodyMix", "min": 0, "max": 1, "def": 0.5}
 ]

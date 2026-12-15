@@ -182,6 +182,39 @@ inline function kvSet(name0, v)
 
 inline function kvGet(name) { return kvValues[KVP[layerName(name)] - KVP_OFFSET]; }
 
+// ---------- IR por motor (memória da última escolha; o resto fica junto do EDITAR) ----------
+// motor de cada modelo (PianoModel / OrganModel): chave da memória de IR
+const var PIANO_ENGINE = ["piano", "rhodes", "suitcase", "wurli", "clav", "cp70", "cp80"];
+const var ORGAN_ENGINE = ["b3", "vox", "farfisa", "tubos", "tubos"];
+const var IR_MEM_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/ir-por-motor.json");
+reg irMem = {};
+if (isDefined(IR_MEM_FILE) && IR_MEM_FILE.isFile())
+{
+	irMem = IR_MEM_FILE.loadAsObject();
+	if (!isDefined(irMem)) irMem = {};
+}
+// motor de uma seção ("Piano", "Organ", "Synth")
+inline function engineOf(sec)
+{
+	if (sec == "Piano") return PIANO_ENGINE[Math.range(Math.round(kvGet("PianoModel")), 0, 6)];
+	if (sec == "Organ") return ORGAN_ENGINE[Math.range(Math.round(kvGet("OrganModel")), 0, 4)];
+	return "synth";
+}
+// o motor da seção mudou no painel: volta a última escolha dele (corpo só no piano e no CP)
+inline function irRecall(sec)
+{
+	local eng = engineOf(sec);
+	local m = irMem[eng];
+	if (isDefined(m) && isDefined(m.cab)) kvSet(sec + "RigCabIR", m.cab);
+	if (sec == "Organ" && isDefined(m) && isDefined(m.les)) kvSet("LeslieIR", m.les);
+	if (sec == "Piano")
+	{
+		local hasBody = eng == "piano" || eng == "cp70" || eng == "cp80";
+		if (!hasBody) kvSet("PianoBodyIR", 0);
+		else if (isDefined(m) && isDefined(m.body)) kvSet("PianoBodyIR", m.body);
+	}
+}
+
 // ---------- formatos ----------
 inline function fmtNum(v, d) { return Engine.doubleToString(v, d); }
 inline function fmtHz(v) { return v >= 1000 ? fmtNum(v / 1000, v >= 10000 ? 0 : 1) + " kHz" : fmtNum(v, 0) + " Hz"; }
@@ -557,6 +590,7 @@ inline function stepDisp(id, dir)
 	local n = r[1] - r[0] + 1;
 	if (isDefined(e.list))
 		kvSet(name, r[0] + ((kvGet(name) - r[0] + dir + n) % n));
+	if (name == "OrganModel" && LAYER.org == 0) irRecall("Organ");
 	showDisp(id);
 	if (id == "Disp_15") { showDisp("Disp_33"); showDisp("Disp_35"); showDisp("Disp_36"); showFmName(); }
 }
@@ -1458,6 +1492,7 @@ PianoTimer.setTimerCallback(function()
 	}
 	var p = PIANOS[pianoIndex];
 	kvSet("PianoModel", p.model);
+	irRecall("Piano");
 	if (p.model == 0) loadPianoPath(p.path);
 });
 // camada B do piano: só pianos de amostras (os modelados ficam na camada A)
@@ -2964,16 +2999,36 @@ inline function onAmpKnob(component, value)
 }
 for (k in AMP_KNOBS) k.setControlCallback(onAmpKnob);
 
-// ---------- IR do falante (AMP) e da caixa Leslie: escolha em dois níveis ----------
+// ---------- IRs no EDITAR de cada motor: falante (AMP), caixa Leslie e corpo do piano ----------
 // O motor separa os IRs por tipo (pasta C:\KV\IR\Gabinete, \Leslie, \Reverb, \Corpo, ou pela
-// duração) e grava em kvnord\irs-gabinete.txt / irs-leslie.txt uma linha "pasta|nome" por IR.
-// Parâmetro: 0 = modelado (filtros), 1 = IR de fábrica, 2.. = IR da lista (2 = linha 1).
-// PASTA < > passa por MODELADO, FABRICA e cada pasta; IR < > anda dentro da pasta. Fica no preset.
-const var IR_FILES = [KV_ROOT + "/KVStage/kvnord/irs-gabinete.txt", KV_ROOT + "/KVStage/kvnord/irs-leslie.txt"];
-const var IR_TITLES = ["IR DO FALANTE", "IR DA LESLIE"];
-const var IR_FACTORY_TEXT = ["", "Caixa 122 + sala"];
-// [pastas], [[índice da pasta, nome]]
-const var IR_LISTS = [{folders: [], items: []}, {folders: [], items: []}];
+// duração) e grava em kvnord\irs-gabinete.txt / irs-leslie.txt / irs-corpo.txt uma linha
+// "pasta|nome" por IR. Parâmetro: 0 = modelado/desligado, 1 = IR de fábrica (não há no corpo),
+// 2.. = IR da lista (2 = linha 1). PASTA < > passa por MODELADO, FABRICA e as pastas, com as do
+// motor em edição primeiro (Rhodes, Wurli, CP, B3...); IR < > anda dentro da pasta.
+// Cada página mostra os IRs do seu motor: piano acústico e CP = corpo + falante; Rhodes, Wurli e
+// Clavinet = falante; órgão = Leslie + falante; synth = falante. A última escolha de cada motor
+// fica em kvnord\ir-por-motor.json e volta quando o motor é escolhido de novo no painel.
+// 0 falante, 1 Leslie, 2 corpo
+const var IR_FILES = [KV_ROOT + "/KVStage/kvnord/irs-gabinete.txt", KV_ROOT + "/KVStage/kvnord/irs-leslie.txt", KV_ROOT + "/KVStage/kvnord/irs-corpo.txt"];
+const var IR_TITLES = ["IR DO FALANTE", "IR DA LESLIE", "IR DO CORPO"];
+const var IR_KEYS = ["cab", "les", "body"];
+// valores fixos antes das pastas: [modelado, fábrica] (o corpo só tem "desligado")
+const var IR_FIXED = [[0, 1], [0, 1], [0]];
+const var IR_LISTS = [{folders: [], items: []}, {folders: [], items: []}, {folders: [], items: []}];
+const var ENGINE_WORDS = {
+	"piano": ["PIANO", "GRAND", "CAUDA", "ARMARIO", "UPRIGHT", "STEINWAY", "BOSENDORFER", "TAMPO"],
+	"rhodes": ["RHODES", "FENDER", "MK1", "MKI", "STAGE 73"],
+	"suitcase": ["SUITCASE", "RHODES", "FENDER"],
+	"wurli": ["WURLI", "200A", "140B"],
+	"clav": ["CLAV", "D6", "HOHNER"],
+	"cp70": ["CP70", "CP-70", "CP 70", "CP", "YAMAHA", "ELECTRIC GRAND"],
+	"cp80": ["CP80", "CP-80", "CP 80", "CP", "YAMAHA", "ELECTRIC GRAND"],
+	"b3": ["B3", "HAMMOND", "LESLIE", "122", "147", "ORGAO", "ORGAN"],
+	"vox": ["VOX", "CONTINENTAL", "ORGAO", "ORGAN"],
+	"farfisa": ["FARFISA", "ORGAO", "ORGAN"],
+	"tubos": ["TUBO", "PIPE", "IGREJA", "CHURCH", "ORGAO", "ORGAN"],
+	"synth": ["SYNTH", "SINT", "MOOG", "JUNO", "JUPITER", "PROPHET", "OBERHEIM", "MINIMOOG"]
+};
 inline function irLoad(t)
 {
 	local L = IR_LISTS[t];
@@ -2989,15 +3044,41 @@ inline function irLoad(t)
 		L.items.push([fi, name]);
 	}
 }
-// qual parâmetro cada seletor muda (o do AMP segue a seção da página)
-inline function irParam(t) { return t == 0 ? ampSection() + "RigCabIR" : "LeslieIR"; }
+// seção de cada seletor na página aberta
+inline function irSection(t) { return t == 0 ? ampSection() : (t == 1 ? "Organ" : "Piano"); }
+inline function irParam(t) { return t == 0 ? ampSection() + "RigCabIR" : (t == 1 ? "LeslieIR" : "PianoBodyIR"); }
 inline function irValue(t) { return Math.round(kvGet(irParam(t))); }
-// posição no 1º nível: 0 modelado, 1 fábrica, 2.. pasta
+// a pasta tem o nome do motor?
+inline function irFolderMatches(name, eng)
+{
+	local up = name.toUpperCase();
+	for (w in ENGINE_WORDS[eng]) if (up.indexOf(w) >= 0) return true;
+	return false;
+}
+// ordem das pastas para o motor: as dele primeiro, depois as outras (ordem do disco)
+inline function irFolderOrder(t)
+{
+	local eng = engineOf(irSection(t));
+	local L = IR_LISTS[t];
+	local first = [];
+	local rest = [];
+	local f = 0;
+	for (f = 0; f < L.folders.length; f++)
+	{
+		if (irFolderMatches(L.folders[f], eng)) first.push(f);
+		else rest.push(f);
+	}
+	for (f in rest) first.push(f);
+	return first;
+}
+// posição no 1º nível (fixos e depois as pastas na ordem do motor)
 inline function irFolderPos(t, v)
 {
-	if (v < 2) return v;
+	local fixed = IR_FIXED[t];
+	if (v < 2) return Math.max(0, fixed.indexOf(v));
 	local it = IR_LISTS[t].items[v - 2];
-	return isDefined(it) ? 2 + it[0] : 1;
+	if (!isDefined(it)) return 0;
+	return fixed.length + irFolderOrder(t).indexOf(it[0]);
 }
 inline function irFirstOf(t, f)
 {
@@ -3011,10 +3092,11 @@ inline function irTexts(t)
 {
 	local v = irValue(t);
 	local L = IR_LISTS[t];
+	if (v < 2 && t == 2) return ["DESLIGADO", "sem IR de corpo"];
 	if (v == 0) return ["MODELADO", "filtros do modelo"];
 	local second = "";
 	if (t == 0 && Math.round(kvGet(ampSection() + "RigAmpType")) == 0) second = "(escolha um gabinete)";
-	if (v == 1) return ["FABRICA", second != "" ? second : (t == 0 ? AMP_CAB_NAMES[Math.round(kvGet(ampSection() + "RigAmpType"))] : IR_FACTORY_TEXT[t])];
+	if (v == 1) return ["FABRICA", second != "" ? second : (t == 0 ? AMP_CAB_NAMES[Math.round(kvGet(ampSection() + "RigAmpType"))] : "Caixa 122 + sala")];
 	local it = L.items[v - 2];
 	if (!isDefined(it)) return ["?", "IR " + (v - 1) + " nao encontrado"];
 	local n = 0;
@@ -3022,39 +3104,74 @@ inline function irTexts(t)
 	local i = 0;
 	for (i = 0; i < L.items.length; i++)
 		if (L.items[i][0] == it[0]) { n++; if (i == v - 2) k = n; }
-	return [L.folders[it[0]], second != "" ? second : it[1] + "  " + k + "/" + n];
+	local fname = L.folders[it[0]];
+	if (irFolderMatches(fname, engineOf(irSection(t)))) fname = "> " + fname;
+	return [fname, second != "" ? second : it[1] + "  " + k + "/" + n];
+}
+// memória por motor: grava a escolha atual
+inline function irRemember(t)
+{
+	local eng = engineOf(irSection(t));
+	if (!isDefined(irMem[eng])) irMem[eng] = {};
+	irMem[eng][IR_KEYS[t]] = irValue(t);
+	if (isDefined(IR_MEM_FILE)) IR_MEM_FILE.writeObject(irMem);
 }
 // botões: [pasta <, pasta >, IR <, IR >] de cada seletor
 const var IR_BTNS = [];
-for (i = 0; i < 8; i++)
+for (i = 0; i < 12; i++)
 {
 	var ib = makeEditButtonIn("IrBtn" + i, i % 2 == 0 ? "<" : ">", 0, 0, 24, 24);
 	ib.set("visible", false);
 	IR_BTNS.push(ib);
 }
+// MISTURA do corpo
+const var IrBodyMix = Content.addKnob("IrBodyMix", 0, 0);
+IrBodyMix.set("parentComponent", "EditPanel");
+IrBodyMix.setPosition(0, 0, 40, 40);
+IrBodyMix.set("filmstripImage", "{PROJECT_FOLDER}kv/knob40.png");
+IrBodyMix.set("numStrips", 101);
+IrBodyMix.set("scaleFactor", 0.5);
+IrBodyMix.set("showTextBox", false);
+IrBodyMix.set("showValuePopup", "Above");
+IrBodyMix.set("saveInPreset", false);
+IrBodyMix.set("min", 0);
+IrBodyMix.set("max", 1);
+IrBodyMix.set("defaultValue", 0.5);
+IrBodyMix.set("visible", false);
+inline function onIrBodyMix(component, value) { kvSet("PianoBodyMix", value); }
+IrBodyMix.setControlCallback(onIrBodyMix);
+// largura do bloco de cada seletor
+inline function irWidth(t) { return t == 2 ? 266 : 206; }
 // onde está cada seletor (x, y) na página aberta; -1 = não aparece
-const var IR_POS = [[-1, -1], [-1, -1]];
+const var IR_POS = [[-1, -1], [-1, -1], [-1, -1]];
 inline function irPlace(t, x, y, boxes, labels)
 {
-	local w = 206;
+	local w = irWidth(t);
 	local k = 0;
 	IR_POS[t][0] = x;
 	IR_POS[t][1] = y;
 	boxes.push([x, y, w, 126, IR_TITLES[t]]);
-	labels.push([x, y + 24, w, "PASTA"]);
-	labels.push([x, y + 72, w, "IR"]);
+	labels.push([x, y + 24, 206, "PASTA"]);
+	labels.push([x, y + 72, 206, "IR"]);
 	IR_BTNS[t * 4].setPosition(x + 8, y + 40, 24, 24);
-	IR_BTNS[t * 4 + 1].setPosition(x + w - 32, y + 40, 24, 24);
+	IR_BTNS[t * 4 + 1].setPosition(x + 174, y + 40, 24, 24);
 	IR_BTNS[t * 4 + 2].setPosition(x + 8, y + 88, 24, 24);
-	IR_BTNS[t * 4 + 3].setPosition(x + w - 32, y + 88, 24, 24);
+	IR_BTNS[t * 4 + 3].setPosition(x + 174, y + 88, 24, 24);
 	for (k = 0; k < 4; k++) IR_BTNS[t * 4 + k].set("visible", true);
+	if (t == 2)
+	{
+		IrBodyMix.setPosition(x + 214, y + 50, 40, 40);
+		IrBodyMix.setValue(kvGet("PianoBodyMix"));
+		IrBodyMix.set("visible", true);
+		labels.push([x + 204, y + 96, 60, "MISTURA"]);
+	}
 	if (IR_LISTS[t].items.length == 0) irLoad(t);
 }
 inline function irInfo()
 {
 	local d = [];
 	local t = 0;
-	for (t = 0; t < 2; t++)
+	for (t = 0; t < 3; t++)
 	{
 		if (IR_POS[t][0] < 0) continue;
 		local tx = irTexts(t);
@@ -3066,9 +3183,23 @@ inline function irInfo()
 inline function irHide()
 {
 	for (b in IR_BTNS) b.set("visible", false);
+	IrBodyMix.set("visible", false);
 	IR_POS[0][0] = -1;
 	IR_POS[1][0] = -1;
+	IR_POS[2][0] = -1;
 	EditPanel.data.irDisp = [];
+}
+// seletores de cada página que seguem a fileira dos blocos (o falante fica no AMP e a Leslie
+// ao lado do bloco LESLIE)
+inline function irSideBlocks(page)
+{
+	if (page == "piano") return [2];
+	if (page == "ep")
+	{
+		local pm = Math.round(kvGet("PianoModel"));
+		if (pm == 5 || pm == 6) return [2];
+	}
+	return [];
 }
 inline function onIrBtn(component, value)
 {
@@ -3082,10 +3213,12 @@ inline function onIrBtn(component, value)
 	local dir = k % 2 == 0 ? -1 : 1;
 	if (k < 2)
 	{
-		// pasta: MODELADO, FABRICA, pasta 1, pasta 2...
-		local n = 2 + L.folders.length;
+		// pasta: fixos (MODELADO/FABRICA ou DESLIGADO) e as pastas, as do motor primeiro
+		local fixed = IR_FIXED[t];
+		local order = irFolderOrder(t);
+		local n = fixed.length + order.length;
 		local p = (irFolderPos(t, v) + dir + n) % n;
-		v = p < 2 ? p : irFirstOf(t, p - 2);
+		v = p < fixed.length ? fixed[p] : irFirstOf(t, order[p - fixed.length]);
 	}
 	else if (v >= 2 && isDefined(L.items[v - 2]))
 	{
@@ -3101,6 +3234,7 @@ inline function onIrBtn(component, value)
 		v = j + 2;
 	}
 	kvSet(irParam(t), v);
+	irRemember(t);
 	irInfo();
 	EditPanel.repaint();
 }
@@ -3210,6 +3344,13 @@ inline function editFits(page, ks, kc)
 			if (126 > rowH) rowH = 126;
 		}
 	}
+	// IRs do motor (corpo do piano / do CP) continuam a fileira, como no editLayout
+	for (st in irSideBlocks(page))
+	{
+		if (x + irWidth(st) > 744) { x = 28; y += rowH + 12; rowH = 0; }
+		x += irWidth(st) + 12;
+		if (126 > rowH) rowH = 126;
+	}
 	return y + rowH <= limit;
 }
 inline function editPickSize(page)
@@ -3292,6 +3433,15 @@ inline function editLayout(page)
 			x += 218;
 			if (126 > rowH) rowH = 126;
 		}
+	}
+	// IRs do motor (Leslie, corpo) continuam a fileira dos blocos
+	for (st in irSideBlocks(page))
+	{
+		local sw = irWidth(st);
+		if (x + sw > 744) { x = 28; y += rowH + 12; rowH = 0; }
+		irPlace(st, x, y, boxes, labels);
+		x += sw + 12;
+		if (126 > rowH) rowH = 126;
 	}
 	// AMP / MICROFONE embaixo (menos no MASTER)
 	if (isDefined(EDIT_AMP_SEC[page]))

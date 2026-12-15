@@ -8,6 +8,7 @@
 //!   áudio só troca o ponteiro quando ele fica pronto, e o antigo volta para ser liberado lá.
 //! - IRs de fábrica são gerados aqui (resposta de cada falante, fase mínima, reflexões da
 //!   caixa): não dependem de arquivo nenhum nem de licença de terceiros.
+//! - Corpo do piano (tampo/caixa): só arquivos, até 2 s, misturado antes do AMP da seção.
 //! - Pasta organizada: `C:\KV\IR\<Tipo>\<Pasta>\arquivo.wav`, com Tipo = Reverb, Gabinete, Leslie
 //!   ou Corpo; as pastas antigas "IR..." continuam valendo. Quem não está numa pasta de tipo é
 //!   classificado pela duração (menos de 300 ms = gabinete, mais = reverb).
@@ -521,6 +522,7 @@ pub fn prepare(mut ch: Vec<Vec<f32>>, sr: f32, max_seconds: f32) -> Vec<Vec<f32>
 
 const CAB_MAX_SECONDS: f32 = 0.5;
 const LESLIE_MAX_SECONDS: f32 = 1.5;
+const BODY_MAX_SECONDS: f32 = 2.0;
 
 fn load_file(kind: IrKind, index: usize, sr: f32) -> Result<Vec<Vec<f32>>, String> {
     let list = list_of(kind).ok_or("tipo")?;
@@ -531,7 +533,11 @@ fn load_file(kind: IrKind, index: usize, sr: f32) -> Result<Vec<Vec<f32>>, Strin
     if ch.is_empty() || ch[0].is_empty() {
         return Err("IR vazio".into());
     }
-    let max = if kind == IrKind::Leslie { LESLIE_MAX_SECONDS } else { CAB_MAX_SECONDS };
+    let max = match kind {
+        IrKind::Leslie => LESLIE_MAX_SECONDS,
+        IrKind::Body => BODY_MAX_SECONDS,
+        _ => CAB_MAX_SECONDS,
+    };
     Ok(prepare(ch, sr, max))
 }
 
