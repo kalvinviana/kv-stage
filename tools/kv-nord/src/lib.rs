@@ -26,6 +26,7 @@ pub mod versao;
 pub mod vocoder;
 pub mod cp;
 pub mod synth_engines;
+pub mod paths;
 pub mod warmth;
 pub mod wav;
 
@@ -391,12 +392,14 @@ fn start_ir_scan(dir: std::path::PathBuf) {
 pub extern "C" fn kve_new(sample_rate: f64) -> *mut engine::KvEngine {
     guard::run("kve_new", std::ptr::null_mut(), || {
         engine::diag::ENGINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord") } else { std::env::temp_dir() };
+        let dir = paths::kvnord();
         engine::diag::start(dir.join("diag.txt"), sample_rate as f32);
         // qual build está rodando, para a tela SETTINGS
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join("versao-motor.txt"), versao::text());
         start_ir_scan(dir);
+        // tempo real: a thread de áudio não gera wavetables (ver synth_engines::REALTIME)
+        synth_engines::REALTIME.store(true, std::sync::atomic::Ordering::Relaxed);
         Box::into_raw(Box::new(engine::KvEngine::new(sample_rate as f32)))
     })
 }
@@ -444,7 +447,7 @@ pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const
             let s = CStr::from_ptr(path).to_string_lossy().to_string();
             // "SCAN|token|pasta": lê a pasta NORD e grava kvnord\catalogo.json (em segundo plano)
             if s.starts_with("SCAN|") {
-                let dir = if cfg!(windows) { std::path::PathBuf::from("C:\\KV\\KVStage\\kvnord") } else { std::env::temp_dir() };
+                let dir = paths::kvnord();
                 std::thread::spawn(move || nordlib::scan_request(&s, &dir));
                 return;
             }

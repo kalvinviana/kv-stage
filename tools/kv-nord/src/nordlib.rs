@@ -190,8 +190,10 @@ pub fn default_folders() -> Vec<PathBuf> {
             }
         }
     }
-    out.push(PathBuf::from("C:/KV/NORD"));
-    out.push(PathBuf::from("C:/KV/Biblioteca/NORD"));
+    if let Some(r) = crate::paths::root() {
+        out.push(r.join("NORD"));
+        out.push(r.join("Biblioteca").join("NORD"));
+    }
     out.push(PathBuf::from("C:/NORD"));
     out
 }
@@ -1378,7 +1380,8 @@ pub fn scan_request(req: &str, out_dir: &Path) {
         },
     };
     // outras fontes (SoundFont, Decent Sampler, SFZ, WAV/FLAC) em C:\KV\Biblioteca\Fontes
-    let fontes = Path::new(if cfg!(windows) { "C:/KV/Biblioteca/Fontes" } else { "/nao/existe" });
+    let fontes_dir = crate::paths::biblioteca().map(|b| b.join("Fontes")).unwrap_or_else(|| PathBuf::from("/nao/existe"));
+    let fontes = fontes_dir.as_path();
     if fontes.is_dir() {
         let extra = scan(fontes);
         cat.pianos.extend(extra.pianos);
