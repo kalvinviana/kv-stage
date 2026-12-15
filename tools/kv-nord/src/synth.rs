@@ -1155,6 +1155,7 @@ impl KvSynth {
             } else if self.engine != Engine::Analog {
                 let ex = &mut self.ext[vi];
                 ex.set_held(v.gate);
+                ex.wt_half = self.oversample >= 1;
                 let env = fe.max(amp * 0.5);
                 let y = if self.oversample >= 2 && self.engine.aliases() {
                     // motores que serrilham (FM, distorção de fase, polyBLEP):
