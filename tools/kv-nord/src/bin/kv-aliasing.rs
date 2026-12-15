@@ -90,7 +90,9 @@ pub fn alias_thd(x: &[f32], f0: f64, sr: f64) -> (f64, f64) {
         }
         let p = re[k] * re[k] + im[k] * im[k];
         let h = (f / f0).round();
-        if h >= 1.0 && (f - h * f0).abs() <= 6.0 * bin {
+        // tolerância: 6 bins ou 0,4% (o DETUNE dos operadores do FM-X afasta os parciais uns Hz,
+        // e isso não é serrilhado)
+        if h >= 1.0 && (f - h * f0).abs() <= (6.0 * bin).max(0.004 * h * f0) {
             harm += p;
             if h == 1.0 {
                 fund += p;
@@ -145,8 +147,12 @@ fn main() {
         ("FM 4 op (1:2:3:4, ctrl 0,3)", vec![("OscMode", 8.0), ("Waveform", 1.0), ("Wavetable", 0.0), ("OscCtrl", 0.3)]),
         ("FM 4 op (alg 8 sem modulação, ctrl 0,6)", vec![("OscMode", 8.0), ("Waveform", 1.0), ("Wavetable", 7.0), ("OscCtrl", 0.6)]),
         ("FM-X 8 op (DX7, voz 1)", vec![("OscMode", 3.0)]),
+        ("FM-X 8 op (voz 1, BRILHO +24)", vec![("OscMode", 3.0), ("FmBright", 24.0)]),
         ("PHASE DIST ressonante (ctrl 0,8)", vec![("OscMode", 4.0), ("Waveform", 4.0), ("OscCtrl", 0.8)]),
         ("RING/AM serra (razão 4)", vec![("OscMode", 9.0), ("Waveform", 2.0), ("OscCtrl", 3.0 / 7.0)]),
+        ("RING/AM quadradas (razão 4)", vec![("OscMode", 9.0), ("Waveform", 3.0), ("OscCtrl", 3.0 / 7.0)]),
+        ("RING/AM senoides (razão 4)", vec![("OscMode", 9.0), ("Waveform", 0.0), ("OscCtrl", 3.0 / 7.0)]),
+        ("synth: OSC 2 em ANEL (serra x quadrada)", vec![("Waveform", 0.0), ("Osc2Level", 1.0), ("Osc2Waveform", 4.0), ("Osc2Pitch", 12.0)]),
         ("iPD externo (ctrl 0,7)", vec![("OscMode", 14.0), ("Waveform", 3.0), ("OscCtrl", 0.7)]),
         ("WAVETABLE (tabela 17, ctrl 0,4)", vec![("OscMode", 1.0), ("Wavetable", 17.0), ("OscCtrl", 0.4)]),
         ("DCO (serra+pulso)", vec![("OscMode", 10.0), ("Waveform", 2.0)]),
@@ -176,42 +182,62 @@ fn main() {
         v.extend([("OrganModel", m), ("RotaryOn", 1.0), ("RotaryDrive", 1.0), ("OrganWarmth", 0.0), ("MasterWarmth", 0.0)]);
         bcases.push((n, v));
     }
+    let syn = |x: &[(&'static str, f32)]| {
+        let mut v = only("Synth");
+        v.extend([("FilterOn", 0.0), ("Analog", 0.0), ("SynthWarmth", 0.0), ("MasterWarmth", 0.0), ("VelAmp", 0.0), ("OscCtrl", 0.0)]);
+        v.extend_from_slice(x);
+        v
+    };
+    // FM e anel com razões que não são inteiras: a parte A não separa harmônico de serrilhado
+    bcases.push(("FM 2 op (razão 3,5, ctrl 0,6)", syn(&[("OscMode", 2.0), ("Waveform", 4.0), ("OscCtrl", 0.6)])));
+    bcases.push(("FM 2 op (razão 0,5, ctrl 1)", syn(&[("OscMode", 2.0), ("Waveform", 3.0), ("OscCtrl", 1.0)])));
+    bcases.push(("FM 4 op (razões 4, ctrl 0,6)", syn(&[("OscMode", 8.0), ("Waveform", 4.0), ("Wavetable", 0.0), ("OscCtrl", 0.6)])));
+    bcases.push(("RING/AM sino (ctrl 0,5)", syn(&[("OscMode", 9.0), ("Waveform", 4.0), ("OscCtrl", 0.5)])));
+    bcases.push(("synth: OSC 2 em ANEL, quinta (serra x quadrada)", syn(&[("Waveform", 0.0), ("Osc2Level", 1.0), ("Osc2Waveform", 4.0), ("Osc2Pitch", 7.0)])));
+    bcases.push(("synth: ANEL depois do filtro (2 kHz)", syn(&[("Waveform", 0.0), ("RingDepth", 1.0), ("RingSpeed", 2000.0)])));
+    bcases.push(("synth: ANEL depois do filtro (2 kHz, env +1)", syn(&[("Waveform", 0.0), ("RingDepth", 1.0), ("RingSpeed", 2000.0), ("RingEnv", 1.0), ("FEnvOn", 1.0)])));
+    bcases.push(("FM-X 8 op (KV Glass Bell)", syn(&[("OscMode", 3.0), ("FmPatch", 2.0)])));
+    bcases.push(("FM-X 8 op (KV Wide Pad)", syn(&[("OscMode", 3.0), ("FmPatch", 4.0)])));
     println!();
     println!("B) nota {note}, {sr} Hz contra {} Hz: energia a mais na taxa normal (estimativa do que dobrou)", sr * 4.0);
+    println!("{:50} {:>10} {:>10}", "", "desligada", "econômica");
     for (name, v) in bcases {
-        let n = 1 << 15;
-        let a = render(sr, note, &v, &[], 0.0, 40_000.max((sr * 0.9) as usize));
         let b = render(sr * 4.0, note, &v, &[], 0.0, 4 * 40_000.max((sr * 0.9) as usize));
-        let pa = power(&a, n);
-        let pb = power(&b, 4 * n);
-        // bandas de 1/6 de oitava, de 40 Hz a 20 kHz
-        let (mut extra, mut tot) = (0f64, 0f64);
-        let mut linhas: Vec<String> = Vec::new();
-        let mut lo = 40.0f64;
-        while lo < 20_000.0 {
-            let hi = (lo * 2f64.powf(1.0 / 6.0)).min(20_000.0);
-            let band = |p: &[f64], nn: usize, rate: f64| -> f64 {
-                let k0 = (lo * nn as f64 / rate) as usize;
-                let k1 = (hi * nn as f64 / rate) as usize;
-                p[k0..k1].iter().sum()
-            };
-            let (ea, eb) = (band(&pa, n, sr), band(&pb, 4 * n, sr * 4.0));
-            // só conta banda com pelo menos 3 dB a mais (diferenças pequenas = o modelo não é
-            // idêntico nas duas taxas, não serrilhado)
-            if ea > 2.0 * eb {
-                extra += ea - eb;
-            }
-            tot += ea;
-            if std::env::var("KV_PICOS").is_ok() && ea > 2.0 * eb && ea > 1e-9 {
-                linhas.push(format!("    {lo:7.0}-{hi:7.0} Hz: normal {:6.1} dB, 4x {:6.1} dB", 10.0 * ea.log10(), 10.0 * eb.max(1e-30).log10()));
-            }
-            lo = hi;
+        let pb = power(&b, 4 * (1 << 15));
+        let mut cols = Vec::new();
+        for lvl in [0.0f32, 1.0] {
+            let a = render(sr, note, &v, &[], lvl, 40_000.max((sr * 0.9) as usize));
+            cols.push(excess(&power(&a, 1 << 15), &pb, sr));
         }
-        println!("{name:50} {:7.1} dB  ({:6.1} dBFS; sinal {:6.1} dBFS)", 10.0 * (extra / tot.max(1e-30)).max(1e-30).log10(), 10.0 * extra.max(1e-30).log10(), 10.0 * tot.max(1e-30).log10());
-        for l in linhas.iter().take(8) {
-            println!("{l}");
-        }
+        println!("{name:50} {:7.1} dB {:7.1} dB", cols[0], cols[1]);
     }
+}
+
+/// Energia a mais na taxa normal, contra a mesma nota a 4x a taxa (bandas de 1/6 de oitava de
+/// 40 Hz a 20 kHz; só conta banda com pelo menos 3 dB a mais: diferença menor = o modelo não é
+/// idêntico nas duas taxas, não serrilhado). `pa` com n = 2^15 pontos e `pb` com 4n.
+fn excess(pa: &[f64], pb: &[f64], sr: f64) -> f64 {
+    let n = 1usize << 15;
+    let (mut extra, mut tot) = (0f64, 0f64);
+    let mut lo = 40.0f64;
+    while lo < 20_000.0 {
+        let hi = (lo * 2f64.powf(1.0 / 6.0)).min(20_000.0);
+        let band = |p: &[f64], nn: usize, rate: f64| -> f64 {
+            let k0 = (lo * nn as f64 / rate) as usize;
+            let k1 = (hi * nn as f64 / rate) as usize;
+            p[k0..k1].iter().sum()
+        };
+        let (ea, eb) = (band(pa, n, sr), band(pb, 4 * n, sr * 4.0));
+        if ea > 2.0 * eb {
+            extra += ea - eb;
+        }
+        tot += ea;
+        if std::env::var("KV_PICOS").is_ok() && ea > 2.0 * eb && ea > 1e-9 {
+            eprintln!("    {lo:7.0}-{hi:7.0} Hz: normal {:6.1} dB, 4x {:6.1} dB", 10.0 * ea.log10(), 10.0 * eb.max(1e-30).log10());
+        }
+        lo = hi;
+    }
+    10.0 * (extra / tot.max(1e-30)).max(1e-30).log10()
 }
 
 /// Toca `note` (força 120) com os parâmetros e devolve o canal esquerdo.

@@ -102,6 +102,8 @@ fn main() {
     run("OS: synth analógico + DRIVE, 12 vozes, máxima", &|e| { sec(e, false, true, false); on(e, "FilterDrive", 0.6); os(e); }, 12);
     run("OS: synth FM 4 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); }, 12);
     run("OS: synth FM 4 op, 12 vozes, máxima", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); os(e); }, 12);
+    run("OS: synth FM-X 8 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 3.0); }, 12);
+    run("OS: synth FM-X 8 op, 12 vozes, econômica", &|e| { sec(e, false, true, false); on(e, "OscMode", 3.0); eco(e); }, 12);
     run("OS: órgão B3 + Leslie, máxima", &|e| { sec(e, false, false, true); os(e); }, 10);
     run("OS: TUDO + todas as camadas, máxima", &|e| {
         sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);

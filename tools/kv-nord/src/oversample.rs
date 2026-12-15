@@ -211,6 +211,10 @@ impl Down2 {
         self.b.push(x[1]);
         y
     }
+
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
 }
 
 /// Interpolação 1x -> 2x (ganho 1).

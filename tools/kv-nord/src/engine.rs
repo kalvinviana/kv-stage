@@ -311,6 +311,7 @@ pub const X_BODY_MIX: usize = X_BODY_IR + 1;
 ///     DRIVE e saturação final do synth e motores FM 2/4 op, PHASE DIST, RING, iPD, DCO, LA e
 ///     ENSEMBLE a 2x (o ADAA foi medido e descartado: abaixa os agudos);
 /// 2 = MÁXIMA: o mesmo a 4x, inclusive os osciladores do ANALOG (custa caro: ver kv-bench).
+/// FM-X de 8 operadores: o motor inteiro a 2x (ECONÔMICA e MÁXIMA; 4x não limpava mais).
 /// O AMP do Keyscape (rig), a fita, o transformador e o CALOR já ficam abaixo de -76 dB a 1x.
 pub const X_OVERSAMPLE: usize = X_BODY_MIX + 1;
 /// padrão da SOBREAMOSTRAGEM (0 = como antes)
@@ -1163,6 +1164,10 @@ impl KvEngine {
             }
             self.b3.oversample = on;
             self.b3_b.oversample = on;
+            self.fm.set_oversample(lvl);
+            for f in self.fm_l.iter_mut() {
+                f.set_oversample(lvl);
+            }
             return;
         }
         if (X_SYN2_BASE..X_BODY_IR).contains(&i) {

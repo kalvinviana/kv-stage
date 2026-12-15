@@ -160,6 +160,8 @@ pub const ARP_PATTERNS: [[u8; 16]; 9] = [
 
 const MAX_VOICES: usize = 16;
 /// histórico do volume de cada voz (maior que o atraso da sobreamostragem 4x)
+/// velocidade máxima do anel depois do filtro (RingSpeed x envelope)
+const RING_MAX_HZ: f32 = 8_000.0;
 const G_HIST: usize = 40;
 #[derive(Clone, Copy)]
 struct GHist([f32; G_HIST]);
@@ -1274,7 +1276,9 @@ impl KvSynth {
             // modulador em anel depois do filtro (CS-80); o envelope do filtro muda a velocidade
             let (l, rr) = if self.ring_depth > 0.0 {
                 let depth = self.ring_depth.clamp(0.0, 1.0);
-                let speed = self.ring_speed * if self.ring_env != 0.0 { 2f32.powf(self.ring_env * fe * 4.0) } else { 1.0 };
+                // até 8 kHz: com o envelope a velocidade chegava a 32 kHz, passava da metade da taxa
+                // e o anel virava chiado (medido com kv-aliasing)
+                let speed = (self.ring_speed * if self.ring_env != 0.0 { 2f32.powf(self.ring_env * fe * 4.0) } else { 1.0 }).min(RING_MAX_HZ);
                 v.ring_ph = (v.ring_ph + speed / sr).fract();
                 let m = 1.0 - depth + depth * (v.ring_ph * TAU).sin();
                 (l * m, rr * m)

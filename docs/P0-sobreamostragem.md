@@ -31,7 +31,7 @@ QUALIDADE no EDITAR do MASTER:
 | Nível | O que faz | CPU extra (pior caso, todas as camadas) |
 |---|---|---|
 | 0 DESLIGADA (padrão) | exatamente como antes (kv-golden 159/159 bit a bit) | 0 |
-| 1 ECONÔMICA | válvula do AMP e pré do órgão a 4x; DRIVE, saturação final do synth e motores FM 2/4 op, PHASE DIST, RING, iPD, DCO, LA, ENSEMBLE a 2x | ~+9 pontos (35% → 44%) |
+| 1 ECONÔMICA | válvula do AMP e pré do órgão a 4x; DRIVE, saturação final do synth e motores FM 2/4 op, FM-X, PHASE DIST, RING, iPD, DCO, LA, ENSEMBLE a 2x | ~+9 pontos (35% → 44%) |
 | 2 MÁXIMA | tudo a 4x, inclusive os osciladores do ANALOG (menos a senoide) | ~+22 pontos (35% → 57%) |
 
 - `src/oversample.rs`: meia banda FIR de fase linear (Kaiser β 9, ~90 dB): 2x→1x passa até
@@ -68,11 +68,13 @@ Serrilhado em dB abaixo do sinal, nota 93 (1760 Hz), 48 kHz: desligada / econôm
 | Pré do órgão / Leslie drive (organ.rs) | tanh_offset | 1x | B3 -64, Vox -52 (parte B) | 4x | 4x | **4x** (mono, barato) |
 | Delay com realimentação (kvfx.rs) | tanh na volta | 1x | -30 | -30 | -30 | não é serrilhado: é o deslize do tempo (efeito de fita) no começo; sem mudança |
 | Flanger/chorus/spring (kvfx.rs) | tanh na realimentação | 1x | não medido | | | pendente |
-| FM 2 op (synth_engines.rs) | seno modulado | 1x | -31 | -48 | -48 | **2x/4x** |
-| FM 4 op (synth_engines.rs) | idem + realimentação | 1x | -0,4 (ctrl 0,6) | -1 | -3 | **defeito**: realimentação do op4 cresce com o índice e vira ruído (caos), não é serrilhado. Pendente de decisão (muda o som dos presets FM 4 op) |
-| FM-X DX7 (fm.rs) | 8 op | 1x | -25 a 1760 Hz, -89 a 440 Hz | | | pendente: o DX7 original também serrilha (parte do caráter); 2x exige refazer os envelopes |
+| FM 2 op (synth_engines.rs) | seno modulado | 1x | -31 (razão 3,5: -6) | -48 (-28) | -48 | **2x/4x** + escala de teclado do índice acima do dó 5 (razão 3,5: -26 / -55) |
+| FM 4 op (synth_engines.rs) | idem + realimentação | 1x | -0,4 (ctrl 0,6) → -3,0 | -1 → -7 | -3 → -17 | **corrigido**: a realimentação do op4 (OSC CTRL x índice) passava de 4 rad e virava ruído; agora tem teto de 1,4 rad (igual a antes até OSC CTRL ~0,4; o TX FM Bass fica com o mesmo volume) + escala de teclado acima do dó 5. Com OSC CTRL 0,3: -27 → -18 / -38 / -40 (nota 93); nota 57: -39 / -56 / -61. OSC CTRL alto em 1:2:3:4 continua muito brilhante (bandas laterais até centenas de kHz): use ECO ou MAX |
+| FM-X DX7 (fm.rs) | 8 op | 1x | os -25 dB eram medida errada (DETUNE do operador, não serrilhado): na verdade -88. KV FM Organ nota 93: -44; KV Glass Bell: -76 (parte B) | -117; -109 | -117 | **2x** em ECO e MAX (o motor inteiro; 4x não limpa mais). Troca de nível tocando reajusta afinação e envelopes das notas que soam |
 | PHASE DIST (synth_engines.rs) | fase dobrada | 1x | -14 | -30 | -31 | **2x/4x** |
-| RING/AM (synth_engines.rs) | produto | 1x | -23 | -39 | -41 | **2x/4x** |
+| RING/AM (synth_engines.rs) | produto | 1x | serra -23 → -24, quadradas -10 → -22, sino -20 → -46 | -41; -38; -123 | -42; -45 | **2x/4x** + serra e quadradas com polyBLEP (eram ingênuas) + parcial 2,76 do sino some antes de 20 kHz |
+| ANEL depois do filtro (synth.rs, RingSpeed/RingEnv) | produto | 1x | com envelope +1: -0,1 (a velocidade ia a 32 kHz) → -38 | -40 | | **corrigido**: velocidade limitada a 8 kHz |
+| OSC 2 em ANEL (synth.rs) | serra x quadrada | 1x | -21 | -23 | -39 | MAX (osciladores a 4x); ECO não muda |
 | iPD (synth_engines.rs) | fase + anel | 1x | -30 | -49 | -49 | **2x/4x** |
 | DCO, LA, ENSEMBLE (synth_engines.rs) | polyBLEP | 1x | -28 | -41 | -40 | **2x/4x** |
 | WAVETABLE / PPG (synth_engines.rs) | tabelas por oitava | 1x | -54 | -67 | -67 | OK (PPG 8 bits é proposital) |
@@ -84,7 +86,7 @@ FM 2 op -61). Arquivos completos: `kv-aliasing 93 44100`, `93 48000`, `93 96000`
 
 ## A/B de som
 
-- DESLIGADA: `kv-golden compare` 159/159 cenários idênticos bit a bit ao main.
+- DESLIGADA: `kv-golden compare` 157/159 cenários idênticos bit a bit ao main; os 2 que mudam são o FM 2 op e o FM 4 op (correções acima).
 - ECONÔMICA x main (`kv-golden spectrum`): volume igual (±0,1 dB, pior -0,35 dB num triângulo
   com passa-altas); bandas iguais a ±0,4 dB, menos FM 4 op (-9 dB em 16 kHz: é o ruído/serrilhado
   que sai) e "tudo" (-3 dB em 403 Hz: as três seções tocam as mesmas notas e cada uma ganha um
@@ -101,6 +103,7 @@ FM 2 op -61). Arquivos completos: `kv-aliasing 93 44100`, `93 48000`, `93 96000`
 |---|---|---|---|
 | Synth analógico + DRIVE, 12 vozes | 6 | 11–12 | 17–18 |
 | Synth FM 4 op, 12 vozes | 7–8 | 13 | 19–20 |
+| Synth FM-X 8 op, 12 vozes | 5,7 | 11,7 | 11,7 |
 | Órgão B3 + Leslie | 3,5 | — | 3,5 |
 | TUDO + todas as camadas | 34–35 | 44 | 57 |
 | idem, DLL AVX2 | 31–33 | 41–43 | 55–58 |
@@ -112,8 +115,8 @@ HWiNFO64 depois de 15 min).
 ## Pendências (não feitas nesta entrega)
 
 1. Decidir o padrão: DESLIGADA (hoje) ou ECONÔMICA, depois de ouvir e medir no PC.
-2. FM 4 op: realimentação vira ruído com OSC CTRL alto (defeito confirmado, muda o som).
-3. FM-X (DX7) sem sobreamostragem.
+2. FM 4 op com OSC CTRL alto (1:2:3:4) continua serrilhando a 1x: é o índice, não defeito; ouvir no PC se vale deixar o FM 4 op sempre a 2x.
+3. FM e AM mudam um pouco mesmo DESLIGADA (correções de defeito): `kv-golden` 157/159 idênticos; syn_mode2 (FM 2 op) -0,2 dB e -12 dB em 12,9 kHz (agudo com menos índice), syn_mode8 (FM 4 op) +0,5 dB.
 4. Atraso diferente entre seções com a sobreamostragem ligada (compensar alinhando as seções).
 5. Osciladores do Vox/Farfisa, flanger/chorus/spring: medir e decidir.
 6. Validação auditiva e no computador-alvo (i7-8550U): nada aqui substitui ouvir e medir lá.
