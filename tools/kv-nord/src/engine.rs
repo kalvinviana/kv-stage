@@ -776,6 +776,10 @@ const PIANO_TRIM: f32 = 1.0;
 const SYNTH_TRIM: f32 = 0.7;
 /// amostras Nord no synth: mesmo nível das amostras no piano (o synth leva SYNTH_TRIM depois)
 const SMP_TRIM: f32 = PIANO_TRIM / SYNTH_TRIM;
+/// Ganho da camada com o MORPH do volume: `mv` em unidades do fader (0..1), o fader vale 1,4.
+pub fn morph_layer_gain(gain: f32, mv: f32) -> f32 {
+    (gain + 1.4 * mv).clamp(0.0, 1.5)
+}
 const ORGAN_TRIM: f32 = 1.0;
 /// Abaixo disso por `QUIET_SECONDS` a seção (sem teclas) deixa de ser calculada.
 const QUIET_LEVEL: f32 = 1e-5;
@@ -2380,7 +2384,14 @@ impl KvEngine {
         let mut lg = [[(0.0f32, 0.0f32); 4]; 3];
         for s in 0..3 {
             for l in 0..4 {
-                let t = if self.layer_on[s][l] { self.layer_gain[s][l] } else { 0.0 };
+                let mut t = if self.layer_on[s][l] { self.layer_gain[s][l] } else { 0.0 };
+                // MORPH do volume das camadas do synth: soma ao fader (o fader vale 1,4 no ganho)
+                if s == SEC_SYNTH && self.layer_on[s][l] {
+                    let mv = if l == 0 { self.va.morph_volume() } else { self.syn_l[l - 1].morph_volume() };
+                    if mv != 0.0 {
+                        t = morph_layer_gain(t, mv);
+                    }
+                }
                 let a = self.layer_smooth[s][l];
                 let b = a + (t - a) * (1.0 - (-(n as f32) / (0.01 * self.sample_rate)).exp());
                 self.layer_smooth[s][l] = b;

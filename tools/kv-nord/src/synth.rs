@@ -560,6 +560,12 @@ impl KvSynth {
         std::mem::replace(&mut self.smp, bank)
     }
 
+    /// MORPH do volume da camada, na unidade do fader (0..1): o motor soma ao volume da camada
+    /// (como no Nord, o morph leva o volume de um valor a outro, inclusive a partir de zero).
+    pub fn morph_volume(&self) -> f32 {
+        (0..3).map(|k| self.morph_src[k].clamp(0.0, 1.0) * self.morph[k][MORPH_VOL]).sum()
+    }
+
     /// A camada toca uma amostra no lugar do oscilador?
     pub fn has_sample(&self) -> bool {
         self.smp.is_some()
@@ -980,7 +986,6 @@ impl KvSynth {
         let res = (self.resonance + mo[MORPH_RES]).clamp(0.0, 1.0);
         let fenv_amt = self.filter_env + mo[MORPH_FENV];
         let lfo_amt = self.lfo_amount + mo[MORPH_LFO];
-        let morph_vol = (1.0 + mo[MORPH_VOL]).max(0.0);
         let smp_bank = self.smp.as_deref();
         let smp_gain = self.smp_gain;
         let glide_k = if self.glide > 0.0 { 1.0 - (-1.0 / (self.glide * sr * 0.3)).exp() } else { 1.0 };
@@ -1323,7 +1328,7 @@ impl KvSynth {
             // circuito: satura de leve os picos da ressonância (a amostra passa limpa)
             let (l, rr, out_g) = if smp_bank.is_some() { (l, rr, smp_gain) } else { ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25, 1.0) };
             let acc_g = 1.0 + self.accent * 0.9 * v.acc_env;
-            let g = amp * ((1.0 - vel_amp) + vel_amp * v.vel) * 0.33 * acc_g * morph_vol * out_g;
+            let g = amp * ((1.0 - vel_amp) + vel_amp * v.vel) * 0.33 * acc_g * out_g;
             v.last = [l * g, rr * g];
             out_l += l * g;
             out_r += rr * g;

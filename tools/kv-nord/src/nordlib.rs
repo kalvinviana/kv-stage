@@ -453,7 +453,76 @@ fn synth_layer_kv(syn: &[u8], l: usize) -> Vec<(&'static str, f32)> {
     v.push(("VibMode", (bits(syn, ly + 72, 3) as f32).min(5.0)));
     v.push(("VibRate", (2.0 + 6.0 * bits(syn, sd + 341, 7) as f32 / 127.0).clamp(0.5, 10.0)));
     v.push(("VibDepth", (bits(syn, sd + 348, 6) as f32 * 1.6).min(100.0)));
+    // envelope do filtro (o de modulação do Nord: ataque, decaimento, soltura; decaimento 127
+    // segura), na mesma escala de tempo do envelope de volume (docs/ns4p-formato.md, seção 2)
+    let (fa, fd, fr) = (bits(syn, sd + 318, 7), bits(syn, sd + 325, 7), bits(syn, sd + 332, 7));
+    v.push(("FEnvOn", 1.0));
+    v.push(("FEnvAttack", (curve(&ATTACK_MS, fa) / 1000.0).min(10.0)));
+    if fd >= 127 {
+        v.push(("FEnvDecay", 45.0));
+        v.push(("FEnvSustain", 1.0));
+    } else {
+        v.push(("FEnvDecay", (curve(&DECAY_MS, fd) / 1000.0).min(45.0)));
+        v.push(("FEnvSustain", 0.0));
+    }
+    v.push(("FEnvRelease", (curve(&DECAY_MS, fr) / 1000.0).min(10.0)));
+    // afinação fina: 7 bits com sinal (-64..63); a unidade não foi conferida no teclado, então
+    // a faixa inteira vira -50..+50 cents (aproximado)
+    v.push(("FineTune", (signed(bits(syn, sd + 56, 7), 7) as f32 * 50.0 / 64.0).clamp(-50.0, 50.0)));
+    // arpejador: liga, modo (0 Arp, 1 Poly, 2 Gate: provável) e velocidade. A direção e as
+    // oitavas ainda não têm tradução conferida: ficam neutras (para cima, 1 oitava, sem TEMPO)
+    let arp_on = bits(syn, ly + 135, 1) != 0;
+    let arp_mode = match (arp_on, bits(syn, ly + 136, 2)) {
+        (false, _) => 0.0,
+        (true, 1) => 5.0,
+        (true, 2) => 6.0,
+        _ => 1.0,
+    };
+    v.push(("ArpMode", arp_mode));
+    v.push(("ArpRange", 1.0));
+    v.push(("ArpSyncMode", 0.0));
+    // velocidade 0..127 -> 30..300 do KV (aproximado: a escala do Nord não foi conferida)
+    v.push(("ArpRate", 30.0 + bits(syn, ly + 175, 7) as f32 * 270.0 / 127.0));
+    // MORPH: cada parâmetro morfável tem o valor (7 bits) e três campos de 8 bits (roda,
+    // aftertouch, pedal) com 127 + deslocamento; 127 = sem morph (seção 4)
+    let lp_hp = bits(syn, sd + 218, 3) == 3;
+    let morph = |at: usize, src: usize| -> (u32, i32) {
+        let val = bits(syn, at, 7);
+        let field = bits(syn, at + 7 + 8 * src, 8) as i32;
+        let target = (val as i32 + field - 127).clamp(0, 127);
+        (val, target - val as i32)
+    };
+    for (src, pre) in ["Wheel", "At", "Pedal"].iter().enumerate() {
+        let lin = |at: usize| morph(at, src).1 as f32 / 127.0;
+        // corte: em oitavas pela curva do Nord; no KV o MORPH do corte vai até 5 oitavas
+        let (cv, cd) = morph(sd + 221, src);
+        let oct = if cd == 0 { 0.0 } else { (curve(&CUTOFF_HZ, (cv as i32 + cd) as u32) / curve(&CUTOFF_HZ, cv)).log2() };
+        v.push((morph_name(pre, "Cutoff"), (oct / 5.0).clamp(-1.0, 1.0)));
+        // no LP+HP o RES do Nord é o corte do passa-altas: o morph dele não tem destino no KV
+        v.push((morph_name(pre, "Res"), if lp_hp { 0.0 } else { lin(sd + 252) }));
+        v.push((morph_name(pre, "Ctrl"), lin(sd + 25)));
+        v.push((morph_name(pre, "FEnv"), lin(sd + 287)));
+        v.push((morph_name(pre, "Lfo"), lin(sd + 164)));
+        // volume da camada: na mesma unidade do fader (0..1)
+        v.push((morph_name(pre, "Vol"), lin(18 + 31 * l)));
+    }
     v
+}
+
+/// Nome do parâmetro de MORPH do KV (fonte Wheel/At/Pedal + destino).
+fn morph_name(src: &str, dest: &str) -> &'static str {
+    const N: [[&str; 6]; 3] = [
+        ["MorphWheelCutoff", "MorphWheelRes", "MorphWheelCtrl", "MorphWheelFEnv", "MorphWheelLfo", "MorphWheelVol"],
+        ["MorphAtCutoff", "MorphAtRes", "MorphAtCtrl", "MorphAtFEnv", "MorphAtLfo", "MorphAtVol"],
+        ["MorphPedalCutoff", "MorphPedalRes", "MorphPedalCtrl", "MorphPedalFEnv", "MorphPedalLfo", "MorphPedalVol"],
+    ];
+    let s = match src {
+        "Wheel" => 0,
+        "At" => 1,
+        _ => 2,
+    };
+    let d = ["Cutoff", "Res", "Ctrl", "FEnv", "Lfo", "Vol"].iter().position(|x| *x == dest).unwrap_or(5);
+    N[s][d]
 }
 
 /// Lê o essencial de um programa do Nord Stage 4 (`.ns4p`, 868 bytes): que seções e camadas
@@ -1560,6 +1629,63 @@ pub(crate) mod tests {
         assert_eq!(fx("RotaryOn"), 1.0);
         assert_eq!(fx("RotaryFast"), 1.0);
         assert!(parse_ns4p(b"CBINxxxxns4p").is_none());
+    }
+
+    #[test]
+    fn stage4_envelope_do_filtro_afinacao_arpejo_e_morph() {
+        let mut f = ns4p("EP1 Deep Timbre Lrg 6.1", "Studio Strings 4.0");
+        let syn = &mut f[48 + 327..48 + 820];
+        let (ly, sd) = (248 + 408, 1472 + 384); // camada B
+        // sem morph em nenhum parâmetro morfável da camada B (127 = sem deslocamento)
+        for at in [sd + 25, sd + 164, sd + 221, sd + 252, sd + 287, 18 + 31] {
+            for k in 0..3 {
+                put(syn, at + 7 + 8 * k, 8, 127);
+            }
+        }
+        // envelope do filtro: ataque 11, decaimento 33, soltura 30 (Lush Pluck Whl)
+        put(syn, sd + 318, 7, 11);
+        put(syn, sd + 325, 7, 33);
+        put(syn, sd + 332, 7, 30);
+        // afinação fina -8
+        put(syn, sd + 56, 7, (-8i32 as u32) & 0x7f);
+        // arpejo ligado, modo Poly, velocidade 54
+        put(syn, ly + 135, 1, 1);
+        put(syn, ly + 136, 2, 1);
+        put(syn, ly + 175, 7, 54);
+        // roda abre o corte de 64 para 80 (uma faixa da curva = 1,34 oitava); volume 0 -> 126
+        // na roda (Strings Trem Whl); aftertouch baixa o OSC CTRL em 85
+        put(syn, sd + 221 + 7, 8, 127 + 16);
+        put(syn, 18 + 31, 7, 0);
+        put(syn, 18 + 31 + 7, 8, 253);
+        put(syn, sd + 25, 7, 102);
+        put(syn, sd + 25 + 15, 8, 42);
+        let p = parse_ns4p(&f).unwrap();
+        let get = |l: usize, k: &str| p.synth_kv[l].iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
+        assert_eq!(get(1, "FEnvOn"), 1.0);
+        assert!((get(1, "FEnvAttack") - curve(&ATTACK_MS, 11) / 1000.0).abs() < 1e-6);
+        assert!((get(1, "FEnvDecay") - curve(&DECAY_MS, 33) / 1000.0).abs() < 1e-6);
+        assert_eq!(get(1, "FEnvSustain"), 0.0);
+        assert!((get(1, "FEnvRelease") - curve(&DECAY_MS, 30) / 1000.0).abs() < 1e-6);
+        assert!((get(1, "FineTune") + 6.25).abs() < 1e-6);
+        assert_eq!(get(1, "ArpMode"), 5.0);
+        assert!((get(1, "ArpRate") - (30.0 + 54.0 * 270.0 / 127.0)).abs() < 1e-3);
+        assert_eq!(get(1, "ArpSyncMode"), 0.0);
+        let oct = (curve(&CUTOFF_HZ, 80) / curve(&CUTOFF_HZ, 64)).log2();
+        assert!((get(1, "MorphWheelCutoff") - oct / 5.0).abs() < 1e-5);
+        assert!((get(1, "MorphWheelVol") - 126.0 / 127.0).abs() < 1e-6);
+        assert!((get(1, "MorphAtCtrl") + 85.0 / 127.0).abs() < 1e-6);
+        for k in ["MorphWheelRes", "MorphWheelCtrl", "MorphAtCutoff", "MorphAtVol", "MorphPedalCutoff", "MorphPedalVol", "MorphWheelFEnv", "MorphWheelLfo"] {
+            assert_eq!(get(1, k), 0.0, "{k}");
+        }
+        // decaimento 127 segura; arpejo desligado = OFF
+        let syn = &mut f[48 + 327..48 + 820];
+        put(syn, sd + 325, 7, 127);
+        put(syn, ly + 135, 1, 0);
+        let p = parse_ns4p(&f).unwrap();
+        let get = |l: usize, k: &str| p.synth_kv[l].iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
+        assert_eq!(get(1, "FEnvSustain"), 1.0);
+        assert_eq!(get(1, "FEnvDecay"), 45.0);
+        assert_eq!(get(1, "ArpMode"), 0.0);
     }
 
     #[test]
