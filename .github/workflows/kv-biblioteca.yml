@@ -46,6 +46,9 @@ jobs:
       - name: Testar o motor KV
         working-directory: tools/kv-nord
         run: cargo test --release --lib
+      - name: Conferir que a thread de áudio não aloca memória
+        working-directory: tools/kv-nord
+        run: cargo test --release --test sem_alocacao
       - name: Testar o kv-biblioteca
         working-directory: tools/kv-biblioteca
         run: cargo test --release

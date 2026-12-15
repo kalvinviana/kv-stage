@@ -8,7 +8,11 @@
 use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+
+/// Capacidade dos canais com a thread de áudio: `sync_channel` reserva a fila na criação, e
+/// `try_send` não aloca (o canal sem limite aloca um bloco novo a cada ~31 mensagens).
+const FILA: usize = 64;
 use std::sync::Mutex;
 
 // ---------------------------------------------------------------- tipos públicos
@@ -1235,8 +1239,34 @@ impl IrKernel {
 }
 
 enum Job {
-    Load(usize),
+    Load(usize, f32, SyncSender<Box<IrKernel>>),
     Drop(Box<IrKernel>),
+}
+
+/// Um só fio abre os IRs de reverb de todas as cadeias de efeitos (antes era um por cadeia:
+/// 9 fios por motor, parados quase sempre).
+fn loader() -> SyncSender<Job> {
+    static L: std::sync::OnceLock<std::sync::Mutex<SyncSender<Job>>> = std::sync::OnceLock::new();
+    let m = L.get_or_init(|| {
+        let (tx, rx) = sync_channel::<Job>(FILA);
+        std::thread::Builder::new()
+            .name("kv-fx-ir".into())
+            .spawn(move || {
+                for job in rx {
+                    match job {
+                        Job::Load(i, sr, reply) => {
+                            if let Ok(k) = load_ir(i, sr) {
+                                let _ = reply.send(Box::new(k));
+                            }
+                        }
+                        Job::Drop(k) => drop(k),
+                    }
+                }
+            })
+            .expect("fio dos IRs");
+        std::sync::Mutex::new(tx)
+    });
+    m.lock().map(|g| g.clone()).unwrap_or_else(|e| e.into_inner().clone())
 }
 
 fn load_ir(index: usize, sr: f32) -> Result<IrKernel, String> {
@@ -1293,7 +1323,8 @@ pub struct KvFx {
     /// 1 - pole(20 Hz): alisamento da mistura do reverb
     k_rev: f32,
     quiet: usize,
-    jobs: Sender<Job>,
+    jobs: SyncSender<Job>,
+    tx_ready: SyncSender<Box<IrKernel>>,
     ready: Receiver<Box<IrKernel>>,
     amp_dirty: bool,
     rev_dirty: bool,
@@ -1302,25 +1333,8 @@ pub struct KvFx {
 impl KvFx {
     pub fn new(sample_rate: f32) -> Self {
         let sr = sample_rate;
-        let (jobs, rx) = channel::<Job>();
-        let (tx_ready, ready) = channel::<Box<IrKernel>>();
-        std::thread::Builder::new()
-            .name("kv-fx-ir".into())
-            .spawn(move || {
-                for job in rx {
-                    match job {
-                        Job::Load(i) => {
-                            if let Ok(k) = load_ir(i, sr) {
-                                if tx_ready.send(Box::new(k)).is_err() {
-                                    return;
-                                }
-                            }
-                        }
-                        Job::Drop(k) => drop(k),
-                    }
-                }
-            })
-            .expect("fio dos IRs");
+        let jobs = loader();
+        let (tx_ready, ready) = sync_channel::<Box<IrKernel>>(4);
         let mut f = Self {
             sr,
             mod1: Mod1::Off,
@@ -1360,6 +1374,7 @@ impl KvFx {
             k_rev: 1.0 - pole(sr, 20.0),
             quiet: 0,
             jobs,
+            tx_ready,
             ready,
             amp_dirty: true,
             rev_dirty: true,
@@ -1403,7 +1418,10 @@ impl KvFx {
         }
         self.ir_wanted = index;
         if index > 0 && self.ir.as_ref().map(|k| k.index) != Some(index) {
-            let _ = self.jobs.send(Job::Load(index));
+            if self.jobs.try_send(Job::Load(index, self.sr, self.tx_ready.clone())).is_err() {
+                // fila cheia: pede de novo na próxima escolha
+                self.ir_wanted = 0;
+            }
         }
     }
 
@@ -1415,10 +1433,10 @@ impl KvFx {
         if let Ok(k) = self.ready.try_recv() {
             if k.index == self.ir_wanted {
                 if let Some(old) = self.ir.replace(k) {
-                    let _ = self.jobs.send(Job::Drop(old));
+                    let _ = self.jobs.try_send(Job::Drop(old));
                 }
             } else {
-                let _ = self.jobs.send(Job::Drop(k));
+                let _ = self.jobs.try_send(Job::Drop(k));
             }
         }
         if self.amp_dirty {
