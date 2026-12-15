@@ -147,7 +147,7 @@ impl Lfo {
 }
 #[inline]
 fn sin1(ph: f32) -> f32 {
-    (ph * TAU).sin()
+    crate::fastmath::sin_turns(ph)
 }
 #[inline]
 fn tri1(ph: f32) -> f32 {
@@ -159,51 +159,83 @@ fn tri1(ph: f32) -> f32 {
     }
 }
 
+/// Linha de atraso circular de `n` amostras. As 3 primeiras amostras são repetidas depois do
+/// fim (`buf[n..n + 3]`), para a leitura cúbica pegar 4 vizinhas seguidas sem testar a volta.
 struct Delay {
     buf: Vec<f32>,
+    n: usize,
     w: usize,
 }
 impl Delay {
     fn new(n: usize) -> Self {
-        Self { buf: vec![0.0; n.max(4)], w: 0 }
+        let n = n.max(4);
+        Self { buf: vec![0.0; n + 3], n, w: 0 }
     }
     #[inline]
     fn push(&mut self, x: f32) {
         self.buf[self.w] = x;
+        if self.w < 3 {
+            self.buf[self.n + self.w] = x;
+        }
         self.w += 1;
-        if self.w == self.buf.len() {
+        if self.w == self.n {
             self.w = 0;
         }
     }
     /// `d` em amostras (0 = a última escrita), interpolação cúbica.
     #[inline]
     fn read(&self, d: f32) -> f32 {
-        let n = self.buf.len();
+        let n = self.n;
         let d = d.clamp(1.0, (n - 3) as f32);
         let pos = self.w as f32 - 1.0 - d + n as f32;
-        // pos >= 2: a parte inteira é o próprio cast (sem chamar floor(), que no x86-64 básico
-        // é uma função da libm). O índice inicial (i-1) cai em [0, 2n): um "if" no lugar da
-        // divisão inteira (%), que é cara. Mesmo resultado, bit a bit.
-        let i = pos as usize;
+        // pos fica em [2, 2n): a parte inteira é o próprio cast (sem chamar floor(), que no
+        // x86-64 básico é uma função da libm) e o índice inicial (i-1) volta para [0, n) com uma
+        // subtração. As 4 vizinhas ficam seguidas no buffer (cópia do começo depois do fim).
+        // Mesmo resultado de antes, bit a bit.
+        // (via i32: a conversão de f32 para usize custa ~5x mais no x86-64)
+        let i = pos as i32 as usize;
         let t = pos - i as f32;
-        let mut j = i + n - 1;
-        while j >= n {
+        let mut j = i - 1;
+        if j >= n {
             j -= n;
         }
-        let b = &self.buf[..];
-        let next = |j: usize| if j + 1 == n { 0 } else { j + 1 };
-        let j1 = next(j);
-        let j2 = next(j1);
-        let j3 = next(j2);
-        let (y0, y1, y2, y3) = (b[j], b[j1], b[j2], b[j3]);
+        let [y0, y1, y2, y3] = *<&[f32; 4]>::try_from(&self.buf[j..j + 4]).unwrap();
         let c1 = 0.5 * (y2 - y0);
         let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
         let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
         ((c3 * t + c2) * t + c1) * t + y1
     }
+    /// Leitura cúbica num atraso fixo já repartido por `fixed()`: o mesmo cálculo de `read` sem
+    /// o clamp e a conversão de float por amostra (a fração pode diferir de `read` no último bit).
+    #[inline]
+    fn read_fixed(&self, (off, t): (usize, f32)) -> f32 {
+        let n = self.n;
+        let mut j = self.w + off;
+        if j >= n {
+            j -= n;
+        }
+        let [y0, y1, y2, y3] = *<&[f32; 4]>::try_from(&self.buf[j..j + 4]).unwrap();
+        let c1 = 0.5 * (y2 - y0);
+        let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+        let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+        ((c3 * t + c2) * t + c1) * t + y1
+    }
+    /// Reparte um atraso fixo `d` (amostras) para `read_fixed`: (deslocamento do índice, fração).
+    fn fixed(&self, d: f32) -> (usize, f32) {
+        let n = self.n;
+        let d = d.clamp(1.0, (n - 3) as f32);
+        let di = d as usize;
+        let df = d - di as f32;
+        // pos = w - 1 - d + n; o índice da 1ª vizinha é floor(pos) - 1
+        if df > 0.0 {
+            (n - 3 - di, 1.0 - df)
+        } else {
+            (n - 2 - di, 0.0)
+        }
+    }
     #[inline]
     fn tap(&self, d: usize) -> f32 {
-        let n = self.buf.len();
+        let n = self.n;
         let j = self.w + n - 1 - d.min(n - 1);
         self.buf[if j >= n { j - n } else { j }]
     }
@@ -774,7 +806,7 @@ impl Comp {
         let _ = sr;
         let [k_att, k_rel] = self.k_env[fast as usize];
         let lvl = x[0].abs().max(x[1].abs()).max(1e-6);
-        let db = 20.0 * lvl.log10();
+        let db = (20.0 * std::f32::consts::LOG10_2) * crate::fastmath::log2(lvl);
         let k = if db > self.env_db { k_att } else { k_rel };
         self.env_db += (db - self.env_db) * k;
         let over = self.env_db - thr;
@@ -789,7 +821,8 @@ impl Comp {
         let makeup = -thr * (1.0 - 1.0 / ratio) * 0.45;
         let target = makeup - red;
         self.gain_db += (target - self.gain_db) * self.k_gain;
-        let g = 10f32.powf(self.gain_db / 20.0);
+        // 10^(dB/20) = 2^(dB·log2(10)/20)
+        let g = crate::fastmath::exp2(self.gain_db * (std::f32::consts::LOG2_10 / 20.0));
         [x[0] * g, x[1] * g]
     }
 }
@@ -879,6 +912,8 @@ struct Plate {
     lines: [Delay; FDN_N],
     damp: [OnePole; FDN_N],
     len: [f32; FDN_N],
+    /// atraso das linhas sem modulação já repartido (`Delay::fixed`)
+    len_fixed: [(usize, f32); FDN_N],
     g: [f32; FDN_N],
     damp_a: f32,
     mod_lfo: Lfo,
@@ -917,6 +952,7 @@ impl Plate {
             lines: FDN_BASE.map(|n| Delay::new((n as f32 * maxs) as usize + 64)),
             damp: [OnePole::default(); FDN_N],
             len: [0.0; FDN_N],
+            len_fixed: [(0, 0.0); FDN_N],
             g: [0.0; FDN_N],
             damp_a: 0.3,
             mod_lfo: Lfo::default(),
@@ -979,6 +1015,7 @@ impl Plate {
         let k = self.sr / 44_100.0;
         for i in 0..FDN_N {
             self.len[i] = FDN_BASE[i] as f32 * size * k;
+            self.len_fixed[i] = self.lines[i].fixed(self.len[i]);
             self.g[i] = 10f32.powf(-3.0 * self.len[i] / (rt * self.sr));
         }
         let ms = self.sr / 1000.0;
@@ -1020,8 +1057,12 @@ impl Plate {
         let ph = self.mod_lfo.tick(0.6, self.sr);
         let mut o = [0f32; FDN_N];
         for i in 0..FDN_N {
-            let m = if i % 3 == 0 { self.mod_depth * sin1(ph + i as f32 * 0.13) } else { 0.0 };
-            let v = self.lines[i].read(self.len[i] + m);
+            // só 1 linha em 3 tem o atraso modulado; as outras leem num ponto fixo
+            let v = if i % 3 == 0 {
+                self.lines[i].read(self.len[i] + self.mod_depth * sin1(ph + i as f32 * 0.13))
+            } else {
+                self.lines[i].read_fixed(self.len_fixed[i])
+            };
             o[i] = self.damp[i].lp(v, self.damp_a) * self.g[i];
         }
         let mut h = o;

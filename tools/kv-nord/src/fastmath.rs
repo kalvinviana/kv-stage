@@ -139,3 +139,97 @@ mod tests {
         }
     }
 }
+
+/// 2^x em f32 sem a biblioteca C (erro relativo < 2e-7, ~1 ulp). Para |x| <= 120.
+#[inline]
+pub fn exp2(x: f32) -> f32 {
+    let x = x.clamp(-120.0, 120.0);
+    // 1,5·2^23: somar e subtrair arredonda para o inteiro mais próximo sem chamar round()
+    const MAGIC: f32 = 12_582_912.0;
+    let kb = x + MAGIC;
+    let k = kb - MAGIC;
+    let r = (x - k) * std::f32::consts::LN_2; // |r| <= 0,347
+    // Taylor de e^r, grau 7 (erro < 6e-9)
+    let p = 1.0 + r * (1.0 + r * (0.5 + r * (1.0 / 6.0 + r * (1.0 / 24.0 + r * (1.0 / 120.0 + r * (1.0 / 720.0 + r * (1.0 / 5040.0)))))));
+    // os bits de baixo de kb guardam k (com sinal, em complemento de 2 dentro da mantissa)
+    let ki = (kb.to_bits() as i32).wrapping_sub(MAGIC.to_bits() as i32);
+    p * f32::from_bits(((ki + 127) as u32) << 23)
+}
+
+/// log2(x) em f32 para x > 0 normal (erro de ~1 ulp do resultado).
+#[inline]
+pub fn log2(x: f32) -> f32 {
+    let b = x.to_bits();
+    let mut e = ((b >> 23) & 0xff) as i32 - 127;
+    let mut m = f32::from_bits((b & 0x007f_ffff) | 0x3f80_0000); // [1, 2)
+    if m > std::f32::consts::SQRT_2 {
+        m *= 0.5;
+        e += 1;
+    }
+    // ln(m) = 2·atanh(s), s = (m-1)/(m+1), |s| <= 0,172 (série até s^9: erro < 3e-10)
+    let s = (m - 1.0) / (m + 1.0);
+    let s2 = s * s;
+    let ln = 2.0 * s * (1.0 + s2 * (1.0 / 3.0 + s2 * (0.2 + s2 * (1.0 / 7.0 + s2 * (1.0 / 9.0)))));
+    e as f32 + ln * std::f32::consts::LOG2_E
+}
+
+/// tan(x) em f32 para 0 <= x <= 1,5 (coeficiente dos filtros: tan(π·fc/taxa) com fc até 0,45
+/// da taxa). Seno e cosseno por Taylor em f64 (erro de ~1 ulp em todo o trecho).
+#[inline]
+pub fn tan_filter(x: f32) -> f32 {
+    // em f64: perto de 1,5 o cosseno é pequeno e em f32 perderia precisão
+    let x = x as f64;
+    let x2 = x * x;
+    // sen até x^15 e cos até x^16 (|x| <= 1,5: termos seguintes < 3e-11)
+    let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362_880.0 + x2 * (-1.0 / 39_916_800.0 + x2 * (1.0 / 6_227_020_800.0 + x2 * (-1.0 / 1_307_674_368_000.0))))))));
+    let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40_320.0 + x2 * (-1.0 / 3_628_800.0 + x2 * (1.0 / 479_001_600.0 + x2 * (-1.0 / 87_178_291_200.0 + x2 * (1.0 / 20_922_789_888_000.0))))))));
+    (s / c) as f32
+}
+
+/// sen(2π·p) com a fase `p` em voltas (qualquer valor), sem a biblioteca C. Erro < 1e-7: para
+/// LFOs e modulações (a senoide de um oscilador audível continua com a da biblioteca).
+#[inline]
+pub fn sin_turns(p: f32) -> f32 {
+    const MAGIC: f32 = 12_582_912.0;
+    // x em [-0,5, 0,5]
+    let mut x = p - ((p + MAGIC) - MAGIC);
+    // espelha para [-0,25, 0,25]: sen(π - a) = sen(a)
+    if x > 0.25 {
+        x = 0.5 - x;
+    } else if x < -0.25 {
+        x = -0.5 - x;
+    }
+    let a = x * std::f32::consts::TAU; // |a| <= π/2
+    let a2 = a * a;
+    a * (1.0 + a2 * (-1.0 / 6.0 + a2 * (1.0 / 120.0 + a2 * (-1.0 / 5040.0 + a2 * (1.0 / 362_880.0 + a2 * (-1.0 / 39_916_800.0))))))
+}
+
+#[cfg(test)]
+mod testes_rapidas {
+    use super::*;
+
+    #[test]
+    fn exp2_log2_tan_conferem_com_a_biblioteca() {
+        let mut pior = [0f64; 3];
+        for i in 0..200_000 {
+            let x = -30.0 + 60.0 * i as f32 / 200_000.0;
+            let r = (exp2(x) as f64 / (x as f64).exp2() - 1.0).abs();
+            pior[0] = pior[0].max(r);
+            let y = 1e-6 * 2f32.powf(40.0 * i as f32 / 200_000.0);
+            pior[1] = pior[1].max((log2(y) as f64 - (y as f64).log2()).abs() / (y as f64).log2().abs().max(1.0));
+            let t = 1.5 * i as f32 / 200_000.0;
+            if t > 1e-6 {
+                pior[2] = pior[2].max((tan_filter(t) as f64 / (t as f64).tan() - 1.0).abs());
+            }
+        }
+        let mut ps = 0f64;
+        for i in 0..200_000 {
+            let p = -3.0 + 6.0 * i as f32 / 200_000.0;
+            ps = ps.max((sin_turns(p) as f64 - (std::f64::consts::TAU * p as f64).sin()).abs());
+        }
+        assert!(ps < 3e-7, "sin {ps}");
+        assert!(pior[0] < 4e-7, "exp2 {}", pior[0]);
+        assert!(pior[1] < 2.5e-7, "log2 {}", pior[1]);
+        assert!(pior[2] < 4e-7, "tan {}", pior[2]);
+    }
+}

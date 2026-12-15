@@ -73,17 +73,26 @@ impl Filter {
 
 /// Filtro de época em um canal: LEVE = 2 passadas a 1x; ALTA = 3 passadas a 2x (entrada
 /// interpolada, saída com média das duas subamostras).
+/// Coeficiente dos filtros de época: calculado uma vez por voz e usado nos dois canais.
 #[inline]
-fn vintage_run(m: &crate::vafilter::Model, st: &mut crate::vafilter::State, xp: &mut f32, x: f32, fc: f32, res: f32, sr: f32, hq: bool) -> f32 {
+fn vintage_g(fc: f32, sr: f32, hq: bool) -> f32 {
     if hq {
-        let g = (PI * fc / (2.0 * sr)).min(1.5).tan();
+        crate::fastmath::tan_filter((PI * fc / (2.0 * sr)).min(1.5))
+    } else {
+        svf_g(fc, sr)
+    }
+}
+
+#[inline]
+fn vintage_run(m: &crate::vafilter::Model, st: &mut crate::vafilter::State, xp: &mut f32, x: f32, g: f32, res: f32, hq: bool) -> f32 {
+    if hq {
         let a = crate::vafilter::run(m, st, 0.5 * (*xp + x), g, res, 3);
         let b = crate::vafilter::run(m, st, x, g, res, 3);
         *xp = x;
         0.5 * (a + b)
     } else {
         *xp = x;
-        crate::vafilter::run(m, st, x, svf_g(fc, sr), res, 2)
+        crate::vafilter::run(m, st, x, g, res, 2)
     }
 }
 
@@ -226,31 +235,52 @@ struct Env {
     stage: u8, // 0 parado, 1 ataque, 2 decaimento/sustentação, 3 soltura
 }
 
+/// Coeficientes do envelope (ataque, decaimento, soltura), calculados uma vez por quadro para
+/// todas as vozes (antes eram 2 a 3 exp por voz por amostra).
+#[derive(Clone, Copy)]
+struct EnvK {
+    a: f32,
+    d: f32,
+    r: f32,
+    /// DECAY no máximo (45 s) = sem decaimento
+    hold: bool,
+    s: f32,
+}
+
+impl EnvK {
+    #[inline]
+    fn new(a: f32, d: f32, s: f32, r: f32, sr: f32) -> Self {
+        Self {
+            a: 1.0 - (-1.0 / (a.max(0.0005) * sr * 0.6)).exp(),
+            d: 1.0 - (-1.0 / (d.max(0.001) * sr * 0.25)).exp(),
+            r: 1.0 - (-1.0 / (r.max(0.001) * sr * 0.25)).exp(),
+            hold: d >= 44.0,
+            s,
+        }
+    }
+}
+
 impl Env {
     #[inline]
-    fn run(&mut self, a: f32, d: f32, s: f32, r: f32, sr: f32) -> f32 {
+    fn run(&mut self, k: &EnvK) -> f32 {
         // curvas de capacitor: o ataque mira acima de 1 (fica "quase linear" e rápido no fim)
         match self.stage {
             1 => {
-                let k = 1.0 - (-1.0 / (a.max(0.0005) * sr * 0.6)).exp();
-                self.v += (1.35 - self.v) * k;
+                self.v += (1.35 - self.v) * k.a;
                 if self.v >= 1.0 {
                     self.v = 1.0;
                     self.stage = 2;
                 }
             }
             2 => {
-                // DECAY no máximo (45 s) = sem decaimento
-                if d < 44.0 {
-                    let k = 1.0 - (-1.0 / (d.max(0.001) * sr * 0.25)).exp();
-                    self.v += (s - self.v) * k;
+                if !k.hold {
+                    self.v += (k.s - self.v) * k.d;
                 } else {
-                    self.v += (s.max(self.v.min(1.0)) - self.v) * 0.001;
+                    self.v += (k.s.max(self.v.min(1.0)) - self.v) * 0.001;
                 }
             }
             3 => {
-                let k = 1.0 - (-1.0 / (r.max(0.001) * sr * 0.25)).exp();
-                self.v -= self.v * k;
+                self.v -= self.v * k.r;
                 if self.v < 1e-5 {
                     self.v = 0.0;
                     self.stage = 0;
@@ -314,6 +344,54 @@ struct Voice {
     /// nível ECONÔMICO: DRIVE e saída a 2x
     os2_drive: [crate::oversample::Os2; 2],
     os2_out: [crate::oversample::Os2; 2],
+}
+
+/// Guarda o último valor de cada coeficiente do quadro e a entrada que o gerou: recalcula só
+/// quando a entrada muda (resultado idêntico bit a bit).
+#[derive(Clone, Copy)]
+struct Memo {
+    k: [[u32; 4]; MEMO_N],
+    v: [f32; MEMO_N],
+    env: [([u32; 5], EnvK); 2],
+}
+const MEMO_N: usize = 8;
+const M_MK: usize = 0;
+const M_GLIDE: usize = 1;
+const M_BEND: usize = 2;
+const M_KT: usize = 3;
+const M_ACC: usize = 4;
+const M_ACC_CAP: usize = 5;
+const M_OSC2: usize = 6;
+
+impl Default for Memo {
+    fn default() -> Self {
+        let nan = f32::NAN.to_bits();
+        Self {
+            k: [[nan; 4]; MEMO_N],
+            v: [0.0; MEMO_N],
+            env: [([nan; 5], EnvK { a: 0.0, d: 0.0, r: 0.0, hold: false, s: 0.0 }); 2],
+        }
+    }
+}
+
+impl Memo {
+    #[inline]
+    fn get(&mut self, i: usize, x: [f32; 4], f: impl FnOnce() -> f32) -> f32 {
+        let k = x.map(f32::to_bits);
+        if self.k[i] != k {
+            self.k[i] = k;
+            self.v[i] = f();
+        }
+        self.v[i]
+    }
+    #[inline]
+    fn env(&mut self, i: usize, a: f32, d: f32, s: f32, r: f32, sr: f32) -> EnvK {
+        let k = [a, d, s, r, sr].map(f32::to_bits);
+        if self.env[i].0 != k {
+            self.env[i] = (k, EnvK::new(a, d, s, r, sr));
+        }
+        self.env[i].1
+    }
 }
 
 pub struct KvSynth {
@@ -443,6 +521,9 @@ pub struct KvSynth {
     uni_det: [f32; MAX_OSC],
     /// (super-saw?, nº de cópias, DETUNE) de quando `pan_gains`/`uni_det` foram calculados
     pan_key: Option<(bool, usize, u32)>,
+    /// coeficientes do quadro que só mudam quando um parâmetro muda (exp/pow da biblioteca C
+    /// são caros para calcular a cada amostra em cada camada)
+    memo: Memo,
     vib_ph: f32,
     // teclas seguras (para mono e arpejo), em ordem de toque
     held: Vec<(u8, f32)>,
@@ -555,6 +636,7 @@ impl KvSynth {
             pan_gains: [(0.0, 0.0); MAX_OSC],
             uni_det: [0.0; MAX_OSC],
             pan_key: None,
+            memo: Memo::default(),
             vib_ph: 0.0,
             held: Vec::with_capacity(128),
             arp_t: 0.0,
@@ -1011,7 +1093,7 @@ impl KvSynth {
             _ => 4,
         };
         // MORPH: as fontes andam suavizadas (~5 ms) e somam um deslocamento em cada destino
-        let mk = 1.0 - (-1.0 / (0.005 * sr)).exp();
+        let mk = self.memo.get(M_MK, [sr, 0.0, 0.0, 0.0], || 1.0 - (-1.0 / (0.005 * sr)).exp());
         let mut mo = [0f32; MORPH_N];
         for src in 0..3 {
             self.morph_s[src] += (self.morph_src[src].clamp(0.0, 1.0) - self.morph_s[src]) * mk;
@@ -1027,15 +1109,19 @@ impl KvSynth {
         let lfo_amt = self.lfo_amount + mo[MORPH_LFO];
         let smp_bank = self.smp.as_deref();
         let smp_gain = self.smp_gain;
-        let glide_k = if self.glide > 0.0 { 1.0 - (-1.0 / (self.glide * sr * 0.3)).exp() } else { 1.0 };
+        let glide = self.glide;
+        let glide_k = if glide > 0.0 { self.memo.get(M_GLIDE, [glide, sr, 0.0, 0.0], || 1.0 - (-1.0 / (glide * sr * 0.3)).exp()) } else { 1.0 };
         let (a, d, s, r) = (self.attack, self.decay, self.sustain, self.release);
         // envelope do filtro: o próprio, ou o do volume (como sempre foi)
         let (fa, fd, fs, fr) = if self.fenv_own { (self.fenv_attack, self.fenv_decay, self.fenv_sustain, self.fenv_release) } else { (a, d, s, r) };
         let fe_sign = if self.fenv_invert { -1.0 } else { 1.0 };
-        let bend = 2f32.powf(self.bend_cents / 1200.0);
+        let amp_k = self.memo.env(0, a, d, s, r, sr);
+        let fenv_k = self.memo.env(1, fa, fd, fs, fr, sr);
+        let bc = self.bend_cents;
+        let bend = self.memo.get(M_BEND, [bc, 0.0, 0.0, 0.0], || 2f32.powf(bc / 1200.0));
         let sub = self.sub();
         let kt = self.key_track.clamp(0.0, 1.0);
-        let kt_lim = 16f32.powf(kt);
+        let kt_lim = self.memo.get(M_KT, [kt, 0.0, 0.0, 0.0], || 16f32.powf(kt));
         let vel_amp = self.vel_amp.clamp(0.0, 1.0);
         let vel_filter = self.vel_filter.clamp(0.0, 1.0);
         // passa-altas antes do filtro: coeficientes uma vez por quadro
@@ -1043,8 +1129,8 @@ impl KvSynth {
         let drive = self.drive.clamp(0.0, 1.0);
         let (drive_g, drive_out) = (1.0 + 5.0 * drive, 1.5 / (1.5 + 5.0 * drive));
         // ACCENT: o envelope do acento cai em ~0,15 s; o capacitor o segue mais devagar com mais ressonância
-        let acc_k = (-1.0 / (0.15 * sr)).exp();
-        let acc_cap_k = 1.0 - (-1.0 / ((0.005 + 0.06 * res) * sr)).exp();
+        let acc_k = self.memo.get(M_ACC, [sr, 0.0, 0.0, 0.0], || (-1.0 / (0.15 * sr)).exp());
+        let acc_cap_k = self.memo.get(M_ACC_CAP, [res, sr, 0.0, 0.0], || 1.0 - (-1.0 / ((0.005 + 0.06 * res) * sr)).exp());
         // 2º oscilador: no DUO sem nível ajustado, toca com o nível e a forma do OSC 1
         let (osc2_level, osc2_wave) = if self.mono && self.duo && self.osc2_level <= 0.0 {
             (1.0, match self.wave {
@@ -1056,7 +1142,8 @@ impl KvSynth {
         } else {
             (self.osc2_level.clamp(0.0, 1.0), self.osc2_wave)
         };
-        let osc2_ratio = 2f32.powf((self.osc2_semis + self.osc2_cents / 100.0) / 12.0);
+        let (o2s, o2c) = (self.osc2_semis, self.osc2_cents);
+        let osc2_ratio = self.memo.get(M_OSC2, [o2s, o2c, 0.0, 0.0], || 2f32.powf((o2s + o2c / 100.0) / 12.0));
         let duo = self.mono && self.duo;
         // ganhos de pan de cada oscilador: só dependem da onda e do nº de osciladores, então
         // são recalculados quando eles mudam, não a cada amostra/voz/oscilador
@@ -1093,8 +1180,8 @@ impl KvSynth {
                 continue;
             }
             let v = &mut self.voices[vi];
-            let amp = v.amp.run(a, d, s, r, sr);
-            let fe = v.fenv.run(fa, fd, fs, fr, sr);
+            let amp = v.amp.run(&amp_k);
+            let fe = v.fenv.run(&fenv_k);
             if v.amp.stage == 0 {
                 v.active = false;
                 continue;
@@ -1134,7 +1221,7 @@ impl KvSynth {
             if self.env_ctrl != 0.0 {
                 ctrl = (ctrl + self.env_ctrl * fe).clamp(0.0, 1.0);
             }
-            let f = v.freq * bend * 2f32.powf(cents / 1200.0);
+            let f = v.freq * bend * crate::fastmath::exp2(cents * (1.0 / 1200.0));
             // ---- osciladores ----
             let (l, rr) = if let Some(bank) = smp_bank {
                 // amostra Nord no lugar do oscilador: lida na altura da voz (unison com DETUNE)
@@ -1222,11 +1309,11 @@ impl KvSynth {
             };
             // ---- filtro ----
             let (l, rr) = if self.filter_on {
-                let keytrack = (f / 261.6).powf(kt);
+                let keytrack = crate::fastmath::exp2(kt * crate::fastmath::log2(f * (1.0 / 261.6)));
                 let env_oct = fenv_amt * fe * fe_sign * 7.0;
                 let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter;
                 let acc_oct = self.accent * v.acc_cap * 2.5;
-                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * 2f32.powf(env_oct + cut_oct + vel_oct + acc_oct + self.analog * 0.08 * v.cut_var))
+                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + self.analog * 0.08 * v.cut_var))
                     .clamp(20.0, sr * 0.45);
                 match self.filter {
                     f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
@@ -1234,11 +1321,17 @@ impl KvSynth {
                         let hq = self.filter_hq;
                         let [s0, s1] = &mut v.s;
                         let [x0, x1] = &mut v.xp;
-                        (vintage_run(m, s0, x0, l, fc, res, sr, hq), vintage_run(m, s1, x1, rr, fc, res, sr, hq))
+                        {
+                            let g = vintage_g(fc, sr, hq);
+                            (vintage_run(m, s0, x0, l, g, res, hq), vintage_run(m, s1, x1, rr, g, res, hq))
+                        }
                     }
                     Filter::Ladder => {
                         let [s0, s1] = &mut v.s;
-                        (ladder(s0, l, fc, res, sr), ladder(s1, rr, fc, res, sr))
+                        {
+                            let g = ladder_g(fc, sr);
+                            (ladder(s0, l, g, res), ladder(s1, rr, g, res))
+                        }
                     }
                     Filter::Lp24 => {
                         let q1 = 0.54;
@@ -1494,11 +1587,17 @@ impl KvSynth {
                 let hq = self.filter_hq;
                 let [a, b] = &mut self.ext_ladder;
                 let [x0, x1] = &mut self.ext_xp;
-                [vintage_run(m, a, x0, l, fc, res, sr, hq), vintage_run(m, b, x1, r, fc, res, sr, hq)]
+                {
+                    let g = vintage_g(fc, sr, hq);
+                    [vintage_run(m, a, x0, l, g, res, hq), vintage_run(m, b, x1, r, g, res, hq)]
+                }
             }
             Filter::Ladder => {
                 let [a, b] = &mut self.ext_ladder;
-                [ladder(a, l, fc, res, sr), ladder(b, r, fc, res, sr)]
+                {
+                    let g = ladder_g(fc, sr);
+                    [ladder(a, l, g, res), ladder(b, r, g, res)]
+                }
             }
             Filter::Lp24 => {
                 let q2 = 0.7 + res * 12.0;
@@ -1566,7 +1665,7 @@ struct SvfCoef {
 
 #[inline]
 fn svf_g(f: f32, sr: f32) -> f32 {
-    (PI * f / sr).tan()
+    crate::fastmath::tan_filter(PI * f / sr)
 }
 
 #[inline]
@@ -1606,12 +1705,17 @@ fn svf(st: &mut [f32; 2], x: f32, f: f32, q: f32, sr: f32) -> (f32, f32, f32) {
 /// `s` = [estado dos 4 estágios | tanh de cada estado]. A tanh de cada estágio é calculada
 /// uma vez só (logo depois de atualizado) e reaproveitada pelo estágio seguinte e pela
 /// próxima passada: 5 tanh por passada em vez de 9, com o resultado idêntico bit a bit.
+/// Coeficiente da escada (a 2x): uma vez por voz, usado nos dois canais.
 #[inline]
-fn ladder(s: &mut [f32; 8], x: f32, fc: f32, res: f32, sr: f32) -> f32 {
+fn ladder_g(fc: f32, sr: f32) -> f32 {
     let sr2 = sr * 2.0;
     let fcn = (fc / sr2).min(0.45);
     // ajuste de frequência e de ganho da realimentação (compensa a defasagem)
-    let g = 1.0 - (-TAU * fcn).exp();
+    1.0 - (-TAU * fcn).exp()
+}
+
+#[inline]
+fn ladder(s: &mut [f32; 8], x: f32, g: f32, res: f32) -> f32 {
     let k = 4.0 * res * 0.98;
     let [mut s0, mut s1, mut s2, mut s3, mut t0, mut t1, mut t2, mut t3] = *s;
     for _ in 0..2 {
