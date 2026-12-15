@@ -1774,11 +1774,13 @@ mod tests {
         let mut s = synth_with_sample();
         s.note_on(60, 127);
         let base = rms(&synth_render(&mut s, 24_000)[4800..]);
-        // roda no fundo com MORPH VOL -1: silêncio
-        s.morph[0][crate::synth::MORPH_VOL] = -1.0;
+        assert!(base > 0.01);
+        // roda no fundo com MORPH VOL +1: o volume da camada sobe um fader inteiro (o motor soma)
+        s.morph[0][crate::synth::MORPH_VOL] = 1.0;
         s.morph_src[0] = 1.0;
-        let quiet = rms(&synth_render(&mut s, 24_000)[4800..]);
-        assert!(quiet < base * 0.01, "{quiet} {base}");
+        assert!((s.morph_volume() - 1.0).abs() < 1e-6);
+        assert!((crate::engine::morph_layer_gain(0.0, s.morph_volume()) - 1.4).abs() < 1e-6);
+        assert_eq!(crate::engine::morph_layer_gain(1.0, -1.0), 0.0);
         // roda abre o filtro: fechado em 60 Hz sem roda, aberto 5 oitavas acima com ela
         s.morph[0][crate::synth::MORPH_VOL] = 0.0;
         s.morph[0][crate::synth::MORPH_CUTOFF] = 1.0;

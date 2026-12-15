@@ -2,6 +2,10 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.11.0 (15/12/2026)
+- Programas do Stage 4 trazem o envelope do filtro (ataque, decaimento, soltura), a afinação fina, o arpejador (liga, modo Arp/Poly/Gate e velocidade) e os morphs da roda, do aftertouch e do pedal (corte, ressonância, OSC CTRL, envelope do filtro, LFO e volume da camada), pelo levantamento dos 384 programas em `docs/ns4p-formato.md`. Direção e oitavas do arpejo ficam neutras (para cima, 1 oitava) até serem conferidas; a escala da afinação fina e da velocidade do arpejo é aproximada.
+- O MORPH do volume agora soma ao fader da camada (como no Nord: leva o volume de um valor a outro, inclusive a partir de zero).
+
 ## 0.10.0 (15/12/2026)
 - As páginas de cada instrumento no EDITAR do synth ganharam os ajustes novos do motor, com os nomes do painel original: anel do CS-80 (RING MODULATOR), passa-altas (CS-80, MS-20, Jupiter-8, Juno-106, Odyssey), 2º oscilador e ruído (Minimoog, Prophet-5, Jupiter-8, OB-X, MS-20, Odyssey), envelope próprio do filtro, acompanhamento do teclado, DETUNE do uníssono, TOUCH RESPONSE do CS-80, ACCENT e slide só ligado do 303, arpejo no TEMPO.
 - EMPRESTAR também oferece esses blocos (o anel do CS-80 vai para qualquer instrumento); ao TIRAR, o ajuste emprestado volta ao neutro.
