@@ -674,9 +674,12 @@ struct AmpEq {
     /// tanh(asym·0,3) em f64, para a curva da válvula
     tb_asym: f64,
     filt_f: f32,
+    /// saturação da válvula sobreamostrada 4x (sem serrilhado nas notas agudas)
+    os: [crate::oversample::Os4; 2],
 }
 impl AmpEq {
     fn new() -> Self {
+        crate::oversample::warm_up();
         Self {
             pre: [Biquad::flat(); 2],
             cab: [[Biquad::flat(); 3]; 2],
@@ -687,6 +690,7 @@ impl AmpEq {
             asym: 0.0,
             tb_asym: 0.0,
             filt_f: 20000.0,
+            os: [crate::oversample::Os4::default(); 2],
         }
     }
     fn configure(&mut self, t: Amp, drive: f32, bass: f32, mid: f32, mid_f: f32, treble: f32, sr: f32) {
@@ -717,7 +721,7 @@ impl AmpEq {
         };
     }
     #[inline]
-    fn run(&mut self, t: Amp, x: [f32; 2], sr: f32) -> [f32; 2] {
+    fn run(&mut self, t: Amp, x: [f32; 2], sr: f32, os4: bool) -> [f32; 2] {
         let mut out = [0.0; 2];
         for c in 0..2 {
             let mut y = x[c];
@@ -729,7 +733,8 @@ impl AmpEq {
                     y = self.pre[c].run(y) * self.gain;
                     // válvula: curva assimétrica suave (gera pares), sem degrau
                     let a = self.asym;
-                    let s = crate::fastmath::tanh_offset(y, a * 0.3, self.tb_asym);
+                    let tb = self.tb_asym;
+                    let s = if os4 { self.os[c].run(y, |u| crate::fastmath::tanh_offset(u, a * 0.3, tb)) } else { crate::fastmath::tanh_offset(y, a * 0.3, tb) };
                     y = s * self.comp * (1.0 + 0.25 * a);
                     for f in self.cab[c].iter_mut() {
                         y = f.run(y);
@@ -1257,6 +1262,8 @@ pub struct KvFx {
     pub mod2_amount: f32,
     pub amp: Amp,
     pub drive: f32,
+    /// SOBREAMOSTRAGEM: a válvula do AMP roda a 4x (parâmetro OversampleMode)
+    pub oversample: bool,
     pub bass: f32,
     pub mid: f32,
     pub mid_freq: f32,
@@ -1324,6 +1331,7 @@ impl KvFx {
             mod2_amount: 0.35,
             amp: Amp::Off,
             drive: 0.0,
+            oversample: false,
             bass: 0.0,
             mid: 0.0,
             mid_freq: 1000.0,
@@ -1463,7 +1471,7 @@ impl KvFx {
             y = self.e2.run(self.mod2, y, self.mod2_rate, self.mod2_amount, sr);
         }
         if self.amp != Amp::Off {
-            y = self.ampeq.run(self.amp, y, sr);
+            y = self.ampeq.run(self.amp, y, sr, self.oversample);
         }
         if self.comp_on {
             y = self.comp.run(y, self.comp_amount, self.comp_fast, sr);

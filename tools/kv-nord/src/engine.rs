@@ -305,7 +305,17 @@ pub const SYN2_N: usize = SYN2_PARAMS.len();
 /// corpo (kvnord\\irs-corpo.txt, 2 = linha 1); e quanto dele entra (0..1)
 pub const X_BODY_IR: usize = X_SYN2_BASE + 4 * SYN2_N;
 pub const X_BODY_MIX: usize = X_BODY_IR + 1;
-pub const NUM_PARAMS: usize = X_BODY_IR + 2;
+/// SOBREAMOSTRAGEM dos estágios que serrilham (medidos com kv-aliasing):
+/// 0 = desligada (exatamente como antes);
+/// 1 = ECONÔMICA: válvula do AMP dos efeitos e pré do órgão a 4x (um por cadeia, custa pouco);
+///     DRIVE e saturação final do synth e motores FM 2/4 op, PHASE DIST, RING, iPD, DCO, LA e
+///     ENSEMBLE a 2x (o ADAA foi medido e descartado: abaixa os agudos);
+/// 2 = MÁXIMA: o mesmo a 4x, inclusive os osciladores do ANALOG (custa caro: ver kv-bench).
+/// O AMP do Keyscape (rig), a fita, o transformador e o CALOR já ficam abaixo de -76 dB a 1x.
+pub const X_OVERSAMPLE: usize = X_BODY_MIX + 1;
+/// padrão da SOBREAMOSTRAGEM (0 = como antes)
+pub const OVERSAMPLE_DEFAULT: f32 = 0.0;
+pub const NUM_PARAMS: usize = X_OVERSAMPLE + 1;
 /// índice do parâmetro `name` do bloco dos clássicos na camada `l` (0 = A .. 3 = D)
 pub fn syn2_idx(l: usize, name: &str) -> usize {
     X_SYN2_BASE + l * SYN2_N + SYN2_PARAMS.iter().position(|q| q.name == name).expect(name)
@@ -657,6 +667,9 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_BODY_MIX {
             return Some(("PianoBodyMix".into(), 0.0, 1.0, 0.5));
+        }
+        if i == X_OVERSAMPLE {
+            return Some(("OversampleMode".into(), 0.0, 2.0, OVERSAMPLE_DEFAULT));
         }
         if i >= X_SYN2_BASE {
             let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
@@ -1138,6 +1151,20 @@ impl KvEngine {
     }
 
     fn apply(&mut self, i: usize, v: f32) {
+        if i == X_OVERSAMPLE {
+            let lvl = v.round().clamp(0.0, 2.0) as u8;
+            let on = lvl >= 1;
+            self.va.oversample = lvl;
+            for l in self.syn_l.iter_mut() {
+                l.oversample = lvl;
+            }
+            for f in self.fx.iter_mut() {
+                f.oversample = on;
+            }
+            self.b3.oversample = on;
+            self.b3_b.oversample = on;
+            return;
+        }
         if (X_SYN2_BASE..X_BODY_IR).contains(&i) {
             let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
             if l == 0 {
@@ -2944,7 +2971,8 @@ mod tests {
         assert_eq!(idx("SynthRigCabIR"), X_CAB_IR + 1);
         assert_eq!(idx("LeslieIR"), X_LES_IR);
         assert_eq!(idx("SynDMorphPedalVol"), X_BODY_IR - 1);
-        assert_eq!(idx("PianoBodyMix"), NUM_PARAMS - 1);
+        assert_eq!(idx("PianoBodyMix"), X_BODY_MIX);
+        assert_eq!(idx("OversampleMode"), NUM_PARAMS - 1);
         assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
         assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }

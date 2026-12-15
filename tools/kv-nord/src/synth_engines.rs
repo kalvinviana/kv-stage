@@ -43,6 +43,14 @@ pub enum Engine {
     Ensemble,
 }
 
+impl Engine {
+    /// Motores cujo som serrilha nas notas agudas e que rodam a 4x com a SOBREAMOSTRAGEM ligada
+    /// (FM e distorções de fase; os de serra/pulso polyBLEP, que deixam resto no agudo).
+    pub fn aliases(self) -> bool {
+        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble)
+    }
+}
+
 /// polyBLEP (borda de serra/pulso sem serrilhado)
 #[inline]
 fn blep(t: f32, dt: f32) -> f32 {
@@ -116,7 +124,8 @@ const MIPS: usize = 8;
 
 // ---------------------------------------------------------------- FFT (para gerar tabelas)
 
-fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
+/// FFT radix-2 (in-place), usada para gerar tabelas e nas ferramentas de medida.
+pub fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
     let n = re.len();
     let bits = n.trailing_zeros();
     for i in 0..n {
@@ -532,6 +541,9 @@ pub struct ExtVoice {
     vbp: [f32; 2],
     /// caminho aleatório do vetor
     vwalk: [f32; 2],
+    /// decimação do motor rodando a 4x (SOBREAMOSTRAGEM)
+    pub os: crate::oversample::Down4,
+    pub os2: crate::oversample::Down2,
 }
 
 impl Default for ExtVoice {
@@ -565,6 +577,8 @@ impl Default for ExtVoice {
             vlfo: [0.0; 2],
             vbp: [0.0; 2],
             vwalk: [0.0; 2],
+            os: crate::oversample::Down4::default(),
+            os2: crate::oversample::Down2::default(),
         }
     }
 }
