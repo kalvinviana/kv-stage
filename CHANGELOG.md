@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.12.0 (15/12/2026)
+- Listas nas telas, como no OD Stage: clicar no meio de uma frase abre a lista dentro da própria tela, no nível daquela linha (bancos e programas, bibliotecas e pianos, grupos e sons do synth e do órgão, motores, vozes FM e modelos). ◀ volta um nível, a lupa busca em tudo da seção mostrando de onde é cada item (banco, biblioteca, bundle, grupo), o item que está tocando fica aceso e a estrela marca favoritos, que aparecem no alto da lista. As pontas da frase continuam sendo as setas < >.
+- EDITAR com knobs maiores: cada página usa o maior tamanho que cabe sem cortar nada (master 64, piano elétrico 60, piano e órgão 58, com o IR do corpo ao lado; as páginas muito cheias ficam como antes).
+- Rodas de pitch e mod com marca da posição e seta para onde a roda de pitch está indo.
+- Teclado de 88 teclas (A0 a C8) no lugar das teclas desenhadas, sem a caixa cinza.
+
 ## 0.11.0 (15/12/2026)
 - Programas do Stage 4 trazem o envelope do filtro (ataque, decaimento, soltura), a afinação fina, o arpejador (liga, modo Arp/Poly/Gate e velocidade) e os morphs da roda, do aftertouch e do pedal (corte, ressonância, OSC CTRL, envelope do filtro, LFO e volume da camada), pelo levantamento dos 384 programas em `docs/ns4p-formato.md`. Direção e oitavas do arpejo ficam neutras (para cima, 1 oitava) até serem conferidas; a escala da afinação fina e da velocidade do arpejo é aproximada.
 - O MORPH do volume agora soma ao fader da camada (como no Nord: leva o volume de um valor a outro, inclusive a partir de zero).
