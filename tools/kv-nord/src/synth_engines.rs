@@ -43,6 +43,14 @@ pub enum Engine {
     Ensemble,
 }
 
+impl Engine {
+    /// Motores cujo som serrilha nas notas agudas e que rodam a 4x com a SOBREAMOSTRAGEM ligada
+    /// (FM e distorções de fase; os de serra/pulso polyBLEP, que deixam resto no agudo).
+    pub fn aliases(self) -> bool {
+        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble)
+    }
+}
+
 /// polyBLEP (borda de serra/pulso sem serrilhado)
 #[inline]
 fn blep(t: f32, dt: f32) -> f32 {
@@ -116,7 +124,8 @@ const MIPS: usize = 8;
 
 // ---------------------------------------------------------------- FFT (para gerar tabelas)
 
-fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
+/// FFT radix-2 (in-place), usada para gerar tabelas e nas ferramentas de medida.
+pub fn fft(re: &mut [f32], im: &mut [f32], inverse: bool) {
     let n = re.len();
     let bits = n.trailing_zeros();
     for i in 0..n {
@@ -532,6 +541,9 @@ pub struct ExtVoice {
     vbp: [f32; 2],
     /// caminho aleatório do vetor
     vwalk: [f32; 2],
+    /// decimação do motor rodando a 4x (SOBREAMOSTRAGEM)
+    pub os: crate::oversample::Down4,
+    pub os2: crate::oversample::Down2,
 }
 
 impl Default for ExtVoice {
@@ -565,8 +577,29 @@ impl Default for ExtVoice {
             vlfo: [0.0; 2],
             vbp: [0.0; 2],
             vwalk: [0.0; 2],
+            os: crate::oversample::Down4::default(),
+            os2: crate::oversample::Down2::default(),
         }
     }
+}
+
+/// Teto da realimentação do operador 4 do FM 4 op, em unidades de `pm` (x0,25 ciclo): 0,9 =
+/// 0,225 ciclo = 1,41 rad. Acima de ~1,5 rad a realimentação vira ruído.
+const FM4_FB_MAX: f32 = 0.9;
+
+/// Escala de teclado do índice do FM 2 e 4 op (como o "level scaling" do DX/TX): até o dó 5 (523 Hz)
+/// fica igual; acima, os moduladores abrem menos (meia oitava de índice por oitava), senão as
+/// bandas laterais passam muito da metade da taxa e voltam como chiado em qualquer taxa.
+#[inline]
+fn fm_key_scale(f: f32) -> f32 {
+    if f <= FM_KEY_HZ { 1.0 } else { (FM_KEY_HZ / f).sqrt() }
+}
+const FM_KEY_HZ: f32 = 523.25;
+
+/// Some com um parcial entre 16 e 20 kHz (em Hz, igual em qualquer taxa e sobreamostragem).
+#[inline]
+fn hz_fade(hz: f32) -> f32 {
+    ((20_000.0 - hz) * (1.0 / 4_000.0)).clamp(0.0, 1.0)
 }
 
 /// As 8 formas de onda do TX81Z (W1 senoide ... W8), fase 0..1.
@@ -716,7 +749,7 @@ impl ExtVoice {
             Engine::Fm => {
                 const R: [f32; 5] = [1.0, 2.0, 3.0, 0.5, 3.5];
                 let r = R[(sub as usize).min(4)];
-                let idx = ctrl * 8.0 * (0.4 + 0.6 * env);
+                let idx = ctrl * 8.0 * (0.4 + 0.6 * env) * fm_key_scale(f);
                 let m = (TAU * self.ph2).sin();
                 let y = (TAU * self.ph + idx * m).sin();
                 self.ph = (self.ph + dt).fract();
@@ -841,7 +874,7 @@ impl ExtVoice {
                 let (mods, outs) = ALG4[table % 8];
                 let waves = WAVESET[(table / 8) % 8];
                 let ratios = RATIO4[(sub as usize).min(4)];
-                let idx = ctrl * 5.0 * (0.35 + 0.65 * env);
+                let idx = ctrl * 5.0 * (0.35 + 0.65 * env) * fm_key_scale(f);
                 let mut o = [0f32; 4];
                 // de cima para baixo (op4 primeiro: ele só modula, com realimentação)
                 for k in (0..4).rev() {
@@ -852,12 +885,16 @@ impl ExtVoice {
                         }
                     }
                     if k == 3 {
-                        pm += 0.5 * (self.op_fb[0] + self.op_fb[1]) * ctrl;
+                        // realimentação: a mesma de antes (OSC CTRL x índice), mas com teto de
+                        // ~1,4 rad. Sem o teto ela passava de 4 rad com OSC CTRL alto e virava
+                        // ruído caótico, que nenhuma sobreamostragem limpa.
+                        pm += 0.5 * (self.op_fb[0] + self.op_fb[1]) * (ctrl * idx).min(FM4_FB_MAX);
                     }
                     let p = (self.op_ph[k] + pm * 0.25).rem_euclid(1.0);
-                    o[k] = tx_wave(waves[k], p) * if outs & (1 << k) != 0 { 1.0 } else { idx };
+                    let w = tx_wave(waves[k], p);
+                    o[k] = w * if outs & (1 << k) != 0 { 1.0 } else { idx };
                     if k == 3 {
-                        self.op_fb = [self.op_fb[1], o[3]];
+                        self.op_fb = [self.op_fb[1], w];
                     }
                     self.op_ph[k] = (self.op_ph[k] + (dt * ratios[k]).min(0.45)).fract();
                 }
@@ -872,13 +909,11 @@ impl ExtVoice {
                 let y = match sub {
                     0 => (TAU * p1).sin() * (TAU * p2).sin(),
                     1 => (TAU * p1).sin() * (0.6 + 0.4 * (TAU * p2).sin()),
-                    2 => (2.0 * p1 - 1.0) * (TAU * p2).sin(),
-                    3 => {
-                        let a = if p1 < 0.5 { 1.0 } else { -1.0 };
-                        let b = if p2 < 0.3 { 1.0 } else { -1.0 };
-                        a * b * 0.7
-                    }
-                    _ => (TAU * p1).sin() * ((TAU * p2).sin() + 0.5 * (TAU * 2.76 * p2).sin()) * 0.8,
+                    // serra e quadradas com polyBLEP (antes eram ingênuas: serrilhavam em qualquer taxa)
+                    2 => saw_blep(p1, dt) * (TAU * p2).sin(),
+                    3 => pulse_blep(p1, dt, 0.5) * pulse_blep(p2, (dt * r).min(0.45), 0.3) * 0.7,
+                    // sino: o parcial de 2,76 some antes de passar de 20 kHz
+                    _ => (TAU * p1).sin() * ((TAU * p2).sin() + 0.5 * hz_fade(2.76 * r * f) * (TAU * 2.76 * p2).sin()) * 0.8,
                 };
                 self.op_ph[0] = (p1 + dt).fract();
                 self.op_ph[1] = (p2 + (dt * r).min(0.45)).fract();

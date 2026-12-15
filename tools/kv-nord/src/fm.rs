@@ -529,11 +529,17 @@ pub struct KvFm {
     pub sustain: bool,
     sustained: [bool; MAX_VOICES],
     hold_dac: f32,
+    /// taxa do host; `sr` = `base_sr` x fator da sobreamostragem
+    base_sr: f32,
+    /// SOBREAMOSTRAGEM: 1 ou 2 quadros internos por quadro de saída
+    os: u8,
+    down2: crate::oversample::Down2,
 }
 
 impl KvFm {
     pub fn new(sample_rate: f32) -> Self {
         let patch = presets()[0];
+        crate::oversample::warm_up();
         Self {
             sr: sample_rate,
             algo: ALGORITHMS[patch.algorithm as usize],
@@ -553,7 +559,35 @@ impl KvFm {
             sustain: false,
             sustained: [false; MAX_VOICES],
             hold_dac: 0.0,
+            base_sr: sample_rate,
+            os: 1,
+            down2: Default::default(),
         }
+    }
+
+    /// SOBREAMOSTRAGEM do FM-X (0 = desligada, 1 e 2 = 2x: medido com kv-aliasing, 4x não limpa
+    /// mais que 2x nos sons de fábrica e custa o dobro). Pode mudar tocando: as notas
+    /// que soam são reajustadas para a nova taxa (afinação e envelopes continuam iguais).
+    pub fn set_oversample(&mut self, level: u8) {
+        let os = if level == 0 { 1u8 } else { 2 };
+        if os == self.os {
+            return;
+        }
+        let k = self.os as f32 / os as f32;
+        for v in self.voices.iter_mut() {
+            for i in 0..NUM_OPS {
+                v.inc[i] *= k;
+                for sp in v.env[i].speeds.iter_mut() {
+                    *sp *= k;
+                }
+            }
+            for sp in v.penv.speeds.iter_mut() {
+                *sp *= k;
+            }
+        }
+        self.os = os;
+        self.sr = self.base_sr * os as f32;
+        self.down2.reset();
     }
 
     pub fn set_patch(&mut self, p: FmPatch) {
@@ -720,6 +754,20 @@ impl KvFm {
     /// Calcula um quadro estéreo (o FM é mono; sai igual nos dois lados).
     #[inline]
     pub fn render_frame(&mut self) -> [f32; 2] {
+        let y = match self.os {
+            2 => {
+                let x = [self.render_one(), self.render_one()];
+                self.down2.run(x)
+            }
+            _ => self.render_one(),
+        };
+        [y, y]
+    }
+
+    /// Um quadro na taxa interna (`sr`).
+    #[inline]
+    fn render_one(&mut self) -> f32 {
+        let quiet_k = self.os as u32;
         let lfo = self.lfo();
         let p = self.patch;
         let algo = self.algo;
@@ -795,7 +843,7 @@ impl KvFm {
             // voz termina quando todos os envelopes estão no fim e em silêncio
             if !v.gate && env_max < 8.0 {
                 v.quiet += 1;
-                if v.quiet > 64 {
+                if v.quiet > 64 * quiet_k {
                     v.active = false;
                 }
             } else {
@@ -814,7 +862,7 @@ impl KvFm {
             self.hold_dac += (q - self.hold_dac) * k;
             y += (self.hold_dac - y) * grain;
         }
-        [y, y]
+        y
     }
 }
 

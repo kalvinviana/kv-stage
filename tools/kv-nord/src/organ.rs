@@ -169,6 +169,9 @@ pub struct KvOrgan {
     bar_gain: [f32; 9],
     /// cache do pré: (drive) -> (tanh(0,08·drive), g^0,65)
     pre_key: f32,
+    /// pré-amplificador sobreamostrado 4x (SOBREAMOSTRAGEM)
+    pre_os: crate::oversample::Os4,
+    pub oversample: bool,
     pre_c: (f64, f32),
     /// cache do Leslie: (aceleração) -> coeficientes de aceleração [corneta sobe, desce, tambor sobe, desce]
     les_key: f32,
@@ -248,6 +251,8 @@ impl KvOrgan {
             bar_key: [f32::NAN; 9],
             bar_gain: [0.0; 9],
             pre_key: f32::NAN,
+            pre_os: crate::oversample::Os4::default(),
+            oversample: false,
             pre_c: (0.0, 1.0),
             les_key: f32::NAN,
             les_k: [0.0; 4],
@@ -563,7 +568,12 @@ impl KvOrgan {
             self.pre_key = self.drive;
             self.pre_c = (crate::fastmath::tanh64(f64::from(0.08 * self.drive)), g.powf(0.65));
         }
-        let y = crate::fastmath::tanh_offset(hp * g, 0.08 * self.drive, self.pre_c.0) / self.pre_c.1;
+        let (bias, tb, norm) = (0.08 * self.drive, self.pre_c.0, self.pre_c.1);
+        let y = if self.oversample {
+            self.pre_os.run(hp * g, |u| crate::fastmath::tanh_offset(u, bias, tb)) / norm
+        } else {
+            crate::fastmath::tanh_offset(hp * g, bias, tb) / norm
+        };
         if !self.rotary {
             return [y, y];
         }

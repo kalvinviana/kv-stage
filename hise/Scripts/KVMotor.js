@@ -1744,6 +1744,13 @@ const var EDIT_GROUPS = {
 	"synthm": [["ARPEJO NO TEMPO", 1, "k"], ["MORPH: RODA", 6, "k"], ["MORPH: AFTERTOUCH", 6, "k"], ["MORPH: PEDAL", 6, "k"]],
 	"master": [["FITA", 4, "k"], ["TRANSFORMADOR", 2, "k"], ["CALOR", 1, "k"]]
 };
+// SOBREAMOSTRAGEM (0 desligada, 1 econômica, 2 máxima), quando o parâmetro existe: vale para o
+// motor todo (DRIVE e saída do synth, motores FM/PD, válvula do AMP, pré do órgão)
+if (isDefined(KVP["OversampleMode"]))
+{
+	EDIT_PAGES["master"].push(["OversampleMode", "SOBREAMOSTR. DESL / ECO / MAX", 1]);
+	EDIT_GROUPS["master"].push(["QUALIDADE", 1, "k"]);
+}
 // FILTRO LEVE/ALTA do synth, quando o parâmetro existe (motores dos clássicos)
 if (isDefined(KVP["SynthFilterQuality"]))
 {
@@ -1760,7 +1767,7 @@ const var EDIT_SUBS = {
 	"synthx": "Carater analogico, FM, desempenho e o vocoder (mic: entrada e ganho no SETTINGS).",
 	"synthc": "Unison, envelope do filtro, 2o oscilador, anel do CS-80 e acento do 303 da camada em edicao.",
 	"synthm": "Arpejo no TEMPO (LIVRE usa o RATE) e MORPH: quanto a roda, o aftertouch e o pedal movem cada ajuste.",
-	"master": "Saida geral do KV Stage: fita, transformador e calor, depois dos efeitos."
+	"master": "Saida geral do KV Stage: fita, transformador e calor, depois dos efeitos. QUALIDADE: menos serrilhado nas notas agudas (ECO gasta pouco, MAX gasta bastante CPU)."
 };
 // AMP (pré -> amplificador -> microfone) de cada seção, no conceito do Keyscape / Rhodes Vari-Amp
 const var AMP_FIELDS = [

@@ -1,6 +1,8 @@
 //! Renderiza cenários fixos (determinísticos) para comparar o som antes/depois de otimizar.
 //! Uso: kv-golden render <pasta> [filtro]   |   kv-golden compare <pasta_a> <pasta_b>
 //! Para otimizar sem mudar o som: renderize antes, mude o código, renderize de novo e compare.
+//! KV_GOLDEN_OS=1 (ou 2) renderiza com a SOBREAMOSTRAGEM ECONÔMICA (ou MÁXIMA);
+//! `kv-golden spectrum a b` compara o espectro em bandas (para mudanças de algoritmo).
 use kv_nord::engine::*;
 use std::io::Write;
 fn idx(name: &str) -> usize { (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}")) }
@@ -58,6 +60,8 @@ fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
 fn render(params: &[(String, f32)]) -> Vec<f32> {
     let sr = 48_000usize;
     let mut e = KvEngine::new(sr as f32);
+    // KV_GOLDEN_OS=1|2: renderiza tudo com a SOBREAMOSTRAGEM ligada (para A/B com a desligada)
+    if let Ok(v) = std::env::var("KV_GOLDEN_OS") { e.set_param(idx("OversampleMode"), v.parse().unwrap_or(0.0)); }
     for (k, x) in params { e.set_param(idx(k), *x); }
     let total = sr * 3;
     let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
@@ -111,6 +115,63 @@ fn main() {
             }
             println!("{} cenários, {} idênticos bit a bit; pior diferença {:.1} dBFS", names.len(), exact, worst);
         }
+        "spectrum" => {
+            // A/B quando o algoritmo muda de propósito (ex.: sobreamostragem): o atraso dos
+            // filtros impede comparar amostra a amostra, então compara o espectro médio (Welch)
+            // em bandas de 1/3 de oitava (40 Hz..20 kHz) e o volume total.
+            let mut names: Vec<_> = std::fs::read_dir(&a[2]).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+            names.sort();
+            let rd = |p: String| -> Vec<f32> { std::fs::read(p).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect() };
+            let mut worst = (0f64, String::new());
+            for n in &names {
+                let (x, y) = (rd(format!("{}/{n}", a[2])), rd(format!("{}/{n}", a[3])));
+                let (bx, lx) = bands(&x);
+                let (by, ly) = (bands(&y).0, bands(&y).1);
+                let mut maxd = 0f64;
+                let mut at = 0.0;
+                for (k, (p, q)) in bx.iter().zip(&by).enumerate() {
+                    // só bandas com sinal (acima de -70 dBFS)
+                    if p.0 > -70.0 || q.0 > -70.0 {
+                        let d = q.0 - p.0;
+                        if d.abs() > maxd.abs() { maxd = d; at = bx[k].1; }
+                    }
+                }
+                let ld = ly - lx;
+                if maxd.abs() > worst.0.abs() { worst = (maxd, n.clone()); }
+                println!("{n:32} volume {ld:+6.2} dB; maior diferença de banda {maxd:+6.2} dB em {at:6.0} Hz");
+            }
+            println!("pior banda: {:+.2} dB ({})", worst.0, worst.1);
+        }
         _ => {}
     }
+}
+
+/// Bandas de 1/3 de oitava ((dBFS, centro Hz)) do canal esquerdo + volume total (dBFS).
+fn bands(x: &[f32]) -> (Vec<(f64, f64)>, f64) {
+    let n = 8192;
+    let sr = 48_000.0f64;
+    let l: Vec<f32> = x.iter().step_by(2).copied().collect();
+    let mut acc = vec![0f64; n / 2];
+    let mut frames = 0;
+    let mut i = 0;
+    while i + n <= l.len() {
+        let mut re: Vec<f32> = (0..n).map(|k| l[i + k] * (0.5 - 0.5 * (std::f32::consts::TAU * k as f32 / n as f32).cos())).collect();
+        let mut im = vec![0f32; n];
+        kv_nord::synth_engines::fft(&mut re, &mut im, false);
+        for k in 0..n / 2 { acc[k] += (re[k] * re[k] + im[k] * im[k]) as f64; }
+        frames += 1;
+        i += n / 2;
+    }
+    let norm = 1.0 / (frames.max(1) as f64 * n as f64 * 0.375 * n as f64 / 2.0);
+    let mut out = Vec::new();
+    let mut c = 40.0f64;
+    while c < 20_000.0 {
+        let (lo, hi) = (c / 2f64.powf(1.0 / 6.0), c * 2f64.powf(1.0 / 6.0));
+        let (k0, k1) = ((lo * n as f64 / sr) as usize, ((hi * n as f64 / sr) as usize).min(n / 2));
+        let e: f64 = acc[k0..k1.max(k0 + 1)].iter().sum::<f64>() * norm;
+        out.push((10.0 * e.max(1e-30).log10(), c));
+        c *= 2f64.powf(1.0 / 3.0);
+    }
+    let tot = l.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / l.len().max(1) as f64;
+    (out, 10.0 * tot.max(1e-30).log10())
 }
