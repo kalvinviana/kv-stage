@@ -798,7 +798,9 @@ const var KVP = {
     SynDMorphPedalCtrl: 796,
     SynDMorphPedalFEnv: 797,
     SynDMorphPedalLfo: 798,
-    SynDMorphPedalVol: 799
+    SynDMorphPedalVol: 799,
+    PianoBodyIR: 800,
+    PianoBodyMix: 801
 };
 const var KVP_OFFSET = 2;
 const var KVP_RANGE = [
@@ -1601,5 +1603,7 @@ const var KVP_RANGE = [
     [-1, 1, 0],
     [-1, 1, 0],
     [-1, 1, 0],
-    [-1, 1, 0]
+    [-1, 1, 0],
+    [0, 1000, 0],
+    [0, 1, 0.5]
 ];
