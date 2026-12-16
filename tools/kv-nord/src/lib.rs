@@ -12,6 +12,7 @@ pub mod ep;
 pub mod eptone;
 pub mod fm;
 pub mod kvfx;
+pub mod limiter;
 pub mod nordfile;
 pub mod oversample;
 pub mod cenarios;
@@ -594,6 +595,8 @@ unsafe fn render_guarded(e: *mut engine::KvEngine, left: *mut f32, right: *mut f
     }
     let l = std::slice::from_raw_parts_mut(left, frames as usize);
     let r = std::slice::from_raw_parts_mut(right, frames as usize);
+    // números minúsculos (denormais) viram zero só enquanto o motor calcula este bloco
+    let _ftz = ftz::Guard::on();
     if guard::run(onde, false, || {
         f(e, l, r);
         true
@@ -605,6 +608,60 @@ unsafe fn render_guarded(e: *mut engine::KvEngine, left: *mut f32, right: *mut f
     r.fill(0.0);
     e.render_faults += 1;
     guard::run("panic", (), || e.panic());
+}
+
+/// FTZ e DAZ do processador: números minúsculos (denormais, abaixo de ~1e-38) viram zero em vez
+/// de serem calculados devagar. Sem isso, efeitos com realimentação (FITA, TRAFO) deixam o bloco
+/// até 17 vezes mais lento no silêncio depois de tocar. Não muda o som: esses números estão uns
+/// 760 dB abaixo do volume máximo. O estado antigo volta no fim do bloco, para não mexer no resto
+/// do HISE.
+pub mod ftz {
+    pub struct Guard {
+        #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+        old: u32,
+    }
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    #[allow(deprecated)]
+    mod csr {
+        #[cfg(target_arch = "x86")]
+        pub use std::arch::x86::{_mm_getcsr as get, _mm_setcsr as set};
+        #[cfg(target_arch = "x86_64")]
+        pub use std::arch::x86_64::{_mm_getcsr as get, _mm_setcsr as set};
+    }
+
+    /// bits FTZ (15) e DAZ (6) do MXCSR
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    const FTZ_DAZ: u32 = 0x8040;
+
+    impl Guard {
+        #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+        #[allow(deprecated)]
+        pub fn on() -> Self {
+            // SAFETY: só liga os dois bits de arredondamento de números minúsculos; o SSE é
+            // obrigatório em x86_64 e o motor já exige SSE2 no x86
+            unsafe {
+                let old = csr::get();
+                csr::set(old | FTZ_DAZ);
+                Guard { old }
+            }
+        }
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
+        pub fn on() -> Self {
+            Guard {}
+        }
+    }
+
+    impl Drop for Guard {
+        #[allow(deprecated)]
+        fn drop(&mut self) {
+            #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+            // SAFETY: devolve o valor que estava antes do bloco
+            unsafe {
+                csr::set(self.old)
+            }
+        }
+    }
 }
 
 /// A fronteira com o HISE (C++): um pânico do Rust que atravessasse uma função `extern "C"`
@@ -633,6 +690,20 @@ pub mod guard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    #[test]
+    fn ftz_so_durante_o_bloco() {
+        let tiny = std::hint::black_box(1e-30f32);
+        let k = std::hint::black_box(1e-10f32);
+        assert!((tiny * k).is_subnormal(), "sem a proteção o resultado é denormal");
+        {
+            let _g = ftz::Guard::on();
+            assert_eq!(std::hint::black_box(tiny) * std::hint::black_box(k), 0.0);
+        }
+        // fora do bloco o processador volta como estava (o resto do HISE não muda)
+        assert!((std::hint::black_box(tiny) * std::hint::black_box(k)).is_subnormal());
+    }
 
     #[test]
     fn rejects_unknown_extension() {

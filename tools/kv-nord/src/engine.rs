@@ -949,6 +949,8 @@ pub struct KvEngine {
     /// FITA e TRANSFORMADOR no master
     tape: Box<Tape>,
     trafo: Box<Trafo>,
+    /// PROTEÇÃO DE PICO: a última coisa antes da saída (abaixo de -1 dBFS não age)
+    peak: crate::limiter::PeakGuard,
     /// VOCODER no synth; `mic` guarda a voz do bloco atual (entrada da interface)
     vocoder: Box<Vocoder>,
     mic: Vec<f32>,
@@ -1038,6 +1040,7 @@ impl KvEngine {
             body_mix: 0.5,
             tape: Box::new(Tape::new(sample_rate)),
             trafo: Box::new(Trafo::new(sample_rate)),
+            peak: crate::limiter::PeakGuard::new(sample_rate),
             vocoder: Box::new(Vocoder::new(sample_rate)),
             mic: vec![0.0; 4096],
             mic_on: false,
@@ -2611,6 +2614,8 @@ impl KvEngine {
             out_r[i] *= sm;
         }
         self.master_smooth = sm;
+        // por último: a soma não passa de 0 dBFS (piano + synth + órgão juntos e forte)
+        self.peak.process(&mut out_l[..n], &mut out_r[..n]);
     }
 }
 
@@ -2941,6 +2946,40 @@ mod tests {
 
     fn idx(name: &str) -> usize {
         (0..NUM_PARAMS).find(|&i| param_info(i).unwrap().0 == name).unwrap_or_else(|| panic!("{name}"))
+    }
+
+    #[test]
+    fn fita_e_trafo_nao_deixam_denormais_no_silencio() {
+        // antes: no silêncio depois da nota, o estado dos filtros da FITA e do TRAFO caía até
+        // números denormais e o bloco ficava ~17 vezes mais lento
+        let mut e = only(SEC_SYNTH);
+        e.set_param(idx("TapeOn"), 1.0);
+        e.set_param(idx("TrafoOn"), 1.0);
+        e.note_on(60, 100);
+        render(&mut e, 0.5);
+        e.note_off(60);
+        let (l, r) = render(&mut e, 20.0);
+        let sub = l.iter().chain(&r).filter(|x| x.is_subnormal()).count();
+        assert_eq!(sub, 0, "{sub} amostras denormais na saída");
+        assert!(e.trafo.flux.iter().all(|f| !f.is_subnormal()));
+        // e o fim fica em silêncio de verdade
+        assert!(l[l.len() - 4800..].iter().chain(&r[r.len() - 4800..]).all(|x| x.abs() < 1e-20));
+    }
+
+    #[test]
+    fn protecao_de_pico_segura_o_acorde_forte() {
+        // acorde de 10 notas na força máxima com piano, synth e órgão: antes passava de +5 dBFS
+        let mut e = KvEngine::new(SR);
+        for n in ["PianoOn", "SynthOn", "OrganOn"] {
+            e.set_param(idx(n), 1.0);
+        }
+        for k in [36u8, 43, 48, 52, 55, 60, 64, 67, 72, 76] {
+            e.note_on(k, 127);
+        }
+        let (l, r) = render(&mut e, 2.0);
+        let pk = l.iter().chain(&r).fold(0.0f32, |a, x| a.max(x.abs()));
+        assert!(pk < 1.0, "pico {pk}");
+        assert!(pk > 0.8, "pico {pk}: a proteção não deveria esmagar o som");
     }
 
     #[test]

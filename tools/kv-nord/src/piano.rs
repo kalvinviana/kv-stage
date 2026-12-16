@@ -827,6 +827,14 @@ impl Biquad {
         let y = self.b[0] * x + z[0];
         z[0] = self.b[1] * x - self.a[0] * y + z[1];
         z[1] = self.b[2] * x - self.a[1] * y;
+        // tira denormais: no silêncio o estado cai até números minúsculos que deixam o cálculo
+        // dezenas de vezes mais lento (FITA e TRAFO no master); abaixo de 1e-20 (-400 dB) não se ouve
+        if z[0].abs() < 1e-20 {
+            z[0] = 0.0;
+        }
+        if z[1].abs() < 1e-20 {
+            z[1] = 0.0;
+        }
         y
     }
 }
