@@ -1,0 +1,8 @@
+[package]
+name = "kv_nord_engine"
+version = "2.4.0"
+edition = "2021"
+
+[lib]
+name = "kv_nord"
+crate-type = ["cdylib", "rlib"]

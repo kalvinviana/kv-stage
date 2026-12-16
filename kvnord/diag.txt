@@ -1,8 +1,8 @@
-KV Stage diagnostico (36 s)
+KV Stage diagnostico (55 s)
 motores criados: 1
 taxa: 44100 Hz
-blocos de audio recebidos: 3314
-amostras: 1590720
+blocos de audio recebidos: 5063
+amostras: 2430240
 notas ligadas: 0 (ultima 0)
 notas soltas: 0
 controles MIDI: 0
