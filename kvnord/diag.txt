@@ -1,0 +1,13 @@
+KV Stage diagnostico (430 s)
+motores criados: 1
+taxa: 44100 Hz
+blocos de audio recebidos: 39460
+amostras: 18940800
+notas ligadas: 0 (ultima 0)
+notas soltas: 0
+controles MIDI: 0
+pico de entrada no ultimo segundo: 0.0000
+pico de saida no ultimo segundo: 0.0000
+piano: 2 (0 vazio, 1 abrindo, 2 pronto, -1 erro)
+secoes ligadas: piano 1 synth 1 orgao 1
+secoes dormindo: piano 0 synth 1 orgao 1
