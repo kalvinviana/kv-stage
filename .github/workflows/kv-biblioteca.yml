@@ -1,0 +1,82 @@
+name: Ferramentas KV (Windows)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/kv-biblioteca/**"
+      - "tools/kv-nord/**"
+      - "hise/DspNetworks/**"
+      - "hise/Scripts/**"
+      - "tools/hise-check/**"
+      - ".github/workflows/kv-biblioteca.yml"
+  # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada)
+  pull_request:
+    paths:
+      - "tools/kv-biblioteca/**"
+      - "tools/kv-nord/**"
+      - "hise/DspNetworks/**"
+      - "hise/Scripts/**"
+      - "tools/hise-check/**"
+      - ".github/workflows/kv-biblioteca.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+# um push novo no mesmo PR cancela a rodada anterior (no main, cada push publica: não cancela)
+concurrency:
+  group: kv-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Checar os scripts do HISE (nomes repetidos, chaves, KVP)
+        run: python tools/hise-check/check_scripts.py hise
+      - name: Compilar
+        working-directory: tools/kv-biblioteca
+        run: cargo build --release
+      - name: Compilar KV Nord
+        working-directory: tools/kv-nord
+        run: cargo build --release
+      - name: Compilar KV Nord para AVX2 (PCs de 2013 em diante, mais rápido)
+        working-directory: tools/kv-nord
+        shell: bash
+        run: RUSTFLAGS="-C target-cpu=x86-64-v3" CARGO_TARGET_DIR=target-avx2 cargo build --release --lib
+      - name: Testar o motor KV
+        working-directory: tools/kv-nord
+        run: cargo test --release --lib
+      - name: Testar o kv-biblioteca
+        working-directory: tools/kv-biblioteca
+        run: cargo test --release
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: kv-biblioteca-windows
+          path: tools/kv-biblioteca/target/release/kv-biblioteca.exe
+      - name: Publicar o .exe no ramo "builds"
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          VER=$(grep -m1 '^version' tools/kv-nord/Cargo.toml | cut -d'"' -f2)
+          cp tools/kv-biblioteca/target/release/kv-biblioteca.exe "$RUNNER_TEMP/"
+          cp tools/kv-nord/target/release/kv-nord-teste.exe tools/kv-nord/target/release/kv-engine-teste.exe tools/kv-nord/target/release/kv-nord-info.exe tools/kv-nord/target/release/kv_nord.dll "$RUNNER_TEMP/"
+          mkdir -p "$RUNNER_TEMP/avx2"
+          cp tools/kv-nord/target-avx2/release/kv_nord.dll "$RUNNER_TEMP/avx2/"
+          git config user.name "kv-build"
+          git config user.email "kv-build@users.noreply.github.com"
+          git reset -q --hard
+          git fetch origin builds || true
+          if git rev-parse --verify origin/builds >/dev/null 2>&1; then git checkout -B builds origin/builds; else git checkout --orphan builds; git rm -rf . >/dev/null; fi
+          mkdir -p kv-biblioteca
+          cp "$RUNNER_TEMP/kv-biblioteca.exe" kv-biblioteca/
+          mkdir -p kv-nord
+          cp "$RUNNER_TEMP/kv-nord-teste.exe" "$RUNNER_TEMP/kv-engine-teste.exe" "$RUNNER_TEMP/kv-nord-info.exe" "$RUNNER_TEMP/kv_nord.dll" kv-nord/
+          # mesmo nome, outra pasta: é só copiar esta no lugar da normal em C:\KV\KVStage
+          mkdir -p kv-nord/avx2
+          cp "$RUNNER_TEMP/avx2/kv_nord.dll" kv-nord/avx2/
+          # qual versão e build estão nesta pasta (o mesmo texto que a tela SETTINGS mostra do motor)
+          echo "KV Stage ${VER}  build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" > kv-nord/versao.txt
+          git add kv-biblioteca/kv-biblioteca.exe kv-nord/
+          git commit -m "KV ${VER} build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" || echo "sem mudanças"
+          git push origin builds

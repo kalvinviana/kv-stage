@@ -1,0 +1,61 @@
+# Versões do KV Stage
+
+Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
+
+## 0.12.0 (15/12/2026)
+- Listas nas telas, como no OD Stage: clicar no meio de uma frase abre a lista dentro da própria tela, no nível daquela linha (bancos e programas, bibliotecas e pianos, grupos e sons do synth e do órgão, motores, vozes FM e modelos). ◀ volta um nível, a lupa busca em tudo da seção mostrando de onde é cada item (banco, biblioteca, bundle, grupo), o item que está tocando fica aceso e a estrela marca favoritos, que aparecem no alto da lista. As pontas da frase continuam sendo as setas < >.
+- EDITAR com knobs maiores: cada página usa o maior tamanho que cabe sem cortar nada (master 64, piano elétrico 60, piano e órgão 58, com o IR do corpo ao lado; as páginas muito cheias ficam como antes).
+- Rodas de pitch e mod com marca da posição e seta para onde a roda de pitch está indo.
+- Teclado de 88 teclas (A0 a C8) no lugar das teclas desenhadas, sem a caixa cinza.
+
+## 0.11.0 (15/12/2026)
+- Programas do Stage 4 trazem o envelope do filtro (ataque, decaimento, soltura), a afinação fina, o arpejador (liga, modo Arp/Poly/Gate e velocidade) e os morphs da roda, do aftertouch e do pedal (corte, ressonância, OSC CTRL, envelope do filtro, LFO e volume da camada), pelo levantamento dos 384 programas em `docs/ns4p-formato.md`. Direção e oitavas do arpejo ficam neutras (para cima, 1 oitava) até serem conferidas; a escala da afinação fina e da velocidade do arpejo é aproximada.
+- O MORPH do volume agora soma ao fader da camada (como no Nord: leva o volume de um valor a outro, inclusive a partir de zero).
+
+## 0.10.0 (15/12/2026)
+- As páginas de cada instrumento no EDITAR do synth ganharam os ajustes novos do motor, com os nomes do painel original: anel do CS-80 (RING MODULATOR), passa-altas (CS-80, MS-20, Jupiter-8, Juno-106, Odyssey), 2º oscilador e ruído (Minimoog, Prophet-5, Jupiter-8, OB-X, MS-20, Odyssey), envelope próprio do filtro, acompanhamento do teclado, DETUNE do uníssono, TOUCH RESPONSE do CS-80, ACCENT e slide só ligado do 303, arpejo no TEMPO.
+- EMPRESTAR também oferece esses blocos (o anel do CS-80 vai para qualquer instrumento); ao TIRAR, o ajuste emprestado volta ao neutro.
+- Escolher o instrumento põe o que o original tinha: sem força da nota nos que não tinham, prioridade da nota grave no Minimoog, slide só nas notas ligadas no 303. Dá para mudar depois.
+
+## 0.9.0 (15/12/2026, PRs #15 e #18, commit b3e29a2)
+- Synth com o que os clássicos têm: DETUNE do uníssono (5 a 15 cents), envelope do filtro separado, anel do CS-80, sync do P5 pelo envelope, acento e slide do 303, DUO do Odyssey, 2º oscilador, sub, ruído, passa-altas, drive, acompanhamento do teclado, força da nota e afinação fina; grão do FM ligado nos DX (#15).
+- Leitura dos programas do Stage 4 corrigida: ondas WAVE, filtro LP+HP e uníssono (#15).
+- Página CLASSICOS no EDITAR do synth (#15).
+- Amostras Nord do synth passam pelo filtro, envelopes, LFO, vibrato, glide e uníssono, como no Stage 4 (#18).
+- Arpejador no TEMPO (1/4 a 1/32) e MORPH: roda, aftertouch e pedal movem corte, ressonância, OSC CTRL, envelope do filtro, LFO e volume; página MORPH / ARPEJO (#18).
+
+## 0.8.0 (15/12/2026, PR #16, commit 3809cc3)
+- SETTINGS mostra a versão do programa e o build do motor que está rodando, e avisa quando a `kv_nord.dll` é de outra versão.
+- Começa a numeração das versões, com este histórico.
+
+## 0.7.0 (15/12/2026, PR #14, commit 1f45dba)
+- EDITAR do synth por instrumento: seletor INSTRUMENTO com LIVRE e 16 clássicos, nomes do painel original e bloco do filtro conforme o modelo.
+- EMPRESTAR: duas vagas para blocos de outro instrumento, com a etiqueta de origem, a marca HIBRIDO e o botão TIRAR.
+- Caráter, vocoder, AMP e efeitos do synth na página SAIDA / AMP / VOCODER.
+
+## 0.6.0 (14/12/2026, PR #13, commit 3df45cb)
+- STORE, SAVE PROG e LOAD com confirmação, como no Nord, e nome em cada programa.
+- Knobs menores nas páginas EDITAR, com os nomes inteiros.
+
+## 0.5.0 (14/12/2026, PR #12, commit 1ea9fa8)
+- Janela ajustável arrastando o canto de baixo à direita.
+- Letreiro das telas maior e em negrito.
+
+## 0.4.0 (14/12/2026, PR #11, commit 91bfb0e)
+- As setas das telas trocam banco, programa, timbre e biblioteca.
+
+## 0.3.0 (14/12/2026, PR #10, commit 6692308)
+- Mais robustez: testes em cada PR, erros do motor sem fechar o programa e menos estalos.
+
+## 0.2.0 (14/12/2026, PRs #2 a #8, commit fdb23b9)
+- Pianos elétricos Yamaha CP-70 e CP-80 (#2).
+- Pasta NORD nos painéis: timbres, backups, amostras no synth e programas Nord (#3).
+- Synth com filtros e motores dos clássicos dos anos 70 a 90 e 66 presets (#4).
+- Efeito por camada, zonas, 4ª camada do synth, arpejador, outras fontes de amostras, programas do Stage 3 e microfone do vocoder (#5).
+- Motor mais leve no synth (#6).
+- EDITAR com uma página para cada módulo (#7).
+- IR de gabinete e da Leslie, com pastas de IR organizadas (#8).
+
+## 0.1.0 (até 14/12/2026, PR #1, commit 20c5bd6)
+- Base do KV Stage: piano, órgão, synth (com FM-X de 8 operadores e bancos do DX7), efeitos e Modo Show.
+- Motor com cerca de 1/3 menos CPU nos efeitos e timbres (#1).

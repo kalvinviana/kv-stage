@@ -1,45 +1,14 @@
-# Build do Rust e HISE
-target/
-**/target/
-Binaries/
-**/Binaries/
-build/
-**/build/
-PooledResources/
-**/PooledResources/
-
-# Backups locais antigos
-backup-*/
-
-# Amostras licenciadas / grandes
+# Amostras de áudio geradas a partir da biblioteca Nord: são grandes e de uso pessoal, não vão para o Git.
 Samples/
-**/Samples/
-
-# Binarios compilados
+*.wav
+*.flac
+*.npno
+*.ns4b
+# Arquivos gerados pelo HISE / Visual Studio
+Binaries/
+Builds/
 *.dll
-*.pdb
-*.ilk
 *.exe
-*.so
-*.dylib
-
-# Credenciais, tokens e segredos locais
-.env
-.env.*
-!.env.example
-*secret*
-*token*
-*.pem
-*.key
-
-# Logs, temporarios e arquivos de sistema
-*.log
-*.tmp
-~$*
-.DS_Store
-Thumbs.db
-user_info.xml
-
-# Pastas de IDE
-.vscode/
-.idea/
+target/
+target-avx2/
+tools/kv-nord/.cargo/

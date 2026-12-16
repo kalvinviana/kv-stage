@@ -1,0 +1,113 @@
+//! Mede o custo de CPU do motor no pior caso (tudo ligado). Uso: kv-bench [npno_ep]
+use kv_nord::engine::*;
+use std::path::Path;
+use std::time::Instant;
+fn idx(name: &str) -> usize {
+    (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}"))
+}
+fn run(label: &str, setup: &dyn Fn(&KvEngine), notes: usize) {
+    // KV_BENCH_FILTRO=texto: só os cenários cujo nome tem o texto
+    if let Ok(f) = std::env::var("KV_BENCH_FILTRO") {
+        if !label.contains(&f) { return; }
+    }
+    let sr = 48_000usize;
+    let mut e = KvEngine::new(sr as f32);
+    setup(&e);
+    // acordes grandes segurados (notas espalhadas), como tocar com pedal
+    let keys: Vec<u8> = (0..notes).map(|i| 36 + (i as u8 * 5) % 60).collect();
+    let secs = 20usize;
+    let total = secs * sr;
+    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    // aquece (carrega coisas, wavetables etc.)
+    for _ in 0..200 { e.render_add(&mut l, &mut r); }
+    let t = Instant::now();
+    let mut c = 0;
+    let mut k = 0;
+    while c < total {
+        if c % (sr / 2) == 0 && k < keys.len() { e.note_on(keys[k], 100); k += 1; }
+        if c == total / 2 { for &n in &keys { e.note_off(n); } for &n in &keys { e.note_on(n, 110); } }
+        l.fill(0.0); r.fill(0.0);
+        e.render_add(&mut l, &mut r);
+        c += 256;
+    }
+    let el = t.elapsed().as_secs_f64();
+    println!("{label:55} {:5.1}% de um núcleo (tempo real = 100%)", 100.0 * el / secs as f64);
+}
+fn main() {
+    let ep = std::env::args().nth(1);
+    let on = |e: &KvEngine, n: &str, v: f32| e.set_param(idx(n), v);
+    let all_fx = |e: &KvEngine| {
+        for p in ["Piano", "Synth", "Organ", "Master"] {
+            for f in ["Mod1On", "Mod2On", "AmpOn", "CompOn", "DelayOn", "ReverbOn"] { on(e, &format!("{p}{f}"), 1.0); }
+        }
+    };
+    let rigs = |e: &KvEngine| {
+        for p in ["Piano", "Synth", "Organ"] {
+            on(e, &format!("{p}RigOn"), 1.0); on(e, &format!("{p}RigPreType"), 5.0);
+            on(e, &format!("{p}RigAmpType"), 2.0); on(e, &format!("{p}RigMicType"), 1.0); on(e, &format!("{p}RigMicPos"), 0.6);
+        }
+    };
+    let sec = |e: &KvEngine, p: bool, s: bool, o: bool| { on(e, "PianoOn", p as u8 as f32); on(e, "SynthOn", s as u8 as f32); on(e, "OrganOn", o as u8 as f32); };
+    let load_ep = |e: &KvEngine| {
+        if let Some(f) = &ep {
+            on(e, "PianoModel", 2.0);
+            e.load_piano(Path::new(&format!("EP2|{f}")));
+            while e.ep_rec_status(1) != 2 && e.ep_rec_status(1) != -1 { std::thread::sleep(std::time::Duration::from_millis(50)); }
+        } else { on(e, "PianoModel", 1.0); }
+    };
+    run("Piano elétrico (gravação), sem efeitos", &|e| { sec(e, true, false, false); load_ep(e); }, 10);
+    run("Synth analógico, unison máximo", &|e| { sec(e, false, true, false); on(e, "Unison", 3.0); }, 10);
+    run("Órgão B3 + Leslie", &|e| { sec(e, false, false, true); }, 10);
+    run("Piano + AMP + CALOR + 6 efeitos", &|e| { sec(e, true, false, false); load_ep(e); all_fx(e); rigs(e); }, 10);
+    run("TUDO: 3 seções juntas + AMP nas 3 + todos efeitos", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+    }, 10);
+    run("Synth + VOCODER (vogais, 20 bandas)", &|e| { sec(e, false, true, false); on(e, "VocOn", 1.0); on(e, "VocBands", 20.0); }, 10);
+    run("TUDO + VOCODER 20 bandas, POLIFONIA 16", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+        on(e, "VocOn", 1.0); on(e, "VocBands", 20.0); on(e, "SynthPolyphony", 16.0);
+    }, 16);
+    run("TUDO + todas as camadas (piano B, synth B/C, órgão B)", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+        for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "OrganLayerBOn"] { on(e, n, 1.0); }
+        on(e, "SynBUnison", 3.0); on(e, "SynCUnison", 3.0);
+    }, 12);
+    run("TUDO com 20 notas", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+    }, 20);
+    // IR de gabinete / Leslie: comparar com o mesmo cenário modelado
+    let cab_ir = |e: &KvEngine, v: f32| { for p in ["Piano", "Synth", "Organ"] { on(e, &format!("{p}RigCabIR"), v); } };
+    run("IR: piano + AMP com gabinete modelado", &|e| { sec(e, true, false, false); load_ep(e); rigs(e); }, 10);
+    run("IR: piano + AMP com IR de gabinete (fábrica)", &|e| { sec(e, true, false, false); load_ep(e); rigs(e); cab_ir(e, 1.0); }, 10);
+    run("IR: órgão B3 + Leslie modelada", &|e| { sec(e, false, false, true); }, 10);
+    run("IR: órgão B3 + Leslie com IR (fábrica, 0,42 s)", &|e| { sec(e, false, false, true); on(e, "LeslieIR", 1.0); }, 10);
+    run("IR: TUDO + IR nos 3 AMPs e na Leslie", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e); cab_ir(e, 1.0); on(e, "LeslieIR", 1.0);
+    }, 10);
+    run("IR: TUDO modelado (mesmo cenário)", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+    }, 10);
+    // SOBREAMOSTRAGEM 4x (OversampleMode 1): mesmos cenários, para comparar o custo
+    let os = |e: &KvEngine| on(e, "OversampleMode", 2.0);
+    let eco = |e: &KvEngine| on(e, "OversampleMode", 1.0);
+    run("OS: synth analógico + DRIVE, 12 vozes, econômica", &|e| { sec(e, false, true, false); on(e, "FilterDrive", 0.6); eco(e); }, 12);
+    run("OS: synth FM 4 op, 12 vozes, econômica", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); eco(e); }, 12);
+    run("OS: TUDO + todas as camadas, econômica", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+        for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "OrganLayerBOn"] { on(e, n, 1.0); }
+        on(e, "SynBUnison", 3.0); on(e, "SynCUnison", 3.0); eco(e);
+    }, 12);
+    run("OS: synth analógico, unison máximo, máxima", &|e| { sec(e, false, true, false); on(e, "Unison", 3.0); os(e); }, 10);
+    run("OS: synth analógico + DRIVE, 12 vozes", &|e| { sec(e, false, true, false); on(e, "FilterDrive", 0.6); }, 12);
+    run("OS: synth analógico + DRIVE, 12 vozes, máxima", &|e| { sec(e, false, true, false); on(e, "FilterDrive", 0.6); os(e); }, 12);
+    run("OS: synth FM 4 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); }, 12);
+    run("OS: synth FM 4 op, 12 vozes, máxima", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); os(e); }, 12);
+    run("OS: synth FM-X 8 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 3.0); }, 12);
+    run("OS: synth FM-X 8 op, 12 vozes, econômica", &|e| { sec(e, false, true, false); on(e, "OscMode", 3.0); eco(e); }, 12);
+    run("OS: órgão B3 + Leslie, máxima", &|e| { sec(e, false, false, true); os(e); }, 10);
+    run("OS: TUDO + todas as camadas, máxima", &|e| {
+        sec(e, true, true, true); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+        for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "OrganLayerBOn"] { on(e, n, 1.0); }
+        on(e, "SynBUnison", 3.0); on(e, "SynCUnison", 3.0); os(e);
+    }, 12);
+}

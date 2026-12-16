@@ -1,0 +1,3225 @@
+//! Motor único do KV Stage: piano (arquivos Nord originais), órgão e synth do ND, cada seção com
+//! a sua cadeia de efeitos (como no Nord Stage) e mais uma cadeia MASTER depois da soma.
+//!
+//! Parâmetros: uma tabela fixa (`PARAMS`), com o valor real de cada um (Hz, ms, dB...). A interface
+//! pode mudar qualquer parâmetro a qualquer momento (`set_param`, sem trava, sem alocar); o áudio
+//! aplica as mudanças no começo do bloco seguinte.
+
+use crate::fm::{FmPatch, KvFm};
+use crate::piano::KvPiano;
+use crate::eptone::EpTone;
+use crate::ampsim::AmpSim;
+use crate::tape::Tape;
+use crate::trafo::Trafo;
+use crate::vocoder::Vocoder;
+use crate::warmth::Warmth;
+use crate::synth::{self as ksyn, KvSynth};
+use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
+use crate::clav::KvClav;
+use crate::cp::{CpModel, KvCp};
+use crate::ep::{EpModel, KvEp};
+use std::sync::Mutex;
+use crate::kvfx::{Amp, Color, KvFx, Mod1, Mod2, Reverb};
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+
+/// Diagnóstico: contadores lidos por um fio separado que grava `diag.txt` uma vez por segundo.
+pub mod diag {
+    use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
+    pub static RENDERS: AtomicU64 = AtomicU64::new(0);
+    pub static FRAMES: AtomicU64 = AtomicU64::new(0);
+    pub static NOTES_ON: AtomicU64 = AtomicU64::new(0);
+    pub static NOTES_OFF: AtomicU64 = AtomicU64::new(0);
+    pub static CCS: AtomicU64 = AtomicU64::new(0);
+    pub static PEAK_IN: AtomicU32 = AtomicU32::new(0);
+    pub static PEAK_OUT: AtomicU32 = AtomicU32::new(0);
+    pub static PIANO_STATUS: AtomicI32 = AtomicI32::new(0);
+    pub static SECTIONS: AtomicU32 = AtomicU32::new(0);
+    pub static LAST_NOTE: AtomicU32 = AtomicU32::new(0);
+    pub static ENGINES: AtomicU32 = AtomicU32::new(0);
+    /// erros do motor pegos na fronteira com o HISE (ver `crate::guard`)
+    pub static FAULTS: AtomicU32 = AtomicU32::new(0);
+    pub static LAST_FAULT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+    /// Anota um erro (pânico) do motor; aparece no diag.txt.
+    pub fn fault(onde: &str, msg: &str) {
+        FAULTS.fetch_add(1, Ordering::Relaxed);
+        // try_lock: pode ser a thread de áudio, que não espera
+        if let Ok(mut g) = LAST_FAULT.try_lock() {
+            g.clear();
+            g.push_str(onde);
+            g.push_str(": ");
+            g.push_str(msg);
+        }
+    }
+
+    pub fn peak(a: &AtomicU32, v: f32) {
+        let old = f32::from_bits(a.load(Ordering::Relaxed));
+        if v > old {
+            a.store(v.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    pub fn start(path: std::path::PathBuf, sample_rate: f32) {
+        static STARTED: std::sync::Once = std::sync::Once::new();
+        STARTED.call_once(move || {
+            std::thread::spawn(move || {
+                let t0 = std::time::Instant::now();
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                    let pin = f32::from_bits(PEAK_IN.swap(0, Ordering::Relaxed));
+                    let pout = f32::from_bits(PEAK_OUT.swap(0, Ordering::Relaxed));
+                    let sec = SECTIONS.load(Ordering::Relaxed);
+                    let txt = format!(
+                        "KV Stage diagnostico ({:.0} s)\r\nmotores criados: {}\r\ntaxa: {} Hz\r\nblocos de audio recebidos: {}\r\namostras: {}\r\nnotas ligadas: {} (ultima {})\r\nnotas soltas: {}\r\ncontroles MIDI: {}\r\npico de entrada no ultimo segundo: {:.4}\r\npico de saida no ultimo segundo: {:.4}\r\npiano: {} (0 vazio, 1 abrindo, 2 pronto, -1 erro)\r\nsecoes ligadas: piano {} synth {} orgao {}\r\nsecoes dormindo: piano {} synth {} orgao {}\r\n",
+                        t0.elapsed().as_secs_f32(),
+                        ENGINES.load(Ordering::Relaxed),
+                        sample_rate,
+                        RENDERS.load(Ordering::Relaxed),
+                        FRAMES.load(Ordering::Relaxed),
+                        NOTES_ON.load(Ordering::Relaxed),
+                        LAST_NOTE.load(Ordering::Relaxed),
+                        NOTES_OFF.load(Ordering::Relaxed),
+                        CCS.load(Ordering::Relaxed),
+                        pin,
+                        pout,
+                        PIANO_STATUS.load(Ordering::Relaxed),
+                        sec & 1, (sec >> 1) & 1, (sec >> 2) & 1,
+                        (sec >> 3) & 1, (sec >> 4) & 1, (sec >> 5) & 1,
+                    );
+                    let mut txt = txt;
+                    let faults = FAULTS.load(Ordering::Relaxed);
+                    if faults > 0 {
+                        let last = LAST_FAULT.lock().map(|g| g.clone()).unwrap_or_default();
+                        txt.push_str(&format!("erros do motor (o programa seguiu): {faults} (ultimo: {last})\r\n"));
+                    }
+                    let _ = std::fs::write(&path, txt);
+                }
+            });
+        });
+    }
+}
+
+pub struct ParamInfo {
+    pub name: &'static str,
+    pub min: f32,
+    pub max: f32,
+    pub def: f32,
+}
+
+const fn p(name: &'static str, min: f32, max: f32, def: f32) -> ParamInfo {
+    ParamInfo { name, min, max, def }
+}
+
+// ---- seções ----
+pub const SEC_PIANO: usize = 0;
+pub const SEC_SYNTH: usize = 1;
+pub const SEC_ORGAN: usize = 2;
+pub const FX_MASTER: usize = 3;
+
+// ---- índices ----
+pub const P_MASTER_GAIN: usize = 0;
+/// on, gain, pan, octave para piano (1..4), synth (5..8), órgão (9..12)
+pub const P_SEC_BASE: usize = 1;
+pub const SEC_STRIDE: usize = 4;
+pub const P_ORG_MODEL: usize = 13;
+pub const P_ORG_DRAWBAR1: usize = 14; // ..22
+pub const P_ORG_PERC_ON: usize = 23;
+pub const P_ORG_PERC_THIRD: usize = 24;
+pub const P_ORG_PERC_FAST: usize = 25;
+pub const P_ORG_PERC_SOFT: usize = 26;
+pub const P_ORG_VIB_ON: usize = 27;
+pub const P_ORG_VIB_TYPE: usize = 28;
+pub const P_ORG_ROT_ON: usize = 29;
+pub const P_ORG_ROT_FAST: usize = 30;
+pub const P_ORG_ROT_DRIVE: usize = 31;
+pub const P_SYN_OSC_MODE: usize = 32;
+pub const P_SYN_WAVE: usize = 33;
+pub const P_SYN_WAVETABLE: usize = 34;
+pub const P_SYN_OSC_CTRL: usize = 35;
+pub const P_SYN_PITCH: usize = 36;
+pub const P_SYN_OSC_ENV: usize = 37;
+pub const P_SYN_FILTER_ON: usize = 38;
+pub const P_SYN_FILTER_TYPE: usize = 39;
+pub const P_SYN_CUTOFF: usize = 40;
+pub const P_SYN_RES: usize = 41;
+pub const P_SYN_FENV: usize = 42;
+pub const P_SYN_ATTACK: usize = 43;
+pub const P_SYN_DECAY: usize = 44;
+pub const P_SYN_SUSTAIN: usize = 45;
+pub const P_SYN_RELEASE: usize = 46;
+pub const P_SYN_VOICE: usize = 47;
+pub const P_SYN_GLIDE: usize = 48;
+pub const P_SYN_UNISON: usize = 49;
+pub const P_SYN_LFO_SHAPE: usize = 50;
+pub const P_SYN_LFO_RATE: usize = 51;
+pub const P_SYN_LFO_AMT: usize = 52;
+pub const P_SYN_LFO_DEST: usize = 53;
+pub const P_SYN_VIB_MODE: usize = 54;
+pub const P_SYN_VIB_RATE: usize = 55;
+pub const P_SYN_VIB_DEPTH: usize = 56;
+pub const P_SYN_ARP_MODE: usize = 57;
+pub const P_SYN_ARP_RANGE: usize = 58;
+pub const P_SYN_ARP_RATE: usize = 59;
+pub const P_SYN_ANALOG: usize = 60;
+pub const P_SYN_WARMTH: usize = 61;
+pub const P_ORG_CLICK: usize = 62;
+pub const P_ORG_WARMTH: usize = 63;
+pub const P_FM_PATCH: usize = 64;
+pub const P_FM_BRIGHT: usize = 65;
+pub const P_FM_GRAIN: usize = 66;
+pub const P_FM_ALGO: usize = 67;
+pub const P_PNO_TIMBRE: usize = 68;
+pub const P_PNO_DYNCOMP: usize = 69;
+pub const P_PNO_TOUCH: usize = 70;
+pub const P_PNO_STRRES: usize = 71;
+pub const P_PNO_SOFTREL: usize = 72;
+pub const P_PNO_UNISON: usize = 73;
+pub const P_PNO_PEDALNOISE: usize = 74;
+pub const P_PNO_RESONANCE: usize = 75;
+pub const P_PNO_MODEL: usize = 76;
+/// 4 cadeias (piano, synth, órgão, master) a partir de 80, 30 parâmetros cada.
+pub const P_FX_BASE: usize = 80;
+pub const FX_STRIDE: usize = 30;
+pub const FX_MOD1_ON: usize = 0;
+pub const FX_MOD1_TYPE: usize = 1;
+pub const FX_MOD1_RATE: usize = 2;
+pub const FX_MOD1_AMT: usize = 3;
+pub const FX_MOD2_ON: usize = 4;
+pub const FX_MOD2_TYPE: usize = 5;
+pub const FX_MOD2_RATE: usize = 6;
+pub const FX_MOD2_AMT: usize = 7;
+pub const FX_AMP_ON: usize = 8;
+pub const FX_AMP_TYPE: usize = 9;
+pub const FX_DRIVE: usize = 10;
+pub const FX_BASS: usize = 11;
+pub const FX_MID: usize = 12;
+pub const FX_TREBLE: usize = 13;
+pub const FX_COMP_ON: usize = 14;
+pub const FX_COMP_AMT: usize = 15;
+pub const FX_COMP_FAST: usize = 16;
+pub const FX_DELAY_ON: usize = 17;
+pub const FX_DELAY_TIME: usize = 18;
+pub const FX_DELAY_FB: usize = 19;
+pub const FX_DELAY_MIX: usize = 20;
+pub const FX_DELAY_PP: usize = 21;
+pub const FX_REV_ON: usize = 22;
+pub const FX_REV_TYPE: usize = 23;
+pub const FX_REV_MIX: usize = 24;
+pub const FX_REV_COLOR: usize = 25;
+pub const FX_MID_FREQ: usize = 26;
+/// 0 = reverb algorítmico; 1.. = arquivo de IR (lista em kvnord\\irs.txt)
+pub const FX_REV_IR: usize = 27;
+/// MIDI TRIG: os LFOs do MOD 1 e MOD 2 recomeçam a cada nota
+pub const FX_MOD_TRIG: usize = 28;
+/// Ajustes finos (páginas EDITAR) a partir de 200.
+pub const P_EDIT_BASE: usize = P_FX_BASE + 4 * FX_STRIDE;
+pub const EDIT_COUNT: usize = 210;
+/// nível das gravações de piano elétrico em relação ao modelo físico
+const EP_REC_TRIM: f32 = 0.4;
+
+/// Parâmetros acrescentados depois dos 410 primeiros (presets antigos têm 410 valores e os
+/// novos ficam no padrão): camada D do synth, zonas de teclado, efeito por camada, padrões do
+/// arpejador, atraso do vibrato e as cadeias de efeito das camadas B/C/D.
+pub const P_EXT_BASE: usize = P_EDIT_BASE + EDIT_COUNT;
+pub const E_SYN_D: usize = P_EXT_BASE; // 33 (SynD*)
+pub const X_SYN_D_ON: usize = P_EXT_BASE + 33;
+pub const X_SYN_D_GAIN: usize = P_EXT_BASE + 34;
+/// KEY ZONE: nota mais grave e mais aguda de cada seção (piano, synth, órgão)
+pub const X_KEY_BASE: usize = P_EXT_BASE + 35;
+/// LAYER SLCT: 0 = um efeito para a seção (TODAS), 1 = um efeito para cada camada
+pub const X_FX_LAYERS: usize = P_EXT_BASE + 41;
+pub const X_ARP_PATTERN: usize = P_EXT_BASE + 44;
+pub const X_ARP_PLEN: usize = P_EXT_BASE + 45;
+pub const X_VIB_DELAY: usize = P_EXT_BASE + 46;
+/// microfone do VOCODER: que entrada (0 = 1+2, 1 = só a 1, 2 = só a 2) e ganho em dB
+pub const X_MIC_INPUT: usize = P_EXT_BASE + 47;
+pub const X_MIC_GAIN: usize = P_EXT_BASE + 48;
+/// cadeias de efeito das camadas: piano B, synth B, C e D, órgão B (a camada A usa a da seção)
+pub const X_XFX_BASE: usize = P_EXT_BASE + 50;
+pub const XFX_PREFIX: [&str; 5] = ["PianoB", "SynthB", "SynthC", "SynthD", "OrganB"];
+/// (seção, camada) de cada cadeia extra; a cadeia c = 4 + posição aqui
+pub const XFX_LAYER: [(usize, usize); 5] = [(0, 1), (1, 1), (1, 2), (1, 3), (2, 1)];
+/// IR do falante no AMP de cada seção (piano, synth, órgão) e da caixa Leslie:
+/// 0 = modelado, 1 = IR de fábrica, 2.. = arquivo (listas kvnord\\irs-gabinete.txt e irs-leslie.txt)
+pub const X_IR_BASE: usize = X_XFX_BASE + 5 * FX_STRIDE;
+pub const X_CAB_IR: usize = X_IR_BASE; // + seção
+pub const X_LES_IR: usize = X_IR_BASE + 3;
+/// O que os synths clássicos têm e o synth não tinha (DETUNE do unison, envelope do filtro,
+/// 2º oscilador, anel do CS-80, acento do 303...): um bloco por camada do synth, A sem
+/// prefixo e B/C/D com SynB/SynC/SynD. Os padrões deixam os sons antigos como eram, menos o
+/// DETUNE do unison, que agora fica na faixa dos originais.
+pub const X_SYN2_BASE: usize = X_IR_BASE + 4;
+pub const SYN2_PARAMS: [ParamInfo; 46] = [
+    p("UniDetune", 0.0, 100.0, crate::synth::UNI_DETUNE_DEFAULT),
+    p("FEnvOn", 0.0, 1.0, 0.0),
+    p("FEnvAttack", 0.0, 10.0, 0.0),
+    p("FEnvDecay", 0.0, 45.0, 45.0),
+    p("FEnvSustain", 0.0, 1.0, 1.0),
+    p("FEnvRelease", 0.0, 10.0, 0.05),
+    p("FEnvInvertOn", 0.0, 1.0, 0.0),
+    p("KeyTrack", 0.0, 1.0, 0.5),
+    p("VelAmp", 0.0, 1.0, 0.65),
+    p("VelFilter", 0.0, 1.0, 1.0),
+    p("EnvOscCtrl", -1.0, 1.0, 0.0),
+    p("Osc2Level", 0.0, 1.0, 0.0),
+    p("Osc2Waveform", 0.0, 4.0, 0.0), // Saw, Pulse, Triangle, Sine, Ring
+    p("Osc2Pitch", -24.0, 24.0, 0.0),
+    p("Osc2Detune", -50.0, 50.0, 0.0),
+    p("SubLevel", 0.0, 1.0, 0.0),
+    p("NoiseLevel", 0.0, 1.0, 0.0),
+    p("RingDepth", 0.0, 1.0, 0.0),
+    p("RingSpeed", 1.0, 2000.0, 30.0),
+    p("RingEnv", -1.0, 1.0, 0.0),
+    p("HpCutoff", 10.0, 4000.0, 10.0),
+    p("HpRes", 0.0, 1.0, 0.0),
+    p("GlideMode", 0.0, 1.0, 0.0), // sempre, só ligado (slide do 303)
+    p("NotePrioMode", 0.0, 2.0, 0.0), // última, mais grave, mais aguda
+    p("Accent", 0.0, 1.0, 0.0),
+    p("FilterDrive", 0.0, 1.0, 0.0),
+    p("FineTune", -50.0, 50.0, 0.0),
+    // arpejador no TEMPO: 0 LIVRE (pelo RATE), 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32
+    p("ArpSyncMode", 0.0, 6.0, 0.0),
+    // MORPH: quanto a roda (Wheel), o aftertouch (At) e o pedal (Pedal) movem cada destino
+    p("MorphWheelCutoff", -1.0, 1.0, 0.0),
+    p("MorphWheelRes", -1.0, 1.0, 0.0),
+    p("MorphWheelCtrl", -1.0, 1.0, 0.0),
+    p("MorphWheelFEnv", -1.0, 1.0, 0.0),
+    p("MorphWheelLfo", -1.0, 1.0, 0.0),
+    p("MorphWheelVol", -1.0, 1.0, 0.0),
+    p("MorphAtCutoff", -1.0, 1.0, 0.0),
+    p("MorphAtRes", -1.0, 1.0, 0.0),
+    p("MorphAtCtrl", -1.0, 1.0, 0.0),
+    p("MorphAtFEnv", -1.0, 1.0, 0.0),
+    p("MorphAtLfo", -1.0, 1.0, 0.0),
+    p("MorphAtVol", -1.0, 1.0, 0.0),
+    p("MorphPedalCutoff", -1.0, 1.0, 0.0),
+    p("MorphPedalRes", -1.0, 1.0, 0.0),
+    p("MorphPedalCtrl", -1.0, 1.0, 0.0),
+    p("MorphPedalFEnv", -1.0, 1.0, 0.0),
+    p("MorphPedalLfo", -1.0, 1.0, 0.0),
+    p("MorphPedalVol", -1.0, 1.0, 0.0),
+];
+pub const SYN2_N: usize = SYN2_PARAMS.len();
+/// IR do corpo do piano (tampo/caixa), antes do AMP: 0 = desligado, 2.. = arquivo da lista de
+/// corpo (kvnord\\irs-corpo.txt, 2 = linha 1); e quanto dele entra (0..1)
+pub const X_BODY_IR: usize = X_SYN2_BASE + 4 * SYN2_N;
+pub const X_BODY_MIX: usize = X_BODY_IR + 1;
+/// SOBREAMOSTRAGEM dos estágios que serrilham (medidos com kv-aliasing):
+/// 0 = desligada (exatamente como antes);
+/// 1 = ECONÔMICA: válvula do AMP dos efeitos e pré do órgão a 4x (um por cadeia, custa pouco);
+///     DRIVE e saturação final do synth e motores FM 2/4 op, PHASE DIST, RING, iPD, DCO, LA e
+///     ENSEMBLE a 2x (o ADAA foi medido e descartado: abaixa os agudos);
+/// 2 = MÁXIMA: o mesmo a 4x, inclusive os osciladores do ANALOG (custa caro: ver kv-bench).
+/// FM-X de 8 operadores: o motor inteiro a 2x (ECONÔMICA e MÁXIMA; 4x não limpava mais).
+/// O AMP do Keyscape (rig), a fita, o transformador e o CALOR já ficam abaixo de -76 dB a 1x.
+pub const X_OVERSAMPLE: usize = X_BODY_MIX + 1;
+/// padrão da SOBREAMOSTRAGEM (0 = como antes)
+pub const OVERSAMPLE_DEFAULT: f32 = 0.0;
+pub const NUM_PARAMS: usize = X_OVERSAMPLE + 1;
+/// índice do parâmetro `name` do bloco dos clássicos na camada `l` (0 = A .. 3 = D)
+pub fn syn2_idx(l: usize, name: &str) -> usize {
+    X_SYN2_BASE + l * SYN2_N + SYN2_PARAMS.iter().position(|q| q.name == name).expect(name)
+}
+pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
+pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
+pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;
+pub const E_PNO_WIDTH: usize = P_EDIT_BASE + 3;
+pub const E_EP_HARD: usize = P_EDIT_BASE + 4;
+pub const E_EP_BARK: usize = P_EDIT_BASE + 5;
+pub const E_EP_PICKUP: usize = P_EDIT_BASE + 6;
+pub const E_EP_BELL: usize = P_EDIT_BASE + 7;
+pub const E_EP_SUSTAIN: usize = P_EDIT_BASE + 8;
+pub const E_EP_BEAT: usize = P_EDIT_BASE + 9;
+pub const E_EP_DAMPER: usize = P_EDIT_BASE + 10;
+pub const E_EP_NOISE: usize = P_EDIT_BASE + 11;
+pub const E_EP_BASS: usize = P_EDIT_BASE + 12;
+pub const E_EP_TREBLE: usize = P_EDIT_BASE + 13;
+pub const E_EP_VARIATION: usize = P_EDIT_BASE + 14;
+pub const E_ORG_LEAK: usize = P_EDIT_BASE + 15;
+pub const E_ORG_PERC_LEVEL: usize = P_EDIT_BASE + 16;
+pub const E_ORG_PERC_DECAY: usize = P_EDIT_BASE + 17;
+pub const E_LES_SLOW: usize = P_EDIT_BASE + 18;
+pub const E_LES_FAST: usize = P_EDIT_BASE + 19;
+pub const E_LES_ACCEL: usize = P_EDIT_BASE + 20;
+pub const E_LES_BALANCE: usize = P_EDIT_BASE + 21;
+pub const E_LES_MICS: usize = P_EDIT_BASE + 22;
+pub const E_PNO_BOARD: usize = P_EDIT_BASE + 23;
+pub const E_CLAV_PICKUP: usize = P_EDIT_BASE + 24;
+pub const E_CLAV_BRILLIANT: usize = P_EDIT_BASE + 25;
+pub const E_CLAV_TREBLE: usize = P_EDIT_BASE + 26;
+pub const E_CLAV_MEDIUM: usize = P_EDIT_BASE + 27;
+pub const E_CLAV_SOFT: usize = P_EDIT_BASE + 28;
+pub const E_CLAV_MUTE: usize = P_EDIT_BASE + 29;
+pub const E_PNO_WARMTH: usize = P_EDIT_BASE + 30;
+pub const E_MASTER_WARMTH: usize = P_EDIT_BASE + 31;
+pub const E_PNO_WARM_CHAR: usize = P_EDIT_BASE + 32;
+pub const E_SYN_WARM_CHAR: usize = P_EDIT_BASE + 33;
+pub const E_ORG_WARM_CHAR: usize = P_EDIT_BASE + 34;
+pub const E_PNO_BASS_MONO: usize = P_EDIT_BASE + 35;
+/// AMP (pré → amplificador → microfone) de cada seção: piano, synth, órgão, 12 parâmetros cada
+pub const E_AMP_BASE: usize = P_EDIT_BASE + 40;
+pub const AMP_STRIDE: usize = 12;
+pub const E_TAPE_ON: usize = P_EDIT_BASE + 36;
+pub const E_TAPE_SPEED: usize = P_EDIT_BASE + 37;
+pub const E_TAPE_DRIVE: usize = P_EDIT_BASE + 38;
+pub const E_TAPE_MIX: usize = P_EDIT_BASE + 39;
+pub const E_TRAFO_ON: usize = P_EDIT_BASE + 76;
+pub const E_TRAFO_DRIVE: usize = P_EDIT_BASE + 77;
+/// VOCODER do synth e POLIFONIA (80..88)
+pub const E_VOC_BASE: usize = P_EDIT_BASE + 80;
+pub const E_VOC_ON: usize = E_VOC_BASE;
+pub const E_VOC_SOURCE: usize = E_VOC_BASE + 1;
+pub const E_VOC_VOWEL: usize = E_VOC_BASE + 2;
+pub const E_VOC_BANDS: usize = E_VOC_BASE + 3;
+pub const E_VOC_FORMANT: usize = E_VOC_BASE + 4;
+pub const E_VOC_SIB: usize = E_VOC_BASE + 5;
+pub const E_VOC_RESPONSE: usize = E_VOC_BASE + 6;
+pub const E_VOC_MIX: usize = E_VOC_BASE + 7;
+pub const E_SYN_POLY: usize = E_VOC_BASE + 8;
+/// SETTINGS: MIDI por seção (canais) e o que aceitar do teclado (89..96)
+pub const E_MIDI_MULTI: usize = E_VOC_BASE + 9;
+pub const E_MIDI_CH_BASE: usize = E_VOC_BASE + 10; // piano, synth, órgão
+pub const E_ACCEPT_SUS: usize = E_VOC_BASE + 13;
+pub const E_ACCEPT_PBMOD: usize = E_VOC_BASE + 14;
+pub const E_ACCEPT_AT: usize = E_VOC_BASE + 15;
+pub const E_ACCEPT_EXPR: usize = E_VOC_BASE + 16;
+/// número interno (fora dos CCs) que o nó usa para mandar o aftertouch
+pub const CC_AFTERTOUCH: u8 = 128;
+pub const E_FX_ALL_ON: usize = E_VOC_BASE + 17; // EFFECTS ON/OFF: todos os efeitos
+pub const E_ARP_HOLD: usize = E_VOC_BASE + 18;  // KB HOLD do arpejador
+pub const E_OSC_ENV_ON: usize = E_VOC_BASE + 19; // ENVELOPE dos osciladores
+pub const E_PANIC: usize = P_EDIT_BASE + 100;    // qualquer mudança solta todas as notas
+pub const E_TEMPO: usize = P_EDIT_BASE + 101;
+/// CAMADAS: liga e volume de cada uma, grade [seção][camada] (piano A B, synth A B C, órgão A B)
+pub const E_LAYER_ON: usize = P_EDIT_BASE + 102;
+pub const E_LAYER_GAIN: usize = P_EDIT_BASE + 111;
+/// parâmetros próprios das camadas B e C do synth e B do órgão (os da camada A são os principais)
+pub const SYN_LAYER_IDX: [usize; 33] = [
+    32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59,
+    60, 64, 65, 66, 67,
+];
+/// (a Leslie é uma só para as duas camadas do órgão, como no Nord)
+pub const ORG_LAYER_IDX: [usize; 17] = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 62];
+pub const E_SYN_B: usize = P_EDIT_BASE + 120;
+pub const E_SYN_C: usize = P_EDIT_BASE + 153;
+pub const E_ORG_B: usize = P_EDIT_BASE + 186;
+/// QUALIDADE dos filtros de época do synth: 0 LEVE (1 passada), 1 ALTA (2 passadas, 2x)
+pub const E_SYN_FILTER_HQ: usize = P_EDIT_BASE + 203;
+const LAYER_NAMES: [&str; 4] = ["A", "B", "C", "D"];
+
+const EDIT_PARAMS: [ParamInfo; 40] = [
+    p("PianoRelease", 0.0, 1.0, 0.5),     // soltura: seco (0) .. longo (1)
+    p("PianoReleaseNoise", 0.0, 1.0, 0.5), // som de soltar a tecla
+    p("PianoSustain", 0.0, 1.0, 1.0),     // cauda com a tecla segura: curta (0) .. natural (1)
+    p("PianoWidth", 0.0, 1.0, 1.0),       // abertura estéreo
+    p("EpHardness", 0.0, 1.0, 0.5),
+    p("EpBark", 0.0, 1.0, 0.5),
+    p("EpPickup", 0.0, 1.0, 0.5),
+    p("EpBell", 0.0, 1.0, 0.5),
+    p("EpSustain", 0.0, 1.0, 0.5),
+    p("EpBeat", 0.0, 1.0, 0.5),
+    p("EpDamper", 0.0, 1.0, 0.5),
+    p("EpNoise", 0.0, 1.0, 0.5),
+    p("EpBass", -12.0, 12.0, 0.0),
+    p("EpTreble", -12.0, 12.0, 0.0),
+    p("EpVariation", 0.0, 1.0, 0.5),
+    p("OrganLeak", 0.0, 1.0, 0.5),
+    p("OrganPercLevel", 0.0, 1.0, 0.5),
+    p("OrganPercDecay", 0.0, 1.0, 0.5),
+    p("LeslieSlow", 0.3, 1.5, 0.83),
+    p("LeslieFast", 4.0, 8.0, 6.7),
+    p("LeslieAccel", 0.0, 1.0, 0.5),
+    p("LeslieBalance", 0.0, 1.0, 0.5),
+    p("LeslieMics", 0.0, 1.0, 0.5),
+    p("PianoSoundboard", 0.0, 1.0, 0.3), // ressonância do tampo/caixa
+    p("ClavPickup", 0.0, 3.0, 2.0),       // inferior, superior, os dois, os dois fora de fase
+    p("ClavBrilliant", 0.0, 1.0, 0.0),
+    p("ClavTreble", 0.0, 1.0, 0.0),
+    p("ClavMedium", 0.0, 1.0, 0.0),
+    p("ClavSoft", 0.0, 1.0, 0.0),
+    p("ClavMute", 0.0, 1.0, 0.0),
+    p("PianoWarmth", 0.0, 1.0, 0.5),     // CALOR do piano
+    p("MasterWarmth", 0.0, 1.0, 0.25),   // CALOR do master (mesa/fita)
+    p("PianoWarmthChar", 0.0, 2.0, 0.0), // válvula, fita, transformador
+    p("SynthWarmthChar", 0.0, 2.0, 0.0),
+    p("OrganWarmthChar", 0.0, 2.0, 2.0),
+    p("PianoBassMono", 0.0, 1.0, 1.0),   // graves do piano no centro
+    p("TapeOn", 0.0, 1.0, 0.0),          // FITA no master
+    p("TapeSpeedMode", 0.0, 1.0, 0.0),   // 15 IPS (0) ou 30 IPS (1)
+    p("TapeDrive", -12.0, 12.0, 0.0),    // nível de gravação (dB sobre o nível de operação)
+    p("TapeMix", 0.0, 1.0, 1.0),
+];
+
+/// TRANSFORMADOR estilo Neve no master (depois do AMP de cada seção, nas posições 76..79)
+const TRAFO_PARAMS: [ParamInfo; 2] = [
+    p("TrafoOn", 0.0, 1.0, 0.0),
+    p("TrafoDrive", -12.0, 12.0, 0.0),
+];
+
+const VOC_PARAMS: [ParamInfo; 20] = [
+    p("VocOn", 0.0, 1.0, 0.0),
+    p("VocSourceMode", 0.0, 1.0, 0.0), // 0 = vogais (sem microfone), 1 = microfone
+    p("VocVowel", 0.0, 1.0, 0.0),      // A .. E .. I .. O .. U
+    p("VocBands", 8.0, 20.0, 16.0),
+    p("VocFormant", -1.0, 1.0, 0.0),
+    p("VocSibilance", 0.0, 1.0, 0.3),
+    p("VocResponse", 0.0, 1.0, 0.3),
+    p("VocMix", 0.0, 1.0, 1.0),
+    p("SynthPolyphony", 1.0, 16.0, 12.0),
+    p("MidiMulti", 0.0, 1.0, 0.0),      // MIDI por seção: cada seção escuta o seu canal
+    p("MidiChPiano", 1.0, 16.0, 1.0),
+    p("MidiChSynth", 1.0, 16.0, 2.0),
+    p("MidiChOrgan", 1.0, 16.0, 3.0),
+    p("AcceptSustain", 0.0, 1.0, 1.0),  // aceitar do teclado: pedal de sustain
+    p("AcceptPbMod", 0.0, 1.0, 1.0),    // pitch bend e roda de modulação
+    p("AcceptAftertouch", 0.0, 1.0, 1.0),
+    p("AcceptExpression", 0.0, 1.0, 1.0), // pedal de expressão (CC 11) no volume geral
+    p("EffectsOn", 0.0, 1.0, 1.0),
+    p("ArpHold", 0.0, 1.0, 0.0),
+    p("OscEnvOn", 0.0, 1.0, 1.0),
+];
+
+const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
+    p("Mod1On", 0.0, 1.0, 0.0),
+    p("Mod1Type", 0.0, 6.0, 0.0), // Trem, AutoPan, RingMod, Wah, AutoWah, Pump, Suitcase (lâmpada)
+    p("Mod1Rate", 0.05, 12.0, 4.0),
+    p("Mod1Amount", 0.0, 1.0, 0.4),
+    p("Mod2On", 0.0, 1.0, 0.0),
+    p("Mod2Type", 0.0, 6.0, 0.0), // Chorus, Flanger, Phaser, Vibe, Spin, Ensemble, Detune
+    p("Mod2Rate", 0.05, 12.0, 0.8),
+    p("Mod2Amount", 0.0, 1.0, 0.35),
+    p("AmpOn", 0.0, 1.0, 0.0),
+    p("AmpType", 0.0, 5.0, 0.0), // Small, JC, Twin, ToRotary, LP, HP
+    p("Drive", 0.0, 1.0, 0.0),
+    p("Bass", -15.0, 15.0, 0.0),
+    p("Mid", -15.0, 15.0, 0.0),
+    p("Treble", -15.0, 15.0, 0.0),
+    p("CompOn", 0.0, 1.0, 0.0),
+    p("CompAmount", 0.0, 1.0, 0.5),
+    p("CompFast", 0.0, 1.0, 0.0),
+    p("DelayOn", 0.0, 1.0, 0.0),
+    p("DelayTime", 10.0, 2000.0, 375.0),
+    p("DelayFeedback", 0.0, 1.0, 0.35),
+    p("DelayMix", 0.0, 1.0, 0.25),
+    p("DelayPingPong", 0.0, 1.0, 0.0),
+    p("ReverbOn", 0.0, 1.0, 0.0),
+    p("ReverbType", 0.0, 5.0, 2.0), // Booth, Room, Stage, Spring, Hall, Cathedral
+    p("ReverbMix", 0.0, 1.0, 0.2),
+    p("ReverbColor", 0.0, 3.0, 0.0), // Normal, Bright, Dark, Chorale
+    p("MidFreq", 200.0, 8000.0, 1000.0),
+    p("ReverbIR", 0.0, 999.0, 0.0),
+    p("ModTrig", 0.0, 1.0, 0.0),
+    p("Reserved29", 0.0, 1.0, 0.0),
+];
+
+const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
+    p("MasterGain", 0.0, 1.5, 1.0),
+    p("PianoOn", 0.0, 1.0, 1.0),
+    p("PianoGain", 0.0, 1.5, 1.0),
+    p("PianoPan", -1.0, 1.0, 0.0),
+    p("PianoOctave", -2.0, 2.0, 0.0),
+    p("SynthOn", 0.0, 1.0, 0.0),
+    p("SynthGain", 0.0, 1.5, 1.0),
+    p("SynthPan", -1.0, 1.0, 0.0),
+    p("SynthOctave", -2.0, 2.0, 0.0),
+    p("OrganOn", 0.0, 1.0, 0.0),
+    p("OrganGain", 0.0, 1.5, 1.0),
+    p("OrganPan", -1.0, 1.0, 0.0),
+    p("OrganOctave", -2.0, 2.0, 0.0),
+    p("OrganModel", 0.0, 4.0, 0.0), // B3, Vox, Farfisa, Pipe1, Pipe2
+    p("Drawbar1", 0.0, 8.0, 8.0),
+    p("Drawbar2", 0.0, 8.0, 8.0),
+    p("Drawbar3", 0.0, 8.0, 8.0),
+    p("Drawbar4", 0.0, 8.0, 0.0),
+    p("Drawbar5", 0.0, 8.0, 0.0),
+    p("Drawbar6", 0.0, 8.0, 0.0),
+    p("Drawbar7", 0.0, 8.0, 0.0),
+    p("Drawbar8", 0.0, 8.0, 0.0),
+    p("Drawbar9", 0.0, 8.0, 0.0),
+    p("PercOn", 0.0, 1.0, 0.0),
+    p("PercThird", 0.0, 1.0, 0.0),
+    p("PercFast", 0.0, 1.0, 1.0),
+    p("PercSoft", 0.0, 1.0, 0.0),
+    p("VibOn", 0.0, 1.0, 0.0),
+    p("VibType", 0.0, 5.0, 5.0), // V1 V2 V3 C1 C2 C3
+    p("RotaryOn", 0.0, 1.0, 1.0),
+    p("RotaryFast", 0.0, 1.0, 0.0),
+    p("RotaryDrive", 0.0, 1.0, 0.2),
+    p("OscMode", 0.0, 15.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM, DCO, PPG, Vetor, LA, iPD, Ensemble
+    p("Waveform", 0.0, 4.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine
+    p("Wavetable", 0.0, 127.0, 0.0), // 1-64 do KV, 65+ do usuário (C:\\KV\\Biblioteca\\Wavetables)
+    p("OscCtrl", 0.0, 1.0, 0.0),
+    p("Pitch", -24.0, 24.0, 0.0),
+    p("OscEnvAmount", 0.0, 1.0, 0.0),
+    p("FilterOn", 0.0, 1.0, 1.0),
+    p("FilterType", 0.0, 13.0, 1.0), // LP12, LP24, Ladder, BP, HP, SEM, IR3109, MS-20, CS-80, SSM, CEM, Diodo, ARP, Digital
+    p("Cutoff", 20.0, 20000.0, 20000.0),
+    p("Resonance", 0.0, 1.0, 0.0),
+    p("FilterEnv", 0.0, 1.0, 0.0),
+    p("Attack", 0.0, 10.0, 0.0),
+    p("Decay", 0.0, 45.0, 45.0),
+    p("Sustain", 0.0, 1.0, 1.0),
+    p("Release", 0.0, 10.0, 0.05),
+    p("VoiceMode", 0.0, 3.0, 0.0), // Poly, Mono, Legato, Duo
+    p("Glide", 0.0, 2.0, 0.0),
+    p("Unison", 0.0, 3.0, 0.0),
+    p("LfoShape", 0.0, 4.0, 0.0),
+    p("LfoRate", 0.05, 20.0, 6.0),
+    p("LfoAmount", 0.0, 1.0, 0.0),
+    p("LfoDest", 0.0, 3.0, 3.0), // Cutoff, Pitch, OscCtrl, Off
+    p("VibMode", 0.0, 5.0, 0.0),
+    p("VibRate", 0.5, 10.0, 5.4),
+    p("VibDepth", 0.0, 100.0, 15.0),
+    p("ArpMode", 0.0, 6.0, 0.0), // Off, Up, Down, UpDown, Random, Poly, Gate
+    p("ArpRange", 1.0, 4.0, 1.0),
+    p("ArpRate", 30.0, 300.0, 120.0),
+    p("Analog", 0.0, 1.0, 0.5),
+    p("SynthWarmth", 0.0, 1.0, 0.5),
+    p("OrganClick", 0.0, 1.0, 1.0),
+    p("OrganWarmth", 0.0, 1.0, 0.5),
+    p("FmPatch", 0.0, 1023.0, 0.0),
+    p("FmBright", -24.0, 24.0, 0.0),
+    p("FmGrain", 0.0, 1.0, 0.0),
+    p("FmAlgorithm", 0.0, 40.0, 0.0),
+    p("PianoTimbre", 0.0, 4.0, 1.0), // Soft, Mid, Bright, Dyno1, Dyno2
+    p("PianoDynComp", 0.0, 3.0, 0.0),
+    p("PianoTouch", 0.0, 2.0, 1.0), // Light, Medium, Heavy
+    p("PianoStrRes", 0.0, 1.0, 1.0),
+    p("PianoSoftRel", 0.0, 1.0, 0.0),
+    p("PianoUnison", 0.0, 3.0, 0.0),
+    p("PianoPedalNoise", 0.0, 1.0, 0.5),
+    p("PianoResonance", 0.0, 1.0, 0.5),
+    p("PianoModel", 0.0, 6.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet, Yamaha CP-70, CP-80
+    p("Transpose", -12.0, 12.0, 0.0),  // TRANSPOSE geral (semitons)
+    p("SoloMask", 0.0, 7.0, 0.0),      // SOLO: bit 0 piano, 1 synth, 2 órgão (0 = ninguém em solo)
+    p("MasterFxOn", 0.0, 1.0, 1.0),    // M. EFX: efeitos do master
+];
+pub const P_TRANSPOSE: usize = 77;
+pub const P_SOLO: usize = 78;
+pub const P_MASTER_FX_ON: usize = 79;
+
+const FX_PREFIX: [&str; 4] = ["Piano", "Synth", "Organ", "Master"];
+
+const AMP_PARAMS: [ParamInfo; AMP_STRIDE] = [
+    p("RigOn", 0.0, 1.0, 0.0),
+    p("RigPreType", 0.0, 6.0, 0.0), // Suitcase 79, Suitcase 82, palco passivo, Hot Rod, válvula 12AX7, transistor
+    p("RigPreDrive", 0.0, 1.0, 0.3),
+    p("RigPreTone", -1.0, 1.0, 0.0),
+    p("RigPreMix", 0.0, 1.0, 1.0),
+    p("RigAmpType", 0.0, 6.0, 0.0), // gabinete Suitcase, britânico 30W, americano limpo, Duo, combo transistor, PA
+    p("RigAmpGain", 0.0, 1.0, 0.25),
+    p("RigAmpMix", 0.0, 1.0, 1.0),
+    p("RigMicType", 0.0, 3.0, 0.0), // linha, dinâmico, condensador, fita
+    p("RigMicPos", 0.0, 1.0, 0.3),
+    p("RigMicMix", 0.0, 1.0, 1.0),
+    p("RigLevel", -12.0, 12.0, 0.0),
+];
+
+/// Seção cujo AMP/CALOR o parâmetro `i` ajusta (as camadas com efeito próprio copiam).
+fn rig_section(i: usize) -> Option<usize> {
+    if (E_AMP_BASE..E_AMP_BASE + 3 * AMP_STRIDE).contains(&i) {
+        return Some((i - E_AMP_BASE) / AMP_STRIDE);
+    }
+    match i {
+        x if (X_CAB_IR..X_CAB_IR + 3).contains(&x) => Some(x - X_CAB_IR),
+        E_PNO_WARMTH | E_PNO_WARM_CHAR | E_PNO_BASS_MONO => Some(SEC_PIANO),
+        P_SYN_WARMTH | E_SYN_WARM_CHAR => Some(SEC_SYNTH),
+        P_ORG_WARMTH | E_ORG_WARM_CHAR => Some(SEC_ORGAN),
+        _ => None,
+    }
+}
+
+/// IR do corpo do piano (se escolhido e pronto): mistura o som com o IR.
+fn body_ir(slot: &mut crate::irconv::IrSlot, mix: f32, l: &mut [f32], r: &mut [f32]) {
+    if slot.wanted().is_none() {
+        return;
+    }
+    slot.poll();
+    if let Some(c) = slot.active() {
+        for i in 0..l.len() {
+            let y = c.run([l[i], r[i]]);
+            l[i] += (y[0] - l[i]) * mix;
+            r[i] += (y[1] - r[i]) * mix;
+        }
+    }
+}
+
+/// Cadeia de efeitos da camada `l` da seção `s` (a camada A usa a da seção).
+pub fn fx_chain_of(s: usize, l: usize) -> usize {
+    if l == 0 {
+        return s;
+    }
+    4 + XFX_LAYER.iter().position(|&x| x == (s, l)).unwrap_or(0)
+}
+
+/// Informação do parâmetro `i` (nome sem o prefixo da cadeia, prefixo separado).
+pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
+    if i < P_FX_BASE {
+        let q = &MAIN_PARAMS[i];
+        Some((q.name.to_string(), q.min, q.max, q.def))
+    } else if (P_EXT_BASE..NUM_PARAMS).contains(&i) {
+        if (E_SYN_D..E_SYN_D + SYN_LAYER_IDX.len()).contains(&i) {
+            let q = &MAIN_PARAMS[SYN_LAYER_IDX[i - E_SYN_D]];
+            return Some((format!("SynD{}", q.name), q.min, q.max, q.def));
+        }
+        if i == X_BODY_IR {
+            return Some(("PianoBodyIR".into(), 0.0, 1000.0, 0.0));
+        }
+        if i == X_BODY_MIX {
+            return Some(("PianoBodyMix".into(), 0.0, 1.0, 0.5));
+        }
+        if i == X_OVERSAMPLE {
+            return Some(("OversampleMode".into(), 0.0, 2.0, OVERSAMPLE_DEFAULT));
+        }
+        if i >= X_SYN2_BASE {
+            let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
+            let q = &SYN2_PARAMS[k];
+            return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
+        }
+        if i >= X_IR_BASE {
+            return Some(match i - X_IR_BASE {
+                s @ 0..=2 => (format!("{}RigCabIR", FX_PREFIX[s]), 0.0, 1000.0, 0.0),
+                _ => ("LeslieIR".into(), 0.0, 1000.0, 0.0),
+            });
+        }
+        if i >= X_XFX_BASE {
+            let q = &FX_PARAMS[(i - X_XFX_BASE) % FX_STRIDE];
+            return Some((format!("{}{}", XFX_PREFIX[(i - X_XFX_BASE) / FX_STRIDE], q.name), q.min, q.max, q.def));
+        }
+        let secs = ["Piano", "Synth", "Organ"];
+        Some(match i {
+            X_SYN_D_ON => ("SynthLayerDOn".into(), 0.0, 1.0, 0.0),
+            X_SYN_D_GAIN => ("SynthLayerDGain".into(), 0.0, 1.5, 1.0),
+            x if (X_KEY_BASE..X_KEY_BASE + 6).contains(&x) => {
+                let (s, hi) = ((x - X_KEY_BASE) / 2, (x - X_KEY_BASE) % 2 == 1);
+                (format!("{}Key{}", secs[s], if hi { "High" } else { "Low" }), 0.0, 127.0, if hi { 108.0 } else { 21.0 })
+            }
+            x if (X_FX_LAYERS..X_FX_LAYERS + 3).contains(&x) => (format!("{}FxLayers", secs[x - X_FX_LAYERS]), 0.0, 1.0, 0.0),
+            X_ARP_PATTERN => ("ArpPattern".into(), 0.0, (crate::synth::ARP_PATTERNS.len() - 1) as f32, 0.0),
+            X_ARP_PLEN => ("ArpPatternLength".into(), 1.0, 16.0, 8.0),
+            X_VIB_DELAY => ("VibDelay".into(), 0.0, 3.0, 0.4),
+            X_MIC_INPUT => ("VocMicInput".into(), 0.0, 2.0, 0.0),
+            X_MIC_GAIN => ("VocMicGain".into(), 0.0, 24.0, 0.0),
+            _ => (format!("Reserved{i}"), 0.0, 1.0, 0.0),
+        })
+    } else if i >= P_EDIT_BASE && i < NUM_PARAMS {
+        let k = i - P_EDIT_BASE;
+        if (E_TRAFO_ON..E_TRAFO_ON + TRAFO_PARAMS.len()).contains(&i) {
+            let q = &TRAFO_PARAMS[i - E_TRAFO_ON];
+            return Some((q.name.to_string(), q.min, q.max, q.def));
+        }
+        if i == E_PANIC {
+            return Some(("Panic".into(), 0.0, 1000.0, 0.0));
+        }
+        if i == E_TEMPO {
+            return Some(("TempoBpm".into(), 30.0, 300.0, 120.0));
+        }
+        if i == E_SYN_FILTER_HQ {
+            return Some(("SynthFilterQuality".into(), 0.0, 1.0, 0.0));
+        }
+        if (E_LAYER_ON..E_LAYER_GAIN + 9).contains(&i) {
+            let gain = i >= E_LAYER_GAIN;
+            let k = i - if gain { E_LAYER_GAIN } else { E_LAYER_ON };
+            let (sec, l) = (k / 3, k % 3);
+            let name = format!("{}Layer{}{}", FX_PREFIX[sec], LAYER_NAMES[l], if gain { "Gain" } else { "On" });
+            return Some(if gain { (name, 0.0, 1.5, 1.0) } else { (name, 0.0, 1.0, if l == 0 { 1.0 } else { 0.0 }) });
+        }
+        for (base, pre, list) in [(E_SYN_B, "SynB", &SYN_LAYER_IDX[..]), (E_SYN_C, "SynC", &SYN_LAYER_IDX[..]), (E_ORG_B, "OrgB", &ORG_LAYER_IDX[..])] {
+            if (base..base + list.len()).contains(&i) {
+                let q = &MAIN_PARAMS[list[i - base]];
+                return Some((format!("{pre}{}", q.name), q.min, q.max, q.def));
+            }
+        }
+        if (E_VOC_BASE..E_VOC_BASE + VOC_PARAMS.len()).contains(&i) {
+            let q = &VOC_PARAMS[i - E_VOC_BASE];
+            return Some((q.name.to_string(), q.min, q.max, q.def));
+        }
+        if (E_AMP_BASE..E_AMP_BASE + 3 * AMP_STRIDE).contains(&i) {
+            let q = &AMP_PARAMS[(i - E_AMP_BASE) % AMP_STRIDE];
+            return Some((format!("{}{}", FX_PREFIX[(i - E_AMP_BASE) / AMP_STRIDE], q.name), q.min, q.max, q.def));
+        }
+        match EDIT_PARAMS.get(k) {
+            Some(q) => Some((q.name.to_string(), q.min, q.max, q.def)),
+            None => Some((format!("Reserved{i}"), 0.0, 1.0, 0.0)),
+        }
+    } else if i < P_EDIT_BASE {
+        let chain = (i - P_FX_BASE) / FX_STRIDE;
+        let q = &FX_PARAMS[(i - P_FX_BASE) % FX_STRIDE];
+        Some((format!("{}{}", FX_PREFIX[chain], q.name), q.min, q.max, q.def))
+    } else {
+        None
+    }
+}
+
+/// Parâmetros compartilhados com a interface (sem trava).
+pub struct Shared {
+    values: Vec<AtomicU32>,
+    dirty: Vec<AtomicU64>,
+    /// vozes do FM: as do KV e depois as dos bancos .syx carregados
+    pub fm_bank: Mutex<Vec<FmPatch>>,
+}
+
+impl Shared {
+    fn new() -> Self {
+        let values = (0..NUM_PARAMS)
+            .map(|i| AtomicU32::new(param_info(i).unwrap().3.to_bits()))
+            .collect();
+        let dirty = (0..NUM_PARAMS.div_ceil(64)).map(|_| AtomicU64::new(u64::MAX)).collect();
+        Self { values, dirty, fm_bank: Mutex::new(crate::fm::presets()) }
+    }
+
+    fn mark(&self, i: usize) {
+        self.dirty[i / 64].fetch_or(1 << (i % 64), Ordering::Release);
+    }
+
+    /// Lê uma lista de arquivos .syx (um caminho por linha) e troca o banco do FM.
+    /// Devolve os nomes (KV primeiro, depois os dos arquivos), um por linha.
+    pub fn load_fm_list(&self, list: &str) -> String {
+        let mut bank = crate::fm::presets();
+        for line in list.lines() {
+            let path = line.trim();
+            if path.is_empty() {
+                continue;
+            }
+            if let Ok(bytes) = std::fs::read(path) {
+                if let Ok(v) = crate::fm::parse_syx(&bytes) {
+                    bank.extend(v);
+                }
+            }
+        }
+        bank.truncate(1024);
+        let names: Vec<String> = bank.iter().map(|p| p.name()).collect();
+        if let Ok(mut g) = self.fm_bank.lock() {
+            *g = bank;
+        }
+        self.mark(P_FM_PATCH);
+        names.join("\n")
+    }
+
+    pub fn set(&self, i: usize, v: f32) {
+        if let Some((_, min, max, _)) = param_info(i) {
+            let v = if v.is_finite() { v.clamp(min, max) } else { return };
+            self.values[i].store(v.to_bits(), Ordering::Relaxed);
+            self.dirty[i / 64].fetch_or(1 << (i % 64), Ordering::Release);
+        }
+    }
+
+    pub fn get(&self, i: usize) -> f32 {
+        self.values.get(i).map_or(0.0, |a| f32::from_bits(a.load(Ordering::Relaxed)))
+    }
+}
+
+/// Ganho para que as seções soem com volume parecido (medido nos testes: `level_match`).
+const PIANO_TRIM: f32 = 1.0;
+const SYNTH_TRIM: f32 = 0.7;
+/// amostras Nord no synth: mesmo nível das amostras no piano (o synth leva SYNTH_TRIM depois)
+const SMP_TRIM: f32 = PIANO_TRIM / SYNTH_TRIM;
+/// Ganho da camada com o MORPH do volume: `mv` em unidades do fader (0..1), o fader vale 1,4.
+pub fn morph_layer_gain(gain: f32, mv: f32) -> f32 {
+    (gain + 1.4 * mv).clamp(0.0, 1.5)
+}
+const ORGAN_TRIM: f32 = 1.0;
+/// Abaixo disso por `QUIET_SECONDS` a seção (sem teclas) deixa de ser calculada.
+const QUIET_LEVEL: f32 = 1e-5;
+const QUIET_SECONDS: f32 = 0.6;
+
+struct Section {
+    on: bool,
+    gain: f32,
+    pan: f32,
+    octave: i32,
+    smooth: f32,
+    /// Notas tocadas (com a oitava aplicada) por tecla, para soltar a nota certa.
+    held: [i16; 128],
+    keys_down: usize,
+    quiet_frames: usize,
+    sleeping: bool,
+}
+
+impl Section {
+    fn new() -> Self {
+        Self {
+            on: false,
+            gain: 1.0,
+            pan: 0.0,
+            octave: 0,
+            smooth: 0.0,
+            held: [-1; 128],
+            keys_down: 0,
+            quiet_frames: 0,
+            sleeping: true,
+        }
+    }
+
+    fn gains(&self) -> (f32, f32) {
+        let a = (self.pan.clamp(-1.0, 1.0) + 1.0) * std::f32::consts::FRAC_PI_4;
+        (a.cos() * std::f32::consts::SQRT_2, a.sin() * std::f32::consts::SQRT_2)
+    }
+}
+
+
+/// Gravações de piano elétrico: uma por modelo que tem gravação (o Clavinet não tem).
+pub const EP_REC_SLOTS: usize = 5;
+
+/// Posição da gravação do modelo de piano (PianoModel) em `ep_rec`: 1 Mk1, 2 Suitcase,
+/// 3 Wurlitzer, 5 CP-70, 6 CP-80.
+pub fn ep_rec_slot(model: u8) -> Option<usize> {
+    match model {
+        1..=3 => Some(model as usize - 1),
+        5 | 6 => Some(model as usize - 2),
+        _ => None,
+    }
+}
+
+pub struct KvEngine {
+    pub shared: std::sync::Arc<Shared>,
+    sample_rate: f32,
+    piano: KvPiano,
+    ep: Box<KvEp>,
+    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer, CP-70, CP-80) lidas dos .npno
+    /// da biblioteca; quando a gravação do modelo escolhido está carregada ela toca no lugar do
+    /// modelo físico
+    ep_rec: [KvPiano; EP_REC_SLOTS],
+    ep_tone: Box<EpTone>,
+    ep_buf: [Vec<f32>; 2],
+    clav: Box<KvClav>,
+    /// Yamaha CP-70 / CP-80 (pianos de cordas com captador piezo), modelados
+    cp: Box<KvCp>,
+    /// 0 = amostras (Nord/SFZ); 1.. = piano elétrico modelado
+    piano_model: u8,
+    b3: Box<KvOrgan>,
+    /// modelo 0 (B3) usa o órgão próprio do KV
+    va: Box<KvSynth>,
+    /// CAMADAS B, C e D do synth, B do órgão e B do piano (amostras)
+    syn_l: [Box<KvSynth>; 3],
+    fm_l: [Box<KvFm>; 3],
+    fm_mode_l: [bool; 3],
+    b3_b: Box<KvOrgan>,
+    piano_b: KvPiano,
+    /// amostras Nord (.nsmp) nas camadas A/B/C do synth: quando a camada tem uma amostra aberta
+    /// ela toca no lugar do oscilador; sem amostra (ou se não abrir) volta para o motor do synth
+    syn_smp: [KvPiano; 4],
+    syn_smp_on: [std::sync::atomic::AtomicBool; 4],
+    /// camadas [seção][A, B, C, D] (só o synth tem C e D)
+    layer_on: [[bool; 4]; 3],
+    layer_gain: [[f32; 4]; 3],
+    layer_smooth: [[f32; 4]; 3],
+    /// som de cada camada antes de somar (camada l nas posições 2l e 2l+1)
+    lay: [Vec<f32>; 8],
+    /// volume da seção amostra a amostra (rampa do fader)
+    gbuf: Vec<f32>,
+    /// KEY ZONE: nota mais grave e mais aguda que cada seção toca
+    key_zone: [[u8; 2]; 3],
+    /// LAYER SLCT: cada camada com a sua cadeia de efeitos (e o seu AMP/CALOR)
+    fx_layers: [bool; 3],
+    /// MIDI TRIG de cada cadeia
+    mod_trig: [bool; 9],
+    /// AMP e CALOR das camadas B/C/D (mesmos ajustes da seção), usados com LAYER SLCT por camada
+    amp_x: [Box<AmpSim>; 5],
+    warm_x: [Box<Warmth>; 5],
+    transpose: i32,
+    solo: u8,
+    master_fx_on: bool,
+    fx_all_on: bool,
+    org_ctx_b: bool,
+    panic_seen: f32,
+    /// modo ANALOG usa o sintetizador próprio do KV
+    fm: Box<KvFm>,
+    fm_mode: bool,
+    /// cadeias: piano, synth, órgão, master e as das camadas (XFX_LAYER)
+    fx: [Box<KvFx>; 9],
+    sec: [Section; 3],
+    master_gain: f32,
+    master_smooth: f32,
+    /// SETTINGS de MIDI
+    midi_multi: bool,
+    midi_ch: [u8; 3],
+    /// canal do evento atual (1..16; 0 = desconhecido, todas as seções escutam)
+    event_ch: u8,
+    accept: [bool; 4],
+    expression: f32,
+    /// CALOR de cada seção (piano, synth, órgão) e do master
+    warm: [Box<Warmth>; 4],
+    /// AMP de cada seção (piano, synth, órgão)
+    amp: [Box<AmpSim>; 3],
+    /// IR do corpo do piano: camada A (ou a seção toda) e camada B
+    body: [Box<crate::irconv::IrSlot>; 2],
+    body_mix: f32,
+    /// FITA e TRANSFORMADOR no master
+    tape: Box<Tape>,
+    trafo: Box<Trafo>,
+    /// VOCODER no synth; `mic` guarda a voz do bloco atual (entrada da interface)
+    vocoder: Box<Vocoder>,
+    mic: Vec<f32>,
+    mic_on: bool,
+    mic_input: u8,
+    mic_gain: f32,
+    pedal: bool,
+    synth_pedal_held: [bool; 128],
+    bpm: f32,
+    buf: [Vec<f32>; 2],
+    /// erros seguidos no áudio (ver `kve_render`): no limite o motor se cala
+    pub render_faults: u32,
+    /// testes: força um erro no render
+    #[cfg(test)]
+    pub test_panic: bool,
+}
+
+impl KvEngine {
+    pub fn new(sample_rate: f32) -> Self {
+        let fx = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(|_| Box::new(KvFx::new(sample_rate)));
+        let mut e = Self {
+            shared: std::sync::Arc::new(Shared::new()),
+            sample_rate,
+            piano: KvPiano::new(sample_rate),
+            ep: Box::new(KvEp::new(sample_rate)),
+            ep_rec: [0, 1, 2, 3, 4].map(|_| {
+                let mut p = KvPiano::new(sample_rate);
+                p.str_res = false;
+                p.resonance = 0.0;
+                p.soundboard = 0.0;
+                p.pedal_noise = 0.0;
+                p
+            }),
+            ep_tone: Box::new(EpTone::new(sample_rate)),
+            ep_buf: [vec![0.0; 4096], vec![0.0; 4096]],
+            clav: Box::new(KvClav::new(sample_rate)),
+            cp: Box::new(KvCp::new(sample_rate)),
+            piano_model: 0,
+            b3: Box::new(KvOrgan::new(sample_rate)),
+            va: Box::new(KvSynth::new(sample_rate)),
+            syn_l: [0, 1, 2].map(|_| Box::new(KvSynth::new(sample_rate))),
+            fm_l: [0, 1, 2].map(|_| Box::new(KvFm::new(sample_rate))),
+            fm_mode_l: [false; 3],
+            b3_b: Box::new(KvOrgan::new(sample_rate)),
+            piano_b: KvPiano::new(sample_rate),
+            syn_smp: [0, 1, 2, 3].map(|_| {
+                // tocador de amostras sem nada de piano (ressonância, ruído de pedal, tampo)
+                let mut p = KvPiano::new(sample_rate);
+                p.str_res = false;
+                p.resonance = 0.0;
+                p.pedal_noise = 0.0;
+                p.release_noise = 0.0;
+                p.soundboard = 0.0;
+                p
+            }),
+            syn_smp_on: [0, 1, 2, 3].map(|_| std::sync::atomic::AtomicBool::new(false)),
+            layer_on: [[true, false, false, false]; 3],
+            layer_gain: [[1.0; 4]; 3],
+            layer_smooth: [[1.0, 0.0, 0.0, 0.0]; 3],
+            lay: [0, 1, 2, 3, 4, 5, 6, 7].map(|_| vec![0.0; 4096]),
+            gbuf: vec![0.0; 4096],
+            key_zone: [[21, 108]; 3],
+            fx_layers: [false; 3],
+            mod_trig: [false; 9],
+            amp_x: [0, 1, 2, 3, 4].map(|_| Box::new(AmpSim::new(sample_rate))),
+            warm_x: [0, 1, 2, 3, 4].map(|_| Box::new(Warmth::new(sample_rate))),
+            transpose: 0,
+            solo: 0,
+            master_fx_on: true,
+            fx_all_on: true,
+            org_ctx_b: false,
+            panic_seen: 0.0,
+            fm: Box::new(KvFm::new(sample_rate)),
+            fm_mode: false,
+            fx,
+            sec: [Section::new(), Section::new(), Section::new()],
+            master_gain: 1.0,
+            master_smooth: 1.0,
+            midi_multi: false,
+            midi_ch: [1, 2, 3],
+            event_ch: 0,
+            accept: [true; 4],
+            expression: 1.0,
+            warm: [0, 1, 2, 3].map(|_| Box::new(Warmth::new(sample_rate))),
+            amp: [0, 1, 2].map(|_| Box::new(AmpSim::new(sample_rate))),
+            body: [0, 1].map(|_| Box::new(crate::irconv::IrSlot::new(sample_rate))),
+            body_mix: 0.5,
+            tape: Box::new(Tape::new(sample_rate)),
+            trafo: Box::new(Trafo::new(sample_rate)),
+            vocoder: Box::new(Vocoder::new(sample_rate)),
+            mic: vec![0.0; 4096],
+            mic_on: false,
+            mic_input: 0,
+            mic_gain: 1.0,
+            pedal: false,
+            synth_pedal_held: [false; 128],
+            bpm: 120.0,
+            buf: [vec![0.0; 4096], vec![0.0; 4096]],
+            render_faults: 0,
+            #[cfg(test)]
+            test_panic: false,
+        };
+        e.apply_params();
+        e
+    }
+
+    /// Caminho comum abre no piano; "EPn|caminho" abre a gravação do piano elétrico do modelo n
+    /// (1 Rhodes Mk1, 2 Suitcase, 3 Wurlitzer, 5 Yamaha CP-70, 6 CP-80).
+    pub fn load_piano(&self, path: &Path) {
+        let s = path.to_string_lossy();
+        if let Some(rest) = s.strip_prefix("PB|") {
+            self.piano_b.load(Path::new(rest));
+            return;
+        }
+        // "SL1|caminho".."SL4|caminho": amostra Nord na camada A/B/C/D do synth ("SLn|" vazio tira)
+        for (i, tag) in ["SL1|", "SL2|", "SL3|", "SL4|"].iter().enumerate() {
+            if let Some(rest) = s.strip_prefix(tag) {
+                let rest = rest.trim();
+                if !rest.is_empty() {
+                    self.syn_smp[i].load(Path::new(rest));
+                }
+                self.syn_smp_on[i].store(!rest.is_empty(), Ordering::Release);
+                return;
+            }
+        }
+        if let Some((tag, rest)) = s.split_once('|') {
+            if let Some(i) = tag.strip_prefix("EP").and_then(|m| m.parse::<u8>().ok()).and_then(ep_rec_slot) {
+                self.ep_rec[i].load(Path::new(rest));
+                return;
+            }
+        }
+        self.piano.load(path);
+    }
+
+    /// A camada `l` do synth (0 = A) toca uma amostra Nord agora?
+    fn smp_live(&self, l: usize) -> bool {
+        self.syn_smp_on[l].load(Ordering::Acquire) && self.syn_smp[l].current_loaded()
+    }
+
+    /// Estado da amostra Nord da camada `l` do synth (0 = A): como `piano_status`.
+    pub fn synth_sample_status(&self, l: usize) -> i32 {
+        self.syn_smp[l.min(3)].status()
+    }
+
+    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer, 3 CP-70, 4 CP-80;
+    /// `ep_rec_slot` dá n a partir do modelo).
+    pub fn ep_rec_status(&self, n: usize) -> i32 {
+        self.ep_rec[n.min(EP_REC_SLOTS - 1)].status()
+    }
+
+    /// Gravação que toca agora (modelo 1..3 com arquivo carregado).
+    fn ep_rec_index(&self) -> Option<usize> {
+        ep_rec_slot(self.piano_model).filter(|&i| self.ep_rec[i].current_loaded())
+    }
+
+    pub fn piano_status(&self) -> i32 {
+        self.piano.status()
+    }
+
+    pub fn set_param(&self, i: usize, v: f32) {
+        self.shared.set(i, v);
+    }
+
+    pub fn set_bpm(&mut self, bpm: f32) {
+        if bpm.is_finite() && bpm > 10.0 {
+            self.bpm = bpm;
+        }
+    }
+
+    fn apply_params(&mut self) {
+        let mut any = false;
+        for w in 0..self.shared.dirty.len() {
+            let mut bits = self.shared.dirty[w].swap(0, Ordering::Acquire);
+            while bits != 0 {
+                let b = bits.trailing_zeros() as usize;
+                bits &= bits - 1;
+                let i = w * 64 + b;
+                if i < NUM_PARAMS {
+                    self.apply(i, self.shared.get(i));
+                    any = true;
+                }
+            }
+        }
+        let _ = any;
+    }
+
+    fn swap_syn(&mut self, l: usize) {
+        std::mem::swap(&mut self.va, &mut self.syn_l[l]);
+        std::mem::swap(&mut self.fm, &mut self.fm_l[l]);
+        std::mem::swap(&mut self.fm_mode, &mut self.fm_mode_l[l]);
+    }
+
+    /// Valor de um parâmetro do órgão na camada em edição (A = principal, B = bloco OrgB).
+    fn org_get(&self, main: usize) -> f32 {
+        if self.org_ctx_b {
+            if let Some(k) = ORG_LAYER_IDX.iter().position(|&x| x == main) {
+                return self.shared.get(E_ORG_B + k);
+            }
+        }
+        self.shared.get(main)
+    }
+
+    fn apply(&mut self, i: usize, v: f32) {
+        if i == X_OVERSAMPLE {
+            let lvl = v.round().clamp(0.0, 2.0) as u8;
+            let on = lvl >= 1;
+            self.va.oversample = lvl;
+            for l in self.syn_l.iter_mut() {
+                l.oversample = lvl;
+            }
+            for f in self.fx.iter_mut() {
+                f.oversample = on;
+            }
+            self.b3.oversample = on;
+            self.b3_b.oversample = on;
+            self.fm.set_oversample(lvl);
+            for f in self.fm_l.iter_mut() {
+                f.set_oversample(lvl);
+            }
+            return;
+        }
+        if (X_SYN2_BASE..X_BODY_IR).contains(&i) {
+            let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
+            if l == 0 {
+                self.apply_syn2(k, v);
+            } else {
+                self.swap_syn(l - 1);
+                self.apply_syn2(k, v);
+                self.swap_syn(l - 1);
+            }
+            return;
+        }
+        // camadas B/C do synth: o mesmo código da camada A, com a camada trocada de lugar
+        for (l, base) in [(0usize, E_SYN_B), (1, E_SYN_C), (2, E_SYN_D)] {
+            if (base..base + SYN_LAYER_IDX.len()).contains(&i) {
+                self.swap_syn(l);
+                self.apply_one(SYN_LAYER_IDX[i - base], v);
+                self.swap_syn(l);
+                return;
+            }
+        }
+        if (E_ORG_B..E_ORG_B + ORG_LAYER_IDX.len()).contains(&i) {
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+            self.org_ctx_b = true;
+            self.apply_one(ORG_LAYER_IDX[i - E_ORG_B], v);
+            self.org_ctx_b = false;
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+            return;
+        }
+        self.apply_one(i, v);
+        // o que vale para as duas camadas: Leslie e ajustes do órgão, toque e ajustes do piano,
+        // e o synth inteiro para KB HOLD / ENVELOPE dos osciladores / roda
+        let org_shared = matches!(i, P_ORG_ROT_ON | P_ORG_ROT_FAST | P_ORG_ROT_DRIVE)
+            || matches!(i, E_LES_SLOW | E_LES_FAST | E_LES_ACCEL | E_LES_BALANCE | E_LES_MICS | X_LES_IR)
+            || matches!(i, E_ORG_LEAK | E_ORG_PERC_LEVEL | E_ORG_PERC_DECAY);
+        if org_shared {
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+            self.apply_one(i, v);
+            std::mem::swap(&mut self.b3, &mut self.b3_b);
+        }
+        let pno_shared = (P_PNO_DYNCOMP..=P_PNO_RESONANCE).contains(&i)
+            || matches!(i, E_PNO_RELEASE | E_PNO_REL_NOISE | E_PNO_SUSTAIN | E_PNO_WIDTH | E_PNO_BOARD);
+        if pno_shared {
+            std::mem::swap(&mut self.piano, &mut self.piano_b);
+            self.apply_one(i, v);
+            std::mem::swap(&mut self.piano, &mut self.piano_b);
+        }
+        // AMP e CALOR da seção valem também para as camadas que têm cadeia própria
+        if let Some(s) = rig_section(i) {
+            for (j, &(xs, _)) in XFX_LAYER.iter().enumerate() {
+                if xs == s {
+                    std::mem::swap(&mut self.amp[s], &mut self.amp_x[j]);
+                    std::mem::swap(&mut self.warm[s], &mut self.warm_x[j]);
+                    self.apply_one(i, v);
+                    std::mem::swap(&mut self.amp[s], &mut self.amp_x[j]);
+                    std::mem::swap(&mut self.warm[s], &mut self.warm_x[j]);
+                }
+            }
+        }
+    }
+
+    /// Um ajuste do bloco dos clássicos (posição `k` em SYN2_PARAMS) no synth `va`.
+    fn apply_syn2(&mut self, k: usize, v: f32) {
+        let s = &mut self.va;
+        let on = v >= 0.5;
+        let idx = v.round() as i32;
+        match SYN2_PARAMS[k].name {
+            "UniDetune" => s.uni_detune = v,
+            "FEnvOn" => s.fenv_own = on,
+            "FEnvAttack" => s.fenv_attack = v,
+            "FEnvDecay" => s.fenv_decay = v,
+            "FEnvSustain" => s.fenv_sustain = v,
+            "FEnvRelease" => s.fenv_release = v,
+            "FEnvInvertOn" => s.fenv_invert = on,
+            "KeyTrack" => s.key_track = v,
+            "VelAmp" => s.vel_amp = v,
+            "VelFilter" => s.vel_filter = v,
+            "EnvOscCtrl" => s.env_ctrl = v,
+            "Osc2Level" => s.osc2_level = v,
+            "Osc2Waveform" => {
+                s.osc2_wave = match idx {
+                    1 => ksyn::Osc2Wave::Pulse,
+                    2 => ksyn::Osc2Wave::Triangle,
+                    3 => ksyn::Osc2Wave::Sine,
+                    4 => ksyn::Osc2Wave::Ring,
+                    _ => ksyn::Osc2Wave::Saw,
+                }
+            }
+            "Osc2Pitch" => s.osc2_semis = v,
+            "Osc2Detune" => s.osc2_cents = v,
+            "SubLevel" => s.sub_level = v,
+            "NoiseLevel" => s.noise_level = v,
+            "RingDepth" => s.ring_depth = v,
+            "RingSpeed" => s.ring_speed = v,
+            "RingEnv" => s.ring_env = v,
+            "HpCutoff" => s.hp_cutoff = v,
+            "HpRes" => s.hp_res = v,
+            "GlideMode" => s.glide_legato_only = on,
+            "NotePrioMode" => {
+                s.priority = match idx {
+                    1 => ksyn::Priority::Low,
+                    2 => ksyn::Priority::High,
+                    _ => ksyn::Priority::Last,
+                }
+            }
+            "Accent" => s.accent = v,
+            "FilterDrive" => s.drive = v,
+            "FineTune" => s.fine_cents = v,
+            "ArpSyncMode" => s.arp_sync = idx.clamp(0, 6) as u8,
+            n if n.starts_with("Morph") => {
+                let src = if n.starts_with("MorphWheel") { 0 } else if n.starts_with("MorphAt") { 1 } else { 2 };
+                let d = match n.trim_start_matches("MorphWheel").trim_start_matches("MorphAt").trim_start_matches("MorphPedal") {
+                    "Cutoff" => ksyn::MORPH_CUTOFF,
+                    "Res" => ksyn::MORPH_RES,
+                    "Ctrl" => ksyn::MORPH_CTRL,
+                    "FEnv" => ksyn::MORPH_FENV,
+                    "Lfo" => ksyn::MORPH_LFO,
+                    _ => ksyn::MORPH_VOL,
+                };
+                s.morph[src][d] = v;
+            }
+            _ => {}
+        }
+    }
+
+    fn apply_one(&mut self, i: usize, v: f32) {
+        let on = v >= 0.5;
+        let idx = v.round() as i32;
+        match i {
+            x if (E_AMP_BASE..E_AMP_BASE + 3 * AMP_STRIDE).contains(&x) => {
+                let a = &mut self.amp[(x - E_AMP_BASE) / AMP_STRIDE];
+                match (x - E_AMP_BASE) % AMP_STRIDE {
+                    0 => a.on = on,
+                    1 => a.pre = idx.clamp(0, 6) as u8,
+                    2 => a.pre_drive = v,
+                    3 => a.pre_tone = v,
+                    4 => a.pre_mix = v,
+                    5 => a.cab = idx.clamp(0, 6) as u8,
+                    6 => a.amp_gain = v,
+                    7 => a.cab_mix = v,
+                    8 => a.mic = idx.clamp(0, 3) as u8,
+                    9 => a.mic_pos = v,
+                    10 => a.mic_mix = v,
+                    _ => a.level_db = v,
+                }
+                a.update();
+            }
+            E_TAPE_ON => self.tape.on = on,
+            E_TAPE_SPEED => {
+                self.tape.ips30 = on;
+                self.tape.update();
+            }
+            E_TAPE_DRIVE => {
+                self.tape.drive_db = v;
+                self.tape.update();
+            }
+            E_TAPE_MIX => self.tape.mix = v,
+            E_VOC_ON => self.vocoder.on = on,
+            E_VOC_SOURCE => self.vocoder.mic = on,
+            E_VOC_VOWEL => self.vocoder.vowel = v,
+            E_VOC_BANDS => {
+                self.vocoder.bands = idx.clamp(8, 20) as usize;
+                self.vocoder.update();
+            }
+            E_VOC_FORMANT => self.vocoder.formant = v,
+            E_VOC_SIB => self.vocoder.sibilance = v,
+            E_VOC_RESPONSE => {
+                self.vocoder.response = v;
+                self.vocoder.update();
+            }
+            E_VOC_MIX => self.vocoder.mix = v,
+            E_SYN_POLY => {
+                let n = idx.clamp(1, 16) as usize;
+                self.va.max_voices = n;
+                self.fm.max_voices = n;
+            }
+            E_MIDI_MULTI => self.midi_multi = on,
+            P_TRANSPOSE => self.transpose = idx.clamp(-12, 12),
+            P_SOLO => {
+                self.solo = idx.clamp(0, 7) as u8;
+                for s in 0..3 {
+                    if !self.audible(s) {
+                        self.all_notes_off(s);
+                    } else {
+                        self.sec[s].sleeping = false;
+                    }
+                }
+            }
+            P_MASTER_FX_ON => self.master_fx_on = on,
+            E_FX_ALL_ON => self.fx_all_on = on,
+            E_ARP_HOLD => {
+                self.va.set_arp_hold(on);
+                for l in self.syn_l.iter_mut() {
+                    l.set_arp_hold(on);
+                }
+            }
+            E_SYN_FILTER_HQ => {
+                self.va.filter_hq = on;
+                for l in self.syn_l.iter_mut() {
+                    l.filter_hq = on;
+                }
+            }
+            E_OSC_ENV_ON => {
+                self.va.osc_env_on = on;
+                for l in self.syn_l.iter_mut() {
+                    l.osc_env_on = on;
+                }
+            }
+            E_PANIC => {
+                if v != self.panic_seen {
+                    self.panic_seen = v;
+                    self.panic();
+                }
+            }
+            E_TEMPO => {
+                self.bpm = v.clamp(30.0, 300.0);
+                self.va.tempo = self.bpm;
+                for l in 0..3 {
+                    self.syn_l[l].tempo = self.bpm;
+                }
+            }
+            x if (E_LAYER_ON..E_LAYER_ON + 9).contains(&x) => {
+                let (s, l) = ((x - E_LAYER_ON) / 3, (x - E_LAYER_ON) % 3);
+                if self.layer_on[s][l] && !on {
+                    self.layer_notes_off(s, l);
+                }
+                self.layer_on[s][l] = on;
+                if on {
+                    self.sec[s].sleeping = false;
+                    self.sec[s].quiet_frames = 0;
+                }
+            }
+            x if (E_LAYER_GAIN..E_LAYER_GAIN + 9).contains(&x) => {
+                self.layer_gain[(x - E_LAYER_GAIN) / 3][(x - E_LAYER_GAIN) % 3] = v.clamp(0.0, 1.5);
+            }
+            X_SYN_D_ON => {
+                if self.layer_on[SEC_SYNTH][3] && !on {
+                    self.layer_notes_off(SEC_SYNTH, 3);
+                }
+                self.layer_on[SEC_SYNTH][3] = on;
+                if on {
+                    self.sec[SEC_SYNTH].sleeping = false;
+                    self.sec[SEC_SYNTH].quiet_frames = 0;
+                }
+            }
+            X_SYN_D_GAIN => self.layer_gain[SEC_SYNTH][3] = v.clamp(0.0, 1.5),
+            x if (X_KEY_BASE..X_KEY_BASE + 6).contains(&x) => {
+                let (s, hi) = ((x - X_KEY_BASE) / 2, (x - X_KEY_BASE) % 2);
+                self.key_zone[s][hi] = idx.clamp(0, 127) as u8;
+            }
+            x if (X_FX_LAYERS..X_FX_LAYERS + 3).contains(&x) => self.fx_layers[x - X_FX_LAYERS] = on,
+            X_ARP_PATTERN => {
+                let p = idx.clamp(0, crate::synth::ARP_PATTERNS.len() as i32 - 1) as u8;
+                self.va.arp_pattern = p;
+                for l in self.syn_l.iter_mut() {
+                    l.arp_pattern = p;
+                }
+            }
+            X_ARP_PLEN => {
+                let p = idx.clamp(1, 16) as u8;
+                self.va.arp_plen = p;
+                for l in self.syn_l.iter_mut() {
+                    l.arp_plen = p;
+                }
+            }
+            X_MIC_INPUT => self.mic_input = v.round().clamp(0.0, 2.0) as u8,
+            X_MIC_GAIN => self.mic_gain = 10f32.powf(v.clamp(0.0, 24.0) / 20.0),
+            X_VIB_DELAY => {
+                let d = v.clamp(0.0, 3.0);
+                self.va.vib_delay = d;
+                for l in self.syn_l.iter_mut() {
+                    l.vib_delay = d;
+                }
+            }
+            x if (X_CAB_IR..X_CAB_IR + 3).contains(&x) => {
+                let a = &mut self.amp[x - X_CAB_IR];
+                a.cab_ir = v.round().max(0.0) as usize;
+                a.update();
+            }
+            X_LES_IR => self.b3.set_leslie_ir(v.round().max(0.0) as usize),
+            X_BODY_IR => {
+                let i = v.round().max(0.0) as usize;
+                let key = (i >= 2).then_some(crate::irconv::IrKey::File(crate::irconv::IrKind::Body, i - 1));
+                for b in self.body.iter_mut() {
+                    b.set(key);
+                }
+            }
+            X_BODY_MIX => self.body_mix = v.clamp(0.0, 1.0),
+            x if (X_XFX_BASE..X_IR_BASE).contains(&x) => {
+                let c = 4 + (x - X_XFX_BASE) / FX_STRIDE;
+                self.apply_fx(c, (x - X_XFX_BASE) % FX_STRIDE);
+            }
+            x if (E_MIDI_CH_BASE..E_MIDI_CH_BASE + 3).contains(&x) => self.midi_ch[x - E_MIDI_CH_BASE] = idx.clamp(1, 16) as u8,
+            x if (E_ACCEPT_SUS..=E_ACCEPT_EXPR).contains(&x) => {
+                self.accept[x - E_ACCEPT_SUS] = on;
+                if x == E_ACCEPT_EXPR && !on {
+                    self.expression = 1.0;
+                }
+            }
+            E_TRAFO_ON => self.trafo.on = on,
+            E_TRAFO_DRIVE => {
+                self.trafo.drive_db = v;
+                self.trafo.update();
+            }
+            P_MASTER_GAIN => self.master_gain = v,
+            x if (P_SEC_BASE..P_SEC_BASE + 3 * SEC_STRIDE).contains(&x) => {
+                let s = (x - P_SEC_BASE) / SEC_STRIDE;
+                match (x - P_SEC_BASE) % SEC_STRIDE {
+                    0 => {
+                        if self.sec[s].on && !on {
+                            self.all_notes_off(s);
+                        }
+                        self.sec[s].on = on;
+                        if on {
+                            self.sec[s].sleeping = false;
+                            self.sec[s].quiet_frames = 0;
+                        }
+                    }
+                    1 => self.sec[s].gain = v,
+                    2 => self.sec[s].pan = v,
+                    _ => self.sec[s].octave = idx,
+                }
+            }
+            P_ORG_MODEL => {
+                // todos os modelos agora são do órgão próprio do KV
+                let m = match idx {
+                    1 => OrganModel2::Vox,
+                    2 => OrganModel2::Farfisa,
+                    3 => OrganModel2::Pipe1,
+                    4 => OrganModel2::Pipe2,
+                    _ => OrganModel2::B3,
+                };
+                if m != self.b3.model {
+                    self.b3.all_off();
+                }
+                self.b3.model = m;
+            }
+            x if (P_ORG_DRAWBAR1..P_ORG_DRAWBAR1 + 9).contains(&x) => {
+                self.b3.drawbars[x - P_ORG_DRAWBAR1] = v.clamp(0.0, 8.0);
+            }
+            P_ORG_PERC_ON => {
+                self.b3.percussion = on;
+            }
+            P_ORG_PERC_THIRD => {
+                self.b3.perc_third = on;
+            }
+            P_ORG_PERC_FAST => {
+                self.b3.perc_fast = on;
+            }
+            P_ORG_PERC_SOFT => {
+                self.b3.perc_soft = on;
+            }
+            P_ORG_VIB_ON | P_ORG_VIB_TYPE => {
+                let on = self.org_get(P_ORG_VIB_ON) >= 0.5;
+                let t = self.org_get(P_ORG_VIB_TYPE).round() as i32;
+                self.b3.scanner = if !on {
+                    Scanner::Off
+                } else {
+                    match t {
+                        0 => Scanner::V1,
+                        1 => Scanner::V2,
+                        2 => Scanner::V3,
+                        3 => Scanner::C1,
+                        4 => Scanner::C2,
+                        _ => Scanner::C3,
+                    }
+                };
+            }
+            P_ORG_ROT_ON => {
+                self.b3.rotary = on;
+            }
+            P_ORG_ROT_FAST => {
+                self.b3.rotary_fast = on;
+            }
+            P_ORG_ROT_DRIVE => {
+                self.b3.drive = v;
+            }
+            P_ORG_CLICK => {
+                self.b3.click = v;
+            }
+            P_ORG_WARMTH => self.warm[SEC_ORGAN].amount = v,
+            P_SYN_OSC_MODE => {
+                let fm = idx == 3;
+                if fm != self.fm_mode {
+                    // troca de motor: as notas do outro terminam
+                    self.all_notes_off(SEC_SYNTH);
+                    self.fm.all_notes_off();
+                    self.fm_mode = fm;
+                }
+                // todos os motores do synth agora são próprios (o 3 é o FM-X de 8 operadores)
+                let eng = match idx {
+                    1 => ksyn::Engine::Wavetable,
+                    2 => ksyn::Engine::Fm,
+                    4 => ksyn::Engine::PhaseDist,
+                    5 => ksyn::Engine::Additive,
+                    6 => ksyn::Engine::Granular,
+                    7 => ksyn::Engine::Physical,
+                    8 => ksyn::Engine::Fm4,
+                    9 => ksyn::Engine::RingAm,
+                    10 => ksyn::Engine::Dco,
+                    11 => ksyn::Engine::Ppg,
+                    12 => ksyn::Engine::Vector,
+                    13 => ksyn::Engine::La,
+                    14 => ksyn::Engine::Ipd,
+                    15 => ksyn::Engine::Ensemble,
+                    _ => ksyn::Engine::Analog,
+                };
+                if eng != self.va.engine {
+                    self.va.all_notes_off();
+                }
+                self.va.engine = eng;
+            }
+            P_SYN_WAVE => {
+                self.va.wave = match idx {
+                    1 => ksyn::Wave::SuperSaw,
+                    2 => ksyn::Wave::Pulse,
+                    3 => ksyn::Wave::Triangle,
+                    4 => ksyn::Wave::Sine,
+                    _ => ksyn::Wave::Saw,
+                };
+            }
+            P_SYN_WAVETABLE => {
+                self.va.table = idx.clamp(0, 127) as usize;
+            }
+            P_SYN_OSC_CTRL => {
+                // um botão, quatro funções, como o OSC CTRL do Nord
+                self.va.osc_ctrl = v;
+            }
+            P_SYN_PITCH => {
+                self.va.pitch_semis = v;
+            }
+            P_SYN_OSC_ENV => {
+                self.va.osc_env = v;
+            }
+            P_SYN_FILTER_ON => {
+                self.va.filter_on = on;
+            }
+            P_SYN_FILTER_TYPE => {
+                self.va.filter = match idx {
+                    0 => ksyn::Filter::Lp12,
+                    2 => ksyn::Filter::Ladder,
+                    3 => ksyn::Filter::BandPass,
+                    4 => ksyn::Filter::HighPass,
+                    5 => ksyn::Filter::Sem,
+                    6 => ksyn::Filter::Ir3109,
+                    7 => ksyn::Filter::Ms20,
+                    8 => ksyn::Filter::Cs80,
+                    9 => ksyn::Filter::Ssm,
+                    10 => ksyn::Filter::Cem,
+                    11 => ksyn::Filter::Diode,
+                    12 => ksyn::Filter::Arp,
+                    13 => ksyn::Filter::Digital,
+                    _ => ksyn::Filter::Lp24,
+                };
+            }
+            P_SYN_CUTOFF => {
+                self.va.cutoff = v;
+            }
+            P_SYN_RES => {
+                self.va.resonance = v;
+            }
+            P_SYN_FENV => {
+                self.va.filter_env = v;
+            }
+            P_SYN_ATTACK => {
+                self.va.attack = v;
+            }
+            P_SYN_DECAY => {
+                self.va.decay = v;
+            }
+            P_SYN_SUSTAIN => {
+                self.va.sustain = v;
+            }
+            P_SYN_RELEASE => {
+                self.va.release = v;
+            }
+            P_SYN_VOICE => {
+                self.va.mono = idx >= 1;
+                self.va.legato = idx == 2;
+                self.va.duo = idx == 3;
+            }
+            P_SYN_GLIDE => {
+                self.va.glide = v;
+            }
+            P_SYN_UNISON => {
+                self.va.unison = idx.clamp(0, 3) as u8;
+            }
+            P_SYN_LFO_SHAPE => {
+                self.va.lfo_shape = match idx {
+                    1 => ksyn::LfoShape::SawUp,
+                    2 => ksyn::LfoShape::Square,
+                    3 => ksyn::LfoShape::SampleHold,
+                    4 => ksyn::LfoShape::SawDown,
+                    _ => ksyn::LfoShape::Triangle,
+                };
+            }
+            P_SYN_LFO_RATE => {
+                self.va.lfo_rate = v;
+            }
+            P_SYN_LFO_AMT => {
+                self.va.lfo_amount = v;
+            }
+            P_SYN_LFO_DEST => {
+                self.va.lfo_dest = match idx {
+                    0 => ksyn::LfoDest::Cutoff,
+                    1 => ksyn::LfoDest::Pitch,
+                    2 => ksyn::LfoDest::OscCtrl,
+                    _ => ksyn::LfoDest::Off,
+                };
+            }
+            P_SYN_VIB_MODE => {
+                self.va.vibrato = match idx {
+                    1 => ksyn::Vibrato::On,
+                    2 => ksyn::Vibrato::Delay,
+                    3..=5 => ksyn::Vibrato::Ctrl,
+                    _ => ksyn::Vibrato::Off,
+                };
+            }
+            P_SYN_VIB_RATE => {
+                self.va.vib_rate = v;
+            }
+            P_SYN_VIB_DEPTH => {
+                self.va.vib_depth = v;
+            }
+            P_SYN_ARP_MODE => {
+                let a = match idx {
+                    1 => ksyn::Arp::Up,
+                    2 => ksyn::Arp::Down,
+                    3 => ksyn::Arp::UpDown,
+                    4 => ksyn::Arp::Random,
+                    5 => ksyn::Arp::Poly,
+                    6 => ksyn::Arp::Gate,
+                    _ => ksyn::Arp::Off,
+                };
+                if a != self.va.arp {
+                    self.va.all_notes_off();
+                }
+                self.va.arp = a;
+            }
+            P_SYN_ARP_RANGE => {
+                self.va.arp_range = idx.clamp(1, 4) as u8;
+            }
+            P_SYN_ARP_RATE => {
+                self.va.arp_bpm = v;
+            }
+            P_SYN_ANALOG => {
+                self.va.analog = v;
+            }
+            P_PNO_TIMBRE => {
+                self.piano.set_timbre(idx.clamp(0, 4) as u8);
+                self.apply_ep_voicing();
+            }
+            P_PNO_MODEL => {
+                self.piano_model = idx.clamp(0, 6) as u8;
+                self.cp.set_model(if self.piano_model == 5 { CpModel::Cp70 } else { CpModel::Cp80 });
+                self.ep.set_model(match self.piano_model {
+                    2 => EpModel::RhodesSuitcase,
+                    3 => EpModel::Wurlitzer,
+                    _ => EpModel::RhodesMk1,
+                });
+                self.apply_ep_voicing();
+            }
+            P_PNO_DYNCOMP => self.piano.dyn_comp = idx.clamp(0, 3) as u8,
+            P_PNO_TOUCH => self.piano.touch = idx.clamp(0, 2) as u8,
+            P_PNO_STRRES => self.piano.str_res = on,
+            P_PNO_SOFTREL => self.piano.soft_release = on,
+            P_PNO_UNISON => self.piano.set_unison(idx.clamp(0, 3) as u8),
+            P_PNO_PEDALNOISE => self.piano.pedal_noise = v,
+            P_PNO_RESONANCE => self.piano.resonance = v,
+            P_FM_PATCH => match self.shared.fm_bank.try_lock() {
+                Ok(g) => {
+                    if let Some(p) = g.get(idx.max(0) as usize).or_else(|| g.first()) {
+                        self.fm.set_patch(*p);
+                    }
+                }
+                Err(_) => self.shared.mark(P_FM_PATCH), // tenta no próximo bloco
+            },
+            P_FM_BRIGHT => self.fm.brightness = v,
+            P_FM_GRAIN => self.fm.grain = v,
+            P_FM_ALGO => {
+                self.fm.algo_override = idx.clamp(0, 40) as u8;
+                self.fm.update_algo();
+            }
+            P_SYN_WARMTH => self.warm[SEC_SYNTH].amount = v,
+            E_PNO_RELEASE => self.piano.release = v,
+            E_PNO_REL_NOISE => self.piano.release_noise = v,
+            E_PNO_SUSTAIN => self.piano.sustain = v,
+            E_PNO_WIDTH => self.piano.width = v,
+            E_PNO_BOARD => self.piano.soundboard = v,
+            E_CLAV_PICKUP => self.clav.pickup = idx.clamp(0, 3) as u8,
+            E_CLAV_BRILLIANT => self.clav.tone[0] = on,
+            E_CLAV_TREBLE => self.clav.tone[1] = on,
+            E_CLAV_MEDIUM => self.clav.tone[2] = on,
+            E_CLAV_SOFT => self.clav.tone[3] = on,
+            E_CLAV_MUTE => self.clav.mute = v,
+            E_PNO_WARMTH => self.warm[SEC_PIANO].amount = v,
+            E_MASTER_WARMTH => {
+                self.warm[FX_MASTER].amount = v;
+                self.warm[FX_MASTER].character = 1;
+            }
+            E_PNO_WARM_CHAR => self.warm[SEC_PIANO].character = idx.clamp(0, 2) as u8,
+            E_SYN_WARM_CHAR => self.warm[SEC_SYNTH].character = idx.clamp(0, 2) as u8,
+            E_ORG_WARM_CHAR => self.warm[SEC_ORGAN].character = idx.clamp(0, 2) as u8,
+            E_PNO_BASS_MONO => self.warm[SEC_PIANO].bass_mono = v,
+            E_EP_HARD | E_EP_BARK => self.apply_ep_voicing(),
+            E_EP_PICKUP => {
+                self.ep.pickup = v;
+                self.ep_tone.pickup = v;
+                self.cp.pickup = v;
+                self.cp.update_pre();
+            }
+            E_EP_BELL => {
+                self.ep.bell = v;
+                self.ep_tone.attack = v;
+                self.cp.bell = v;
+            }
+            E_EP_SUSTAIN => {
+                self.ep.sustain = v;
+                self.cp.sustain = v;
+                self.clav.sustain = v;
+                for r in self.ep_rec.iter_mut() {
+                    r.sustain = (0.4 + 1.2 * v).min(1.0);
+                }
+            }
+            E_EP_BEAT => {
+                self.ep.beat = v;
+                self.cp.beat = v;
+            }
+            E_EP_DAMPER => {
+                self.ep.damper = v;
+                self.clav.damper = v;
+                self.cp.damper = v;
+                for r in self.ep_rec.iter_mut() {
+                    r.release = v;
+                }
+            }
+            E_EP_NOISE => {
+                self.ep.noise_level = v;
+                self.clav.noise_level = v;
+                self.cp.noise_level = v;
+                for r in self.ep_rec.iter_mut() {
+                    r.release_noise = v;
+                }
+            }
+            E_EP_BASS | E_EP_TREBLE => {
+                self.ep.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE));
+                self.cp.set_eq(self.shared.get(E_EP_BASS), self.shared.get(E_EP_TREBLE));
+                self.ep_tone.bass_db = self.shared.get(E_EP_BASS);
+                self.ep_tone.treble_db = self.shared.get(E_EP_TREBLE);
+                self.ep_tone.update();
+            }
+            E_EP_VARIATION => {
+                self.ep.variation = v;
+                self.cp.variation = v;
+            }
+            E_ORG_LEAK => self.b3.leak = v,
+            E_ORG_PERC_LEVEL => self.b3.perc_level = v,
+            E_ORG_PERC_DECAY => self.b3.perc_decay = v,
+            E_LES_SLOW => self.b3.leslie_slow = v,
+            E_LES_FAST => self.b3.leslie_fast = v,
+            E_LES_ACCEL => self.b3.leslie_accel = v,
+            E_LES_BALANCE => self.b3.leslie_balance = v,
+            E_LES_MICS => self.b3.leslie_mics = v,
+            x if (P_FX_BASE..P_EDIT_BASE).contains(&x) => {
+                let c = (x - P_FX_BASE) / FX_STRIDE;
+                self.apply_fx(c, (x - P_FX_BASE) % FX_STRIDE);
+            }
+            _ => {}
+        }
+    }
+
+    fn fxp(&self, chain: usize, k: usize) -> f32 {
+        let base = if chain < 4 { P_FX_BASE + chain * FX_STRIDE } else { X_XFX_BASE + (chain - 4) * FX_STRIDE };
+        self.shared.get(base + k)
+    }
+
+    fn apply_fx(&mut self, c: usize, k: usize) {
+        let g = |k: usize| self.fxp(c, k);
+        let on = |k: usize| g(k) >= 0.5;
+        let t = |k: usize| g(k).round() as i32;
+        let (m1on, m1t, m2on, m2t, ampon, ampt) = (on(FX_MOD1_ON), t(FX_MOD1_TYPE), on(FX_MOD2_ON), t(FX_MOD2_TYPE), on(FX_AMP_ON), t(FX_AMP_TYPE));
+        let (revon, revt, revc, ir) = (on(FX_REV_ON), t(FX_REV_TYPE), t(FX_REV_COLOR), g(FX_REV_IR).round().max(0.0) as usize);
+        let v = g(k);
+        let (drive, bass, mid, treble, midf) = (g(FX_DRIVE), g(FX_BASS), g(FX_MID), g(FX_TREBLE), g(FX_MID_FREQ));
+        let f = &mut self.fx[c];
+        match k {
+            FX_MOD1_ON | FX_MOD1_TYPE => {
+                f.mod1 = if !m1on {
+                    Mod1::Off
+                } else {
+                    match m1t {
+                        1 => Mod1::AutoPan,
+                        2 => Mod1::RingMod,
+                        3 => Mod1::Wah,
+                        4 => Mod1::AutoWah,
+                        5 => Mod1::Pump,
+                        6 => Mod1::Lamp,
+                        _ => Mod1::Tremolo,
+                    }
+                }
+            }
+            FX_MOD1_RATE => f.mod1_rate = v,
+            FX_MOD1_AMT => f.mod1_amount = v,
+            FX_MOD2_ON | FX_MOD2_TYPE => {
+                f.mod2 = if !m2on {
+                    Mod2::Off
+                } else {
+                    match m2t {
+                        1 => Mod2::Flanger,
+                        2 => Mod2::Phaser,
+                        3 => Mod2::Vibe,
+                        4 => Mod2::Spin,
+                        5 => Mod2::Ensemble,
+                        6 => Mod2::Detune,
+                        _ => Mod2::Chorus,
+                    }
+                }
+            }
+            FX_MOD2_RATE => f.mod2_rate = v,
+            FX_MOD2_AMT => f.mod2_amount = v,
+            FX_AMP_ON | FX_AMP_TYPE | FX_DRIVE | FX_BASS | FX_MID | FX_TREBLE | FX_MID_FREQ => {
+                f.amp = if !ampon {
+                    Amp::Off
+                } else {
+                    match ampt {
+                        1 => Amp::Jc,
+                        2 => Amp::Twin,
+                        3 => Amp::Rotary,
+                        4 => Amp::LowPass,
+                        5 => Amp::HighPass,
+                        _ => Amp::Small,
+                    }
+                };
+                f.drive = drive;
+                f.bass = bass;
+                f.mid = mid;
+                f.treble = treble;
+                f.mid_freq = midf;
+                f.amp_changed();
+            }
+            FX_COMP_ON => f.comp_on = v >= 0.5,
+            FX_COMP_AMT => f.comp_amount = v,
+            FX_COMP_FAST => f.comp_fast = v >= 0.5,
+            FX_DELAY_ON => f.delay_on = v >= 0.5,
+            FX_DELAY_TIME => f.delay_ms = v,
+            FX_DELAY_FB => f.delay_fb = v,
+            FX_DELAY_MIX => f.delay_mix = v,
+            FX_DELAY_PP => f.delay_pp = v >= 0.5,
+            FX_REV_ON | FX_REV_TYPE | FX_REV_COLOR | FX_REV_IR => {
+                f.reverb = if !revon {
+                    Reverb::Off
+                } else {
+                    match revt {
+                        0 => Reverb::Booth,
+                        1 => Reverb::Room,
+                        3 => Reverb::Spring,
+                        4 => Reverb::Hall,
+                        5 => Reverb::Cathedral,
+                        _ => Reverb::Stage,
+                    }
+                };
+                f.color = match revc {
+                    1 => Color::Bright,
+                    2 => Color::Dark,
+                    3 => Color::Chorale,
+                    _ => Color::Normal,
+                };
+                f.set_ir(ir);
+                f.reverb_changed();
+            }
+            FX_REV_MIX => f.reverb_mix = v,
+            FX_MOD_TRIG => self.mod_trig[c] = v >= 0.5,
+            _ => {}
+        }
+    }
+
+    fn all_notes_off(&mut self, s: usize) {
+        for k in 0..128 {
+            let n = self.sec[s].held[k];
+            if n >= 0 {
+                self.section_note_off(s, n as u8);
+                self.sec[s].held[k] = -1;
+            }
+        }
+        self.sec[s].keys_down = 0;
+    }
+
+    /// TIMBRE no piano elétrico: dureza do martelo e o quanto o captador "rosna".
+    fn apply_ep_voicing(&mut self) {
+        // TIMBRE desloca os ajustes finos (EDITAR) da dureza do martelo e do rosnado
+        let t = self.shared.get(P_PNO_TIMBRE).round() as i32;
+        let (dh, db) = match t {
+            0 => (-0.35, -0.2),
+            2 => (0.35, 0.05),
+            3 => (0.1, 0.35),
+            4 => (0.3, 0.5),
+            _ => (0.0, 0.0),
+        };
+        self.ep.hardness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
+        self.ep.bark = (self.shared.get(E_EP_BARK) + db).clamp(0.0, 1.0);
+        // gravações: MARTELO vira COR do timbre e ROSNADO a saturação do captador
+        self.ep_tone.color = self.ep.hardness;
+        self.ep_tone.bark = self.ep.bark;
+        self.ep_tone.update();
+        // Clavinet: as chaves (captadores, tom, mute) ficam na página EDITAR;
+        // MARTELO = brilho da ponta, ROSNADO = saturação, TIMBRE soma brilho
+        self.clav.brightness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
+        self.clav.drive = self.shared.get(E_EP_BARK) * 0.6;
+        // CP-70/80: MARTELO = feltro do martelo, ROSNADO = saturação do pré do piezo
+        self.cp.hardness = self.ep.hardness;
+        self.cp.bark = self.ep.bark;
+    }
+
+    fn section_note_off(&mut self, s: usize, n: u8) {
+        match s {
+            SEC_PIANO => {
+                self.piano.note_off(n);
+                self.ep.note_off(n);
+                for r in self.ep_rec.iter_mut() {
+                    r.note_off(n);
+                }
+                self.clav.note_off(n);
+                self.cp.note_off(n);
+            }
+            SEC_SYNTH => {
+                // amostras: o pedal é tratado dentro do tocador
+                for p in self.syn_smp.iter_mut() {
+                    p.note_off(n);
+                }
+                if self.fm_mode {
+                    self.fm.note_off(n);
+                }
+                for l in 0..3 {
+                    if self.fm_mode_l[l] {
+                        self.fm_l[l].note_off(n);
+                    }
+                }
+                if self.pedal {
+                    self.synth_pedal_held[n as usize] = true;
+                } else {
+                    self.syn_va_off(n);
+                }
+            }
+            _ => {
+                self.b3.note_off(n);
+                self.b3_b.note_off(n);
+            }
+        }
+        if s == SEC_PIANO {
+            self.piano_b.note_off(n);
+        }
+    }
+
+    /// MORPH: valor de uma fonte (0 roda, 1 aftertouch, 2 pedal) em todas as camadas do synth.
+    fn set_morph_src(&mut self, src: usize, v: f32) {
+        self.va.morph_src[src] = v;
+        for l in 0..3 {
+            self.syn_l[l].morph_src[src] = v;
+        }
+    }
+
+    /// Solta a nota nas camadas do synth que tocam pelo synth (oscilador ou amostra Nord; no FM a
+    /// nota não está lá e soltar não muda nada).
+    fn syn_va_off(&mut self, n: u8) {
+        self.va.note_off(n);
+        for l in 0..3 {
+            self.syn_l[l].note_off(n);
+        }
+    }
+
+    /// A seção soa? (SOLO: só as que estão em solo)
+    fn audible(&self, s: usize) -> bool {
+        self.solo == 0 || self.solo & (1 << s) != 0
+    }
+
+    /// Camada desligada: solta o que ela estava tocando.
+    fn layer_notes_off(&mut self, s: usize, l: usize) {
+        match (s, l) {
+            (SEC_PIANO, 1) => self.piano_b.all_notes_off(),
+            (SEC_SYNTH, 1..=3) => {
+                self.syn_l[l - 1].all_notes_off();
+                self.fm_l[l - 1].all_notes_off();
+                self.syn_smp[l].all_notes_off();
+            }
+            (SEC_ORGAN, 1) => self.b3_b.all_notes_off(),
+            _ => self.all_notes_off(s),
+        }
+    }
+
+    /// PANIC: solta todas as notas de todas as seções e camadas.
+    pub fn panic(&mut self) {
+        for s in 0..3 {
+            self.all_notes_off(s);
+        }
+        self.piano_b.all_notes_off();
+        for l in 0..3 {
+            self.syn_l[l].all_notes_off();
+            self.fm_l[l].all_notes_off();
+        }
+        self.b3_b.all_notes_off();
+        for p in self.syn_smp.iter_mut() {
+            p.all_notes_off();
+        }
+        self.synth_pedal_held = [false; 128];
+    }
+
+    pub fn note_on(&mut self, key: u8, velocity: u8) {
+        diag::NOTES_ON.fetch_add(1, Ordering::Relaxed);
+        diag::LAST_NOTE.store(key as u32, Ordering::Relaxed);
+        if velocity == 0 {
+            return self.note_off(key);
+        }
+        self.apply_params();
+        if self.mod_trig[FX_MASTER] {
+            self.fx[FX_MASTER].retrigger();
+        }
+        for s in 0..3 {
+            if !self.sec[s].on || !self.hears(s) || !self.audible(s) {
+                continue;
+            }
+            // KEY ZONE: a seção só toca entre a nota mais grave e a mais aguda dela
+            let [lo, hi] = self.key_zone[s];
+            if key < lo.min(hi) || key > hi.max(lo) {
+                continue;
+            }
+            let n = key as i32 + 12 * self.sec[s].octave + self.transpose;
+            if !(0..=127).contains(&n) {
+                continue;
+            }
+            // MIDI TRIG: os LFOs dos efeitos da seção (e das camadas) recomeçam
+            for l in 0..4 {
+                let c = if l == 0 { s } else if XFX_LAYER.contains(&(s, l)) { fx_chain_of(s, l) } else { continue };
+                if self.mod_trig[c] {
+                    self.fx[c].retrigger();
+                }
+            }
+            let n = n as u8;
+            let k = key as usize & 127;
+            if self.sec[s].held[k] >= 0 {
+                let old = self.sec[s].held[k] as u8;
+                self.section_note_off(s, old);
+            } else {
+                self.sec[s].keys_down += 1;
+            }
+            self.sec[s].held[k] = n as i16;
+            self.sec[s].sleeping = false;
+            self.sec[s].quiet_frames = 0;
+            let lon = self.layer_on[s];
+            if s == SEC_PIANO && lon[1] {
+                self.piano_b.note_on(n, velocity);
+            }
+            if s == SEC_SYNTH {
+                self.synth_pedal_held[n as usize] = false;
+                for l in 0..3 {
+                    if lon[l + 1] {
+                        if self.smp_live(l + 1) {
+                            // amostra Nord: toca pelo synth (filtro, envelopes, LFO e vibrato)
+                            self.syn_l[l].note_on(n, velocity);
+                        } else if self.fm_mode_l[l] {
+                            self.fm_l[l].note_on(n, velocity);
+                        } else {
+                            self.syn_l[l].note_on(n, velocity);
+                        }
+                    }
+                }
+            }
+            if s == SEC_ORGAN && lon[1] {
+                self.b3_b.note_on(n);
+            }
+            if !lon[0] {
+                continue;
+            }
+            match s {
+                SEC_PIANO if self.piano_model == 4 => self.clav.note_on(n, velocity),
+                SEC_PIANO if self.piano_model >= 5 => match self.ep_rec_index() {
+                    Some(i) => self.ep_rec[i].note_on(n, velocity),
+                    None => self.cp.note_on(n, velocity),
+                },
+                SEC_PIANO if self.piano_model > 0 => match self.ep_rec_index() {
+                    Some(i) => self.ep_rec[i].note_on(n, velocity),
+                    None => self.ep.note_on(n, velocity),
+                },
+                SEC_PIANO => self.piano.note_on(n, velocity),
+                SEC_SYNTH if self.smp_live(0) => {
+                    self.synth_pedal_held[n as usize] = false;
+                    self.va.note_on(n, velocity)
+                }
+                SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
+                SEC_SYNTH => {
+                    self.synth_pedal_held[n as usize] = false;
+                    self.va.note_on(n, velocity)
+                }
+                _ => self.b3.note_on(n),
+            }
+        }
+    }
+
+    pub fn note_off(&mut self, key: u8) {
+        diag::NOTES_OFF.fetch_add(1, Ordering::Relaxed);
+        let k = key as usize & 127;
+        for s in 0..3 {
+            let n = self.sec[s].held[k];
+            if n >= 0 {
+                self.sec[s].held[k] = -1;
+                self.sec[s].keys_down = self.sec[s].keys_down.saturating_sub(1);
+                self.section_note_off(s, n as u8);
+            }
+        }
+    }
+
+    /// Canal MIDI (1..16) dos próximos eventos; 0 = sem canal (todas as seções escutam).
+    pub fn set_channel(&mut self, ch: u8) {
+        self.event_ch = ch.min(16);
+    }
+
+    /// A seção `s` escuta o evento atual? (MIDI por seção ligado = só o canal dela)
+    fn hears(&self, s: usize) -> bool {
+        !self.midi_multi || self.event_ch == 0 || self.midi_ch[s] == self.event_ch
+    }
+
+    pub fn controller(&mut self, number: u8, value: u8) {
+        diag::CCS.fetch_add(1, Ordering::Relaxed);
+        self.apply_params();
+        let [sus, pbmod, at, expr] = self.accept;
+        match number {
+            64 if !sus => return,
+            1 if !pbmod => return,
+            CC_AFTERTOUCH => {
+                // aftertouch: vibrato do synth, como a roda
+                if at {
+                    let v = value as f32 / 127.0;
+                    self.set_morph_src(1, v);
+                    self.va.vibrato_ctrl = v;
+                    self.fm.mod_wheel = v;
+                    for l in 0..3 {
+                        self.syn_l[l].vibrato_ctrl = v;
+                        self.fm_l[l].mod_wheel = v;
+                    }
+                }
+                return;
+            }
+            11 => {
+                if expr {
+                    self.expression = value as f32 / 127.0;
+                    // o pedal de expressão também é fonte do MORPH
+                    self.set_morph_src(2, self.expression);
+                }
+                return;
+            }
+            _ => {}
+        }
+        match number {
+            64 => {
+                let down = value >= 64;
+                self.pedal = down;
+                if !down {
+                    for n in 0..128 {
+                        if self.synth_pedal_held[n] {
+                            self.synth_pedal_held[n] = false;
+                            self.syn_va_off(n as u8);
+                        }
+                    }
+                }
+                self.piano.controller(number, value);
+                self.ep.controller(number, value);
+                for r in self.ep_rec.iter_mut() {
+                    r.controller(number, value);
+                }
+                self.clav.controller(number, value);
+                self.cp.controller(number, value);
+                self.fm.set_sustain(down);
+                for l in 0..3 {
+                    self.fm_l[l].set_sustain(down);
+                }
+                self.piano_b.controller(number, value);
+                for p in self.syn_smp.iter_mut() {
+                    p.controller(number, value);
+                }
+            }
+            1 => {
+                self.set_morph_src(0, value as f32 / 127.0);
+                self.va.vibrato_ctrl = value as f32 / 127.0;
+                self.fm.mod_wheel = value as f32 / 127.0;
+                self.vocoder.wheel = value as f32 / 127.0;
+                for l in 0..3 {
+                    self.syn_l[l].vibrato_ctrl = value as f32 / 127.0;
+                    self.fm_l[l].mod_wheel = value as f32 / 127.0;
+                }
+            }
+            120 | 123 => {
+                for s in 0..3 {
+                    self.all_notes_off(s);
+                }
+            }
+            _ => {
+                self.piano.controller(number, value);
+                self.ep.controller(number, value);
+                for r in self.ep_rec.iter_mut() {
+                    r.controller(number, value);
+                }
+                self.clav.controller(number, value);
+                self.cp.controller(number, value);
+                self.piano_b.controller(number, value);
+            }
+        }
+    }
+
+    /// `value` de -1 a 1 (ponta a ponta); 2 semitons, como no Nord.
+    pub fn pitch_bend(&mut self, value: f32) {
+        if !self.accept[1] {
+            return;
+        }
+        let c = value.clamp(-1.0, 1.0) * 200.0;
+        self.va.bend_cents = c;
+        self.fm.bend_semis = c / 100.0;
+        self.b3.set_bend_cents(c);
+        self.b3_b.set_bend_cents(c);
+        for l in 0..3 {
+            self.syn_l[l].bend_cents = c;
+            self.fm_l[l].bend_semis = c / 100.0;
+        }
+    }
+
+    /// Como `render_add`, mas o que chega em `left`/`right` é a entrada de áudio (microfone para
+    /// o VOCODER): ela é lida, apagada e o instrumento é escrito no lugar.
+    /// Sem o vocoder em modo microfone, é igual a `render_add` (o buffer é preservado).
+    pub fn render_with_input(&mut self, left: &mut [f32], right: &mut [f32]) {
+        if !(self.vocoder.on && self.vocoder.mic) {
+            self.render_add(left, right);
+            return;
+        }
+        let n = left.len().min(right.len());
+        let mut done = 0;
+        while done < n {
+            let m = (n - done).min(self.mic.len());
+            let (l, r) = (&mut left[done..done + m], &mut right[done..done + m]);
+            let g = self.mic_gain;
+            for i in 0..m {
+                self.mic[i] = g * match self.mic_input {
+                    1 => l[i],
+                    2 => r[i],
+                    _ => 0.5 * (l[i] + r[i]),
+                };
+            }
+            l.fill(0.0);
+            r.fill(0.0);
+            self.mic_on = true;
+            self.render_add(l, r);
+            self.mic_on = false;
+            done += m;
+        }
+    }
+
+    /// Soma tudo em `left`/`right` (não apaga o que já havia).
+    pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
+        #[cfg(test)]
+        if self.test_panic {
+            panic!("erro de teste no render");
+        }
+        self.apply_params();
+        let n = left.len().min(right.len());
+        diag::RENDERS.fetch_add(1, Ordering::Relaxed);
+        diag::FRAMES.fetch_add(n as u64, Ordering::Relaxed);
+        diag::peak(&diag::PEAK_IN, left[..n].iter().fold(0.0f32, |a, x| a.max(x.abs())));
+        let mut done = 0;
+        while done < n {
+            let m = (n - done).min(self.buf[0].len());
+            self.render_block(&mut left[done..done + m], &mut right[done..done + m]);
+            done += m;
+        }
+        diag::peak(&diag::PEAK_OUT, left[..n].iter().chain(&right[..n]).fold(0.0f32, |a, x| a.max(x.abs())));
+        diag::PIANO_STATUS.store(self.piano.status(), Ordering::Relaxed);
+        let mut bits = 0u32;
+        for i in 0..3 {
+            bits |= (self.sec[i].on as u32) << i;
+            bits |= (self.sec[i].sleeping as u32) << (3 + i);
+        }
+        diag::SECTIONS.store(bits, Ordering::Relaxed);
+    }
+
+    /// Fim de uma seção: camadas somadas (TODAS) ou cada uma com o seu AMP/CALOR e a sua cadeia
+    /// de efeitos (LAYER SLCT por camada), volume/pan da seção e soma na saída.
+    #[allow(clippy::too_many_arguments)]
+    fn finish_section(&mut self, s: usize, nl: usize, n: usize, target: f32, k_smooth: f32, live: [bool; 4], skip: bool, out_l: &mut [f32], out_r: &mut [f32]) {
+        let (gl, gr) = self.sec[s].gains();
+        let mut sm = self.sec[s].smooth;
+        for i in 0..n {
+            sm += (target - sm) * k_smooth;
+            self.gbuf[i] = sm;
+        }
+        self.sec[s].smooth = sm;
+        let trim = match s {
+            SEC_SYNTH => SYNTH_TRIM,
+            SEC_ORGAN => ORGAN_TRIM,
+            _ => 1.0, // o do piano já está no volume da seção
+        };
+        if !self.fx_layers[s] {
+            let [bl, br] = &mut self.buf;
+            for i in 0..n {
+                let (mut a, mut b) = (0.0f32, 0.0f32);
+                for l in 0..nl {
+                    a += self.lay[2 * l][i];
+                    b += self.lay[2 * l + 1][i];
+                }
+                if s != SEC_PIANO {
+                    a *= trim;
+                    b *= trim;
+                }
+                bl[i] = a;
+                br[i] = b;
+            }
+            if !skip {
+                if s == SEC_SYNTH {
+                    let mic = if self.mic_on { Some(&self.mic[..n]) } else { None };
+                    self.vocoder.process(&mut bl[..n], &mut br[..n], mic);
+                }
+                if s == SEC_PIANO {
+                    body_ir(&mut self.body[0], self.body_mix, &mut bl[..n], &mut br[..n]);
+                }
+                // AMP (pré → amplificador → microfone), depois o CALOR; os dois antes do volume
+                // da seção, então o caráter não muda com o fader
+                self.amp[s].process(&mut bl[..n], &mut br[..n]);
+                self.warm[s].process(&mut bl[..n], &mut br[..n]);
+            }
+            for i in 0..n {
+                bl[i] *= self.gbuf[i] * gl;
+                br[i] *= self.gbuf[i] * gr;
+            }
+            if self.fx_all_on {
+                self.fx[s].process_block(&mut bl[..n], &mut br[..n], self.bpm);
+            }
+            for i in 0..n {
+                out_l[i] += bl[i];
+                out_r[i] += br[i];
+            }
+            return;
+        }
+        for l in 0..nl {
+            let c = fx_chain_of(s, l);
+            if !live[l] && self.fx[c].sleeping() {
+                continue;
+            }
+            let (a, b) = self.lay.split_at_mut(2 * l + 1);
+            let (xl, xr) = (&mut a[2 * l][..n], &mut b[0][..n]);
+            if !live[l] {
+                xl.fill(0.0);
+                xr.fill(0.0);
+            } else {
+                if s != SEC_PIANO {
+                    for i in 0..n {
+                        xl[i] *= trim;
+                        xr[i] *= trim;
+                    }
+                }
+                if s == SEC_SYNTH && l == 0 {
+                    let mic = if self.mic_on { Some(&self.mic[..n]) } else { None };
+                    self.vocoder.process(xl, xr, mic);
+                }
+                if s == SEC_PIANO && l < 2 {
+                    body_ir(&mut self.body[l], self.body_mix, xl, xr);
+                }
+                if l == 0 {
+                    self.amp[s].process(xl, xr);
+                    self.warm[s].process(xl, xr);
+                } else {
+                    self.amp_x[c - 4].process(xl, xr);
+                    self.warm_x[c - 4].process(xl, xr);
+                }
+            }
+            for i in 0..n {
+                xl[i] *= self.gbuf[i] * gl;
+                xr[i] *= self.gbuf[i] * gr;
+            }
+            if self.fx_all_on {
+                self.fx[c].process_block(xl, xr, self.bpm);
+            }
+            for i in 0..n {
+                out_l[i] += xl[i];
+                out_r[i] += xr[i];
+            }
+        }
+    }
+
+    fn render_block(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
+        let n = out_l.len();
+        let quiet_limit = (self.sample_rate * QUIET_SECONDS) as usize;
+        let k_smooth = 1.0 - (-1.0 / (0.01 * self.sample_rate)).exp();
+        // volume de cada camada (rampa curta ao mexer no fader / ligar e desligar)
+        let mut lg = [[(0.0f32, 0.0f32); 4]; 3];
+        for s in 0..3 {
+            for l in 0..4 {
+                let mut t = if self.layer_on[s][l] { self.layer_gain[s][l] } else { 0.0 };
+                // MORPH do volume das camadas do synth: soma ao fader (o fader vale 1,4 no ganho)
+                if s == SEC_SYNTH && self.layer_on[s][l] {
+                    let mv = if l == 0 { self.va.morph_volume() } else { self.syn_l[l - 1].morph_volume() };
+                    if mv != 0.0 {
+                        t = morph_layer_gain(t, mv);
+                    }
+                }
+                let a = self.layer_smooth[s][l];
+                let b = a + (t - a) * (1.0 - (-(n as f32) / (0.01 * self.sample_rate)).exp());
+                self.layer_smooth[s][l] = b;
+                lg[s][l] = (a, b);
+            }
+        }
+        let ramp = |g: (f32, f32), i: usize| g.0 + (g.1 - g.0) * (i as f32 + 1.0) / n as f32;
+        let live_of = |g: (f32, f32)| g.0 > 1e-5 || g.1 > 1e-5;
+        // ---- piano: camada A (amostras ou modelos) e B (outro piano de amostras) ----
+        {
+            let (a, b) = self.lay.split_at_mut(2);
+            let (al, ar) = a.split_at_mut(1);
+            let (al, ar) = (&mut al[0][..n], &mut ar[0][..n]);
+            let (bl, br) = b.split_at_mut(1);
+            let (bl, br) = (&mut bl[0][..n], &mut br[0][..n]);
+            al.fill(0.0);
+            ar.fill(0.0);
+            self.piano.render_add(al, ar);
+            self.ep.render_add(al, ar);
+            {
+                let [el, er] = &mut self.ep_buf;
+                el[..n].fill(0.0);
+                er[..n].fill(0.0);
+                for r in self.ep_rec.iter_mut() {
+                    r.render_add(&mut el[..n], &mut er[..n]);
+                }
+                self.ep_tone.process(&mut el[..n], &mut er[..n]);
+                // as gravações vêm normalizadas bem mais altas que o modelo: mesmo nível ao trocar
+                for i in 0..n {
+                    al[i] += el[i] * EP_REC_TRIM;
+                    ar[i] += er[i] * EP_REC_TRIM;
+                }
+            }
+            self.clav.render_add(al, ar);
+            self.cp.render_add(al, ar);
+            bl.fill(0.0);
+            br.fill(0.0);
+            if live_of(lg[SEC_PIANO][1]) {
+                self.piano_b.render_add(bl, br);
+            }
+            for i in 0..n {
+                let (ga, gb) = (ramp(lg[SEC_PIANO][0], i), ramp(lg[SEC_PIANO][1], i));
+                al[i] *= ga;
+                ar[i] *= ga;
+                bl[i] *= gb;
+                br[i] *= gb;
+            }
+            let s = &self.sec[SEC_PIANO];
+            let target = if s.on && (self.solo == 0 || self.solo & 1 != 0) { s.gain * PIANO_TRIM } else { 0.0 };
+            self.finish_section(SEC_PIANO, 2, n, target, k_smooth, [live_of(lg[0][0]), live_of(lg[0][1]), false, false], false, out_l, out_r);
+        }
+        // ---- synth e órgão: deixam de ser calculados quando ficam em silêncio sem teclas ----
+        for s in [SEC_SYNTH, SEC_ORGAN] {
+            let sec = &self.sec[s];
+            let target = if sec.on && (self.solo == 0 || self.solo & (1 << s) != 0) { sec.gain } else { 0.0 };
+            let skip = sec.sleeping;
+            let mut quiet = sec.quiet_frames;
+            let keys = sec.keys_down;
+            let nl = if s == SEC_SYNTH { 4 } else { 2 };
+            let g = lg[s];
+            let mut live = [false; 4];
+            for l in 0..nl {
+                live[l] = !skip && live_of(g[l]);
+            }
+            // amostras Nord das camadas do synth: o synth da camada lê a amostra no lugar do
+            // oscilador (o banco novo entra assim que abrir; o anterior é liberado fora do áudio)
+            let mut smp = [false; 4];
+            if s == SEC_SYNTH {
+                for l in 0..4 {
+                    let bank = if self.syn_smp_on[l].load(Ordering::Acquire) { self.syn_smp[l].current_bank() } else { None };
+                    smp[l] = bank.is_some();
+                    let syn = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+                    syn.smp_gain = SMP_TRIM / 0.33;
+                    if let Some(old) = syn.set_sample(bank) {
+                        self.syn_smp[l].recycle(old);
+                    }
+                }
+            }
+            for l in 0..nl {
+                if !live[l] {
+                    self.lay[2 * l][..n].fill(0.0);
+                    self.lay[2 * l + 1][..n].fill(0.0);
+                }
+            }
+            for i in 0..n {
+                let mut acc = [0.0f32; 2];
+                for l in 0..nl {
+                    if !live[l] {
+                        continue;
+                    }
+                    let [a, b] = if s == SEC_ORGAN {
+                        if l == 0 { self.b3.render_frame() } else { self.b3_b.render_frame() }
+                    } else if l == 0 {
+                        if self.fm_mode && !smp[0] {
+                            let [a, b] = self.fm.render_frame();
+                            self.va.post_filter(a, b)
+                        } else {
+                            self.va.render_frame()
+                        }
+                    } else if self.fm_mode_l[l - 1] && !smp[l] {
+                        let [a, b] = self.fm_l[l - 1].render_frame();
+                        self.syn_l[l - 1].post_filter(a, b)
+                    } else {
+                        self.syn_l[l - 1].render_frame()
+                    };
+                    let k = ramp(g[l], i);
+                    let (x, y) = (a * k, b * k);
+                    self.lay[2 * l][i] = x;
+                    self.lay[2 * l + 1][i] = y;
+                    acc[0] += x;
+                    acc[1] += y;
+                }
+                if !skip {
+                    if keys == 0 && acc[0].abs() < QUIET_LEVEL && acc[1].abs() < QUIET_LEVEL {
+                        quiet += 1;
+                    } else {
+                        quiet = 0;
+                    }
+                }
+            }
+            self.finish_section(s, nl, n, target, k_smooth, live, skip, out_l, out_r);
+            let sec = &mut self.sec[s];
+            sec.quiet_frames = quiet;
+            if !skip && (quiet >= quiet_limit || (!sec.on && sec.smooth < 1e-4)) {
+                sec.sleeping = true;
+            }
+        }
+        // ---- master ----
+        let target = self.master_gain * self.expression;
+        let mut sm = self.master_smooth;
+        // mixagem -> transformador (console) -> efeitos do master -> fita -> CALOR do master
+        self.trafo.process(&mut out_l[..n], &mut out_r[..n]);
+        if self.fx_all_on && self.master_fx_on {
+            self.fx[FX_MASTER].process_block(&mut out_l[..n], &mut out_r[..n], self.bpm);
+        }
+        self.tape.process(&mut out_l[..n], &mut out_r[..n]);
+        self.warm[FX_MASTER].process(&mut out_l[..n], &mut out_r[..n]);
+        for i in 0..n {
+            sm += (target - sm) * k_smooth;
+            out_l[i] *= sm;
+            out_r[i] *= sm;
+        }
+        self.master_smooth = sm;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SR: f32 = 48_000.0;
+
+    fn render(e: &mut KvEngine, secs: f32) -> (Vec<f32>, Vec<f32>) {
+        let n = (SR * secs) as usize;
+        let (mut l, mut r) = (vec![0.0; n], vec![0.0; n]);
+        for c in (0..n).step_by(480) {
+            let m = 480.min(n - c);
+            e.render_add(&mut l[c..c + m], &mut r[c..c + m]);
+        }
+        (l, r)
+    }
+
+    fn rms(x: &[f32]) -> f32 {
+        (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt()
+    }
+
+    /// energia acima de ~4 kHz (diferença de amostras vizinhas) relativa ao total
+    fn brightness(x: &[f32]) -> f32 {
+        let d: Vec<f32> = x.windows(2).map(|w| w[1] - w[0]).collect();
+        rms(&d) / rms(x).max(1e-9)
+    }
+
+    fn only(sec: usize) -> KvEngine {
+        let e = KvEngine::new(SR);
+        for s in 0..3 {
+            e.set_param(P_SEC_BASE + s * SEC_STRIDE, if s == sec { 1.0 } else { 0.0 });
+        }
+        e
+    }
+
+    fn chord(e: &mut KvEngine) {
+        for n in [48, 55, 60, 64, 67] {
+            e.note_on(n, 100);
+        }
+    }
+
+    #[test]
+    fn piano_body_ir_mixes_and_off_is_untouched() {
+        let dir = std::env::temp_dir().join("kv_body_ir_test");
+        let _ = std::fs::create_dir_all(&dir);
+        let p = dir.join("tampo.wav");
+        let ir: Vec<f32> = (0..24_000).map(|i| ((i as f32) * 0.05).sin() * (-(i as f32) / 6000.0).exp()).collect();
+        crate::wav::write_pcm(&p, 48_000, 24, &[&ir, &ir], None).unwrap();
+        *crate::irconv::BODY_LIST.lock().unwrap() = vec![crate::irconv::IrEntry { path: p, folder: "Piano".into(), name: "tampo".into() }];
+        let play = |body: f32| {
+            let mut e = KvEngine::new(SR);
+            e.set_param(idx("PianoModel"), 1.0);
+            e.set_param(idx("PianoBodyIR"), body);
+            render(&mut e, 0.3); // tempo para o IR abrir
+            if body >= 2.0 {
+                for _ in 0..400 {
+                    render(&mut e, 0.01);
+                    if e.body[0].active().is_some() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                assert!(e.body[0].active().is_some());
+            }
+            e.note_on(60, 100);
+            render(&mut e, 0.5).0
+        };
+        let off = play(0.0);
+        let fab = play(1.0); // corpo não tem IR de fábrica: 1 = desligado
+        let on = play(2.0);
+        assert_eq!(off, fab);
+        assert!(on.iter().all(|v| v.is_finite()));
+        assert_ne!(off, on);
+    }
+
+    #[test]
+    fn param_table_is_complete() {
+        for i in 0..NUM_PARAMS {
+            let (name, min, max, def) = param_info(i).unwrap();
+            assert!(!name.is_empty() && min < max && (min..=max).contains(&def), "{i} {name}");
+        }
+        assert!(param_info(NUM_PARAMS).is_none());
+    }
+
+    #[test]
+    fn organ_and_synth_sound_and_levels() {
+        let mut lv = vec![];
+        for sec in [SEC_SYNTH, SEC_ORGAN] {
+            let mut e = only(sec);
+            chord(&mut e);
+            let (l, r) = render(&mut e, 1.0);
+            assert!(l.iter().chain(&r).all(|x| x.is_finite()));
+            let level = rms(&l[24_000..]);
+            assert!(level > 0.01, "seção {sec} quase muda: {level}");
+            lv.push(level);
+        }
+        eprintln!("nivel synth {:.3} organ {:.3}", lv[0], lv[1]);
+        let ratio = lv[0] / lv[1];
+        assert!((0.25..4.0).contains(&ratio), "níveis muito diferentes: {ratio}");
+    }
+
+    #[test]
+    fn section_off_is_silent_and_sleeps() {
+        let mut e = only(SEC_PIANO); // piano sem arquivo: silêncio
+        chord(&mut e);
+        let (l, _) = render(&mut e, 0.5);
+        assert!(rms(&l) < 1e-6);
+        assert!(e.sec[SEC_ORGAN].sleeping && e.sec[SEC_SYNTH].sleeping);
+    }
+
+    #[test]
+    fn synth_cutoff_darkens() {
+        let mut bright = only(SEC_SYNTH);
+        bright.note_on(48, 100);
+        let (a, _) = render(&mut bright, 0.5);
+        let mut dark = only(SEC_SYNTH);
+        dark.set_param(P_SYN_CUTOFF, 400.0);
+        dark.note_on(48, 100);
+        let (b, _) = render(&mut dark, 0.5);
+        assert!(brightness(&b[12_000..]) < 0.6 * brightness(&a[12_000..]));
+    }
+
+    #[test]
+    fn drawbars_change_organ() {
+        let mut a = only(SEC_ORGAN);
+        a.set_param(P_ORG_ROT_ON, 0.0);
+        a.note_on(60, 100);
+        let (x, _) = render(&mut a, 0.4);
+        let mut b = only(SEC_ORGAN);
+        b.set_param(P_ORG_ROT_ON, 0.0);
+        for k in 0..9 {
+            b.set_param(P_ORG_DRAWBAR1 + k, if k == 8 { 8.0 } else { 0.0 });
+        }
+        b.note_on(60, 100);
+        let (y, _) = render(&mut b, 0.4);
+        assert!(brightness(&y[9600..]) > 1.5 * brightness(&x[9600..]));
+    }
+
+    /// frequência medida por cruzamentos de zero (subindo), com interpolação
+    fn freq(x: &[f32]) -> f32 {
+        let mut c = vec![];
+        for i in 1..x.len() {
+            if x[i - 1] < 0.0 && x[i] >= 0.0 {
+                c.push(i as f32 - 1.0 + x[i - 1] / (x[i - 1] - x[i]));
+            }
+        }
+        (c.len() - 1) as f32 * SR / (c[c.len() - 1] - c[0])
+    }
+
+    #[test]
+    fn analog_drift_detunes_each_note() {
+        // a mesma tecla tocada várias vezes: com drift, cada vez sai um pouco diferente
+        let spread = |amount: f32| {
+            let mut e = only(SEC_SYNTH);
+            e.set_param(P_SYN_ANALOG, amount);
+            e.set_param(P_SYN_WAVE, 4.0); // seno
+            e.set_param(P_SYN_RELEASE, 0.0);
+            let mut fs = vec![];
+            for _ in 0..6 {
+                e.note_on(69, 100);
+                let (l, _) = render(&mut e, 0.5);
+                e.note_off(69);
+                let _ = render(&mut e, 0.05);
+                fs.push(freq(&l[2400..]));
+            }
+            let mx = fs.iter().cloned().fold(0.0, f32::max);
+            let mn = fs.iter().cloned().fold(f32::MAX, f32::min);
+            (mx, mn)
+        };
+        let (a1, a0) = spread(0.0);
+        let (b1, b0) = spread(1.0);
+        let cents = |hi: f32, lo: f32| 1200.0 * (hi / lo).log2();
+        eprintln!("sem drift {a0:.3}-{a1:.3} Hz; com drift {b0:.3}-{b1:.3} Hz ({:.2} cents)", cents(b1, b0));
+        assert!(cents(a1, a0) < 0.05);
+        assert!((0.5..12.0).contains(&cents(b1, b0)));
+    }
+
+    #[test]
+    fn reverb_leaves_tail_and_fx_run() {
+        let mut e = only(SEC_ORGAN);
+        let base = P_FX_BASE + SEC_ORGAN * FX_STRIDE;
+        e.set_param(base + FX_REV_ON, 1.0);
+        e.set_param(base + FX_REV_TYPE, 4.0);
+        e.set_param(base + FX_REV_MIX, 0.6);
+        e.set_param(base + FX_MOD2_ON, 1.0);
+        e.set_param(base + FX_DELAY_ON, 1.0);
+        e.set_param(base + FX_AMP_ON, 1.0);
+        e.set_param(base + FX_COMP_ON, 1.0);
+        e.set_param(P_ORG_ROT_ON, 0.0);
+        e.note_on(60, 100);
+        let _ = render(&mut e, 0.5);
+        e.note_off(60);
+        let (l, r) = render(&mut e, 0.6);
+        assert!(l.iter().chain(&r).all(|x| x.is_finite()));
+        assert!(rms(&l[9600..19200]) > 1e-4, "sem cauda de reverb");
+    }
+
+    #[test]
+    fn all_mod_types_are_finite() {
+        for t in 0..6 {
+            let mut e = only(SEC_SYNTH);
+            let base = P_FX_BASE + SEC_SYNTH * FX_STRIDE;
+            e.set_param(base + FX_MOD1_ON, 1.0);
+            e.set_param(base + FX_MOD1_TYPE, t as f32);
+            e.set_param(base + FX_MOD2_ON, 1.0);
+            e.set_param(base + FX_MOD2_TYPE, t as f32);
+            e.set_param(base + FX_REV_ON, 1.0);
+            e.set_param(base + FX_REV_TYPE, t as f32);
+            chord(&mut e);
+            let (l, r) = render(&mut e, 0.3);
+            assert!(l.iter().chain(&r).all(|x| x.is_finite() && x.abs() < 8.0), "tipo {t}");
+        }
+    }
+
+    #[test]
+    fn params_from_other_thread() {
+        let mut e = only(SEC_SYNTH);
+        let sh = e.shared.clone();
+        let h = std::thread::spawn(move || {
+            for i in 0..2000 {
+                sh.set(P_SYN_CUTOFF, 200.0 + (i % 100) as f32 * 100.0);
+            }
+        });
+        chord(&mut e);
+        let (l, _) = render(&mut e, 0.3);
+        h.join().unwrap();
+        assert!(l.iter().all(|x| x.is_finite()));
+    }
+
+    #[test]
+    fn fm_mode_plays_and_switches_cleanly() {
+        let mut e = only(SEC_SYNTH);
+        e.set_param(P_SYN_OSC_MODE, 3.0);
+        e.set_param(P_FM_PATCH, 0.0);
+        e.note_on(60, 100);
+        let (l, _) = render(&mut e, 0.3);
+        assert!(rms(&l[2400..]) > 0.01, "FM mudo");
+        // troca de voz com a nota segurando e volta ao analógico: nada fica preso
+        e.set_param(P_FM_PATCH, 2.0);
+        let _ = render(&mut e, 0.05);
+        e.set_param(P_SYN_OSC_MODE, 0.0);
+        e.set_param(P_SYN_RELEASE, 0.01);
+        let (l, _) = render(&mut e, 3.0);
+        assert!(rms(&l[l.len() - 4800..]) < 1e-5, "nota presa ao trocar de motor");
+        // banco carregado por lista (arquivo que não existe é ignorado)
+        let names = e.shared.load_fm_list("C:/nao/existe.syx\n");
+        assert_eq!(names.lines().count(), crate::fm::presets().len());
+    }
+
+    #[test]
+    fn octave_and_note_off_match() {
+        let mut e = only(SEC_SYNTH);
+        e.set_param(P_SYN_RELEASE, 0.01);
+        e.note_on(60, 100);
+        let _ = render(&mut e, 0.1);
+        e.set_param(P_SEC_BASE + SEC_SYNTH * SEC_STRIDE + 3, 1.0); // oitava muda com a tecla segura
+        let _ = render(&mut e, 0.01);
+        e.note_off(60); // tem que soltar a nota 60 original
+        let (l, _) = render(&mut e, 1.0);
+        assert!(rms(&l[24_000..]) < 1e-5, "nota ficou presa");
+    }
+
+    #[test]
+    fn vocoder_vogais_e_microfone() {
+        // vogais: o synth continua soando, com outro timbre, e no mesmo volume (±6 dB)
+        let mut e = only(SEC_SYNTH);
+        e.note_on(48, 100);
+        let (a, _) = render(&mut e, 0.5);
+        e.set_param(E_VOC_ON, 1.0);
+        let (b, _) = render(&mut e, 0.5);
+        let (ra, rb) = (rms(&a[12_000..]), rms(&b[12_000..]));
+        assert!(ra > 1e-3 && rb > 1e-3);
+        let db = 20.0 * (rb / ra).log10();
+        assert!(db.abs() < 6.0, "vogais mudaram o volume em {db:.1} dB");
+        // microfone mudo: o vocoder fecha; com voz: abre
+        e.set_param(E_VOC_SOURCE, 1.0);
+        let n = 24_000;
+        let (mut l, mut r) = (vec![0.0f32; n], vec![0.0f32; n]);
+        for c in (0..n).step_by(480) {
+            e.render_with_input(&mut l[c..c + 480], &mut r[c..c + 480]);
+        }
+        let mudo = rms(&l[12_000..]);
+        let (mut l, mut r): (Vec<f32>, Vec<f32>) =
+            (0..n).map(|i| (i as f32 * 2.0 * std::f32::consts::PI * 300.0 / SR).sin() * 0.3).map(|x| (x, x)).unzip();
+        for c in (0..n).step_by(480) {
+            e.render_with_input(&mut l[c..c + 480], &mut r[c..c + 480]);
+        }
+        let voz = rms(&l[12_000..]);
+        assert!(voz > 10.0 * mudo.max(1e-6), "microfone não abriu o vocoder ({mudo} -> {voz})");
+    }
+
+    #[test]
+    fn polifonia_limita_vozes() {
+        let mut e = only(SEC_SYNTH);
+        e.set_param(E_SYN_POLY, 2.0);
+        render(&mut e, 0.05);
+        for k in [48, 52, 55, 60] {
+            e.note_on(k, 100);
+        }
+        render(&mut e, 0.1);
+        let ativas = e.va.active_voices();
+        assert!(ativas <= 2, "{ativas} vozes tocando com POLIFONIA 2");
+    }
+
+    #[test]
+    fn midi_por_secao_e_aceitar() {
+        let mut e = KvEngine::new(SR);
+        for sec in 0..3 {
+            e.set_param(P_SEC_BASE + sec * SEC_STRIDE, 1.0);
+        }
+        e.set_param(E_MIDI_MULTI, 1.0);
+        render(&mut e, 0.01);
+        e.set_channel(2); // canal do synth
+        e.note_on(60, 100);
+        assert!(e.sec[SEC_SYNTH].keys_down == 1 && e.sec[SEC_PIANO].keys_down == 0 && e.sec[SEC_ORGAN].keys_down == 0);
+        e.note_off(60);
+        // pedal desligado nas entradas aceitas: CC64 ignorado
+        e.set_param(E_ACCEPT_SUS, 0.0);
+        render(&mut e, 0.01);
+        e.controller(64, 127);
+        assert!(!e.pedal);
+        // expressão baixa o volume geral
+        e.controller(11, 0);
+        assert_eq!(e.expression, 0.0);
+    }
+
+    fn idx(name: &str) -> usize {
+        (0..NUM_PARAMS).find(|&i| param_info(i).unwrap().0 == name).unwrap_or_else(|| panic!("{name}"))
+    }
+
+    #[test]
+    fn camadas_do_synth_somam_e_tem_parametros_proprios() {
+        let mut e = only(SEC_SYNTH);
+        e.note_on(57, 100);
+        let (a, _) = render(&mut e, 0.3);
+        let ra = rms(&a[4800..]);
+        // liga a camada B com outra forma de onda: soa mais (soma) e o timbre muda
+        e.set_param(idx("SynthLayerBOn"), 1.0);
+        e.set_param(idx("SynBWaveform"), 4.0); // seno
+        e.note_off(57);
+        render(&mut e, 0.5);
+        e.note_on(57, 100);
+        let (b, _) = render(&mut e, 0.3);
+        assert!(rms(&b[4800..]) > ra * 1.1, "camada B não somou");
+        // só a B (A desligada): seno é bem mais escuro que a serra da A
+        e.set_param(idx("SynthLayerAOn"), 0.0);
+        let (c, _) = render(&mut e, 0.3);
+        assert!(brightness(&c[9600..]) < 0.5 * brightness(&a[4800..]));
+        assert!(param_info(NUM_PARAMS - 1).is_some());
+    }
+
+    #[test]
+    fn nomes_dos_parametros_sao_unicos() {
+        let mut seen = std::collections::HashSet::new();
+        for i in 0..NUM_PARAMS {
+            let n = param_info(i).unwrap().0;
+            assert!(n.starts_with("Reserved") || seen.insert(n.clone()), "nome repetido: {n}");
+        }
+        assert_eq!(idx("SynDWaveform"), E_SYN_D + 1);
+        assert_eq!(idx("OrganBReverbMix"), X_XFX_BASE + 4 * FX_STRIDE + FX_REV_MIX);
+        assert_eq!(idx("SynthRigCabIR"), X_CAB_IR + 1);
+        assert_eq!(idx("LeslieIR"), X_LES_IR);
+        assert_eq!(idx("SynDMorphPedalVol"), X_BODY_IR - 1);
+        assert_eq!(idx("PianoBodyMix"), X_BODY_MIX);
+        assert_eq!(idx("OversampleMode"), NUM_PARAMS - 1);
+        assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
+        assert_eq!(idx("UniDetune"), X_SYN2_BASE);
+    }
+
+    #[test]
+    fn camada_d_do_synth_soma() {
+        let mut e = only(SEC_SYNTH);
+        e.note_on(57, 100);
+        let (a, _) = render(&mut e, 0.3);
+        e.set_param(idx("SynthLayerAOn"), 0.0);
+        e.set_param(idx("SynthLayerDOn"), 1.0);
+        e.set_param(idx("SynDWaveform"), 4.0); // seno
+        e.note_off(57);
+        render(&mut e, 0.5);
+        e.note_on(57, 100);
+        let (d, _) = render(&mut e, 0.3);
+        assert!(rms(&d[4800..]) > 0.01, "camada D muda");
+        assert!(brightness(&d[4800..]) < 0.5 * brightness(&a[4800..]));
+        // desligar a D solta as notas dela
+        e.set_param(idx("SynthLayerDOn"), 0.0);
+        let (z, _) = render(&mut e, 0.5);
+        assert!(rms(&z[19200..]) < 1e-4);
+    }
+
+    #[test]
+    fn zona_de_teclado() {
+        let mut e = only(SEC_ORGAN);
+        e.set_param(idx("OrganKeyLow"), 60.0);
+        e.note_on(48, 100);
+        let (a, _) = render(&mut e, 0.2);
+        assert!(rms(&a) < 1e-5, "nota fora da zona tocou");
+        e.note_on(64, 100);
+        let (b, _) = render(&mut e, 0.2);
+        assert!(rms(&b[4800..]) > 0.01);
+        e.note_off(64);
+        e.note_off(48);
+    }
+
+    #[test]
+    fn efeito_por_camada() {
+        // piano B com delay só nele: com TODAS a cadeia da seção (sem delay) vale para as duas
+        let run = |per: bool| {
+            let mut e = only(SEC_ORGAN);
+            e.set_param(idx("OrganLayerAOn"), 0.0);
+            e.set_param(idx("OrganLayerBOn"), 1.0);
+            e.set_param(idx("OrganBDelayOn"), 1.0);
+            e.set_param(idx("OrganBDelayTime"), 300.0);
+            e.set_param(idx("OrganBDelayMix"), 0.5);
+            e.set_param(idx("OrganFxLayers"), if per { 1.0 } else { 0.0 });
+            e.note_on(60, 100);
+            render(&mut e, 0.1);
+            e.note_off(60);
+            let (t, _) = render(&mut e, 0.5);
+            rms(&t[9600..])
+        };
+        let (todas, por) = (run(false), run(true));
+        assert!(todas < 1e-3, "sem delay a cauda acaba: {todas}");
+        assert!(por > 3.0 * todas.max(1e-5), "delay da camada B: {por} vs {todas}");
+    }
+
+    #[test]
+    fn entrada_do_microfone() {
+        // microfone só na entrada 2: "1+2" e "2" o ouvem, "1" não; o ganho multiplica
+        let run = |input: f32, gain: f32| {
+            let mut e = only(SEC_SYNTH);
+            e.set_param(idx("VocOn"), 1.0);
+            e.set_param(idx("VocSourceMode"), 1.0);
+            e.set_param(X_MIC_INPUT, input);
+            e.set_param(X_MIC_GAIN, gain);
+            e.apply_params();
+            let mut l = vec![0.0f32; 480];
+            let mut r: Vec<f32> = (0..480).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
+            e.render_with_input(&mut l, &mut r);
+            rms(&e.mic[..480])
+        };
+        let (mix, um, dois) = (run(0.0, 0.0), run(1.0, 0.0), run(2.0, 0.0));
+        assert!(um == 0.0 && dois > 0.3 && (mix - dois / 2.0).abs() < 1e-4, "{mix} {um} {dois}");
+        assert!((run(2.0, 20.0) / dois - 10.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn midi_trig_recomeca_o_lfo() {
+        // trêmolo lento: com MIDI TRIG duas notas iguais começam no mesmo ponto do LFO
+        let run = |trig: bool| {
+            let mut e = only(SEC_ORGAN);
+            e.set_param(idx("OrganMod1On"), 1.0);
+            e.set_param(idx("OrganMod1Rate"), 0.5);
+            e.set_param(idx("OrganMod1Amount"), 1.0);
+            e.set_param(idx("OrganModTrig"), if trig { 1.0 } else { 0.0 });
+            e.set_param(P_ORG_ROT_ON, 0.0);
+            e.note_on(60, 100);
+            let (a, _) = render(&mut e, 0.3);
+            e.note_off(60);
+            render(&mut e, 0.73);
+            e.note_on(60, 100);
+            let (b, _) = render(&mut e, 0.3);
+            (rms(&a[2400..9600]), rms(&b[2400..9600]))
+        };
+        let (a, b) = run(true);
+        assert!((a - b).abs() < 0.1 * a, "com MIDI TRIG: {a} {b}");
+        let (a, b) = run(false);
+        assert!((a - b).abs() > 0.1 * a, "sem MIDI TRIG o LFO continua: {a} {b}");
+    }
+
+    #[test]
+    fn arpejo_com_padrao_e_atraso_do_vibrato() {
+        let mut s = crate::synth::KvSynth::new(SR);
+        s.arp = crate::synth::Arp::Up;
+        s.arp_bpm = 120.0;
+        s.release = 0.01;
+        s.arp_pattern = 2; // pausa, nota, pausa, nota...
+        s.arp_plen = 4;
+        s.note_on(60, 100);
+        // a primeira colcheia (0,25 s) é pausa
+        let mut first = 0.0f32;
+        for _ in 0..(0.2 * SR) as usize {
+            first = first.max(s.render_frame()[0].abs());
+        }
+        let mut second = 0.0f32;
+        for _ in 0..(0.25 * SR) as usize {
+            second = second.max(s.render_frame()[0].abs());
+        }
+        assert!(first < 1e-4 && second > 0.05, "{first} {second}");
+        let e = KvEngine::new(SR);
+        e.set_param(X_VIB_DELAY, 1.5);
+        e.set_param(X_ARP_PATTERN, 3.0);
+        let mut e = e;
+        render(&mut e, 0.01);
+        assert_eq!(e.va.vib_delay, 1.5);
+        assert_eq!(e.syn_l[2].arp_pattern, 3);
+    }
+
+    #[test]
+    fn orgao_b_piano_b_solo_transpose_panic() {
+        let mut e = only(SEC_ORGAN);
+        e.set_param(idx("OrganLayerAOn"), 0.0);
+        e.set_param(idx("OrganLayerBOn"), 1.0);
+        e.note_on(60, 100);
+        let (a, _) = render(&mut e, 0.3);
+        assert!(rms(&a[4800..]) > 1e-3, "órgão B mudo");
+        // SOLO no piano cala o órgão
+        e.set_param(P_SOLO, 1.0);
+        let (b, _) = render(&mut e, 0.3);
+        assert!(rms(&b[9600..]) < 1e-4);
+        e.set_param(P_SOLO, 0.0);
+        // TRANSPOSE: a tecla 60 vira 62
+        e.set_param(P_TRANSPOSE, 2.0);
+        render(&mut e, 0.01);
+        e.note_on(64, 100);
+        assert_eq!(e.sec[SEC_ORGAN].held[64], 66);
+        // PANIC solta tudo
+        e.set_param(E_PANIC, 1.0);
+        render(&mut e, 0.01);
+        assert_eq!(e.sec[SEC_ORGAN].keys_down, 0);
+    }
+
+    /// `.nsmp4` mínimo: uma amostra mono (onda quadrada de 220 Hz), sem mapa de zonas.
+    fn tiny_nsmp() -> Vec<u8> {
+        let rate = 44_100u16;
+        let frames_per = 32usize;
+        let mut data = Vec::new();
+        let mut t = 0usize;
+        for _ in 0..200 {
+            // ordem 0, 16 bits, 32 quadros mono: 16 palavras de 32 bits
+            let w: u32 = (frames_per as u32) | (15 << 19);
+            data.extend_from_slice(&w.to_be_bytes());
+            for _ in 0..frames_per / 2 {
+                let mut word = 0u32;
+                for _ in 0..2 {
+                    let v: i16 = if (t / 100) % 2 == 0 { 4000 } else { -4000 };
+                    word = (word << 16) | u32::from(v as u16);
+                    t += 1;
+                }
+                data.extend_from_slice(&word.to_be_bytes());
+            }
+        }
+        let mut stk = vec![0u8; 0x44];
+        stk[0..4].copy_from_slice(&1u32.to_be_bytes());
+        stk[5] = 57; // A3 = 220 Hz
+        stk[6..8].copy_from_slice(&rate.to_be_bytes());
+        stk[8] = 1;
+        stk[0x29] = 1; // sem loop
+        stk[0x39..0x3D].copy_from_slice(&0f32.to_be_bytes());
+        stk.extend_from_slice(&data);
+        let mut f = vec![0u8; 0x3C];
+        f[0..4].copy_from_slice(b"CBIN");
+        f[0x2C..0x30].copy_from_slice(b"NSMP");
+        let mut hdr = vec![0u8; 42];
+        hdr[10..18].copy_from_slice(b"Quadrada");
+        for (tag, pl) in [(b"\0hdr", &hdr), (b"\0stk", &stk)] {
+            f.extend_from_slice(tag);
+            f.extend_from_slice(&[0u8; 4]);
+            f.extend_from_slice(&(pl.len() as u32).to_be_bytes());
+            f.extend_from_slice(pl);
+        }
+        f
+    }
+
+    #[test]
+    fn amostra_nord_toca_na_camada_do_synth_e_volta_ao_motor() {
+        let dir = std::env::temp_dir().join(format!("kv_synsmp_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // a amostra dentro de um backup, como vem da Nord
+        let zip = crate::nordlib::tests::stored_zip(&[("Sample/Teste/Quadrada 4.0.nsmp4", &tiny_nsmp())]);
+        let backup = dir.join("b.ns4b");
+        std::fs::write(&backup, zip).unwrap();
+        let path = format!("{}::Sample/Teste/Quadrada 4.0.nsmp4", backup.display());
+
+        let mut e = only(SEC_SYNTH);
+        e.load_piano(Path::new(&format!("SL1|{path}")));
+        for _ in 0..200 {
+            render(&mut e, 0.01);
+            if e.smp_live(0) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(e.smp_live(0), "amostra não abriu: {}", e.synth_sample_status(0));
+        e.note_on(57, 110);
+        let (a, _) = render(&mut e, 0.1);
+        assert!(rms(&a[480..]) > 1e-3, "camada A muda");
+        // a quadrada da amostra: 220 Hz = 22 ciclos (44 cruzamentos) em 0,1 s
+        let flips = a.windows(2).filter(|w| (w[0] > 0.0) != (w[1] > 0.0)).count();
+        assert!((38..=50).contains(&flips), "não é a amostra: {flips} cruzamentos");
+        e.note_off(57);
+        render(&mut e, 1.0);
+        // "SL1|" tira a amostra: a camada volta ao motor do synth
+        e.load_piano(Path::new("SL1|"));
+        assert!(!e.smp_live(0));
+        e.note_on(57, 110);
+        let (b, _) = render(&mut e, 0.1);
+        assert!(rms(&b[480..]) > 1e-3, "o synth não voltou");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn blocos_das_camadas_tem_os_parametros_certos() {
+        assert_eq!(MAIN_PARAMS[SYN_LAYER_IDX[0]].name, "OscMode");
+        assert_eq!(MAIN_PARAMS[*SYN_LAYER_IDX.last().unwrap()].name, "FmAlgorithm");
+        assert_eq!(MAIN_PARAMS[ORG_LAYER_IDX[0]].name, "OrganModel");
+        assert_eq!(MAIN_PARAMS[ORG_LAYER_IDX[16]].name, "OrganClick");
+        assert!(E_ORG_B + ORG_LAYER_IDX.len() <= NUM_PARAMS);
+        assert!(E_SYN_C >= E_SYN_B + SYN_LAYER_IDX.len() && E_ORG_B >= E_SYN_C + SYN_LAYER_IDX.len());
+    }
+}
