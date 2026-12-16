@@ -189,6 +189,10 @@ fn main() {
         v
     };
     // FM e anel com razões que não são inteiras: a parte A não separa harmônico de serrilhado
+    // ficha por motor: cada motor do synth com OSC CTRL 0,5
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE"].iter().enumerate() {
+        bcases.push((Box::leak(format!("motor {m:2} {n} (ctrl 0,5)").into_boxed_str()), syn(&[("OscMode", m as f32), ("OscCtrl", 0.5)])));
+    }
     bcases.push(("FM 2 op (razão 3,5, ctrl 0,6)", syn(&[("OscMode", 2.0), ("Waveform", 4.0), ("OscCtrl", 0.6)])));
     bcases.push(("FM 2 op (razão 0,5, ctrl 1)", syn(&[("OscMode", 2.0), ("Waveform", 3.0), ("OscCtrl", 1.0)])));
     bcases.push(("FM 4 op (razões 4, ctrl 0,6)", syn(&[("OscMode", 8.0), ("Waveform", 4.0), ("Wavetable", 0.0), ("OscCtrl", 0.6)])));

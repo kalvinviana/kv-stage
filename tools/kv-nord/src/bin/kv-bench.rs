@@ -103,6 +103,10 @@ fn main() {
     run("OS: synth analógico + DRIVE, 12 vozes, máxima", &|e| { sec(e, false, true, false); on(e, "FilterDrive", 0.6); os(e); }, 12);
     run("OS: synth FM 4 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); }, 12);
     run("OS: synth FM 4 op, 12 vozes, máxima", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); os(e); }, 12);
+    // ficha por motor: custo de cada motor do synth com 12 vozes (sem efeitos)
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE"].iter().enumerate() {
+        run(&format!("MOTOR {m:2} {n}, 12 vozes"), &|e| { sec(e, false, true, false); on(e, "OscMode", m as f32); on(e, "OscCtrl", 0.5); }, 12);
+    }
     run("OS: synth FM-X 8 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 3.0); }, 12);
     run("OS: synth FM-X 8 op, 12 vozes, econômica", &|e| { sec(e, false, true, false); on(e, "OscMode", 3.0); eco(e); }, 12);
     run("OS: órgão B3 + Leslie, máxima", &|e| { sec(e, false, false, true); os(e); }, 10);

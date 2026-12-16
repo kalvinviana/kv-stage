@@ -1,6 +1,6 @@
 //! Motores extras do sintetizador do KV (todos próprios):
 //! - WAVETABLE: 64 tabelas geradas pelo KV (8 famílias x 8), 8 quadros cada, sem serrilhado
-//!   (uma versão por oitava); OSC CTRL percorre os quadros.
+//!   (uma versão por oitava; por meia oitava com a SOBREAMOSTRAGEM ligada); OSC CTRL percorre os quadros.
 //! - FM 2 operadores: razão escolhida pela forma, OSC CTRL = índice.
 //! - PHASE DIST (Casio CZ): serra, quadrada, pulso, senoide dupla, ressonante; OSC CTRL = DCW.
 //! - ADITIVO: 32 parciais (todos, ímpares, órgão, sino, coral); OSC CTRL = brilho.
@@ -120,7 +120,16 @@ pub fn warm_up() {
 pub const TABLES: usize = 64;
 const FRAMES: usize = 8;
 const N: usize = 1024;
-const MIPS: usize = 8;
+/// mips de meia oitava (511, 361, 255, 181, ... harmônicos): com mips de oitava inteira a nota
+/// ficava com até a metade da banda a menos (no A5, 15 harmônicos = até 13 kHz só)
+const MIPS: usize = 16;
+
+/// Harmônicos guardados no mip `m`.
+#[inline]
+fn mip_harmonics(m: usize) -> usize {
+    const H: [usize; MIPS] = [511, 361, 255, 181, 127, 90, 63, 45, 31, 22, 15, 11, 7, 5, 3, 2];
+    H[m]
+}
 
 // ---------------------------------------------------------------- FFT (para gerar tabelas)
 
@@ -325,7 +334,7 @@ impl Wavetables {
         for (t, frames) in spectra.iter().enumerate() {
             for (f, sp) in frames.iter().enumerate() {
                 for m in 0..MIPS {
-                    let maxh = (N / 2 - 1) >> m;
+                    let maxh = mip_harmonics(m);
                     re.fill(0.0);
                     im.fill(0.0);
                     for h in 1..=maxh.min(N / 2 - 1) {
@@ -368,11 +377,20 @@ impl Wavetables {
     }
 
     #[inline]
-    pub fn sample(&self, t: usize, pos: f32, phase: f32, dt: f32) -> f32 {
+    pub fn sample(&self, t: usize, pos: f32, phase: f32, dt: f32, half: bool) -> f32 {
         let t = t.min(self.count - 1);
-        // mip: harmônicos que cabem abaixo de ~0,45 da taxa
+        // mip: harmônicos que cabem abaixo de ~0,45 da taxa. (Deixar passar do Nyquist o que
+        // dobraria acima de 20 kHz não serve: a saturação depois do oscilador mistura esses
+        // restos e o produto cai no audível.) Com mips de oitava a nota perde até meia oitava
+        // do topo (A5 a 48 kHz: 15 harmônicos, até 13 kHz); os de meia oitava chegam a 19 kHz,
+        // mas o circuito de saída a 1x serrilha mais com isso: só com a sobreamostragem ligada.
         let maxh = (0.45 / dt.max(1e-6)).max(1.0);
-        let m = ((511.0 / maxh).log2().ceil().max(0.0) as usize).min(MIPS - 1);
+        // mips de oitava (os pares) ou de meia oitava (todos)
+        let step = if half { 1 } else { 2 };
+        let mut m = 0;
+        while m + step < MIPS && mip_harmonics(m) as f32 > maxh {
+            m += step;
+        }
         let p = pos.clamp(0.0, 1.0) * (FRAMES - 1) as f32;
         let f0 = (p as usize).min(FRAMES - 2);
         let fr = p - f0 as f32;
@@ -519,6 +537,10 @@ pub struct ExtVoice {
     re: [f32; 32],
     im: [f32; 32],
     pamp: [f32; 32],
+    /// ADITIVO: amplitude de cada parcial (pela forma, OSC CTRL e, nas vogais, pela altura),
+    /// guardada até a entrada mudar; e a entrada que a gerou (sub, ctrl, f)
+    add_amp: [f32; 32],
+    add_key: (u8, u32, f32),
     pdec: [f32; 32],
     ph: f32,
     ph2: f32,
@@ -544,6 +566,12 @@ pub struct ExtVoice {
     /// decimação do motor rodando a 4x (SOBREAMOSTRAGEM)
     pub os: crate::oversample::Down4,
     pub os2: crate::oversample::Down2,
+    /// mips de meia oitava nas wavetables (com a SOBREAMOSTRAGEM ligada: o circuito de saída
+    /// roda a 2x/4x e aguenta o topo da banda; desligada fica como sempre, mips de oitava)
+    pub wt_half: bool,
+    /// coeficientes dos modos da marimba, recalculados só quando nota ou taxa mudam
+    mar_key: (u32, u32),
+    mar_c: [[f32; 3]; 4],
 }
 
 impl Default for ExtVoice {
@@ -559,6 +587,8 @@ impl Default for ExtVoice {
             re: [0.0; 32],
             im: [0.0; 32],
             pamp: [0.0; 32],
+            add_amp: [0.0; 32],
+            add_key: (u8::MAX, 0, 0.0),
             pdec: [1.0; 32],
             ph: 0.0,
             ph2: 0.0,
@@ -579,6 +609,9 @@ impl Default for ExtVoice {
             vwalk: [0.0; 2],
             os: crate::oversample::Down4::default(),
             os2: crate::oversample::Down2::default(),
+            wt_half: false,
+            mar_key: (0, 0),
+            mar_c: [[0.0; 3]; 4],
         }
     }
 }
@@ -742,7 +775,7 @@ impl ExtVoice {
         match eng {
             Engine::Analog => 0.0,
             Engine::Wavetable => {
-                let y = Wavetables::try_get().map_or(0.0, |w| w.sample(table, ctrl, self.ph, dt));
+                let y = Wavetables::try_get().map_or(0.0, |w| w.sample(table, ctrl, self.ph, dt, self.wt_half));
                 self.ph = (self.ph + dt).fract();
                 y * 1.3
             }
@@ -793,31 +826,56 @@ impl ExtVoice {
             }
             Engine::Additive => {
                 let mut y = 0f32;
-                let tilt = 2.0 - 1.8 * ctrl;
+                // amplitudes: só recalculadas quando a forma ou o OSC CTRL mudam (nas vogais,
+                // também quando a altura anda mais de 0,1%: o formante depende de f·r)
+                let ck = ctrl.to_bits();
+                let (ks, kc, kf) = self.add_key;
+                if ks != sub || kc != ck || (sub == 4 && (f - kf).abs() > kf * 1e-3) {
+                    self.add_key = (sub, ck, f);
+                    let tilt = 2.0 - 1.8 * ctrl;
+                    for k in 0..32 {
+                        let r = if sub == 3 { BELL[k % 8] * (1 + k / 8) as f32 } else { (k + 1) as f32 };
+                        self.add_amp[k] = match sub {
+                            0 => 1.0 / (k as f32 + 1.0).powf(tilt * 0.6),
+                            1 => if k % 2 == 0 { 1.0 / (k as f32 + 1.0).powf(tilt * 0.6) } else { 0.0 },
+                            2 => match k + 1 {
+                                1 | 2 | 3 | 4 | 6 | 8 => 1.0 / (1.0 + k as f32 * (0.3 - 0.25 * ctrl)),
+                                _ => 0.0,
+                            },
+                            3 => 1.0 / (1.0 + k as f32 * (1.5 - ctrl)),
+                            _ => {
+                                let fr = f * r;
+                                let a = (-((fr - 650.0) / 220.0).powi(2)).exp() + 0.7 * (-((fr - 1100.0) / 260.0).powi(2)).exp() + 0.3 * (-((fr - 2600.0) / 400.0).powi(2)).exp();
+                                a * (0.4 + ctrl) + 0.15 / (k as f32 + 1.0)
+                            }
+                        };
+                    }
+                }
+                // giro de cada parcial nesta amostra: nos harmônicos (r = k+1) o giro do parcial
+                // k+1 é o do k vezes o da fundamental (uma multiplicação complexa em vez de um
+                // seno e um cosseno por parcial); no sino (razões inarmônicas) seno e cosseno
+                let w1 = TAU * f / sr;
+                let (c1, s1) = (w1.cos(), w1.sin());
+                let (mut ck_, mut sk_) = (1.0f32, 0.0f32);
                 for k in 0..32 {
+                    if sub != 3 {
+                        let c = ck_ * c1 - sk_ * s1;
+                        sk_ = sk_ * c1 + ck_ * s1;
+                        ck_ = c;
+                    }
                     if self.pamp[k] == 0.0 {
                         continue;
                     }
-                    let r = if sub == 3 { BELL[k % 8] * (1 + k / 8) as f32 } else { (k + 1) as f32 };
-                    let amp = match sub {
-                        0 => 1.0 / (k as f32 + 1.0).powf(tilt * 0.6),
-                        1 => if k % 2 == 0 { 1.0 / (k as f32 + 1.0).powf(tilt * 0.6) } else { 0.0 },
-                        2 => match k + 1 {
-                            1 | 2 | 3 | 4 | 6 | 8 => 1.0 / (1.0 + k as f32 * (0.3 - 0.25 * ctrl)),
-                            _ => 0.0,
-                        },
-                        3 => 1.0 / (1.0 + k as f32 * (1.5 - ctrl)),
-                        _ => {
-                            let fr = f * r;
-                            let a = (-((fr - 650.0) / 220.0).powi(2)).exp() + 0.7 * (-((fr - 1100.0) / 260.0).powi(2)).exp() + 0.3 * (-((fr - 2600.0) / 400.0).powi(2)).exp();
-                            a * (0.4 + ctrl) + 0.15 / (k as f32 + 1.0)
-                        }
-                    };
+                    let amp = self.add_amp[k];
                     if amp == 0.0 {
                         continue;
                     }
-                    let w = TAU * (f * r) / sr;
-                    let (c, s) = (w.cos(), w.sin());
+                    let (c, s) = if sub == 3 {
+                        let w = TAU * (f * BELL[k % 8] * (1 + k / 8) as f32) / sr;
+                        (w.cos(), w.sin())
+                    } else {
+                        (ck_, sk_)
+                    };
                     let (a, b) = (self.re[k], self.im[k]);
                     self.re[k] = a * c - b * s;
                     self.im[k] = a * s + b * c;
@@ -930,7 +988,7 @@ impl ExtVoice {
                 }
                 .clamp(0.0, 1.0);
                 let pos = if sub == 4 { pos } else { (pos * (FRAMES - 1) as f32).round() / (FRAMES - 1) as f32 };
-                let y = Wavetables::try_get().map_or(0.0, |w| w.sample(table, pos, self.ph, dt));
+                let y = Wavetables::try_get().map_or(0.0, |w| w.sample(table, pos, self.ph, dt, self.wt_half));
                 self.ph = (self.ph + dt).fract();
                 // conversor de 8 bits
                 (y * 127.0).round() / 127.0 * 1.3
@@ -1030,10 +1088,10 @@ impl ExtVoice {
             return 0.0;
         };
         let t = table % TABLES;
-        let a = w.sample(t, 0.2, self.ph, dt);
-        let b = w.sample((t + 8) % TABLES, 0.5, self.ph, dt);
-        let c = w.sample((t + 16) % TABLES, 0.3, self.ph, dt);
-        let d = w.sample((t + 40) % TABLES, 0.6, self.ph, dt);
+        let a = w.sample(t, 0.2, self.ph, dt, self.wt_half);
+        let b = w.sample((t + 8) % TABLES, 0.5, self.ph, dt, self.wt_half);
+        let c = w.sample((t + 16) % TABLES, 0.3, self.ph, dt, self.wt_half);
+        let d = w.sample((t + 40) % TABLES, 0.6, self.ph, dt, self.wt_half);
         self.ph = (self.ph + dt).fract();
         let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
         ((a * (1.0 - x) + b * x) * (1.0 - y) + (c * (1.0 - x) + d * x) * y) * 1.2
@@ -1141,6 +1199,17 @@ impl ExtVoice {
         y * 0.3
     }
 
+    /// Coeficientes dos modos da marimba (eram powf/exp/cos/sin por amostra e por modo).
+    fn marimba_coefs(&mut self, f: f32, sr: f32) {
+        for (k, r) in MARIMBA.iter().enumerate() {
+            let fk = (f * r).min(sr * 0.45);
+            let t60 = if k == 0 { 1.6 } else { 0.5 / k as f32 } * (440.0 / f).powf(0.3);
+            let rr = (-6.9 / (t60 * sr)).exp();
+            let w = TAU * fk / sr;
+            self.mar_c[k] = [2.0 * rr * w.cos(), rr * rr, w.sin()];
+        }
+    }
+
     fn physical(&mut self, sub: u8, f: f32, ctrl: f32, sr: f32) -> f32 {
         let blen = self.buf.len();
         let total = (sr / f).clamp(2.0, (blen - 4) as f32);
@@ -1218,15 +1287,17 @@ impl ExtVoice {
                 } else {
                     0.0
                 };
+                let key = (f.to_bits(), sr.to_bits());
+                if key != self.mar_key {
+                    self.mar_key = key;
+                    self.marimba_coefs(f, sr);
+                }
                 let mut y = 0.0;
-                for (k, r) in MARIMBA.iter().enumerate() {
-                    let fk = (f * r).min(sr * 0.45);
-                    let t60 = if k == 0 { 1.6 } else { 0.5 / k as f32 } * (440.0 / f).powf(0.3);
-                    let rr = (-6.9 / (t60 * sr)).exp();
-                    let w = TAU * fk / sr;
+                for k in 0..MARIMBA.len() {
+                    let [c1, c2, sw] = self.mar_c[k];
                     let m = &mut self.modes[k];
                     let amp = [1.0, 0.35 * (0.3 + ctrl), 0.12 * ctrl, 0.05 * ctrl][k];
-                    let v = 2.0 * rr * w.cos() * m[0] - rr * rr * m[1] + strike * amp * w.sin();
+                    let v = c1 * m[0] - c2 * m[1] + strike * amp * sw;
                     m[1] = m[0];
                     m[0] = v;
                     y += v;
