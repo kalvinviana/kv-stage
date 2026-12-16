@@ -15,7 +15,8 @@ fn run(label: &str, setup: &dyn Fn(&KvEngine), notes: usize) {
     setup(&e);
     // acordes grandes segurados (notas espalhadas), como tocar com pedal
     let keys: Vec<u8> = (0..notes).map(|i| 36 + (i as u8 * 5) % 60).collect();
-    let secs = 20usize;
+    // KV_BENCH_SEG=n: segundos de áudio por cenário (padrão 20; menos para medir com o callgrind)
+    let secs: usize = std::env::var("KV_BENCH_SEG").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
     let total = secs * sr;
     let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
     // aquece (carrega coisas, wavetables etc.)
