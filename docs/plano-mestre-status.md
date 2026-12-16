@@ -1,7 +1,7 @@
 # Plano mestre: o que já existe e o que dá para fazer
 
 Conferência dos dois documentos de 15/12/2026 ("Documento mestre de arquitetura" e "Plano de purga
-total do ND") contra o código do principal em 15/12/2026 (commit 4ce0f19, versão 0.12.0), item por
+total do ND") contra o código do principal em 15/12/2026 (commit 4ce0f19, versão 0.12.0; revisto depois do pacote V4, PRs #31 e #32), item por
 item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`.
 
 ## Como ler
@@ -61,6 +61,7 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 |---|---|---|
 | Um motor só para STAGE e BOUTIQUE | FEITO (motor) / PC (telas) | o motor já é um só (`kv_nord.dll`); os dois modos de tela são trabalho no HISE |
 | Botão EDIT / ADVANCED alternando os modos | PC | tela nova no HISE |
+| Desenho da tela BOUTIQUE | FEITO (esboço) | esboço 3 em `layout/boutique-esboco-3/` (PR #32); falta montar no HISE |
 | Tabela de parâmetros única | FEITO | `engine.rs`; `params.json`, `kv_engine.h` e `KVParams.js` são gerados dela |
 | Metadado "tier" em cada parâmetro | FEITO 0.13.0 | `src/param_meta.rs`; sai também no `params.json` |
 | Marcar os tiers | FEITO 0.13.0 (primeira marcação) | macros = os 6 destinos do MORPH por camada do synth (OSC CTRL, corte, ressonância, envelope do filtro, LFO, volume); painel = `stage_visible`; EDITAR = `advanced_only`; vagas reservadas = `hidden`. Conta: 24 macros, 415 de palco, 344 avançados, 18 escondidos. Para mudar um, é uma linha em `OVERRIDES` |
@@ -148,7 +149,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 | Item | Situação | Observação |
 |---|---|---|
-| Trocar C:/KV por KV_ROOT | FEITO (PR #25) / FEITO 0.13.0 (sobras) | sobra só o `kv_piano.h`, que não é usado (ver seção B) |
+| Trocar C:/KV por KV_ROOT | FEITO (PR #25) / FEITO 0.13.0 (sobras) | sobra o `kv_piano.h` (nó do piano, `C:\KV\KVStage` fixo); como ele entra no projeto do HISE, mudar é DAQUI + PC (testar) |
 | Extrair só o KVCore.js | DAQUI (escrever) + PC (testar) | não dá para conferir sem o HISE; vai numa PR que você testa antes de juntar |
 | Renomear Btn_12, Disp_37... | NÃO RECOMENDO agora | o próprio documento diz para esperar o gerador |
 | Big-bang do KVMotor.js | NÃO RECOMENDO | o documento concorda |
@@ -189,7 +190,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | 2.1 remover nordlib.rs, nordfile.rs | NÃO RECOMENDO | já são do KV (ver Resumo); apagar tiraria a leitura dos arquivos Nord |
 | 2.2 remover render_all.sh e chamadas ao ns4 | DECISÃO | o único lugar que chama o `ns4` é `tools/render-samples/render_all.sh`, que não é mais usado |
 | 2.3 remover ns4p-formato.md | NÃO RECOMENDO | foi feito dos seus arquivos; "ns4" nele e no `KVMotor.js` quer dizer Nord Stage 4, não o programa do ND |
-| 2.4 tirar menções ao ND Matrix 1, nd-4-, PolyForm | FEITO 0.13.0 no README (fica só uma nota de histórico) / DECISÃO no resto | sobram: `docs/decisoes.md` (linha da base do projeto), `SampleMaps/RoyalGrand.sfz` e `.xml` (o piano de teste do começo, gravado com o motor do ND; as amostras estão no seu PC), `hise/DspNetworks/ThirdParty/kv_piano.h` (nó antigo, não usado) e `tools/render-samples` |
+| 2.4 tirar menções ao ND Matrix 1, nd-4-, PolyForm | FEITO 0.13.0 no README (fica só uma nota de histórico) / DECISÃO no resto | sobram: `docs/decisoes.md` (linha da base do projeto), `SampleMaps/RoyalGrand.sfz` e `.xml` (o piano de teste do começo, gravado com o motor do ND; as amostras estão no seu PC), o comentário do `kv_piano.h` ("o motor de piano do ND"; o nó em si chama a `kv_nord.dll`, que é do KV, e está registrado no `AdditionalSourceCode/nodes/factory.cpp` do pacote V4, então **não** deve ser apagado) e `tools/render-samples` |
 | 2.5 auditoria das palavras nd-4, ND Matrix, ns4, PolyForm | FEITO (esta lista) | |
 | 2.6 histórico do Git limpo (ramo órfão ou repositório novo) | DECISÃO | o histórico tem o `Cargo.toml` antigo que apontava para o fork, mas nenhum arquivo de código do ND. Só importa se o repositório for publicado |
 | Endereços do `.ns3f` conferidos com o ns3-program-viewer | DECISÃO | `nordlib.rs` diz "só consultado"; se for distribuir, vale ver a licença desse projeto |
@@ -203,9 +204,9 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 ## Espera o seu sim
 
-1. **Apagar sobras do ND**: `tools/render-samples/`, `hise/DspNetworks/ThirdParty/kv_piano.h`
-   (nó antigo, não usado) e os mapas de teste `SampleMaps/RoyalGrand.*` (gravados com o motor do ND).
-   Confira antes se o projeto do HISE no seu PC ainda usa o `RoyalGrand` ou o nó `kv_piano`.
+1. **Apagar sobras do ND**: `tools/render-samples/` e os mapas de teste `SampleMaps/RoyalGrand.*`
+   (gravados com o motor do ND), e corrigir o comentário do `kv_piano.h`. Confira antes se o projeto
+   do HISE no seu PC ainda usa o `RoyalGrand`.
 2. **Sala limpa**: só se for distribuir. Reescrever os leitores Nord por alguém que nunca viu o ND.
 3. **Histórico do Git**: limpar (ramo órfão ou repositório novo) só se for publicar.
 4. **Licença** (Fase 0.8).

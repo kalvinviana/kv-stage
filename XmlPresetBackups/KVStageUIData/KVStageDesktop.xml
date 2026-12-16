@@ -1,0 +1,1006 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<ContentProperties DeviceType="Desktop">
+  <Component type="ScriptImage" id="Background" x="0" y="0" width="1540" height="1236"
+             fileName="{PROJECT_FOLDER}kv/bg.png" scale="0.5"/>
+  <Component type="ScriptSlider" id="MasterLevel" x="50" y="61" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob56.png" width="74" height="74"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.4629999995231628"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_1" x="13" y="160" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_1" x="70" y="164" width="28" height="20"
+             text="0" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             editable="0"/>
+  <Component type="ScriptButton" id="Btn_2" x="103" y="160" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_SETTINGS_1" x="13" y="211" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_2" x="90" y="234" width="66" height="20"
+             text="INT" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_3" x="13" y="257" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_1" x="52" y="286" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_3" x="90" y="280" width="66" height="20"
+             text="120" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_4" x="13" y="301" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_5" x="103" y="301" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Screen_1_L1" x="184" y="28" width="302"
+             height="24" text="&lt;  Banco A  &gt;" fontName="Source Code Pro"
+             fontSize="16" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_1_L2" x="184" y="56" width="302"
+             height="24" text="&lt;  - -  &gt;" fontName="Source Code Pro"
+             fontSize="16" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_1_L3" x="184" y="84" width="302"
+             height="18" text="Piano: &#8211; &#8211; &#8211;" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_1_L4" x="184" y="106" width="302"
+             height="18" text="Synth: Synth Init" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_1_L5" x="184" y="128" width="302"
+             height="18" text="Organ: &#8211; &#8211; &#8211;" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_1_L6" x="184" y="150" width="302"
+             height="18" text="" fontName="Source Code Pro" fontSize="12"
+             textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Led_2" x="206" y="241" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_6" x="177" y="253" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_3" x="270" y="241" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_7" x="241" y="253" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_4" x="334" y="241" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_8" x="305" y="253" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_5" x="398" y="241" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_9" x="369" y="253" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_6" x="462" y="241" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_10" x="433" y="253" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_7" x="206" y="292" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_11" x="177" y="304" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_8" x="270" y="292" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_12" x="241" y="304" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_9" x="334" y="292" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_13" x="305" y="304" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_10" x="398" y="292" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_14" x="369" y="304" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Led_11" x="462" y="292" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_15" x="433" y="304" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_STORE_1" x="511" y="21" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_LOAD_1" x="511" y="71" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_YES_1" x="511" y="121" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_NO_1" x="511" y="171" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_SAVE_PROG_1" x="511" y="233" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Piano_OnOff_Led" x="986" y="20" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Piano_OnOff" x="997" y="14" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Piano_Solo_Led" x="1108" y="20" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Piano_Solo" x="1119" y="14" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Fader_1" x="605" y="86" filmstripImage="{PROJECT_FOLDER}kv/fader136.png"
+             width="38" height="148" numStrips="48" scaleFactor="0.5" defaultValue="0.9330000281333923"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Fader_2" x="683" y="86" filmstripImage="{PROJECT_FOLDER}kv/fader136.png"
+             width="38" height="148" numStrips="48" scaleFactor="0.5" defaultValue="0.6499999761581421"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_ON_OFF_1" x="610" y="235" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_12" x="659" y="264" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_ON_OFF_2" x="687" y="235" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_13" x="736" y="264" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_SELECT_1" x="610" y="289" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_14" x="659" y="318" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_g.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_SELECT_2" x="687" y="289" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_15" x="736" y="318" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_g.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Screen_2_L1" x="768" y="82" width="214"
+             height="24" text="&lt; Royal Grand 3D &gt;" fontName="Source Code Pro"
+             fontSize="16" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_2_L2" x="768" y="110" width="214"
+             height="18" text="&lt; Royal Grand 3D XL &gt;" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_2_L3" x="768" y="132" width="214"
+             height="18" text="&#8211; &#8211; &#8211;" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_SAVE_1" x="1003" y="73" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_DEL_1" x="1003" y="123" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptSlider" id="Piano_Pan" x="1105" y="99" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5" showValuePopup="Above"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_4" x="812" y="203" width="26" height="20"
+             text="A0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             editable="0"/>
+  <Component type="ScriptLabel" id="Disp_5" x="904" y="203" width="26" height="20"
+             text="C8" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             editable="0"/>
+  <Component type="ScriptButton" id="Btn_OctDown_1" x="971" y="199" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_6" x="1030" y="203" width="68" height="20"
+             text="OCT:0" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_OctUp_1" x="1101" y="199" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_7" x="840" y="293" width="72" height="20"
+             text="MEDIUM" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_8" x="1006" y="240" width="68" height="20"
+             text="MID" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_9" x="1090" y="240" width="68" height="20"
+             text="OFF" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_10" x="1006" y="294" width="68" height="20"
+             text="STR+PED" fontName="Source Code Pro" fontSize="10" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_11" x="1090" y="296" width="68" height="20"
+             text="OFF" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Synth_OnOff_Led" x="374" y="368" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Synth_OnOff" x="385" y="362" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Synth_Solo_Led" x="504" y="368" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Synth_Solo" x="515" y="362" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_12" x="828" y="372" width="26" height="20"
+             text="A0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             editable="0"/>
+  <Component type="ScriptLabel" id="Disp_13" x="920" y="372" width="26" height="20"
+             text="C8" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             editable="0"/>
+  <Component type="ScriptButton" id="Btn_OctDown_2" x="987" y="368" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_14" x="1046" y="372" width="68" height="20"
+             text="OCT:0" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_OctUp_2" x="1117" y="368" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptSlider" id="Fader_3" x="40" y="440" filmstripImage="{PROJECT_FOLDER}kv/fader134.png"
+             width="38" height="146" numStrips="48" scaleFactor="0.5" defaultValue="0.06800000369548798"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_ON_OFF_3" x="42" y="591" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_16" x="91" y="620" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_SELECT_3" x="42" y="645" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_17" x="91" y="674" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_g.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Fader_4" x="115" y="440" filmstripImage="{PROJECT_FOLDER}kv/fader134.png"
+             width="38" height="146" numStrips="48" scaleFactor="0.5" defaultValue="1.0"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_ON_OFF_4" x="117" y="591" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_18" x="166" y="620" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_SELECT_4" x="117" y="645" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_19" x="166" y="674" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_g.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Fader_5" x="192" y="440" filmstripImage="{PROJECT_FOLDER}kv/fader134.png"
+             width="38" height="146" numStrips="48" scaleFactor="0.5" defaultValue="1.0"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_ON_OFF_5" x="194" y="591" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_20" x="243" y="620" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_SELECT_5" x="194" y="645" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_21" x="243" y="674" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_g.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Screen_3_L1" x="282" y="428" width="248"
+             height="24" text="&lt;  Synth Init  &gt;" fontName="Source Code Pro"
+             fontSize="16" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_3_L2" x="282" y="456" width="248"
+             height="24" text="&lt;  ANALOG  &gt;" fontName="Source Code Pro"
+             fontSize="16" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_3_L3" x="282" y="484" width="248"
+             height="18" text="Camada A   1 / 9" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_3_L4" x="282" y="506" width="248"
+             height="18" text="Ligadas: A" fontName="Source Code Pro" fontSize="12"
+             textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_SAVE_2" x="554" y="419" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_DEL_2" x="554" y="469" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_15" x="556" y="542" width="70" height="20"
+             text="ANALOG" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptSlider" id="Synth_Pan" x="676" y="433" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob36.png" width="54" height="54"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5" showValuePopup="Above"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_16" x="764" y="438" width="66" height="20"
+             text="POLY" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_17" x="842" y="438" width="66" height="20"
+             text="0 ms" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_18" x="842" y="498" width="66" height="20"
+             text="OFF" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_16" x="849" y="545" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_22" x="976" y="432" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_17" x="947" y="447" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_23" x="988" y="482" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_18" x="947" y="497" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_19" x="1010" y="448" width="70" height="20"
+             text="Arp" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_20" x="1090" y="448" width="70" height="20"
+             text="1 oct" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_21" x="1010" y="498" width="70" height="20"
+             text="120 bpm" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_22" x="1090" y="498" width="70" height="20"
+             text="UP" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_23" x="1010" y="548" width="70" height="20"
+             text="&#8211; &#8211;" fontName="Source Code Pro" fontSize="12"
+             textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_24" x="1090" y="548" width="70" height="20"
+             text="&#8211; &#8211;" fontName="Source Code Pro" fontSize="12"
+             textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Led_24" x="988" y="610" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_19" x="947" y="623" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_25" x="1010" y="626" width="70" height="20"
+             text="none" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_26" x="1090" y="626" width="70" height="20"
+             text="5.4 Hz" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_27" x="1010" y="674" width="70" height="20"
+             text="1.5" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_28" x="1090" y="674" width="70" height="20"
+             text="&#8211; &#8211;" fontName="Source Code Pro" fontSize="12"
+             textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_29" x="282" y="628" width="70" height="20"
+             text="triangle" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_30" x="358" y="628" width="70" height="20"
+             text="0.0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_31" x="282" y="674" width="70" height="20"
+             text="6.0 Hz" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_32" x="358" y="674" width="70" height="20"
+             text="OFF" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_33" x="460" y="628" width="70" height="20"
+             text="Saw" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_34" x="538" y="628" width="70" height="20"
+             text="0 semi" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_35" x="460" y="674" width="70" height="20"
+             text="0.0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_36" x="538" y="674" width="70" height="20"
+             text="0.0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_20" x="615" y="625" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_37" x="704" y="628" width="70" height="20"
+             text="LP24" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_38" x="782" y="628" width="70" height="20"
+             text="0.0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_39" x="704" y="674" width="70" height="20"
+             text="20 kHz" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_40" x="782" y="674" width="70" height="20"
+             text="0.0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_21" x="859" y="625" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_25" x="898" y="658" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_22" x="859" y="673" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Organ_OnOff_Led" x="374" y="740" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Organ_OnOff" x="385" y="734" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Organ_Solo_Led" x="504" y="740" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Organ_Solo" x="515" y="734" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_41" x="828" y="744" width="26" height="20"
+             text="A0" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             editable="0"/>
+  <Component type="ScriptLabel" id="Disp_42" x="920" y="744" width="26" height="20"
+             text="C8" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             editable="0"/>
+  <Component type="ScriptButton" id="Btn_OctDown_3" x="987" y="740" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_43" x="1046" y="744" width="68" height="20"
+             text="OCT:0" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_OctUp_3" x="1117" y="740" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptSlider" id="Fader_6" x="40" y="810" filmstripImage="{PROJECT_FOLDER}kv/fader134.png"
+             width="38" height="146" numStrips="48" scaleFactor="0.5" defaultValue="0.04199999943375587"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_ON_OFF_6" x="44" y="961" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_26" x="93" y="990" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_SELECT_6" x="44" y="1015" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_27" x="93" y="1044" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_g.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Fader_7" x="115" y="810" filmstripImage="{PROJECT_FOLDER}kv/fader134.png"
+             width="38" height="146" numStrips="48" scaleFactor="0.5" defaultValue="1.0"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_ON_OFF_7" x="119" y="961" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_28" x="168" y="990" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_SELECT_7" x="119" y="1015" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_29" x="168" y="1044" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_g.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Screen_4_L1" x="202" y="802" width="214"
+             height="24" text="&lt;  Organ Init  &gt;" fontName="Source Code Pro"
+             fontSize="16" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_4_L2" x="202" y="830" width="214"
+             height="18" text="&lt;  B3 888000000  &gt;" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Screen_4_L3" x="202" y="852" width="214"
+             height="18" text="Camada A   1 / 10" fontName="Source Code Pro"
+             fontSize="12" textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_SAVE_3" x="437" y="793" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="Btn_DEL_3" x="437" y="847" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptLabel" id="Disp_44" x="518" y="814" width="68" height="20"
+             text="B3" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptSlider" id="Organ_Pan" x="610" y="829" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob36.png" width="54" height="54"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5" showValuePopup="Above"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_30" x="242" y="948" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_23" x="201" y="961" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_45" x="282" y="964" width="68" height="20"
+             text="Normal" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_46" x="204" y="1018" width="68" height="20"
+             text="Fast" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_47" x="282" y="1018" width="68" height="20"
+             text="Second" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Led_31" x="412" y="948" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_24" x="371" y="961" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_48" x="368" y="1018" width="68" height="20"
+             text="C3" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_25" x="487" y="945" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_32" x="522" y="976" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_49" x="564" y="960" width="68" height="20"
+             text="2.0" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_50" x="564" y="1014" width="68" height="20"
+             text="1950 ms" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Btn_26" x="487" y="1005" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_33" x="500" y="1036" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_34" x="538" y="1036" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_1" x="686" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_brown.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" defaultValue="8.0"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_2" x="742" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_brown.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" defaultValue="8.0"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_3" x="798" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_white.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" defaultValue="8.0"
+             dragDirection="Vertical" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_4" x="854" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_white.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" dragDirection="Vertical"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_5" x="910" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_white.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" dragDirection="Vertical"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_6" x="966" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_black.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" dragDirection="Vertical"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_7" x="1022" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_black.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" dragDirection="Vertical"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_8" x="1078" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_black.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" dragDirection="Vertical"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Drawbar_9" x="1134" y="818" stepSize="1"
+             max="8" filmstripImage="{PROJECT_FOLDER}kv/drawbar_black.png"
+             width="50" height="150" numStrips="9" scaleFactor="0.5" dragDirection="Vertical"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Led_35" x="1442" y="20" width="15" height="15"
+             filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Btn_27" x="1457" y="14" width="54" height="28"
+             filmstripImage="{PROJECT_FOLDER}kv/button48x22.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Master_Led" x="1243" y="72" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Master" x="1224" y="85" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Piano_Led" x="1319" y="72" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Piano" x="1300" y="85" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Synth_Led" x="1395" y="72" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Synth" x="1376" y="85" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Organ_Led" x="1471" y="72" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Focus_Organ" x="1452" y="85" width="54"
+             height="28" filmstripImage="{PROJECT_FOLDER}kv/button48x22.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_51" x="1302" y="120" width="70" height="20"
+             text="TODAS" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptLabel" id="Disp_52" x="1458" y="120" width="56" height="20"
+             text="OFF" fontName="Source Code Pro" fontSize="12" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Mod1_Led" x="1222" y="166" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_53" x="1410" y="164" width="94" height="20"
+             text="TREM" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Mod1_OnOff" x="1223" y="187" width="46"
+             height="26" filmstripImage="{PROJECT_FOLDER}kv/button40x20.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Mod1_Rate" x="1266" y="225" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.3519999980926514"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Mod1_Amount" x="1406" y="225" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5" showValuePopup="Above"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Mod2_Led" x="1222" y="344" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_54" x="1410" y="342" width="94" height="20"
+             text="CHORUS" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Mod2_OnOff" x="1223" y="365" width="46"
+             height="26" filmstripImage="{PROJECT_FOLDER}kv/button40x20.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Mod2_Rate" x="1266" y="403" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.2779999971389771"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Mod2_Amount" x="1406" y="403" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5740000009536743"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="AmpEq_Led" x="1222" y="522" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_55" x="1410" y="520" width="94" height="20"
+             text="SMALL" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="AmpEq_OnOff" x="1223" y="543" width="46"
+             height="26" filmstripImage="{PROJECT_FOLDER}kv/button40x20.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="AmpEq_Drive" x="1232" y="581" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.1669999957084656"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="AmpEq_Bass" x="1301" y="581" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5" showValuePopup="Above"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="AmpEq_Mid" x="1371" y="581" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5" showValuePopup="Above"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="AmpEq_Treble" x="1440" y="581" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5" showValuePopup="Above"
+             showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Comp_Led" x="1222" y="700" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_56" x="1410" y="698" width="94" height="20"
+             text="SLOW" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Comp_OnOff" x="1223" y="721" width="46"
+             height="26" filmstripImage="{PROJECT_FOLDER}kv/button40x20.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Comp_Amount" x="1336" y="759" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.3889999985694885"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Delay_Led" x="1222" y="878" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_57" x="1410" y="876" width="94" height="20"
+             text="NORMAL" fontName="Source Code Pro" fontSize="11" textColour="4294111986"
+             alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Delay_OnOff" x="1223" y="899" width="46"
+             height="26" filmstripImage="{PROJECT_FOLDER}kv/button40x20.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Delay_Tap" x="1359" y="899" width="46"
+             height="26" filmstripImage="{PROJECT_FOLDER}kv/button40x20.png"
+             scaleFactor="0.5" text="" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptSlider" id="Delay_Time" x="1243" y="937" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.5370000004768372"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Delay_Feedb" x="1336" y="937" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.3519999980926514"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Delay_Mix" x="1429" y="937" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.2039999961853027"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptButton" id="Reverb_Led" x="1222" y="1056" width="15"
+             height="15" filmstripImage="{PROJECT_FOLDER}kv/led_r.png" scaleFactor="0.5"
+             text="" saveInPreset="0"/>
+  <Component type="ScriptLabel" id="Disp_58" x="1410" y="1054" width="94"
+             height="20" text="STAGE" fontName="Source Code Pro" fontSize="11"
+             textColour="4294111986" alignment="left" editable="0"/>
+  <Component type="ScriptButton" id="Reverb_OnOff" x="1223" y="1077" width="46"
+             height="26" filmstripImage="{PROJECT_FOLDER}kv/button40x20.png"
+             scaleFactor="0.5" text="" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Reverb_Mix" x="1266" y="1115" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.4259999990463257"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptSlider" id="Reverb_Tone" x="1406" y="1115" stepSize="0.009999999776482582"
+             filmstripImage="{PROJECT_FOLDER}kv/knob40.png" width="58" height="58"
+             numStrips="101" scaleFactor="0.5" defaultValue="0.6110000014305115"
+             showValuePopup="Above" showTextBox="0" saveInPreset="0"/>
+  <Component type="ScriptFloatingTile" id="Keyboard" x="94" y="1098" width="1090"
+             height="122" ContentType="Keyboard"/>
+  <Component type="ScriptPanel" id="KVState" x="0" y="0" width="1" height="1"
+             visible="0" saveInPreset="1"/>
+  <Component type="ScriptPanel" id="KVPianoPath" x="0" y="0" width="1" height="1"
+             visible="0" saveInPreset="1"/>
+  <Component type="ScriptPanel" id="Disp_15_edit" x="556" y="542" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_16_edit" x="764" y="438" width="66"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_17_edit" x="842" y="438" width="66"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_18_edit" x="842" y="498" width="66"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_21_edit" x="1010" y="498" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_20_edit" x="1090" y="448" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_26_edit" x="1090" y="626" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_27_edit" x="1010" y="674" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_29_edit" x="282" y="628" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_30_edit" x="358" y="628" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_31_edit" x="282" y="674" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_32_edit" x="358" y="674" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_34_edit" x="538" y="628" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_35_edit" x="460" y="674" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_36_edit" x="538" y="674" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_37_edit" x="704" y="628" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_38_edit" x="782" y="628" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_39_edit" x="704" y="674" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_40_edit" x="782" y="674" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_44_edit" x="518" y="814" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_45_edit" x="282" y="964" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_46_edit" x="204" y="1018" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_47_edit" x="282" y="1018" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_48_edit" x="368" y="1018" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_49_edit" x="564" y="960" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_53_edit" x="1410" y="164" width="94"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_54_edit" x="1410" y="342" width="94"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_55_edit" x="1410" y="520" width="94"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_56_edit" x="1410" y="698" width="94"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_57_edit" x="1410" y="876" width="94"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_58_edit" x="1410" y="1054" width="94"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_33_edit" x="460" y="628" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_25_edit" x="1010" y="626" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_19_edit" x="1010" y="448" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_22_edit" x="1090" y="498" width="70"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_7_edit" x="840" y="293" width="72"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_8_edit" x="1006" y="240" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_9_edit" x="1090" y="240" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_11_edit" x="1090" y="296" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_10_edit" x="1006" y="294" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptButton" id="EditPiano" x="680" y="16" width="74"
+             height="24" text="EDITAR" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="EditSynth" x="112" y="364" width="74"
+             height="24" text="EDITAR" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptButton" id="EditOrgan" x="112" y="736" width="74"
+             height="24" text="EDITAR" saveInPreset="0" isMomentary="1"/>
+  <Component type="ScriptPanel" id="EditPanel" x="10" y="10" width="1170"
+             height="700" allowCallbacks="Clicks Only" visible="0">
+    <Component type="ScriptSlider" id="EditKnob0" x="40" y="120" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="VOCODER"
+               stepSize="1.0" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob1" x="225" y="120" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="VOGAIS / MIC"
+               stepSize="1.0" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob2" x="410" y="120" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="VOGAL A-E-I-O-U"
+               visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob3" x="595" y="120" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="BANDAS"
+               min="8.0" max="20.0" stepSize="1.0" defaultValue="16.0" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob4" x="780" y="120" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="FORMANTE"
+               min="-1.0" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob5" x="965" y="120" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="SIBILANCIA"
+               defaultValue="0.300000011920929" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob6" x="40" y="340" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="RESPOSTA"
+               defaultValue="0.300000011920929" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob7" x="225" y="340" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="MISTURA"
+               defaultValue="1.0" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob8" x="410" y="340" stepSize="1.0"
+               parentComponent="EditPanel" width="150" height="150" saveInPreset="0"
+               showValuePopup="Above" itemColour="4292160299" itemColour2="4286611584"
+               text="MICROFONE" max="3.0" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob9" x="595" y="340" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="CENTRO/BORDA"
+               defaultValue="0.300000011920929" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob10" x="780" y="340" parentComponent="EditPanel"
+               width="150" height="150" saveInPreset="0" showValuePopup="Above"
+               itemColour="4292160299" itemColour2="4286611584" text="MISTURA MIC"
+               defaultValue="1.0" visible="0"/>
+    <Component type="ScriptSlider" id="EditKnob11" x="965" y="340" stepSize="1.0"
+               parentComponent="EditPanel" width="150" height="150" saveInPreset="0"
+               showValuePopup="Above" itemColour="4292160299" itemColour2="4286611584"
+               text="VOLUME" min="-12.0" max="12.0" visible="0"/>
+    <Component type="ScriptButton" id="EditRestore" x="780" y="610" parentComponent="EditPanel"
+               width="170" height="40" text="RESTAURAR ORIGINAL" saveInPreset="0"
+               isMomentary="1"/>
+    <Component type="ScriptButton" id="EditClose" x="970" y="610" width="160"
+               height="40" parentComponent="EditPanel" text="FECHAR" saveInPreset="0"
+               isMomentary="1"/>
+    <Component type="ScriptPanel" id="D6Rocker0" x="40" y="118" parentComponent="EditPanel"
+               width="92" height="190" allowCallbacks="Clicks Only" visible="0"/>
+    <Component type="ScriptPanel" id="D6Rocker1" x="152" y="118" parentComponent="EditPanel"
+               width="92" height="190" allowCallbacks="Clicks Only" visible="0"/>
+    <Component type="ScriptPanel" id="D6Rocker2" x="264" y="118" parentComponent="EditPanel"
+               width="92" height="190" allowCallbacks="Clicks Only" visible="0"/>
+    <Component type="ScriptPanel" id="D6Rocker3" x="376" y="118" parentComponent="EditPanel"
+               width="92" height="190" allowCallbacks="Clicks Only" visible="0"/>
+    <Component type="ScriptPanel" id="D6Rocker4" x="528" y="118" parentComponent="EditPanel"
+               width="92" height="190" allowCallbacks="Clicks Only" visible="0"/>
+    <Component type="ScriptPanel" id="D6Rocker5" x="640" y="118" parentComponent="EditPanel"
+               width="92" height="190" allowCallbacks="Clicks Only" visible="0"/>
+    <Component type="ScriptSlider" id="D6Mute" x="800" y="150" style="Horizontal"
+               stepSize="0.009999999776482582" parentComponent="EditPanel" width="330"
+               height="60" text="MUTE" saveInPreset="0" itemColour="4292160299"
+               visible="0"/>
+    <Component type="ScriptButton" id="AmpPrev" x="230" y="610" parentComponent="EditPanel"
+               width="50" height="40" text="&lt;" saveInPreset="0" isMomentary="1"
+               visible="0"/>
+    <Component type="ScriptButton" id="AmpNext" x="290" y="610" parentComponent="EditPanel"
+               width="50" height="40" text="&gt;" saveInPreset="0" isMomentary="1"
+               visible="0"/>
+    <Component type="ScriptButton" id="AmpSave" x="360" y="610" parentComponent="EditPanel"
+               width="190" height="40" text="SALVAR PRESET" saveInPreset="0"
+               isMomentary="1" visible="0"/>
+    <Component type="ScriptButton" id="MasterBtn" x="570" y="610" parentComponent="EditPanel"
+               width="190" height="40" text="MASTER" saveInPreset="0" isMomentary="1"
+               visible="0"/>
+    <Component type="ScriptButton" id="PianoDirBtn" x="780" y="560" parentComponent="EditPanel"
+               width="170" height="40" text="PASTA NORD" saveInPreset="0" isMomentary="1"
+               visible="0"/>
+    <Component type="ScriptButton" id="SoundSave" x="360" y="560" parentComponent="EditPanel"
+               width="190" height="40" text="GRAVAR SOM" saveInPreset="0" isMomentary="1"/>
+    <Component type="ScriptButton" id="SoundDel" x="570" y="560" parentComponent="EditPanel"
+               width="190" height="40" text="APAGAR SOM" saveInPreset="0" isMomentary="1"/>
+  </Component>
+  <Component type="ScriptPanel" id="Disp_3_edit" x="90" y="280" width="66"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="Disp_50_edit" x="564" y="1014" width="68"
+             height="20" allowCallbacks="Clicks, Hover &amp; Dragging" bgColour="0"
+             itemColour="0" itemColour2="0" borderSize="0"/>
+  <Component type="ScriptPanel" id="KVNames" x="0" y="0" width="1" height="1"
+             visible="0" saveInPreset="1"/>
+  <Component type="ScriptPanel" id="SettingsPanel" x="220" y="170" width="1100"
+             height="760" allowCallbacks="Clicks Only" visible="0">
+    <Component type="ScriptFloatingTile" id="SetAudio" x="20" y="96" parentComponent="SettingsPanel"
+               width="440" height="470" ContentType="CustomSettings" bgColour="4278190080"
+               itemColour="0" itemColour2="0" Data="{&#10;  &quot;Driver&quot;: true,&#10;  &quot;Device&quot;: true,&#10;  &quot;Output&quot;: true,&#10;  &quot;BufferSize&quot;: true,&#10;  &quot;SampleRate&quot;: true,&#10;  &quot;GlobalBPM&quot;: false,&#10;  &quot;StreamingMode&quot;: false,&#10;  &quot;ScaleFactor&quot;: true,&#10;  &quot;VoiceAmountMultiplier&quot;: false,&#10;  &quot;ClearMidiCC&quot;: false,&#10;  &quot;SampleLocation&quot;: false,&#10;  &quot;DebugMode&quot;: false,&#10;  &quot;UseOpenGL&quot;: false,&#10;  &quot;ScaleFactorList&quot;: [&#10;    0.5,&#10;    0.5625,&#10;    0.625,&#10;    0.6875,&#10;    0.75&#10;  ]&#10;}"/>
+    <Component type="ScriptFloatingTile" id="SetMidi" x="500" y="96" parentComponent="SettingsPanel"
+               width="260" height="250" ContentType="MidiSources" bgColour="4278190080"
+               itemColour="0" itemColour2="0"/>
+    <Component type="ScriptButton" id="SetMulti" x="500" y="356" parentComponent="SettingsPanel"
+               width="260" height="32" text="MIDI POR SECAO" saveInPreset="0"/>
+    <Component type="ScriptComboBox" id="SetCh0" x="590" y="428" max="16" parentComponent="SettingsPanel"
+               width="170" height="28" items="Canal 1&#10;Canal 2&#10;Canal 3&#10;Canal 4&#10;Canal 5&#10;Canal 6&#10;Canal 7&#10;Canal 8&#10;Canal 9&#10;Canal 10&#10;Canal 11&#10;Canal 12&#10;Canal 13&#10;Canal 14&#10;Canal 15&#10;Canal 16"
+               saveInPreset="0" enabled="0"/>
+    <Component type="ScriptComboBox" id="SetCh1" x="590" y="464" max="16" parentComponent="SettingsPanel"
+               width="170" height="28" items="Canal 1&#10;Canal 2&#10;Canal 3&#10;Canal 4&#10;Canal 5&#10;Canal 6&#10;Canal 7&#10;Canal 8&#10;Canal 9&#10;Canal 10&#10;Canal 11&#10;Canal 12&#10;Canal 13&#10;Canal 14&#10;Canal 15&#10;Canal 16"
+               saveInPreset="0" enabled="0"/>
+    <Component type="ScriptComboBox" id="SetCh2" x="590" y="500" max="16" parentComponent="SettingsPanel"
+               width="170" height="28" items="Canal 1&#10;Canal 2&#10;Canal 3&#10;Canal 4&#10;Canal 5&#10;Canal 6&#10;Canal 7&#10;Canal 8&#10;Canal 9&#10;Canal 10&#10;Canal 11&#10;Canal 12&#10;Canal 13&#10;Canal 14&#10;Canal 15&#10;Canal 16"
+               saveInPreset="0" enabled="0"/>
+    <Component type="ScriptButton" id="SetFolder" x="790" y="230" parentComponent="SettingsPanel"
+               width="290" height="32" text="ESCOLHER PASTA" saveInPreset="0"
+               isMomentary="1"/>
+    <Component type="ScriptButton" id="SetScan" x="790" y="272" parentComponent="SettingsPanel"
+               width="290" height="32" text="PROCURAR PIANOS DE NOVO" saveInPreset="0"
+               isMomentary="1"/>
+    <Component type="ScriptButton" id="SetSus" x="30" y="626" parentComponent="SettingsPanel"
+               width="240" height="32" text="PEDAL SUSTAIN" saveInPreset="0"/>
+    <Component type="ScriptButton" id="SetPbMod" x="290" y="626" parentComponent="SettingsPanel"
+               width="240" height="32" text="PITCH BEND / MOD" saveInPreset="0"/>
+    <Component type="ScriptButton" id="SetAt" x="550" y="626" parentComponent="SettingsPanel"
+               width="240" height="32" text="AFTERTOUCH" saveInPreset="0"/>
+    <Component type="ScriptButton" id="SetExpr" x="810" y="626" parentComponent="SettingsPanel"
+               width="240" height="32" text="PEDAL EXPRESSAO" saveInPreset="0"/>
+    <Component type="ScriptButton" id="SetClose" x="900" y="700" parentComponent="SettingsPanel"
+               width="180" height="32" text="FECHAR" saveInPreset="0" isMomentary="1"/>
+  </Component>
+</ContentProperties>

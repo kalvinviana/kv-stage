@@ -12,3 +12,7 @@ Builds/
 target/
 target-avx2/
 tools/kv-nord/.cargo/
+
+PooledResources/
+backup-*/
+user_info.xml

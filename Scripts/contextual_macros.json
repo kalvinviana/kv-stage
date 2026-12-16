@@ -1,0 +1,248 @@
+{
+  "version": "1.1.0",
+  "decisions": [
+    "UI-04",
+    "UI-04b",
+    "UI-04c",
+    "UI-05",
+    "RUST-01"
+  ],
+  "contexts": {
+    "ANALOG": [
+      {
+        "slotNumber": 1,
+        "name": "OSC CTRL",
+        "paramId": 3,
+        "paramName": "OscCtrl",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 2,
+        "name": "CORTE",
+        "paramId": 16,
+        "paramName": "Cutoff",
+        "defaultCurve": 1,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 3,
+        "name": "RESSONANCIA",
+        "paramId": 17,
+        "paramName": "Resonance",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 4,
+        "name": "ENV DO FILTRO",
+        "paramId": 18,
+        "paramName": "FilterEnv",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 5,
+        "name": "LFO AMOUNT",
+        "paramId": 43,
+        "paramName": "LfoAmount",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 6,
+        "name": "VOLUME DA CAMADA",
+        "paramId": 700,
+        "paramName": "LayerGain",
+        "defaultCurve": 1,
+        "status": "existe",
+        "ticket": ""
+      }
+    ],
+    "FM_4_OP": [
+      {
+        "slotNumber": 1,
+        "name": "OSC CTRL",
+        "paramId": 3,
+        "paramName": "OscCtrl",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 2,
+        "name": "CORTE",
+        "paramId": 16,
+        "paramName": "Cutoff",
+        "defaultCurve": 1,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 3,
+        "name": "RESSONANCIA",
+        "paramId": 17,
+        "paramName": "Resonance",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 4,
+        "name": "NIVEL OP2",
+        "paramId": 112,
+        "paramName": "FmOp2Level",
+        "defaultCurve": 0,
+        "status": "proposto",
+        "ticket": "RUST-03"
+      },
+      {
+        "slotNumber": 5,
+        "name": "NIVEL OP4",
+        "paramId": 136,
+        "paramName": "FmOp4Level",
+        "defaultCurve": 0,
+        "status": "proposto",
+        "ticket": "RUST-03"
+      },
+      {
+        "slotNumber": 6,
+        "name": "VOLUME DA CAMADA",
+        "paramId": 700,
+        "paramName": "LayerGain",
+        "defaultCurve": 1,
+        "status": "existe",
+        "ticket": ""
+      }
+    ],
+    "WAVETBL": [
+      {
+        "slotNumber": 1,
+        "name": "POSICAO",
+        "paramId": 3,
+        "paramName": "OscCtrl",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 2,
+        "name": "ENV NA POSICAO",
+        "paramId": 6,
+        "paramName": "OscEnvAmount",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 3,
+        "name": "CORTE",
+        "paramId": 16,
+        "paramName": "Cutoff",
+        "defaultCurve": 1,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 4,
+        "name": "RESSONANCIA",
+        "paramId": 17,
+        "paramName": "Resonance",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 5,
+        "name": "LFO AMOUNT",
+        "paramId": 43,
+        "paramName": "LfoAmount",
+        "defaultCurve": 0,
+        "status": "existe",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 6,
+        "name": "VOLUME DA CAMADA",
+        "paramId": 700,
+        "paramName": "LayerGain",
+        "defaultCurve": 1,
+        "status": "existe",
+        "ticket": ""
+      }
+    ],
+    "PIANO": [
+      {
+        "slotNumber": 1,
+        "name": "VOLUME",
+        "paramId": 600,
+        "paramName": "PianoGain",
+        "defaultCurve": 1,
+        "status": "novo",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 2,
+        "name": "CALOR",
+        "paramId": 601,
+        "paramName": "PianoWarmth",
+        "defaultCurve": 0,
+        "status": "novo",
+        "ticket": ""
+      }
+    ],
+    "ORGAN": [
+      {
+        "slotNumber": 1,
+        "name": "VOLUME",
+        "paramId": 54,
+        "paramName": "OrganGain",
+        "defaultCurve": 1,
+        "status": "novo",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 2,
+        "name": "ABA 16'",
+        "paramId": 500,
+        "paramName": "Drawbar16",
+        "defaultCurve": 0,
+        "status": "novo",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 3,
+        "name": "ABA 8'",
+        "paramId": 502,
+        "paramName": "Drawbar8",
+        "defaultCurve": 0,
+        "status": "novo",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 4,
+        "name": "LESLIE RAPIDO",
+        "paramId": 61,
+        "paramName": "RotaryFast",
+        "defaultCurve": 0,
+        "status": "novo",
+        "ticket": ""
+      },
+      {
+        "slotNumber": 5,
+        "name": "SATURACAO",
+        "paramId": 62,
+        "paramName": "RotaryDrive",
+        "defaultCurve": 0,
+        "status": "novo",
+        "ticket": ""
+      }
+    ],
+    "EFFECTS": []
+  }
+}

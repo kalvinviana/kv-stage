@@ -1,0 +1,41 @@
+KV Stage – tela Boutique, esboço 3
+==================================
+
+Esboço de como a tela Boutique pode ficar. São só imagens: nada aqui muda o
+programa nem o som. Cada tela usa os nomes reais dos parâmetros do motor.
+
+Imagens (1920 x 1080)
+- 1-modo-final-synth.png ...... como fica no programa final: sem tracejados, o que
+                                  ainda não toca aparece em cinza ("em desenvolvimento")
+- 2-synth-fm4op.png ........... FM 4 OP: os 8 algoritmos, ajuste por operador,
+                                  realimentação (FB) só no OP4, como no TX81Z
+- 3-synth-wavetable.png ....... motor Wavetable: tabela, posição, editor de formas
+- 4-efeitos-cadeia.png ........ cadeia de efeitos: série/paralelo/envio, mistura e
+                                  saída por efeito, IR por categoria com escuta
+- 5-synth-modulacao.png ....... modulação: barras de base e faixa, LFO 2, matriz e
+                                  escolha de destino com busca
+- 6-orgao-farfisa.png ......... órgão Farfisa com abas, vibrato e Leslie
+- parecer.md .................. parecer sobre a revisão do esboço 2
+
+Legenda das cores
+- Ciano tracejado ...... NOVO NA TELA: só interface, dá para fazer no HISE
+- Lilás tracejado ...... PROPOSTO · MOTOR: precisa de som novo no motor (Rust)
+- Cinza ................ no programa final, o que ainda está em desenvolvimento
+- Bolinha laranja ...... MACRO DO STAGE
+- Bolinha verde ........ PAINEL DO STAGE
+- Bolinha azul ......... SÓ NO BOUTIQUE
+Os valores mostrados são de exemplo.
+
+Código fonte (pasta codigo)
+- render3.py ... desenha as 6 telas deste esboço
+- render2.py ... peças de desenho (knobs, blocos, painéis); rodado sozinho, gera o esboço 2
+- params.json .. lista dos 801 parâmetros do motor, com o campo "tier"
+                 (cópia da PR #27; o params.json do main ainda não tem "tier")
+
+Como rodar
+1. Instale o Python 3 e o Pillow:   pip install pillow
+2. Na pasta codigo:                 python render3.py
+   As imagens saem na pasta de cima (boutique-esboco-3). Para outra pasta:
+                                    python render3.py C:\caminho\da\saida
+As fontes usadas são Liberation/DejaVu (Linux) ou Arial/Consolas (Windows).
+No Windows as letras ficam um pouco diferentes das imagens desta pasta.
