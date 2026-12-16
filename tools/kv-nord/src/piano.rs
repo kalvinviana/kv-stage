@@ -15,7 +15,11 @@
 use crate::nordfile::{Npno, NPNO_RATE};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+
+/// Capacidade dos canais com a thread de áudio: `sync_channel` reserva a fila na criação, e
+/// `try_send` não aloca (o canal sem limite aloca um bloco novo a cada ~31 mensagens).
+const FILA: usize = 64;
 use std::sync::Arc;
 
 pub const STATUS_EMPTY: i32 = 0;
@@ -842,7 +846,7 @@ pub struct KvPiano {
     voices: Vec<Voice>,
     clock: u64,
     pedal_down: bool,
-    jobs: Sender<Job>,
+    jobs: SyncSender<Job>,
     ready: Receiver<Arc<Bank>>,
     status: Arc<AtomicI32>,
     // ajustes do painel
@@ -995,8 +999,8 @@ fn make_resonators(sr: f32) -> Vec<Resonator> {
 
 impl KvPiano {
     pub fn new(sample_rate: f32) -> Self {
-        let (jobs, job_rx) = channel::<Job>();
-        let (ready_tx, ready) = channel::<Arc<Bank>>();
+        let (jobs, job_rx) = sync_channel::<Job>(FILA);
+        let (ready_tx, ready) = sync_channel::<Arc<Bank>>(2);
         let status = Arc::new(AtomicI32::new(STATUS_EMPTY));
         let st = status.clone();
         std::thread::Builder::new()
@@ -1083,7 +1087,7 @@ impl KvPiano {
 
     /// Devolve um banco que o synth largou: é liberado fora da thread de áudio.
     pub fn recycle(&self, bank: Arc<Bank>) {
-        let _ = self.jobs.send(Job::Drop(bank));
+        let _ = self.jobs.try_send(Job::Drop(bank));
     }
 
     pub fn current_loaded(&self) -> bool {
@@ -1116,7 +1120,7 @@ impl KvPiano {
             }
             if let Some(old) = self.banks[next].replace(bank) {
                 // libera fora do áudio (só quando não há mais vozes dele; ver `cleanup`)
-                let _ = self.jobs.send(Job::Drop(old));
+                let _ = self.jobs.try_send(Job::Drop(old));
             }
             self.current = next;
         }

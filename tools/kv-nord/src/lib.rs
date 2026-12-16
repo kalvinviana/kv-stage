@@ -14,6 +14,7 @@ pub mod fm;
 pub mod kvfx;
 pub mod nordfile;
 pub mod oversample;
+pub mod cenarios;
 pub mod nordlib;
 pub mod fontes;
 pub mod irconv;

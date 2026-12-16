@@ -14,7 +14,11 @@
 //!   classificado pela duração (menos de 300 ms = gabinete, mais = reverb).
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+
+/// Capacidade dos canais com a thread de áudio: `sync_channel` reserva a fila na criação, e
+/// `try_send` não aloca (o canal sem limite aloca um bloco novo a cada ~31 mensagens).
+const FILA: usize = 64;
 use std::sync::{Mutex, OnceLock};
 
 // ---------------------------------------------------------------- FFT
@@ -554,14 +558,14 @@ pub fn build(key: IrKey, sr: f32) -> Result<Convolver, String> {
 // ---------------------------------------------------------------- fio que carrega
 
 enum Job {
-    Load(IrKey, f32, Sender<Box<Convolver>>),
+    Load(IrKey, f32, SyncSender<Box<Convolver>>),
     Drop(Box<Convolver>),
 }
 
-fn loader() -> &'static Mutex<Sender<Job>> {
-    static L: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
+fn loader() -> &'static Mutex<SyncSender<Job>> {
+    static L: OnceLock<Mutex<SyncSender<Job>>> = OnceLock::new();
     L.get_or_init(|| {
-        let (tx, rx) = channel::<Job>();
+        let (tx, rx) = sync_channel::<Job>(FILA);
         std::thread::Builder::new()
             .name("kv-ir-gabinete".into())
             .spawn(move || {
@@ -586,15 +590,15 @@ pub struct IrSlot {
     sr: f32,
     want: Option<IrKey>,
     conv: Option<Box<Convolver>>,
-    tx: Sender<Box<Convolver>>,
+    tx: SyncSender<Box<Convolver>>,
     rx: Receiver<Box<Convolver>>,
-    jobs: Sender<Job>,
+    jobs: SyncSender<Job>,
 }
 
 impl IrSlot {
     /// Chamar fora da thread de áudio (cria o fio na primeira vez).
     pub fn new(sr: f32) -> Self {
-        let (tx, rx) = channel();
+        let (tx, rx) = sync_channel(4);
         let jobs = loader().lock().map(|g| g.clone()).unwrap_or_else(|e| e.into_inner().clone());
         Self { sr, want: None, conv: None, tx, rx, jobs }
     }
@@ -607,7 +611,10 @@ impl IrSlot {
         self.want = key;
         if let Some(k) = key {
             if self.conv.as_ref().map(|c| c.key) != Some(k) {
-                let _ = self.jobs.send(Job::Load(k, self.sr, self.tx.clone()));
+                if self.jobs.try_send(Job::Load(k, self.sr, self.tx.clone())).is_err() {
+                    // fila cheia: pede de novo na próxima escolha
+                    self.want = None;
+                }
             }
         }
     }
@@ -622,10 +629,10 @@ impl IrSlot {
         while let Ok(c) = self.rx.try_recv() {
             if Some(c.key) == self.want {
                 if let Some(old) = self.conv.replace(c) {
-                    let _ = self.jobs.send(Job::Drop(old));
+                    let _ = self.jobs.try_send(Job::Drop(old));
                 }
             } else {
-                let _ = self.jobs.send(Job::Drop(c));
+                let _ = self.jobs.try_send(Job::Drop(c));
             }
         }
     }
@@ -645,7 +652,7 @@ impl IrSlot {
 impl Drop for IrSlot {
     fn drop(&mut self) {
         if let Some(c) = self.conv.take() {
-            let _ = self.jobs.send(Job::Drop(c));
+            let _ = self.jobs.try_send(Job::Drop(c));
         }
     }
 }
