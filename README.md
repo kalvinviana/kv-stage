@@ -55,7 +55,7 @@ desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
 | `docs/` | Anotações: decisões, formato dos programas `.ns4p` |
 | `build/` | Script que compila o HISE no Windows |
 | `SampleMaps/` | Mapas de amostras do piano |
-| `Scripts/`, `Images/`, `Layout/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
+| `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua
 biblioteca Nord e não vão para o GitHub.
