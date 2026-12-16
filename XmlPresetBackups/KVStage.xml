@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Processor Type="SynthChain" ID="KVStage" Bypassed="0" Gain="1.0" Balance="0.0"
+           VoiceLimit="64.0" KillFadeTime="20.0" IconColour="0" packageName=""
+           BuildVersion="650">
+  <ChildProcessors>
+    <Processor Type="MidiProcessorChain" ID="Midi Processor" Bypassed="0">
+      <ChildProcessors>
+        <Processor Type="ScriptProcessor" ID="Interface" Bypassed="0">
+          <ChildProcessors/>
+          <Content>
+            <Control type="ScriptPanel" id="KVState" value="JSON[0.6945, 1.0, 1.0, 0.0, 0, 1.0, 1.0, 0.0, 0, 1.0, 1.0, 0.0, 0, 0, 8.0, 8.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 1, 0, 0.0, 5, 0.0, 0.0, 0.2, 0, 0, 0, 0, 0, 0, 0.0, 1, 20000, 0, 0, 0, 45, 1, 0.05, 0, 0, 0, 0, 6, 0, 3, 0.0, 5.4, 15, 0.0, 1, 120, 0.5, 0.5, 1, 0.5, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0.5, 0.5, 0, 0, 0.0, 0.0, 0, 0, 4, 0.4, 0, 0, 0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 375, 0.35, 0.25, 0, 0, 2, 0.2, 0, 1000, 0, 0, 0, 0, 0, 4, 0.4, 0, 0, 0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 375, 0.35, 0.25, 0, 0, 2, 0.2, 0, 1000, 0, 0, 0, 0, 0, 4, 0.4, 0, 0, 0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 375, 0.35, 0.25, 0, 0, 2, 0.2, 0, 1000, 0, 0, 0, 0, 0, 4, 0.4, 0, 0, 0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 375, 0.35, 0.25, 0, 0, 2, 0.2, 0, 1000, 0, 0, 0, 0.5, 0.5, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.83, 6.7, 0.5, 0.5, 0.5, 0.3, 2, 0, 0, 0, 0, 0, 0.5, 0.25, 0, 0, 2, 1, 0, 0, 0, 1, 0, 0, 0.3, 0, 1, 0, 0.25, 1, 0, 0.3, 1, 0, 0, 0, 0.3, 0, 1, 0, 0.25, 1, 0, 0.3, 1, 0, 0, 0, 0.3, 0, 1, 0, 0.25, 1, 0, 0.3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0.3, 0.3, 1, 12, 0, 1, 2, 3, 1, 1, 1, 1, 1.0, 0.0, 0.0, 0, 120, 1.0, 1.0, 0, 1.0, 0.0, 0.0, 0.0, 0.0, 0, 1.3062, 0.9099999999999999, 1, 0.09520000000000001, 1.4, 1.4, 0.0588, 1.4, 1, 0, 0, 0, 0, 0, 1, 1, 20000, 0, 0, 0, 45, 1, 0.05, 0, 0, 0, 0, 6, 0, 3, 0, 5.4, 15, 0, 1, 120, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 20000, 0, 0, 0, 45, 1, 0.05, 0, 0, 0, 0, 6, 0, 3, 0, 5.4, 15, 0, 1, 120, 0.5, 0, 0, 0, 0, 0, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]"/>
+            <Control type="ScriptPanel" id="KVPianoPath" value="0.0"/>
+            <Control type="ScriptPanel" id="KVNames" value="0.0"/>
+          </Content>
+          <UIData Source="KVStageUIData"/>
+        </Processor>
+      </ChildProcessors>
+    </Processor>
+    <Processor Type="ModulatorChain" ID="GainModulation" Bypassed="0" Intensity="1.0">
+      <ChildProcessors/>
+    </Processor>
+    <Processor Type="ModulatorChain" ID="PitchModulation" Bypassed="1" Intensity="0.0">
+      <ChildProcessors/>
+    </Processor>
+    <Processor Type="EffectChain" ID="FX" Bypassed="0">
+      <ChildProcessors/>
+    </Processor>
+    <Processor Type="StreamingSampler" ID="Sampler1" Bypassed="1" Gain="0.4319790005683899"
+               Balance="0.0" VoiceLimit="256.0" KillFadeTime="20.0" IconColour="0"
+               PreloadSize="8192.0" BufferSize="4096.0" VoiceAmount="256.0"
+               SamplerRepeatMode="3.0" RRGroupAmount="1.0" PitchTracking="1.0"
+               OneShot="0.0" CrossfadeGroups="0.0" Purged="0.0" Reversed="0.0"
+               NumChannels="1" UseStaticMatrix="0.0" Group0Table="" Group1Table=""
+               Group2Table="" Group3Table="" Group4Table="" Group5Table="" Group6Table=""
+               Group7Table="" SampleMapID="RoyalGrandDry">
+      <ChildProcessors>
+        <Processor Type="MidiProcessorChain" ID="Midi Processor" Bypassed="0">
+          <ChildProcessors/>
+        </Processor>
+        <Processor Type="ModulatorChain" ID="GainModulation" Bypassed="0" Intensity="1.0">
+          <ChildProcessors>
+            <Processor Type="SimpleEnvelope" ID="DefaultEnvelope1" Bypassed="0" Monophonic="0.0"
+                       Retrigger="1.0" Intensity="1.0" Attack="5.0" Release="10.0" LinearMode="1.0">
+              <ChildProcessors>
+                <Processor Type="ModulatorChain" ID="Attack Time Modulation" Bypassed="0"
+                           Intensity="1.0">
+                  <ChildProcessors/>
+                </Processor>
+              </ChildProcessors>
+            </Processor>
+          </ChildProcessors>
+        </Processor>
+        <Processor Type="ModulatorChain" ID="PitchModulation" Bypassed="0" Intensity="0.0">
+          <ChildProcessors/>
+        </Processor>
+        <Processor Type="EffectChain" ID="FX" Bypassed="0">
+          <ChildProcessors>
+            <Processor Type="CurveEq" ID="Parametriq EQ1" Bypassed="1" NumFilters="0"
+                       FFTEnabled="0">
+              <ChildProcessors/>
+              <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+            </Processor>
+            <Processor Type="Chorus" ID="Chorus1" Bypassed="0" Rate="0.2779999971389771"
+                       Width="0.5740000009536743" Feedback="0.300000011920929" Delay="1.0">
+              <ChildProcessors/>
+              <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+            </Processor>
+            <Processor Type="Delay" ID="Delay1" Bypassed="1" DelayTimeLeft="541.6300048828125"
+                       DelayTimeRight="541.6300048828125" FeedbackLeft="0.3167999982833862"
+                       FeedbackRight="0.3167999982833862" LowPassFreq="20000.0" HiPassFreq="40.0"
+                       Mix="0.2039999961853027" TempoSync="0.0">
+              <ChildProcessors/>
+              <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+            </Processor>
+            <Processor Type="SimpleReverb" ID="Simple Reverb1" Bypassed="0" RoomSize="0.800000011920929"
+                       Damping="0.3889999985694885" WetLevel="0.4259999990463257" DryLevel="0.5740000009536743"
+                       Width="0.800000011920929" FreezeMode="0.1000000014901161">
+              <ChildProcessors/>
+              <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+            </Processor>
+          </ChildProcessors>
+        </Processor>
+        <Processor Type="ModulatorChain" ID="Sample Start" Bypassed="0" Intensity="1.0">
+          <ChildProcessors/>
+        </Processor>
+        <Processor Type="ModulatorChain" ID="Group Fade" Bypassed="0" Intensity="1.0">
+          <ChildProcessors/>
+        </Processor>
+      </ChildProcessors>
+      <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+      <channels>
+        <channelData enabled="1" level="0.0" suffix=""/>
+      </channels>
+    </Processor>
+    <Processor Type="SilentSynth" ID="Silent Synth1" Bypassed="0" Gain="0.25"
+               Balance="0.0" VoiceLimit="256.0" KillFadeTime="20.0" IconColour="0">
+      <ChildProcessors>
+        <Processor Type="MidiProcessorChain" ID="Midi Processor" Bypassed="0">
+          <ChildProcessors/>
+        </Processor>
+        <Processor Type="ModulatorChain" ID="GainModulation" Bypassed="1" Intensity="1.0">
+          <ChildProcessors/>
+        </Processor>
+        <Processor Type="ModulatorChain" ID="PitchModulation" Bypassed="1" Intensity="0.0">
+          <ChildProcessors/>
+        </Processor>
+        <Processor Type="EffectChain" ID="FX" Bypassed="0">
+          <ChildProcessors>
+            <Processor Type="Hardcoded Master FX" ID="HardcodedMasterFX1" Bypassed="0"
+                       Network="kv_engine" CarregarPiano="4.0" CarregarFM="940.0" MasterGain="0.6945000290870667"
+                       PianoOn="1.0" PianoGain="1.0" PianoPan="0.0" PianoOctave="0.0"
+                       SynthOn="1.0" SynthGain="1.0" SynthPan="0.0" SynthOctave="0.0"
+                       OrganOn="1.0" OrganGain="1.0" OrganPan="0.0" OrganOctave="0.0"
+                       OrganModel="0.0" Drawbar1="8.0" Drawbar2="8.0" Drawbar3="8.0"
+                       Drawbar4="0.0" Drawbar5="0.0" Drawbar6="0.0" Drawbar7="0.0" Drawbar8="0.0"
+                       Drawbar9="0.0" PercOn="0.0" PercThird="0.0" PercFast="1.0" PercSoft="0.0"
+                       VibOn="0.0" VibType="5.0" RotaryOn="0.0" RotaryFast="0.0" RotaryDrive="0.2000000029802322"
+                       OscMode="0.0" Waveform="0.0" Wavetable="0.0" OscCtrl="0.0" Pitch="0.0"
+                       OscEnvAmount="0.0" FilterOn="0.0" FilterType="1.0" Cutoff="20000.0"
+                       Resonance="0.0" FilterEnv="0.0" Attack="0.0" Decay="45.0" Sustain="1.0"
+                       Release="0.05000000074505806" VoiceMode="0.0" Glide="0.0" Unison="0.0"
+                       LfoShape="0.0" LfoRate="6.0" LfoAmount="0.0" LfoDest="3.0" VibMode="0.0"
+                       VibRate="5.400000095367432" VibDepth="15.0" ArpMode="0.0" ArpRange="1.0"
+                       ArpRate="120.0" Analog="0.5" SynthWarmth="0.5" OrganClick="1.0"
+                       OrganWarmth="0.5" FmPatch="0.0" FmBright="0.0" FmGrain="0.0"
+                       FmAlgorithm="0.0" PianoTimbre="1.0" PianoDynComp="0.0" PianoTouch="1.0"
+                       PianoStrRes="1.0" PianoSoftRel="0.0" PianoUnison="0.0" PianoPedalNoise="0.5"
+                       PianoResonance="0.5" PianoModel="0.0" Transpose="0.0" SoloMask="0.0"
+                       MasterFxOn="0.0" PianoMod1On="0.0" PianoMod1Type="0.0" PianoMod1Rate="4.0"
+                       PianoMod1Amount="0.4000000059604645" PianoMod2On="0.0" PianoMod2Type="0.0"
+                       PianoMod2Rate="0.800000011920929" PianoMod2Amount="0.3499999940395355"
+                       PianoAmpOn="0.0" PianoAmpType="0.0" PianoDrive="0.0" PianoBass="0.0"
+                       PianoMid="0.0" PianoTreble="0.0" PianoCompOn="0.0" PianoCompAmount="0.5"
+                       PianoCompFast="0.0" PianoDelayOn="0.0" PianoDelayTime="375.0"
+                       PianoDelayFeedback="0.3499999940395355" PianoDelayMix="0.25"
+                       PianoDelayPingPong="0.0" PianoReverbOn="0.0" PianoReverbType="2.0"
+                       PianoReverbMix="0.2000000029802322" PianoReverbColor="0.0" PianoMidFreq="1000.0"
+                       PianoReverbIR="0.0" PianoModTrig="0.0" PianoReserved29="0.0"
+                       SynthMod1On="0.0" SynthMod1Type="0.0" SynthMod1Rate="4.0" SynthMod1Amount="0.4000000059604645"
+                       SynthMod2On="0.0" SynthMod2Type="0.0" SynthMod2Rate="0.800000011920929"
+                       SynthMod2Amount="0.3499999940395355" SynthAmpOn="0.0" SynthAmpType="0.0"
+                       SynthDrive="0.0" SynthBass="0.0" SynthMid="0.0" SynthTreble="0.0"
+                       SynthCompOn="0.0" SynthCompAmount="0.5" SynthCompFast="0.0" SynthDelayOn="0.0"
+                       SynthDelayTime="375.0" SynthDelayFeedback="0.3499999940395355"
+                       SynthDelayMix="0.25" SynthDelayPingPong="0.0" SynthReverbOn="0.0"
+                       SynthReverbType="2.0" SynthReverbMix="0.2000000029802322" SynthReverbColor="0.0"
+                       SynthMidFreq="1000.0" SynthReverbIR="0.0" SynthModTrig="0.0"
+                       SynthReserved29="0.0" OrganMod1On="0.0" OrganMod1Type="0.0" OrganMod1Rate="4.0"
+                       OrganMod1Amount="0.4000000059604645" OrganMod2On="0.0" OrganMod2Type="0.0"
+                       OrganMod2Rate="0.800000011920929" OrganMod2Amount="0.3499999940395355"
+                       OrganAmpOn="0.0" OrganAmpType="0.0" OrganDrive="0.0" OrganBass="0.0"
+                       OrganMid="0.0" OrganTreble="0.0" OrganCompOn="0.0" OrganCompAmount="0.5"
+                       OrganCompFast="0.0" OrganDelayOn="0.0" OrganDelayTime="375.0"
+                       OrganDelayFeedback="0.3499999940395355" OrganDelayMix="0.25"
+                       OrganDelayPingPong="0.0" OrganReverbOn="0.0" OrganReverbType="2.0"
+                       OrganReverbMix="0.2000000029802322" OrganReverbColor="0.0" OrganMidFreq="1000.0"
+                       OrganReverbIR="0.0" OrganModTrig="0.0" OrganReserved29="0.0"
+                       MasterMod1On="0.0" MasterMod1Type="0.0" MasterMod1Rate="4.0"
+                       MasterMod1Amount="0.4000000059604645" MasterMod2On="0.0" MasterMod2Type="0.0"
+                       MasterMod2Rate="0.800000011920929" MasterMod2Amount="0.3499999940395355"
+                       MasterAmpOn="0.0" MasterAmpType="0.0" MasterDrive="0.0" MasterBass="0.0"
+                       MasterMid="0.0" MasterTreble="0.0" MasterCompOn="0.0" MasterCompAmount="0.5"
+                       MasterCompFast="0.0" MasterDelayOn="0.0" MasterDelayTime="375.0"
+                       MasterDelayFeedback="0.3499999940395355" MasterDelayMix="0.25"
+                       MasterDelayPingPong="0.0" MasterReverbOn="0.0" MasterReverbType="2.0"
+                       MasterReverbMix="0.2000000029802322" MasterReverbColor="0.0"
+                       MasterMidFreq="1000.0" MasterReverbIR="0.0" MasterModTrig="0.0"
+                       MasterReserved29="0.0" PianoRelease="0.5" PianoReleaseNoise="0.5"
+                       PianoSustain="1.0" PianoWidth="1.0" EpHardness="0.5" EpBark="0.5"
+                       EpPickup="0.5" EpBell="0.5" EpSustain="0.5" EpBeat="0.5" EpDamper="0.5"
+                       EpNoise="0.5" EpBass="0.0" EpTreble="0.0" EpVariation="0.5" OrganLeak="0.5"
+                       OrganPercLevel="0.5" OrganPercDecay="0.5" LeslieSlow="0.8299999833106995"
+                       LeslieFast="6.699999809265137" LeslieAccel="0.5" LeslieBalance="0.5"
+                       LeslieMics="0.5" PianoSoundboard="0.300000011920929" ClavPickup="2.0"
+                       ClavBrilliant="0.0" ClavTreble="0.0" ClavMedium="0.0" ClavSoft="0.0"
+                       ClavMute="0.0" PianoWarmth="0.5" MasterWarmth="0.25" PianoWarmthChar="0.0"
+                       SynthWarmthChar="0.0" OrganWarmthChar="2.0" PianoBassMono="1.0"
+                       TapeOn="0.0" TapeSpeedMode="0.0" TapeDrive="0.0" TapeMix="1.0"
+                       PianoRigOn="0.0" PianoRigPreType="0.0" PianoRigPreDrive="0.300000011920929"
+                       PianoRigPreTone="0.0" PianoRigPreMix="1.0" PianoRigAmpType="0.0"
+                       PianoRigAmpGain="0.25" PianoRigAmpMix="1.0" PianoRigMicType="0.0"
+                       PianoRigMicPos="0.300000011920929" PianoRigMicMix="1.0" PianoRigLevel="0.0"
+                       SynthRigOn="0.0" SynthRigPreType="0.0" SynthRigPreDrive="0.300000011920929"
+                       SynthRigPreTone="0.0" SynthRigPreMix="1.0" SynthRigAmpType="0.0"
+                       SynthRigAmpGain="0.25" SynthRigAmpMix="1.0" SynthRigMicType="0.0"
+                       SynthRigMicPos="0.300000011920929" SynthRigMicMix="1.0" SynthRigLevel="0.0"
+                       OrganRigOn="0.0" OrganRigPreType="0.0" OrganRigPreDrive="0.300000011920929"
+                       OrganRigPreTone="0.0" OrganRigPreMix="1.0" OrganRigAmpType="0.0"
+                       OrganRigAmpGain="0.25" OrganRigAmpMix="1.0" OrganRigMicType="0.0"
+                       OrganRigMicPos="0.300000011920929" OrganRigMicMix="1.0" OrganRigLevel="0.0"
+                       TrafoOn="0.0" TrafoDrive="0.0" Reserved278="0.0" Reserved279="0.0"
+                       VocOn="0.0" VocSourceMode="0.0" VocVowel="0.0" VocBands="16.0"
+                       VocFormant="0.0" VocSibilance="0.300000011920929" VocResponse="0.300000011920929"
+                       VocMix="1.0" SynthPolyphony="12.0" MidiMulti="0.0" MidiChPiano="1.0"
+                       MidiChSynth="2.0" MidiChOrgan="3.0" AcceptSustain="1.0" AcceptPbMod="1.0"
+                       AcceptAftertouch="1.0" AcceptExpression="1.0" EffectsOn="1.0"
+                       ArpHold="0.0" OscEnvOn="0.0" Panic="0.0" TempoBpm="120.0" PianoLayerAOn="1.0"
+                       PianoLayerBOn="1.0" PianoLayerCOn="0.0" SynthLayerAOn="1.0" SynthLayerBOn="0.0"
+                       SynthLayerCOn="0.0" OrganLayerAOn="0.0" OrganLayerBOn="0.0" OrganLayerCOn="0.0"
+                       PianoLayerAGain="1.30620002746582" PianoLayerBGain="0.9100000262260437"
+                       PianoLayerCGain="1.0" SynthLayerAGain="0.09520000219345093" SynthLayerBGain="1.399999976158142"
+                       SynthLayerCGain="1.399999976158142" OrganLayerAGain="0.05880000069737434"
+                       OrganLayerBGain="1.399999976158142" OrganLayerCGain="1.0" SynBOscMode="0.0"
+                       SynBWaveform="0.0" SynBWavetable="0.0" SynBOscCtrl="0.0" SynBPitch="0.0"
+                       SynBOscEnvAmount="1.0" SynBFilterOn="1.0" SynBFilterType="20000.0"
+                       SynBCutoff="0.0" SynBResonance="0.0" SynBFilterEnv="0.0" SynBAttack="45.0"
+                       SynBDecay="1.0" SynBSustain="0.05000000074505806" SynBRelease="0.0"
+                       SynBVoiceMode="0.0" SynBGlide="0.0" SynBUnison="0.0" SynBLfoShape="6.0"
+                       SynBLfoRate="0.0" SynBLfoAmount="3.0" SynBLfoDest="0.0" SynBVibMode="5.400000095367432"
+                       SynBVibRate="15.0" SynBVibDepth="0.0" SynBArpMode="1.0" SynBArpRange="120.0"
+                       SynBArpRate="0.5" SynBAnalog="0.0" SynBFmPatch="0.0" SynBFmBright="0.0"
+                       SynBFmGrain="0.0" SynBFmAlgorithm="0.0" SynCOscMode="0.0" SynCWaveform="0.0"
+                       SynCWavetable="0.0" SynCOscCtrl="0.0" SynCPitch="1.0" SynCOscEnvAmount="1.0"
+                       SynCFilterOn="20000.0" SynCFilterType="0.0" SynCCutoff="0.0"
+                       SynCResonance="0.0" SynCFilterEnv="45.0" SynCAttack="1.0" SynCDecay="0.05000000074505806"
+                       SynCSustain="0.0" SynCRelease="0.0" SynCVoiceMode="0.0" SynCGlide="0.0"
+                       SynCUnison="6.0" SynCLfoShape="0.0" SynCLfoRate="3.0" SynCLfoAmount="0.0"
+                       SynCLfoDest="5.400000095367432" SynCVibMode="15.0" SynCVibRate="0.0"
+                       SynCVibDepth="1.0" SynCArpMode="120.0" SynCArpRange="0.5" SynCArpRate="0.0"
+                       SynCAnalog="0.0" SynCFmPatch="0.0" SynCFmBright="0.0" SynCFmGrain="0.0"
+                       SynCFmAlgorithm="8.0" OrgBOrganModel="8.0" OrgBDrawbar1="8.0"
+                       OrgBDrawbar2="0.0" OrgBDrawbar3="0.0" OrgBDrawbar4="0.0" OrgBDrawbar5="0.0"
+                       OrgBDrawbar6="0.0" OrgBDrawbar7="0.0" OrgBDrawbar8="0.0" OrgBDrawbar9="0.0"
+                       OrgBPercOn="1.0" OrgBPercThird="0.0" OrgBPercFast="0.0" OrgBPercSoft="5.0"
+                       OrgBVibOn="1.0" OrgBVibType="0.0" OrgBOrganClick="0.0" SynthFilterQuality="0.0"
+                       Reserved404="0.0" Reserved405="0.0" Reserved406="0.0" Reserved407="0.0"
+                       Reserved408="0.0" Reserved409="0.0" SynDOscMode="0" SynDWaveform="0" SynDWavetable="0" SynDOscCtrl="0" SynDPitch="0" SynDOscEnvAmount="0" SynDFilterOn="1" SynDFilterType="1" SynDCutoff="20000" SynDResonance="0" SynDFilterEnv="0" SynDAttack="0" SynDDecay="45" SynDSustain="1" SynDRelease="0.05" SynDVoiceMode="0" SynDGlide="0" SynDUnison="0" SynDLfoShape="0" SynDLfoRate="6" SynDLfoAmount="0" SynDLfoDest="3" SynDVibMode="0" SynDVibRate="5.4" SynDVibDepth="15" SynDArpMode="0" SynDArpRange="1" SynDArpRate="120" SynDAnalog="0.5" SynDFmPatch="0" SynDFmBright="0" SynDFmGrain="0" SynDFmAlgorithm="0" SynthLayerDOn="0" SynthLayerDGain="1" PianoKeyLow="21" PianoKeyHigh="108" SynthKeyLow="21" SynthKeyHigh="108" OrganKeyLow="21" OrganKeyHigh="108" PianoFxLayers="0" SynthFxLayers="0" OrganFxLayers="0" ArpPattern="0" ArpPatternLength="8" VibDelay="0.4" VocMicInput="0" VocMicGain="0" Reserved459="0" PianoBMod1On="0" PianoBMod1Type="0" PianoBMod1Rate="4" PianoBMod1Amount="0.4" PianoBMod2On="0" PianoBMod2Type="0" PianoBMod2Rate="0.8" PianoBMod2Amount="0.35" PianoBAmpOn="0" PianoBAmpType="0" PianoBDrive="0" PianoBBass="0" PianoBMid="0" PianoBTreble="0" PianoBCompOn="0" PianoBCompAmount="0.5" PianoBCompFast="0" PianoBDelayOn="0" PianoBDelayTime="375" PianoBDelayFeedback="0.35" PianoBDelayMix="0.25" PianoBDelayPingPong="0" PianoBReverbOn="0" PianoBReverbType="2" PianoBReverbMix="0.2" PianoBReverbColor="0" PianoBMidFreq="1000" PianoBReverbIR="0" PianoBModTrig="0" PianoBReserved29="0" SynthBMod1On="0" SynthBMod1Type="0" SynthBMod1Rate="4" SynthBMod1Amount="0.4" SynthBMod2On="0" SynthBMod2Type="0" SynthBMod2Rate="0.8" SynthBMod2Amount="0.35" SynthBAmpOn="0" SynthBAmpType="0" SynthBDrive="0" SynthBBass="0" SynthBMid="0" SynthBTreble="0" SynthBCompOn="0" SynthBCompAmount="0.5" SynthBCompFast="0" SynthBDelayOn="0" SynthBDelayTime="375" SynthBDelayFeedback="0.35" SynthBDelayMix="0.25" SynthBDelayPingPong="0" SynthBReverbOn="0" SynthBReverbType="2" SynthBReverbMix="0.2" SynthBReverbColor="0" SynthBMidFreq="1000" SynthBReverbIR="0" SynthBModTrig="0" SynthBReserved29="0" SynthCMod1On="0" SynthCMod1Type="0" SynthCMod1Rate="4" SynthCMod1Amount="0.4" SynthCMod2On="0" SynthCMod2Type="0" SynthCMod2Rate="0.8" SynthCMod2Amount="0.35" SynthCAmpOn="0" SynthCAmpType="0" SynthCDrive="0" SynthCBass="0" SynthCMid="0" SynthCTreble="0" SynthCCompOn="0" SynthCCompAmount="0.5" SynthCCompFast="0" SynthCDelayOn="0" SynthCDelayTime="375" SynthCDelayFeedback="0.35" SynthCDelayMix="0.25" SynthCDelayPingPong="0" SynthCReverbOn="0" SynthCReverbType="2" SynthCReverbMix="0.2" SynthCReverbColor="0" SynthCMidFreq="1000" SynthCReverbIR="0" SynthCModTrig="0" SynthCReserved29="0" SynthDMod1On="0" SynthDMod1Type="0" SynthDMod1Rate="4" SynthDMod1Amount="0.4" SynthDMod2On="0" SynthDMod2Type="0" SynthDMod2Rate="0.8" SynthDMod2Amount="0.35" SynthDAmpOn="0" SynthDAmpType="0" SynthDDrive="0" SynthDBass="0" SynthDMid="0" SynthDTreble="0" SynthDCompOn="0" SynthDCompAmount="0.5" SynthDCompFast="0" SynthDDelayOn="0" SynthDDelayTime="375" SynthDDelayFeedback="0.35" SynthDDelayMix="0.25" SynthDDelayPingPong="0" SynthDReverbOn="0" SynthDReverbType="2" SynthDReverbMix="0.2" SynthDReverbColor="0" SynthDMidFreq="1000" SynthDReverbIR="0" SynthDModTrig="0" SynthDReserved29="0" OrganBMod1On="0" OrganBMod1Type="0" OrganBMod1Rate="4" OrganBMod1Amount="0.4" OrganBMod2On="0" OrganBMod2Type="0" OrganBMod2Rate="0.8" OrganBMod2Amount="0.35" OrganBAmpOn="0" OrganBAmpType="0" OrganBDrive="0" OrganBBass="0" OrganBMid="0" OrganBTreble="0" OrganBCompOn="0" OrganBCompAmount="0.5" OrganBCompFast="0" OrganBDelayOn="0" OrganBDelayTime="375" OrganBDelayFeedback="0.35" OrganBDelayMix="0.25" OrganBDelayPingPong="0" OrganBReverbOn="0" OrganBReverbType="2" OrganBReverbMix="0.2" OrganBReverbColor="0" OrganBMidFreq="1000" OrganBReverbIR="0" OrganBModTrig="0" OrganBReserved29="0" PianoRigCabIR="0" SynthRigCabIR="0" OrganRigCabIR="0" LeslieIR="0" UniDetune="12.0" FEnvOn="0.0" FEnvAttack="0.0" FEnvDecay="45.0" FEnvSustain="1.0" FEnvRelease="0.05" FEnvInvertOn="0.0" KeyTrack="0.5" VelAmp="0.65" VelFilter="1.0" EnvOscCtrl="0.0" Osc2Level="0.0" Osc2Waveform="0.0" Osc2Pitch="0.0" Osc2Detune="0.0" SubLevel="0.0" NoiseLevel="0.0" RingDepth="0.0" RingSpeed="30.0" RingEnv="0.0" HpCutoff="10.0" HpRes="0.0" GlideMode="0.0" NotePrioMode="0.0" Accent="0.0" FilterDrive="0.0" FineTune="0.0" ArpSyncMode="0.0" MorphWheelCutoff="0.0" MorphWheelRes="0.0" MorphWheelCtrl="0.0" MorphWheelFEnv="0.0" MorphWheelLfo="0.0" MorphWheelVol="0.0" MorphAtCutoff="0.0" MorphAtRes="0.0" MorphAtCtrl="0.0" MorphAtFEnv="0.0" MorphAtLfo="0.0" MorphAtVol="0.0" MorphPedalCutoff="0.0" MorphPedalRes="0.0" MorphPedalCtrl="0.0" MorphPedalFEnv="0.0" MorphPedalLfo="0.0" MorphPedalVol="0.0" SynBUniDetune="12.0" SynBFEnvOn="0.0" SynBFEnvAttack="0.0" SynBFEnvDecay="45.0" SynBFEnvSustain="1.0" SynBFEnvRelease="0.05" SynBFEnvInvertOn="0.0" SynBKeyTrack="0.5" SynBVelAmp="0.65" SynBVelFilter="1.0" SynBEnvOscCtrl="0.0" SynBOsc2Level="0.0" SynBOsc2Waveform="0.0" SynBOsc2Pitch="0.0" SynBOsc2Detune="0.0" SynBSubLevel="0.0" SynBNoiseLevel="0.0" SynBRingDepth="0.0" SynBRingSpeed="30.0" SynBRingEnv="0.0" SynBHpCutoff="10.0" SynBHpRes="0.0" SynBGlideMode="0.0" SynBNotePrioMode="0.0" SynBAccent="0.0" SynBFilterDrive="0.0" SynBFineTune="0.0" SynBArpSyncMode="0.0" SynBMorphWheelCutoff="0.0" SynBMorphWheelRes="0.0" SynBMorphWheelCtrl="0.0" SynBMorphWheelFEnv="0.0" SynBMorphWheelLfo="0.0" SynBMorphWheelVol="0.0" SynBMorphAtCutoff="0.0" SynBMorphAtRes="0.0" SynBMorphAtCtrl="0.0" SynBMorphAtFEnv="0.0" SynBMorphAtLfo="0.0" SynBMorphAtVol="0.0" SynBMorphPedalCutoff="0.0" SynBMorphPedalRes="0.0" SynBMorphPedalCtrl="0.0" SynBMorphPedalFEnv="0.0" SynBMorphPedalLfo="0.0" SynBMorphPedalVol="0.0" SynCUniDetune="12.0" SynCFEnvOn="0.0" SynCFEnvAttack="0.0" SynCFEnvDecay="45.0" SynCFEnvSustain="1.0" SynCFEnvRelease="0.05" SynCFEnvInvertOn="0.0" SynCKeyTrack="0.5" SynCVelAmp="0.65" SynCVelFilter="1.0" SynCEnvOscCtrl="0.0" SynCOsc2Level="0.0" SynCOsc2Waveform="0.0" SynCOsc2Pitch="0.0" SynCOsc2Detune="0.0" SynCSubLevel="0.0" SynCNoiseLevel="0.0" SynCRingDepth="0.0" SynCRingSpeed="30.0" SynCRingEnv="0.0" SynCHpCutoff="10.0" SynCHpRes="0.0" SynCGlideMode="0.0" SynCNotePrioMode="0.0" SynCAccent="0.0" SynCFilterDrive="0.0" SynCFineTune="0.0" SynCArpSyncMode="0.0" SynCMorphWheelCutoff="0.0" SynCMorphWheelRes="0.0" SynCMorphWheelCtrl="0.0" SynCMorphWheelFEnv="0.0" SynCMorphWheelLfo="0.0" SynCMorphWheelVol="0.0" SynCMorphAtCutoff="0.0" SynCMorphAtRes="0.0" SynCMorphAtCtrl="0.0" SynCMorphAtFEnv="0.0" SynCMorphAtLfo="0.0" SynCMorphAtVol="0.0" SynCMorphPedalCutoff="0.0" SynCMorphPedalRes="0.0" SynCMorphPedalCtrl="0.0" SynCMorphPedalFEnv="0.0" SynCMorphPedalLfo="0.0" SynCMorphPedalVol="0.0" SynDUniDetune="12.0" SynDFEnvOn="0.0" SynDFEnvAttack="0.0" SynDFEnvDecay="45.0" SynDFEnvSustain="1.0" SynDFEnvRelease="0.05" SynDFEnvInvertOn="0.0" SynDKeyTrack="0.5" SynDVelAmp="0.65" SynDVelFilter="1.0" SynDEnvOscCtrl="0.0" SynDOsc2Level="0.0" SynDOsc2Waveform="0.0" SynDOsc2Pitch="0.0" SynDOsc2Detune="0.0" SynDSubLevel="0.0" SynDNoiseLevel="0.0" SynDRingDepth="0.0" SynDRingSpeed="30.0" SynDRingEnv="0.0" SynDHpCutoff="10.0" SynDHpRes="0.0" SynDGlideMode="0.0" SynDNotePrioMode="0.0" SynDAccent="0.0" SynDFilterDrive="0.0" SynDFineTune="0.0" SynDArpSyncMode="0.0" SynDMorphWheelCutoff="0.0" SynDMorphWheelRes="0.0" SynDMorphWheelCtrl="0.0" SynDMorphWheelFEnv="0.0" SynDMorphWheelLfo="0.0" SynDMorphWheelVol="0.0" SynDMorphAtCutoff="0.0" SynDMorphAtRes="0.0" SynDMorphAtCtrl="0.0" SynDMorphAtFEnv="0.0" SynDMorphAtLfo="0.0" SynDMorphAtVol="0.0" SynDMorphPedalCutoff="0.0" SynDMorphPedalRes="0.0" SynDMorphPedalCtrl="0.0" SynDMorphPedalFEnv="0.0" SynDMorphPedalLfo="0.0" SynDMorphPedalVol="0.0">
+              <ChildProcessors/>
+              <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+            </Processor>
+          </ChildProcessors>
+        </Processor>
+      </ChildProcessors>
+      <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+    </Processor>
+  </ChildProcessors>
+  <RoutingMatrix NumSourceChannels="2" Channel0="0" Send0="-1" Channel1="1" Send1="-1"/>
+  <macro_controls>
+    <macro name="Macro 1" value="0.0" midi_cc="-1"/>
+    <macro name="Macro 2" value="0.0" midi_cc="-1"/>
+    <macro name="Macro 3" value="0.0" midi_cc="-1"/>
+    <macro name="Macro 4" value="0.0" midi_cc="-1"/>
+    <macro name="Macro 5" value="0.0" midi_cc="-1"/>
+    <macro name="Macro 6" value="0.0" midi_cc="-1"/>
+    <macro name="Macro 7" value="0.0" midi_cc="-1"/>
+    <macro name="Macro 8" value="0.0" midi_cc="-1"/>
+  </macro_controls>
+  <MidiAutomation/>
+  <MPEData Enabled="0"/>
+</Processor>

@@ -1,20 +1,27 @@
-# Build do Rust
+# Build do Rust e HISE
 target/
 **/target/
+Binaries/
+**/Binaries/
+build/
+**/build/
+PooledResources/
+**/PooledResources/
+
+# Backups locais antigos
+backup-*/
 
 # Amostras licenciadas / grandes
 Samples/
 **/Samples/
 
-# Binarios compilados e builds do HISE
+# Binarios compilados
 *.dll
 *.pdb
 *.ilk
 *.exe
 *.so
 *.dylib
-build/
-**/build/
 
 # Credenciais, tokens e segredos locais
 .env
@@ -31,6 +38,7 @@ build/
 ~$*
 .DS_Store
 Thumbs.db
+user_info.xml
 
 # Pastas de IDE
 .vscode/
