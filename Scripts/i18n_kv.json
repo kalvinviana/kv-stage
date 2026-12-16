@@ -1,0 +1,14 @@
+{
+  "en": {
+    "back_stage": "BACK TO STAGE",
+    "promote_btn": "PROMOTE SELECTED TO STAGE MACRO"
+  },
+  "pt": {
+    "back_stage": "VOLTAR AO STAGE",
+    "promote_btn": "PROMOVER SELECIONADO A MACRO DO STAGE"
+  },
+  "es": {
+    "back_stage": "VOLVER AL STAGE",
+    "promote_btn": "PROMOVER SELECCIONADO A MACRO DEL STAGE"
+  }
+}
