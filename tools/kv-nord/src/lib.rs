@@ -27,6 +27,7 @@ pub mod versao;
 pub mod vocoder;
 pub mod cp;
 pub mod synth_engines;
+pub mod param_meta;
 pub mod paths;
 pub mod warmth;
 pub mod wav;

@@ -1,6 +1,6 @@
 //! Mostra o que há dentro de arquivos da Nord (para estudar formatos ainda não lidos, como os
 //! pianos .npno da geração 5.x). Uso: kv-nord-info.exe <arquivo ou pasta> [mais...]
-//! Grava também C:\KV\Biblioteca\nord-info.txt (no Windows).
+//! Grava também <raiz do KV>\Biblioteca\nord-info.txt (C:\KV, ou a variável KV_ROOT; fora do Windows, a pasta temporária).
 use std::path::{Path, PathBuf};
 fn collect(p: &Path, out: &mut Vec<PathBuf>) {
     if p.is_dir() {
@@ -26,7 +26,7 @@ fn main() {
         }
     }
     print!("{report}");
-    let out = if cfg!(windows) { PathBuf::from(r"C:\KV\Biblioteca\nord-info.txt") } else { std::env::temp_dir().join("nord-info.txt") };
+    let out = kv_nord::paths::biblioteca().unwrap_or_else(std::env::temp_dir).join("nord-info.txt");
     let _ = std::fs::write(&out, &report);
     eprintln!("relatório: {}", out.display());
 }

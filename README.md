@@ -1,11 +1,12 @@
 # KV Stage
 
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
-usando a sua biblioteca do Nord Stage 4 e o conhecimento do formato Nord do projeto ND Matrix 1
-(fork `kalvinviana/nd-4-`). Uso pessoal.
+que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.12.0** (15/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
-A tela SETTINGS do programa mostra a versão e o build do motor que está rodando.
+**Versão atual: 0.13.0** (15/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
+parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
+mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md).
 
 ## Como funciona
 
@@ -15,7 +16,11 @@ A tela SETTINGS do programa mostra a versão e o build do motor que está rodand
   Faz piano, pianos elétricos (incluindo CP-70 e CP-80), clavinet, órgão (B3, Vox, Farfisa e dois de
   tubos, com Leslie), synth com 16 motores (analógico, wavetable, FM de 2, 4 e 8 operadores e outros),
   efeitos, IRs, vocoder e leitura dos programas e amostras do Nord.
-- **Parâmetros:** 801, listados em `tools/kv-nord/params.json`.
+- **Parâmetros:** 801, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
+  painel do palco, só na edição fina ou escondido). A tabela só cresce no fim, para os presets antigos
+  abrirem igual (um teste confere).
+- **Pasta do KV:** `C:\KV`. Para usar outra, defina a variável de ambiente `KV_ROOT` (motor, módulo do
+  HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança
   no main, publica a `kv_nord.dll` e as ferramentas no ramo `builds`. O `.exe` do KV Stage é gerado no
   HISE, no PC.
@@ -33,6 +38,20 @@ A tela SETTINGS do programa mostra a versão e o build do motor que está rodand
 - [ ] Gerar o `.exe` no HISE com a `kv_nord.dll` mais recente
 - [ ] Conferir o som com ASIO da UR22 e o fechar no X do `.exe`
 
+## Testes
+
+Para mudar o motor sem mudar o som:
+
+```
+cd tools/kv-nord
+cargo test --release --lib
+cargo run --release --bin kv-golden -- render antes     # antes da mudança
+cargo run --release --bin kv-golden -- render depois    # depois
+cargo run --release --bin kv-golden -- compare antes depois
+```
+
+`kv-aliasing` mede o serrilhado e `kv-bench` o uso de CPU.
+
 ## Tela Boutique (esboço)
 
 A tela Boutique mostra todos os ajustes do motor, organizados por seção. O esboço 3 está em
@@ -49,10 +68,10 @@ desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
-| `tools/render-samples/` | Script que gera amostras a partir do backup Nord |
+| `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
 | `layout/` | Layout oficial do painel e os esboços da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
-| `docs/` | Anotações: decisões, formato dos programas `.ns4p` |
+| `docs/` | Anotações: decisões, formato dos programas `.ns4p`, sobreamostragem e o quadro do plano mestre |
 | `build/` | Script que compila o HISE no Windows |
 | `SampleMaps/` | Mapas de amostras do piano |
 | `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
@@ -62,5 +81,7 @@ biblioteca Nord e não vão para o GitHub.
 
 ## Licença
 
-O HISE gratuito é GPL. O código do ND Matrix 1 é PolyForm Noncommercial. Por isso o KV Stage
-é, por enquanto, só para uso pessoal: para distribuir, as partes vindas do ND precisam ser reescritas.
+Uso pessoal. O HISE gratuito é GPL. O motor e a leitura dos arquivos Nord são do KV: até 08/12/2026
+o KV usava como dependência o código do ND Matrix 1 (fork `kalvinviana/nd-4-`, licença PolyForm
+Noncommercial), que foi trocado por leitores próprios. A decisão sobre licença e distribuição está
+em aberto (ver `docs/plano-mestre-status.md`).

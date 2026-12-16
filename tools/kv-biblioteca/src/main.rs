@@ -289,8 +289,15 @@ fn has_note_name(s: &str) -> bool {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let root = PathBuf::from(args.get(1).cloned().unwrap_or_else(|| r"C:\Users\kalvi\Desktop\Nova pasta".into()));
-    let out = PathBuf::from(args.get(2).cloned().unwrap_or_else(|| r"C:\KV\Biblioteca".into()));
+    // padrões: a pasta "Nova pasta" na área de trabalho do usuário e <raiz do KV>\Biblioteca
+    // (raiz C:\KV, ou a da variável de ambiente KV_ROOT, a mesma do motor)
+    let root = args.get(1).map(PathBuf::from).unwrap_or_else(|| {
+        std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Desktop").join("Nova pasta")
+    });
+    let out = args.get(2).map(PathBuf::from).unwrap_or_else(|| {
+        let kv = std::env::var_os("KV_ROOT").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\KV"));
+        kv.join("Biblioteca")
+    });
     println!("KV Biblioteca – lendo {}", root.display());
     if !root.is_dir() {
         eprintln!("Pasta não encontrada: {}", root.display());
