@@ -1,0 +1,37 @@
+# Build do Rust
+target/
+**/target/
+
+# Amostras licenciadas / grandes
+Samples/
+**/Samples/
+
+# Binarios compilados e builds do HISE
+*.dll
+*.pdb
+*.ilk
+*.exe
+*.so
+*.dylib
+build/
+**/build/
+
+# Credenciais, tokens e segredos locais
+.env
+.env.*
+!.env.example
+*secret*
+*token*
+*.pem
+*.key
+
+# Logs, temporarios e arquivos de sistema
+*.log
+*.tmp
+~$*
+.DS_Store
+Thumbs.db
+
+# Pastas de IDE
+.vscode/
+.idea/

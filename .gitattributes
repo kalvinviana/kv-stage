@@ -1,0 +1,18 @@
+# Normaliza fim de linha para evitar conflitos falsos entre Windows e Linux/Mac
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.dll binary
+*.exe binary
+*.pdb binary
+*.ilk binary
+*.wav binary
+*.mp3 binary
+*.flac binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.svg text
