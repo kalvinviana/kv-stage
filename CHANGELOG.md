@@ -4,6 +4,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 
 ## 0.15.1 (17/12/2026)
 - Teclado da tela: o HISE desenhava um teclado menor (6 oitavas, baixo) no meio do quadro, por cima das 88 teclas do desenho do fundo. Era a opção `DefaultAppearance` ligada, que faz o HISE ignorar o tamanho pedido. Agora o teclado de 88 teclas ocupa o quadro inteiro, e a altura subiu de 119 para 122 para cobrir a faixa do desenho que aparecia embaixo. Testado no PC em 16/12. Só o desenho muda; o som e o motor são os mesmos.
+- Botões de efeito e arrastar valor nas telas: não mudavam nada e o console do HISE enchia de "KVMotor.js (607): Cannot assign to this expression". A conta que passa a posição do botão para o valor mudava um parâmetro da própria função, o que o HISE não deixa. Agora ela usa uma cópia local. Vinha desde a primeira versão no Git (já estava assim no PC).
 
 ## 0.15.0 (17/12/2026, PR #36, commit 4a0dbb6)
 - Ferramentas de medir no PC publicadas no ramo `builds`, ao lado da `kv-engine-teste.exe`: `kv-bench.exe` (quanto de um núcleo o motor usa em cada cenário pesado), `kv-golden.exe` (grava cenários fixos e compara o som de duas versões) e `kv-aliasing.exe` (mede o serrilhado de cada estágio). São as da Etapa 5 do plano da auditoria.

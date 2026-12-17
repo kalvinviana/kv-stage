@@ -602,9 +602,10 @@ inline function toNorm(e, v, r)
 	local x = (v - r[0]) / (r[1] - r[0]);
 	return e.curve == 1 ? x : Math.pow(x, 1.0 / e.curve);
 }
-inline function fromNorm(e, x, r)
+inline function fromNorm(e, xr, r)
 {
-	x = Math.range(x, 0, 1);
+	// o HISE não deixa mudar um parâmetro de inline function ("Cannot assign to this expression"), por isso a cópia local
+	local x = Math.range(xr, 0, 1);
 	if (e.curve == 0) return r[0] * Math.pow(r[1] / r[0], x);
 	return r[0] + (r[1] - r[0]) * (e.curve == 1 ? x : Math.pow(x, e.curve));
 }
