@@ -15,8 +15,10 @@ O que faz:
   2. Guarda a kv_nord.dll e os scripts atuais em C:\KV\backup\<data-hora>.
   3. Baixa a kv_nord.dll nova do ramo builds e poe em C:\KV\KVStage.
   4. Copia os scripts de kv-stage\hise\Scripts para C:\KV\KVStage\Scripts.
-  5. Baixa as ferramentas de teste para C:\KV\ferramentas.
-  6. Mostra a versao baixada e avisa se o no do HISE precisa ser recompilado.
+  5. Poe a coluna SYN D antes do EDITAR e do SETTINGS na lista de pecas do projeto do HISE
+     (XmlPresetBackups\KVStageUIData\KVStageDesktop.xml), para ela ficar atras dos menus.
+  6. Baixa as ferramentas de teste para C:\KV\ferramentas.
+  7. Mostra a versao baixada e avisa se o no do HISE precisa ser recompilado.
 Nada e apagado: o que foi trocado fica no backup.
 #>
 param(
@@ -117,6 +119,57 @@ if (-not $SemScripts) {
         New-Item -ItemType Directory -Force $scriptsKV | Out-Null
         Copy-Item -Recurse -Force (Join-Path $novos '*') $scriptsKV
         Ok 'scripts copiados (os antigos estao no backup)'
+    }
+}
+
+# 4b. Ordem das pecas do painel no projeto do HISE: a peca que vem depois na lista fica na frente.
+# Pecas que nao estao na lista (as da coluna SYN D, de 17/12) o HISE poe no fim, na frente do SETTINGS.
+if (-not $SemScripts) {
+    Passo 'Conferindo a ordem das pecas do painel no projeto do HISE'
+    $ui = Join-Path $KV 'XmlPresetBackups\KVStageUIData\KVStageDesktop.xml'
+    if (-not (Test-Path $ui)) {
+        Ok 'o projeto nao guarda lista de pecas; nada a mudar'
+    } else {
+        $doc = New-Object System.Xml.XmlDocument
+        $doc.Load($ui)
+        $raizUI = $doc.DocumentElement
+        $topo = @($raizUI.ChildNodes | Where-Object { $_.LocalName -eq 'Component' })
+        $marco = $topo | Where-Object { $_.GetAttribute('id') -eq 'EditPanel' } | Select-Object -First 1
+        if ($null -eq $marco) { $marco = $topo | Where-Object { $_.GetAttribute('id') -eq 'SettingsPanel' } | Select-Object -First 1 }
+        if ($null -eq $marco) {
+            Ok 'o EDITAR e o SETTINGS nao estao na lista; nada a mudar'
+        } else {
+            $synD = @(@('ScriptSlider', 'Fader_8'), @('ScriptButton', 'Btn_ON_OFF_8'), @('ScriptButton', 'Led_36'), @('ScriptButton', 'Btn_SELECT_8'), @('ScriptButton', 'Led_37'))
+            $mudou = 0
+            foreach ($par in $synD) {
+                $tipo = $par[0]; $id = $par[1]
+                $no = $topo | Where-Object { $_.GetAttribute('id') -eq $id } | Select-Object -First 1
+                if ($null -eq $no) {
+                    $no = $doc.CreateElement('Component')
+                    $no.SetAttribute('type', $tipo)
+                    $no.SetAttribute('id', $id)
+                    [void]$raizUI.InsertBefore($no, $marco)
+                    $mudou++
+                } else {
+                    $depois = $false
+                    $n = $marco.NextSibling
+                    while ($n) { if ([object]::ReferenceEquals($n, $no)) { $depois = $true; break }; $n = $n.NextSibling }
+                    if ($depois) { [void]$raizUI.InsertBefore($no, $marco); $mudou++ }
+                }
+            }
+            if ($mudou -eq 0) {
+                Ok 'a coluna SYN D ja esta antes do EDITAR e do SETTINGS'
+            } else {
+                Copy-Item $ui (Join-Path $Backup 'KVStageDesktop.xml')
+                $cfg = New-Object System.Xml.XmlWriterSettings
+                $cfg.Encoding = New-Object System.Text.UTF8Encoding($false)
+                $cfg.Indent = $true
+                $cfg.IndentChars = '  '
+                $w = [System.Xml.XmlWriter]::Create($ui, $cfg)
+                try { $doc.Save($w) } finally { $w.Close() }
+                Ok "coluna SYN D posta antes do EDITAR e do SETTINGS ($mudou pecas; o arquivo antigo esta no backup)"
+            }
+        }
     }
 }
 
