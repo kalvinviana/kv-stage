@@ -2,7 +2,11 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.13.0 (15/12/2026)
+## 0.14.0 (16/12/2026)
+- Motor mais leve no silêncio: com a FITA ou o TRAFO ligados no master, depois de soltar as notas, cada bloco de áudio levava até 17 vezes mais tempo (números minúsculos, os "denormais", que o processador calcula devagar). Agora o processador zera esses números enquanto o motor calcula (FTZ/DAZ, só durante o bloco do motor) e os filtros da fita e do trafo também os limpam. Medido: silêncio depois de tocar com FITA, TRAFO e CALOR ligados, de ~183 para ~12 µs por bloco de 64. O som não muda: no kv-golden, todos os cenários que ficam abaixo de -1 dBFS saem idênticos ou com diferença abaixo de -149 dB.
+- PROTEÇÃO DE PICO no fim do master: quando a soma passa de -1 dBFS, o volume abaixa sozinho (sem atraso; desce em ~1 ms e volta em ~150 ms) e a saída nunca chega a 0 dBFS. Abaixo de -1 dBFS não faz nada. Fica sempre ligada e não tem parâmetro novo (continuam 801). Antes, um acorde de 10 notas forte com piano, synth e órgão chegava a +5 dBFS e a placa cortava seco. Custo: 0,006% de um núcleo quando não age e 0,05% quando está segurando.
+
+## 0.13.0 (15/12/2026, PR #27, commit 973f7b8)
 - Plano mestre: quadro do que já existe e do que dá para fazer, item por item, em `docs/plano-mestre-status.md`.
 - Cada parâmetro do motor tem um tier (macro do palco, painel do palco, só na edição fina, escondido), em `tools/kv-nord/src/param_meta.rs` e no `params.json`. Só informação: o som é o mesmo (kv-golden 159/159 idênticos).
 - Teste que impede preset antigo de quebrar: a tabela de parâmetros da 0.12.0 fica congelada em `tools/kv-nord/compat/` e nenhum parâmetro pode mudar de nome ou de lugar.

@@ -11,7 +11,7 @@ pub struct Trafo {
     pub on: bool,
     /// quanto o sinal "empurra" o núcleo, em dB (0 = nível normal de console)
     pub drive_db: f32,
-    flux: [f32; 2],
+    pub(crate) flux: [f32; 2],
     leak: f32,
     dc: [Biquad; 1],
     low: Biquad,
@@ -54,7 +54,9 @@ impl Trafo {
             for (ch, x) in [&mut l[i], &mut r[i]].into_iter().enumerate() {
                 let v = *x * k;
                 // fluxo = integral da tensão (normalizado para 1 com sinal 1 a ~40 Hz)
-                self.flux[ch] = self.flux[ch] * self.leak + v * w * 40.0;
+                let f = self.flux[ch] * self.leak + v * w * 40.0;
+                // tira denormais (no silêncio o fluxo decai até números minúsculos e lentos)
+                self.flux[ch] = if f.abs() < 1e-20 { 0.0 } else { f };
                 let f = self.flux[ch];
                 // corrente de magnetização não linear: 3º (saturação simétrica) e um pouco de
                 // 2º (remanência / assimetria do entreferro)

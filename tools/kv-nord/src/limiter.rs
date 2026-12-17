@@ -1,0 +1,143 @@
+//! PROTEÇÃO DE PICO no fim do master: com piano, synth e órgão tocando juntos e forte, a soma
+//! passava de 0 dBFS (medido: +5 dBFS num acorde de 10 notas na força máxima) e a placa de som
+//! cortava seco. Aqui o volume abaixa sozinho só enquanto a soma passa de -1 dBFS e volta devagar.
+//!
+//! - Abaixo de -1 dBFS não faz nada (a amostra sai idêntica, ganho exatamente 1).
+//! - Sem atraso: o ganho desce em ~1 ms quando um pico chega e volta em ~150 ms.
+//! - O que escapar nesse 1 ms passa por uma curva suave e nunca chega a 0 dBFS.
+//! - Esquerdo e direito juntos (a imagem estéreo não anda).
+
+/// Onde o volume começa a abaixar: -1 dBFS.
+pub const THRESHOLD: f32 = 0.891_250_9;
+/// Teto absoluto da saída: abaixo de 0 dBFS.
+pub const CEILING: f32 = 0.999;
+
+pub struct PeakGuard {
+    gain: f32,
+    att: f32,
+    rel: f32,
+}
+
+impl PeakGuard {
+    pub fn new(sr: f32) -> Self {
+        Self { gain: 1.0, att: (-1.0 / (0.001 * sr)).exp(), rel: (-1.0 / (0.150 * sr)).exp() }
+    }
+
+    /// Ganho atual (1 = não está abaixando).
+    pub fn gain(&self) -> f32 {
+        self.gain
+    }
+
+    pub fn reset(&mut self) {
+        self.gain = 1.0;
+    }
+
+    pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        let mut g = self.gain;
+        // caminho rápido: nada perto do limite e o ganho já está em 1 (o caso de sempre)
+        if g == 1.0 && l.iter().chain(r.iter()).all(|x| x.abs() <= THRESHOLD) {
+            return;
+        }
+        let (att, rel) = (self.att, self.rel);
+        for i in 0..l.len().min(r.len()) {
+            let p = l[i].abs().max(r[i].abs());
+            let want = if p > THRESHOLD { THRESHOLD / p } else { 1.0 };
+            g = if want < g { want + (g - want) * att } else { want + (g - want) * rel };
+            // a 0,999 (-0,009 dB) o ganho volta direto a 1: o passo não se ouve e daí em diante
+            // a amostra sai idêntica
+            if g > 0.999 {
+                g = 1.0;
+            }
+            if g != 1.0 {
+                l[i] = soft_ceiling(l[i] * g);
+                r[i] = soft_ceiling(r[i] * g);
+            } else {
+                l[i] = soft_ceiling(l[i]);
+                r[i] = soft_ceiling(r[i]);
+            }
+        }
+        // NaN não entra no ganho (o motor já zera vozes com erro), mas por garantia
+        self.gain = if g.is_finite() { g } else { 1.0 };
+    }
+}
+
+/// Até THRESHOLD a amostra passa igual; acima, curva suave que nunca passa de CEILING.
+#[inline]
+fn soft_ceiling(x: f32) -> f32 {
+    let a = x.abs();
+    if a <= THRESHOLD {
+        return x;
+    }
+    let room = CEILING - THRESHOLD;
+    let y = THRESHOLD + room * ((a - THRESHOLD) / room).tanh();
+    y.copysign(x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const SR: f32 = 48_000.0;
+
+    fn sine(f: f32, a: f32, n: usize) -> Vec<f32> {
+        (0..n).map(|i| (std::f32::consts::TAU * f * i as f32 / SR).sin() * a).collect()
+    }
+
+    #[test]
+    fn below_threshold_is_bit_identical() {
+        let mut p = PeakGuard::new(SR);
+        let x = sine(440.0, 0.88, 48_128);
+        let (mut l, mut r) = (x.clone(), x.clone());
+        for c in (0..x.len()).step_by(256) {
+            p.process(&mut l[c..c + 256], &mut r[c..c + 256]);
+        }
+        assert_eq!(l, x);
+        assert_eq!(r, x);
+        assert_eq!(p.gain(), 1.0);
+    }
+
+    #[test]
+    fn never_reaches_full_scale() {
+        let mut p = PeakGuard::new(SR);
+        // +12 dBFS de repente, depois um estalo isolado ainda maior
+        let mut l = sine(110.0, 4.0, 24_000);
+        l[12_000] = 30.0;
+        let mut r = l.clone();
+        for c in (0..l.len()).step_by(64) {
+            p.process(&mut l[c..c + 64], &mut r[c..c + 64]);
+        }
+        let pk = l.iter().chain(&r).fold(0.0f32, |a, x| a.max(x.abs()));
+        assert!(pk < 1.0, "pico {pk}");
+        // depois do ataque, o grosso fica no limite (-1 dBFS), não esmagado
+        let tail = l[18_000..].iter().fold(0.0f32, |a, x| a.max(x.abs()));
+        assert!(tail > 0.85 && tail <= CEILING, "fim {tail}");
+    }
+
+    #[test]
+    fn gain_comes_back_after_a_peak() {
+        let mut p = PeakGuard::new(SR);
+        let mut l = sine(440.0, 2.0, 4_800);
+        let mut r = l.clone();
+        p.process(&mut l, &mut r);
+        assert!(p.gain() < 0.6);
+        // ~1 s de sinal baixo: o ganho volta a 1 exatamente e a amostra sai igual
+        let q = sine(440.0, 0.3, 60_000);
+        let (mut l, mut r) = (q.clone(), q.clone());
+        p.process(&mut l, &mut r);
+        assert_eq!(p.gain(), 1.0);
+        assert_eq!(&l[50_000..], &q[50_000..]);
+    }
+
+    #[test]
+    fn stereo_image_stays() {
+        let mut p = PeakGuard::new(SR);
+        let mut l = sine(220.0, 3.0, 9_600);
+        let mut r: Vec<f32> = l.iter().map(|x| x * 0.5).collect();
+        p.process(&mut l, &mut r);
+        // depois do ataque, a razão direita/esquerda continua 0,5 onde a curva final não age
+        for i in 4_800..9_600 {
+            if l[i].abs() > 0.2 && l[i].abs() < THRESHOLD {
+                assert!((r[i] / l[i] - 0.5).abs() < 1e-3, "{i}: {} {}", l[i], r[i]);
+            }
+        }
+    }
+}
