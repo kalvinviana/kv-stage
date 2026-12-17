@@ -2,10 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.16.0 (17/12/2026)
+## 0.16.1 (17/12/2026)
+- SETTINGS por cima de tudo: no PC, a coluna SYN D (fader, ON/OFF, SELECT e LEDs) aparecia na frente do menu SETTINGS, porque o projeto do HISE no PC guardou essas peças numa ordem antiga. Agora o SETTINGS fica sempre na frente (`setZLevel("AlwaysOnTop")`) e as páginas EDITAR na frente do painel (`setZLevel("Front")`), seja qual for a ordem guardada. Só os scripts mudam; o som e o motor são os mesmos.
+
+## 0.16.0 (17/12/2026, PR #38, commit ac442ab)
 - Painel do synth com 4 colunas: SYN A, B, C e D, cada uma com fader, ON/OFF e SELECT (LED vermelho e verde). Era a versão feita só no PC em 15/12 (estava no pacote V4 da raiz, `Scripts/KVInterface.js` e `Images/kv/bg.png`), agora no projeto do HISE (`hise/`). O fundo `bg.png` passa a ter as 4 colunas (só a área das colunas do synth muda). Antes, a camada D dividia a 3ª coluna com a C (apertar SELECT da C de novo trocava a coluna para a D); isso saiu, cada camada tem a sua coluna. Os programas Nord continuam abrindo com a D desligada. O som e o motor não mudam.
 
-## 0.15.1 (17/12/2026)
+## 0.15.1 (17/12/2026, PR #37, commit e39f6ff)
 - Teclado da tela: o HISE desenhava um teclado menor (6 oitavas, baixo) no meio do quadro, por cima das 88 teclas do desenho do fundo. Era a opção `DefaultAppearance` ligada, que faz o HISE ignorar o tamanho pedido. Agora o teclado de 88 teclas ocupa o quadro inteiro, e a altura subiu de 119 para 122 para cobrir a faixa do desenho que aparecia embaixo. Testado no PC em 16/12. Só o desenho muda; o som e o motor são os mesmos.
 - Botões de efeito e arrastar valor nas telas: não mudavam nada e o console do HISE enchia de "KVMotor.js (607): Cannot assign to this expression". A conta que passa a posição do botão para o valor mudava um parâmetro da própria função, o que o HISE não deixa. Agora ela usa uma cópia local. Vinha desde a primeira versão no Git (já estava assim no PC).
 
