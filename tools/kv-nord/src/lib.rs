@@ -597,10 +597,14 @@ unsafe fn render_guarded(e: *mut engine::KvEngine, left: *mut f32, right: *mut f
     let r = std::slice::from_raw_parts_mut(right, frames as usize);
     // números minúsculos (denormais) viram zero só enquanto o motor calcula este bloco
     let _ftz = ftz::Guard::on();
-    if guard::run(onde, false, || {
+    // tempo deste bloco, para o diag.txt (Instant não pede memória nem espera trava)
+    let t0 = std::time::Instant::now();
+    let ok = guard::run(onde, false, || {
         f(e, l, r);
         true
-    }) {
+    });
+    engine::diag::block_time(t0.elapsed().as_nanos() as u64, frames, e.sample_rate());
+    if ok {
         e.render_faults = 0;
         return;
     }
@@ -703,6 +707,23 @@ mod tests {
         }
         // fora do bloco o processador volta como estava (o resto do HISE não muda)
         assert!((std::hint::black_box(tiny) * std::hint::black_box(k)).is_subnormal());
+    }
+
+    #[test]
+    fn tempo_do_bloco_no_diag() {
+        use engine::diag;
+        // 64 amostras a 48 kHz = 1,333 ms; metade disso = 50%
+        assert_eq!(diag::load_permille(666_667, 64, 48_000.0), 500);
+        assert_eq!(diag::load_permille(1_333_333, 64, 48_000.0), 1000);
+        assert_eq!(diag::load_permille(10, 0, 48_000.0), 0);
+        assert_eq!(diag::load_permille(10, 64, 0.0), 0);
+        // um bloco que passou do tempo entra na conta de atrasados
+        let antes = diag::LATE.load(std::sync::atomic::Ordering::Relaxed);
+        diag::block_time(2_000_000, 64, 48_000.0);
+        assert!(diag::LATE.load(std::sync::atomic::Ordering::Relaxed) > antes);
+        let t = diag::block_lines();
+        assert!(t.contains("blocos que passaram de 100% desde que abriu:"), "{t}");
+        assert!(t.contains("pior uso:"), "{t}");
     }
 
     #[test]
