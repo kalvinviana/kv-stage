@@ -691,18 +691,11 @@ inline function applySection(s)
 const var LAYERS = {
 	"Piano": [{f: "Fader_1", on: "Btn_ON_OFF_1", sel: "Btn_SELECT_1"}, {f: "Fader_2", on: "Btn_ON_OFF_2", sel: "Btn_SELECT_2"}],
 	"Synth": [{f: "Fader_3", on: "Btn_ON_OFF_3", sel: "Btn_SELECT_3"}, {f: "Fader_4", on: "Btn_ON_OFF_4", sel: "Btn_SELECT_4"}, {f: "Fader_5", on: "Btn_ON_OFF_5", sel: "Btn_SELECT_5"},
-		{f: "Fader_5", on: "Btn_ON_OFF_5", sel: "Btn_SELECT_5", shared: 1}],
+		{f: "Fader_8", on: "Btn_ON_OFF_8", sel: "Btn_SELECT_8"}],
 	"Organ": [{f: "Fader_6", on: "Btn_ON_OFF_6", sel: "Btn_SELECT_6"}, {f: "Fader_7", on: "Btn_ON_OFF_7", sel: "Btn_SELECT_7"}]
 };
 const var LAYER_ABC = ["A", "B", "C", "D"];
-// 4ª camada do synth: a 3ª coluna (fader, ON/OFF, SELECT) é da camada C ou da D. Apertar SELECT
-// da C quando ela já está escolhida passa a coluna para a D (e de volta). l = camada da coluna.
-const var SYN_CD = {l: 2};
-inline function synColumn()
-{
-	Content.getComponent("Fader_5").setValue(kvGet("SynthLayer" + LAYER_ABC[SYN_CD.l] + "Gain") / 1.4);
-	setBtnRaw("Btn_ON_OFF_5", kvGet("SynthLayer" + LAYER_ABC[SYN_CD.l] + "On"));
-}
+// 4ª camada do synth: coluna própria SYN D (Fader_8, Btn_ON_OFF_8, Btn_SELECT_8), como no PC desde 15/12
 const var HOOK = {}; // funções definidas mais adiante (piano)
 
 // ---------- setas < > das telas: clique na metade esquerda volta um, na direita avança um ----------
@@ -985,8 +978,7 @@ inline function selectLayer(s, l)
 {
 	local arr = LAYERS[s];
 	local j = 0;
-	if (s == "Synth" && l >= 2) { SYN_CD.l = l; synColumn(); }
-	for (j = 0; j < arr.length; j++) if (!isDefined(arr[j].shared)) setBtn(arr[j].sel, (j == l || (j == 2 && l == 3)) ? 1 : 0);
+	for (j = 0; j < arr.length; j++) setBtn(arr[j].sel, j == l ? 1 : 0);
 	if (s == "Piano") { LAYER.pno = l; if (isDefined(HOOK.pianoLayer)) HOOK.pianoLayer(); }
 	else if (s == "Synth") { LAYER.syn = l; syncSynthPanel(); }
 	else { LAYER.org = l; syncOrganPanel(); }
@@ -1064,21 +1056,24 @@ CONTROL["Btn_ON_OFF_1"] = function(v) { layerOn("Piano", 0, v); };
 CONTROL["Btn_ON_OFF_2"] = function(v) { layerOn("Piano", 1, v); };
 CONTROL["Btn_ON_OFF_3"] = function(v) { layerOn("Synth", 0, v); };
 CONTROL["Btn_ON_OFF_4"] = function(v) { layerOn("Synth", 1, v); };
-CONTROL["Btn_ON_OFF_5"] = function(v) { layerOn("Synth", SYN_CD.l, v); };
+CONTROL["Btn_ON_OFF_5"] = function(v) { layerOn("Synth", 2, v); };
+CONTROL["Btn_ON_OFF_8"] = function(v) { layerOn("Synth", 3, v); };
 CONTROL["Btn_ON_OFF_6"] = function(v) { layerOn("Organ", 0, v); };
 CONTROL["Btn_ON_OFF_7"] = function(v) { layerOn("Organ", 1, v); };
 CONTROL["Fader_1"] = function(v) { layerGain("Piano", 0, v); };
 CONTROL["Fader_2"] = function(v) { layerGain("Piano", 1, v); };
 CONTROL["Fader_3"] = function(v) { layerGain("Synth", 0, v); };
 CONTROL["Fader_4"] = function(v) { layerGain("Synth", 1, v); };
-CONTROL["Fader_5"] = function(v) { layerGain("Synth", SYN_CD.l, v); };
+CONTROL["Fader_5"] = function(v) { layerGain("Synth", 2, v); };
+CONTROL["Fader_8"] = function(v) { layerGain("Synth", 3, v); };
 CONTROL["Fader_6"] = function(v) { layerGain("Organ", 0, v); };
 CONTROL["Fader_7"] = function(v) { layerGain("Organ", 1, v); };
 CONTROL["Btn_SELECT_1"] = function(v) { selectLayer("Piano", 0); };
 CONTROL["Btn_SELECT_2"] = function(v) { selectLayer("Piano", 1); };
 CONTROL["Btn_SELECT_3"] = function(v) { selectLayer("Synth", 0); };
 CONTROL["Btn_SELECT_4"] = function(v) { selectLayer("Synth", 1); };
-CONTROL["Btn_SELECT_5"] = function(v) { selectLayer("Synth", LAYER.syn >= 2 ? 5 - LAYER.syn : SYN_CD.l); };
+CONTROL["Btn_SELECT_5"] = function(v) { selectLayer("Synth", 2); };
+CONTROL["Btn_SELECT_8"] = function(v) { selectLayer("Synth", 3); };
 CONTROL["Btn_SELECT_6"] = function(v) { selectLayer("Organ", 0); };
 CONTROL["Btn_SELECT_7"] = function(v) { selectLayer("Organ", 1); };
 // SOLO: só as seções em solo soam
@@ -1599,7 +1594,6 @@ inline function onState(component, value)
 	for (j = 0; j < SET_PARAMS.length; j++) kvValues[KVP[SET_PARAMS[j]] - KVP_OFFSET] = SET_KEEP[j];
 	pushAll();
 	LAYER.pno = 0; LAYER.syn = 0; LAYER.org = 0;
-	SYN_CD.l = 2;
 	for (j = 1; j < 4; j++) FX_SEL[j] = kvGet(FX_CHAIN[j] + "FxLayers") > 0.5 ? 1 : 0;
 	refreshDisplays();
 	refreshFx();
@@ -1610,7 +1604,6 @@ inline function onState(component, value)
 		arr = LAYERS[sn];
 		for (j = 0; j < arr.length; j++)
 		{
-			if (isDefined(arr[j].shared)) continue;
 			Content.getComponent(arr[j].f).setValue(kvValues[KVP[sn + "Layer" + LAYER_ABC[j] + "Gain"] - KVP_OFFSET] / 1.4);
 			setBtn(arr[j].on, kvValues[KVP[sn + "Layer" + LAYER_ABC[j] + "On"] - KVP_OFFSET]);
 		}
@@ -1627,7 +1620,6 @@ inline function onState(component, value)
 	selectLayer("Piano", 0);
 	selectLayer("Synth", 0);
 	selectLayer("Organ", 0);
-	synColumn();
 	Content.getComponent("Piano_Pan").setValue((kvGet("PianoPan") + 1) / 2);
 	Content.getComponent("Synth_Pan").setValue((kvGet("SynthPan") + 1) / 2);
 	Content.getComponent("Organ_Pan").setValue((kvGet("OrganPan") + 1) / 2);
@@ -4907,8 +4899,7 @@ inline function applyNordProgram(p, arm)
 	}
 	// os programas Nord têm 3 camadas de synth: a D fica desligada
 	kvSet("SynthLayerDOn", 0);
-	SYN_CD.l = 2;
-	synColumn();
+	setBtnRaw("Btn_ON_OFF_8", 0);
 	selectLayer("Synth", 0);
 	// órgão (só programas do Stage 4)
 	if (has)

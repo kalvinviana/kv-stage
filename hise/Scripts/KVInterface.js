@@ -149,21 +149,27 @@ kvLabel("Disp_13", 920, 372, 26, 20, "C8", 11, "centred");
 kvButton("Btn_OctDown_2", 987, 368, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
 kvLabel("Disp_14", 1046, 372, 68, 20, "OCT:0", 12, "left");
 kvButton("Btn_OctUp_2", 1117, 368, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
-kvSlider("Fader_3", 40, 440, 38, 146, "{PROJECT_FOLDER}kv/fader134.png", 48, 0.0, 1.0, 0.01, 0.068);
-kvButton("Btn_ON_OFF_3", 42, 591, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 1);
-kvButton("Led_16", 91, 620, 15, 15, "{PROJECT_FOLDER}kv/led_r.png", 1).set("saveInPreset", false);
-kvButton("Btn_SELECT_3", 42, 645, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 1);
-kvButton("Led_17", 91, 674, 15, 15, "{PROJECT_FOLDER}kv/led_g.png", 1).set("saveInPreset", false);
-kvSlider("Fader_4", 115, 440, 38, 146, "{PROJECT_FOLDER}kv/fader134.png", 48, 0.0, 1.0, 0.01, 1);
-kvButton("Btn_ON_OFF_4", 117, 591, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
-kvButton("Led_18", 166, 620, 15, 15, "{PROJECT_FOLDER}kv/led_r.png", 0).set("saveInPreset", false);
-kvButton("Btn_SELECT_4", 117, 645, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
-kvButton("Led_19", 166, 674, 15, 15, "{PROJECT_FOLDER}kv/led_g.png", 0).set("saveInPreset", false);
-kvSlider("Fader_5", 192, 440, 38, 146, "{PROJECT_FOLDER}kv/fader134.png", 48, 0.0, 1.0, 0.01, 1);
-kvButton("Btn_ON_OFF_5", 194, 591, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
-kvButton("Led_20", 243, 620, 15, 15, "{PROJECT_FOLDER}kv/led_r.png", 0).set("saveInPreset", false);
-kvButton("Btn_SELECT_5", 194, 645, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
-kvButton("Led_21", 243, 674, 15, 15, "{PROJECT_FOLDER}kv/led_g.png", 0).set("saveInPreset", false);
+// synth: 4 colunas (SYN A, B, C, D), uma a cada 64 px
+kvSlider("Fader_3", 16, 440, 38, 146, "{PROJECT_FOLDER}kv/fader134.png", 48, 0.0, 1.0, 0.01, 0.068);
+kvButton("Btn_ON_OFF_3", 18, 591, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 1);
+kvButton("Led_16", 61, 620, 15, 15, "{PROJECT_FOLDER}kv/led_r.png", 1).set("saveInPreset", false);
+kvButton("Btn_SELECT_3", 18, 645, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 1);
+kvButton("Led_17", 61, 674, 15, 15, "{PROJECT_FOLDER}kv/led_g.png", 1).set("saveInPreset", false);
+kvSlider("Fader_4", 80, 440, 38, 146, "{PROJECT_FOLDER}kv/fader134.png", 48, 0.0, 1.0, 0.01, 1);
+kvButton("Btn_ON_OFF_4", 82, 591, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
+kvButton("Led_18", 125, 620, 15, 15, "{PROJECT_FOLDER}kv/led_r.png", 0).set("saveInPreset", false);
+kvButton("Btn_SELECT_4", 82, 645, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
+kvButton("Led_19", 125, 674, 15, 15, "{PROJECT_FOLDER}kv/led_g.png", 0).set("saveInPreset", false);
+kvSlider("Fader_5", 144, 440, 38, 146, "{PROJECT_FOLDER}kv/fader134.png", 48, 0.0, 1.0, 0.01, 1);
+kvButton("Btn_ON_OFF_5", 146, 591, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
+kvButton("Led_20", 189, 620, 15, 15, "{PROJECT_FOLDER}kv/led_r.png", 0).set("saveInPreset", false);
+kvButton("Btn_SELECT_5", 146, 645, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
+kvButton("Led_21", 189, 674, 15, 15, "{PROJECT_FOLDER}kv/led_g.png", 0).set("saveInPreset", false);
+kvSlider("Fader_8", 208, 440, 38, 146, "{PROJECT_FOLDER}kv/fader134.png", 48, 0.0, 1.0, 0.01, 1);
+kvButton("Btn_ON_OFF_8", 210, 591, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
+kvButton("Led_36", 253, 620, 15, 15, "{PROJECT_FOLDER}kv/led_r.png", 0).set("saveInPreset", false);
+kvButton("Btn_SELECT_8", 210, 645, 54, 28, "{PROJECT_FOLDER}kv/button48x22.png", 0);
+kvButton("Led_37", 253, 674, 15, 15, "{PROJECT_FOLDER}kv/led_g.png", 0).set("saveInPreset", false);
 kvLabel("Screen_3_L1", 282, 428, 248, 24, "< Synth Init >", 16, "left");
 kvLabel("Screen_3_L2", 282, 456, 248, 24, "< Saw >", 16, "left");
 kvLabel("Screen_3_L3", 282, 484, 248, 18, "– – –", 12, "left");
@@ -308,7 +314,7 @@ Keyboard.setPosition(94, 1098, 1090, 122);
 Keyboard.set("ContentType", "Keyboard");
 
 // ---------- LEDs dos botões (o som é ligado em KVMotor.js) ----------
-const var LED_OF = {"Btn_3": "Led_1", "Btn_6": "Led_2", "Btn_7": "Led_3", "Btn_8": "Led_4", "Btn_9": "Led_5", "Btn_10": "Led_6", "Btn_11": "Led_7", "Btn_12": "Led_8", "Btn_13": "Led_9", "Btn_14": "Led_10", "Btn_15": "Led_11", "Piano_OnOff": "Piano_OnOff_Led", "Piano_Solo": "Piano_Solo_Led", "Btn_ON_OFF_1": "Led_12", "Btn_ON_OFF_2": "Led_13", "Btn_SELECT_1": "Led_14", "Btn_SELECT_2": "Led_15", "Synth_OnOff": "Synth_OnOff_Led", "Synth_Solo": "Synth_Solo_Led", "Btn_ON_OFF_3": "Led_16", "Btn_SELECT_3": "Led_17", "Btn_ON_OFF_4": "Led_18", "Btn_SELECT_4": "Led_19", "Btn_ON_OFF_5": "Led_20", "Btn_SELECT_5": "Led_21", "Btn_17": "Led_22", "Btn_18": "Led_23", "Btn_19": "Led_24", "Btn_22": "Led_25", "Organ_OnOff": "Organ_OnOff_Led", "Organ_Solo": "Organ_Solo_Led", "Btn_ON_OFF_6": "Led_26", "Btn_SELECT_6": "Led_27", "Btn_ON_OFF_7": "Led_28", "Btn_SELECT_7": "Led_29", "Btn_23": "Led_30", "Btn_24": "Led_31", "Btn_26": "Led_32", "Btn_27": "Led_35", "Focus_Master": "Focus_Master_Led", "Focus_Piano": "Focus_Piano_Led", "Focus_Synth": "Focus_Synth_Led", "Focus_Organ": "Focus_Organ_Led", "Mod1_OnOff": "Mod1_Led", "Mod2_OnOff": "Mod2_Led", "AmpEq_OnOff": "AmpEq_Led", "Comp_OnOff": "Comp_Led", "Delay_OnOff": "Delay_Led", "Reverb_OnOff": "Reverb_Led"};
+const var LED_OF = {"Btn_3": "Led_1", "Btn_6": "Led_2", "Btn_7": "Led_3", "Btn_8": "Led_4", "Btn_9": "Led_5", "Btn_10": "Led_6", "Btn_11": "Led_7", "Btn_12": "Led_8", "Btn_13": "Led_9", "Btn_14": "Led_10", "Btn_15": "Led_11", "Piano_OnOff": "Piano_OnOff_Led", "Piano_Solo": "Piano_Solo_Led", "Btn_ON_OFF_1": "Led_12", "Btn_ON_OFF_2": "Led_13", "Btn_SELECT_1": "Led_14", "Btn_SELECT_2": "Led_15", "Synth_OnOff": "Synth_OnOff_Led", "Synth_Solo": "Synth_Solo_Led", "Btn_ON_OFF_3": "Led_16", "Btn_SELECT_3": "Led_17", "Btn_ON_OFF_4": "Led_18", "Btn_SELECT_4": "Led_19", "Btn_ON_OFF_5": "Led_20", "Btn_SELECT_5": "Led_21", "Btn_ON_OFF_8": "Led_36", "Btn_SELECT_8": "Led_37", "Btn_17": "Led_22", "Btn_18": "Led_23", "Btn_19": "Led_24", "Btn_22": "Led_25", "Organ_OnOff": "Organ_OnOff_Led", "Organ_Solo": "Organ_Solo_Led", "Btn_ON_OFF_6": "Led_26", "Btn_SELECT_6": "Led_27", "Btn_ON_OFF_7": "Led_28", "Btn_SELECT_7": "Led_29", "Btn_23": "Led_30", "Btn_24": "Led_31", "Btn_26": "Led_32", "Btn_27": "Led_35", "Focus_Master": "Focus_Master_Led", "Focus_Piano": "Focus_Piano_Led", "Focus_Synth": "Focus_Synth_Led", "Focus_Organ": "Focus_Organ_Led", "Mod1_OnOff": "Mod1_Led", "Mod2_OnOff": "Mod2_Led", "AmpEq_OnOff": "AmpEq_Led", "Comp_OnOff": "Comp_Led", "Delay_OnOff": "Delay_Led", "Reverb_OnOff": "Reverb_Led"};
 
 inline function onKvButton(component, value)
 {
