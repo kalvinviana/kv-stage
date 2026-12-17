@@ -2,7 +2,11 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.15.0 (17/12/2026)
+## 0.15.1 (17/12/2026)
+- Teclado da tela: o HISE desenhava um teclado menor (6 oitavas, baixo) no meio do quadro, por cima das 88 teclas do desenho do fundo. Era a opção `DefaultAppearance` ligada, que faz o HISE ignorar o tamanho pedido. Agora o teclado de 88 teclas ocupa o quadro inteiro, e a altura subiu de 119 para 122 para cobrir a faixa do desenho que aparecia embaixo. Testado no PC em 16/12. Só o desenho muda; o som e o motor são os mesmos.
+- Botões de efeito e arrastar valor nas telas: não mudavam nada e o console do HISE enchia de "KVMotor.js (607): Cannot assign to this expression". A conta que passa a posição do botão para o valor mudava um parâmetro da própria função, o que o HISE não deixa. Agora ela usa uma cópia local. Vinha desde a primeira versão no Git (já estava assim no PC).
+
+## 0.15.0 (17/12/2026, PR #36, commit 4a0dbb6)
 - Ferramentas de medir no PC publicadas no ramo `builds`, ao lado da `kv-engine-teste.exe`: `kv-bench.exe` (quanto de um núcleo o motor usa em cada cenário pesado), `kv-golden.exe` (grava cenários fixos e compara o som de duas versões) e `kv-aliasing.exe` (mede o serrilhado de cada estágio). São as da Etapa 5 do plano da auditoria.
 - O `diag.txt` mostra o tempo que o motor leva em cada bloco de áudio: médio e pior do último segundo, quanto isso é do tempo que o bloco tinha (100% = o motor sozinho gastou o bloco todo, sem sobrar nada para o HISE) e quantos blocos passaram de 100% desde que o programa abriu, com o pior uso. Medido na fronteira com o HISE, sem pedir memória na thread de áudio. O som não muda.
 - `build/Atualizar-KV.ps1`: atualiza o PC de uma vez (puxa o main em `C:\KV\kv-stage`, guarda a dll e os scripts atuais em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`, copia os scripts do HISE, baixa as ferramentas para `C:\KV\ferramentas` e avisa se o nó do HISE precisa ser recompilado). Para se algo estiver fora do lugar, sem apagar nada. O GitHub confere a sintaxe do script a cada PR.

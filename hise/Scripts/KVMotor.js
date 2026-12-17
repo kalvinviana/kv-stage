@@ -602,9 +602,10 @@ inline function toNorm(e, v, r)
 	local x = (v - r[0]) / (r[1] - r[0]);
 	return e.curve == 1 ? x : Math.pow(x, 1.0 / e.curve);
 }
-inline function fromNorm(e, x, r)
+inline function fromNorm(e, xr, r)
 {
-	x = Math.range(x, 0, 1);
+	// o HISE não deixa mudar um parâmetro de inline function ("Cannot assign to this expression"), por isso a cópia local
+	local x = Math.range(xr, 0, 1);
 	if (e.curve == 0) return r[0] * Math.pow(r[1] / r[0], x);
 	return r[0] + (r[1] - r[0]) * (e.curve == 1 ? x : Math.pow(x, e.curve));
 }
@@ -4782,10 +4783,11 @@ Rodas.setTimerCallback(function()
 Rodas.startTimer(40);
 
 // ---------- TECLADO de 88 teclas (A0 a C8) dentro do quadro do desenho ----------
-// as 52 teclas brancas ocupam o mesmo lugar das teclas desenhadas no fundo (x 95 a 1180)
-Keyboard.setPosition(95, 1097, 1085, 119);
+// as 52 teclas brancas ocupam o mesmo lugar das teclas desenhadas no fundo (x 95 a 1180, y 1097 a 1219)
+// DefaultAppearance false: com true o HISE ignora o tamanho e desenha um teclado menor (altura 72) no meio
+Keyboard.setPosition(95, 1097, 1085, 122);
 Keyboard.setContentData({"Type": "Keyboard", "KeyWidth": 1085.0 / 52.0, "LowKey": 21, "HiKey": 108,
-	"DefaultAppearance": true, "BlackKeyRatio": 0.62, "DisplayOctaveNumber": false,
+	"DefaultAppearance": false, "BlackKeyRatio": 0.62, "DisplayOctaveNumber": false,
 	"UseVectorGraphics": true, "UseFlatStyle": false, "ColourData": {"bgColour": 0x00000000}});
 Keyboard.set("bgColour", 0x00000000);
 
