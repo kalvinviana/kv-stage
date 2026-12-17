@@ -1,1 +1,1 @@
-KV Stage 0.14.0  build 104 (727397a)
+KV Stage 0.15.0  build 106 (4a0dbb6)
