@@ -1857,6 +1857,8 @@ EditPanel.setPosition(10, 10, EDIT_W, EDIT_H);
 EditPanel.set("saveInPreset", false);
 EditPanel.set("allowCallbacks", "Clicks Only");
 EditPanel.set("visible", false);
+// na frente das peças do painel (colunas do synth etc.), mesmo que o projeto do PC tenha guardado outra ordem
+EditPanel.setZLevel("Front");
 EditPanel.data.title = "";
 EditPanel.data.sub = "";
 EditPanel.data.info = "";
@@ -3613,6 +3615,8 @@ SettingsPanel.setPosition(220, 170, 1100, 760);
 SettingsPanel.set("saveInPreset", false);
 SettingsPanel.set("allowCallbacks", "Clicks Only");
 SettingsPanel.set("visible", false);
+// sempre por cima de tudo: o projeto do PC guardou a coluna SYN D depois do SETTINGS e ela aparecia na frente
+SettingsPanel.setZLevel("AlwaysOnTop");
 SettingsPanel.setPaintRoutine(function(g)
 {
 	g.fillAll(0xF8161616);
