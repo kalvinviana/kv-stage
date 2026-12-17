@@ -4782,10 +4782,11 @@ Rodas.setTimerCallback(function()
 Rodas.startTimer(40);
 
 // ---------- TECLADO de 88 teclas (A0 a C8) dentro do quadro do desenho ----------
-// as 52 teclas brancas ocupam o mesmo lugar das teclas desenhadas no fundo (x 95 a 1180)
-Keyboard.setPosition(95, 1097, 1085, 119);
+// as 52 teclas brancas ocupam o mesmo lugar das teclas desenhadas no fundo (x 95 a 1180, y 1097 a 1219)
+// DefaultAppearance false: com true o HISE ignora o tamanho e desenha um teclado menor (altura 72) no meio
+Keyboard.setPosition(95, 1097, 1085, 122);
 Keyboard.setContentData({"Type": "Keyboard", "KeyWidth": 1085.0 / 52.0, "LowKey": 21, "HiKey": 108,
-	"DefaultAppearance": true, "BlackKeyRatio": 0.62, "DisplayOctaveNumber": false,
+	"DefaultAppearance": false, "BlackKeyRatio": 0.62, "DisplayOctaveNumber": false,
 	"UseVectorGraphics": true, "UseFlatStyle": false, "ColourData": {"bgColour": 0x00000000}});
 Keyboard.set("bgColour", 0x00000000);
 
