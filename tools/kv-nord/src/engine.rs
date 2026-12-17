@@ -41,6 +41,74 @@ pub mod diag {
     pub static FAULTS: AtomicU32 = AtomicU32::new(0);
     pub static LAST_FAULT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
+    /// Tempo que o motor leva em cada bloco de áudio (medido na fronteira com o HISE, em
+    /// `kve_render`): soma e pior do último segundo, e o tempo que o bloco tinha (o "orçamento":
+    /// quantas amostras / taxa). Uso = tempo gasto / tempo do bloco; 100% = o motor sozinho
+    /// gastou todo o tempo do bloco (o HISE também precisa de uma parte).
+    pub static BLOCK_N: AtomicU64 = AtomicU64::new(0);
+    pub static BLOCK_NS_SUM: AtomicU64 = AtomicU64::new(0);
+    pub static BLOCK_NS_MAX: AtomicU64 = AtomicU64::new(0);
+    pub static BUDGET_NS_SUM: AtomicU64 = AtomicU64::new(0);
+    /// pior uso de um bloco no último segundo, em décimos de por cento (1000 = 100%)
+    pub static LOAD_MAX: AtomicU32 = AtomicU32::new(0);
+    /// pior uso desde que o programa abriu, em décimos de por cento
+    pub static LOAD_MAX_EVER: AtomicU32 = AtomicU32::new(0);
+    /// blocos em que o motor sozinho passou de 100% do tempo do bloco, desde que abriu
+    pub static LATE: AtomicU64 = AtomicU64::new(0);
+
+    /// Uso do tempo do bloco em décimos de por cento: `ns` gastos num bloco de `frames` amostras
+    /// a `sample_rate` Hz. 1000 = 100%.
+    pub fn load_permille(ns: u64, frames: u32, sample_rate: f32) -> u32 {
+        if frames == 0 || sample_rate.is_nan() || sample_rate <= 0.0 {
+            return 0;
+        }
+        let budget = frames as f64 * 1e9 / sample_rate as f64;
+        (ns as f64 * 1000.0 / budget).round().min(u32::MAX as f64) as u32
+    }
+
+    /// Anota o tempo de um bloco (thread de áudio: só atômicos, sem trava nem memória nova).
+    pub fn block_time(ns: u64, frames: u32, sample_rate: f32) {
+        if frames == 0 || sample_rate.is_nan() || sample_rate <= 0.0 {
+            return;
+        }
+        BLOCK_N.fetch_add(1, Ordering::Relaxed);
+        BLOCK_NS_SUM.fetch_add(ns, Ordering::Relaxed);
+        BLOCK_NS_MAX.fetch_max(ns, Ordering::Relaxed);
+        BUDGET_NS_SUM.fetch_add((frames as f64 * 1e9 / sample_rate as f64) as u64, Ordering::Relaxed);
+        let load = load_permille(ns, frames, sample_rate);
+        LOAD_MAX.fetch_max(load, Ordering::Relaxed);
+        LOAD_MAX_EVER.fetch_max(load, Ordering::Relaxed);
+        if load > 1000 {
+            LATE.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Linhas do tempo por bloco no diag.txt; zera os números "do último segundo".
+    pub fn block_lines() -> String {
+        let n = BLOCK_N.swap(0, Ordering::Relaxed);
+        let sum = BLOCK_NS_SUM.swap(0, Ordering::Relaxed);
+        let max = BLOCK_NS_MAX.swap(0, Ordering::Relaxed);
+        let budget = BUDGET_NS_SUM.swap(0, Ordering::Relaxed);
+        let load_max = LOAD_MAX.swap(0, Ordering::Relaxed);
+        let ever = LOAD_MAX_EVER.load(Ordering::Relaxed);
+        let late = LATE.load(Ordering::Relaxed);
+        let mut t = String::new();
+        if n == 0 {
+            t.push_str("tempo do motor por bloco no ultimo segundo: sem blocos\r\n");
+        } else {
+            let avg_load = if budget > 0 { sum as f64 * 100.0 / budget as f64 } else { 0.0 };
+            t.push_str(&format!(
+                "tempo do motor por bloco no ultimo segundo: medio {:.0} us, pior {:.0} us\r\nuso do tempo do bloco no ultimo segundo: medio {:.1}%, pior {:.1}% (100% = o motor sozinho gastou o bloco todo)\r\n",
+                sum as f64 / n as f64 / 1000.0,
+                max as f64 / 1000.0,
+                avg_load,
+                load_max as f64 / 10.0,
+            ));
+        }
+        t.push_str(&format!("blocos que passaram de 100% desde que abriu: {} (pior uso: {:.1}%)\r\n", late, ever as f64 / 10.0));
+        t
+    }
+
     /// Anota um erro (pânico) do motor; aparece no diag.txt.
     pub fn fault(onde: &str, msg: &str) {
         FAULTS.fetch_add(1, Ordering::Relaxed);
@@ -88,6 +156,7 @@ pub mod diag {
                         (sec >> 3) & 1, (sec >> 4) & 1, (sec >> 5) & 1,
                     );
                     let mut txt = txt;
+                    txt.push_str(&block_lines());
                     let faults = FAULTS.load(Ordering::Relaxed);
                     if faults > 0 {
                         let last = LAST_FAULT.lock().map(|g| g.clone()).unwrap_or_default();
@@ -2323,6 +2392,11 @@ impl KvEngine {
             self.mic_on = false;
             done += m;
         }
+    }
+
+    /// Taxa de amostragem com que o motor foi criado.
+    pub fn sample_rate(&self) -> f32 {
+        self.sample_rate
     }
 
     /// Soma tudo em `left`/`right` (não apaga o que já havia).
