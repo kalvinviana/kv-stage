@@ -2,7 +2,10 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.16.1 (17/12/2026)
+## 0.16.2 (17/12/2026)
+- Coluna SYN D escondida enquanto o EDITAR ou o SETTINGS está aberto: no PC, mesmo com a 0.16.1, a coluna SYN D (fader, ON/OFF, SELECT e LEDs) continuava aparecendo na frente do menu. Agora essas 5 peças somem quando um dos dois painéis abre e voltam quando fecha, seja qual for a ordem guardada no projeto do HISE. O fader e os botões guardam o valor; só deixam de aparecer. Só os scripts mudam; o som e o motor são os mesmos.
+
+## 0.16.1 (17/12/2026, PR #39, commit 95aa694)
 - SETTINGS por cima de tudo: no PC, a coluna SYN D (fader, ON/OFF, SELECT e LEDs) aparecia na frente do menu SETTINGS, porque o projeto do HISE no PC guardou essas peças numa ordem antiga. Agora o SETTINGS fica sempre na frente (`setZLevel("AlwaysOnTop")`) e as páginas EDITAR na frente do painel (`setZLevel("Front")`), seja qual for a ordem guardada. Só os scripts mudam; o som e o motor são os mesmos.
 
 ## 0.16.0 (17/12/2026, PR #38, commit ac442ab)
