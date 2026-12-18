@@ -21,7 +21,7 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage passou da versão 0.13.0 para a 
 
 No PC de palco, a versão 0.16.3 está instalada e conferida. O motor usa no pior caso 26,6% de um núcleo com tudo ligado, o pior bloco de áudio usou 33% do tempo disponível e nenhum bloco atrasou. O som com o ASIO da UR22 voltou a funcionar.
 
-Ainda faltam: alinhar o atraso entre as seções (6.2, a próxima), as outras correções da Etapa 6, o X que não fecha o programa (depende da sessão do Claude no PC, a partir de 21/12/2026), os testes de escuta e de longa duração no PC e as decisões listadas na seção 9.
+Ainda faltam: as outras correções da Etapa 6 (o alinhamento do atraso entre as seções, 6.2, entrou na 0.17.1), o X que não fecha o programa (depende da sessão do Claude no PC, a partir de 21/12/2026), os testes de escuta e de longa duração no PC e as decisões listadas na seção 9.
 
 ---
 
@@ -48,7 +48,7 @@ Ainda faltam: alinhar o atraso entre as seções (6.2, a próxima), as outras co
 | A2 | Soma das camadas sem limitador | Medido: piano + synth + órgão, acorde de 10 notas na força máxima, pico +5,0 dBFS, 3,6% das amostras acima de 0 dBFS | PROTEÇÃO DE PICO no fim do master (age acima de -1 dBFS) | 0.14.0 | **Feito.** Baixar os volumes internos é a decisão 8.11 |
 | A3 | Serrilhado do AMP dos efeitos com a SOBREAMOSTRAGEM DESLIGADA | Medido: -57 dB a 3520 Hz e -66 dB a 1760 Hz com drive alto | Válvula do AMP sempre a 4x | 0.17.0 | **Feito** (detalhes na seção 6) |
 | A4 | Serrilhado da FITA com drive alto em notas agudas | Medido: -65 dB a 1760 Hz e -26 dB a 3520 Hz com +12 dB de drive | Curva da fita a 2x (correção 6.4) | — | **Pendente** |
-| A5 | Seções com atrasos diferentes (sobreamostragem) | Leitura do código: 36 amostras a 4x e 31 a 2x, a 48 kHz | Alinhar o atraso entre as seções (correção 6.2) | — | **Próxima** |
+| A5 | Seções com atrasos diferentes (sobreamostragem) | Leitura do código: 36 amostras a 4x e 31 a 2x, a 48 kHz | Alinhar o atraso entre as seções (correção 6.2) | 0.17.1 | Corrigido |
 | A6 | Troca de IR pode estalar | Leitura do código | Troca de IR suave (correção 6.3) | — | **Pendente** (precisa dos IRs em `C:\KV\IR`) |
 | A7 | Medir o tempo por bloco em vez da média de CPU | Pedido da auditoria | Tempo médio e pior bloco no `diag.txt` | 0.15.0 | **Feito** |
 | A8 | Alocações e travas no áudio | Leitura e teste automático | Motor sem pedir memória durante o som, teste de 209 cenários no GitHub | 0.13.0 | **Feito** (antes da auditoria) |
@@ -70,6 +70,7 @@ Ainda faltam: alinhar o atraso entre as seções (6.2, a próxima), as outras co
 | 0.16.2 | 17/12 | #40 | 9688bc3 | 115 | Coluna SYN D escondida com os menus abertos (segunda tentativa) |
 | 0.16.3 | 17/12 | #41 | 9d08a17 | 117 | Coluna SYN D atrás dos menus, pela ordem das peças no projeto do PC (causa real) |
 | 0.17.0 | 17/12 | #42 | 158bcb8 | 119 | Válvula do AMP sempre a 4x (A3, correção 6.1) |
+| 0.17.1 | 18/12 | #44 | — | — | Seções e camadas alinhadas no tempo (A5, correção 6.2) |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -107,7 +108,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | CPU com as 4 cadeias de efeitos cheias (nuvem) | ~14% | ~15% de um núcleo |
 | Testes automáticos | — | 185 testes e o teste sem alocação passaram; scripts do HISE sem problemas |
 
-**Efeito colateral conhecido.** A cadeia com o AMP ligado sai 36 amostras (0,75 ms a 48 kHz) depois das outras. Isso já acontecia com a SOBREAMOSTRAGEM ligada. A correção 6.2 alinha esse atraso.
+**Efeito colateral conhecido.** A cadeia com o AMP ligado sai 36 amostras (0,75 ms a 48 kHz) depois das outras. Isso já acontecia com a SOBREAMOSTRAGEM ligada. A correção 6.2 (0.17.1) alinha esse atraso com as outras cadeias em uso.
 
 **Teste no PC.** Depois de atualizar: synth com AMP, drive alto, SOBREAMOSTRAGEM DESLIGADA, tocar o lá 6. Passa se o chiado metálico some e o som do AMP continua o mesmo nas notas médias e graves.
 
@@ -135,7 +136,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Item | O que é | Precisa antes | Situação |
 |---|---|---|---|
-| 6.2 | Alinhar o atraso entre as seções (36 amostras) | Nada | **Próxima** |
+| 6.2 | Alinhar o atraso entre as seções (36 amostras) | Nada | Feita na 0.17.1 |
 | 6.3 | Troca de IR suave, sem estalo | IRs em `C:\KV\IR` (7.1) | Espera os IRs |
 | 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | Espera a 5.2 |
 | 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | A fazer |
@@ -187,7 +188,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 ## 10. Próximos passos, em ordem
 
 1. Atualizar o PC para a 0.17.0 com os comandos da seção 11 e conferir o chiado do AMP (seção 6).
-2. Correção 6.2: alinhar o atraso entre as seções.
+2. Atualizar o PC para a 0.17.1 (correção 6.2, atraso alinhado entre as seções).
 3. Correções 6.5 e 6.6 (testes automáticos que não mudam o som).
 4. Medições 5.2 a 5.6 no PC; com a 5.2, a correção 6.4 (fita a 2x).
 5. A partir de 21/12/2026: o X que não fecha (4.2), com a sessão do Claude no PC.

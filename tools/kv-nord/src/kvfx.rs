@@ -1516,6 +1516,11 @@ impl KvFx {
         (t * self.sr) as usize
     }
 
+    /// Atraso que a cadeia põe no som (amostras da taxa base): a válvula do AMP roda a 4x.
+    pub fn latency(&self) -> f32 {
+        if self.amp != Amp::Off { crate::latcomp::lat::OS4 } else { 0.0 }
+    }
+
     /// Processa um par de amostras.
     #[inline]
     pub fn process(&mut self, x: [f32; 2], bpm: f32) -> [f32; 2] {

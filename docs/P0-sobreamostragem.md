@@ -117,6 +117,30 @@ HWiNFO64 depois de 15 min).
 1. Decidir o padrão: DESLIGADA (hoje) ou ECONÔMICA, depois de ouvir e medir no PC.
 2. FM 4 op com OSC CTRL alto (1:2:3:4) continua serrilhando a 1x: é o índice, não defeito; ouvir no PC se vale deixar o FM 4 op sempre a 2x.
 3. FM e AM mudam um pouco mesmo DESLIGADA (correções de defeito): `kv-golden` 157/159 idênticos; syn_mode2 (FM 2 op) -0,2 dB e -12 dB em 12,9 kHz (agudo com menos índice), syn_mode8 (FM 4 op) +0,5 dB.
-4. Atraso diferente entre seções com a sobreamostragem ligada (compensar alinhando as seções).
+4. ~~Atraso diferente entre seções com a sobreamostragem ligada.~~ Feito na 0.17.1: ver "Alinhamento do atraso" abaixo.
 5. Osciladores do Vox/Farfisa, flanger/chorus/spring: medir e decidir.
 6. Validação auditiva e no computador-alvo (i7-8550U): nada aqui substitui ouvir e medir lá.
+
+## Alinhamento do atraso (0.17.1, correção 6.2)
+
+Atraso de cada caminho, em amostras na taxa do motor (medido com um teste temporário, `oversample.rs`):
+
+| Caminho | Quando | Atraso |
+|---|---|---|
+| Piano | sempre | 0 |
+| Órgão (pré) | SOBREAMOSTRAGEM ECO ou MAX | 36 (Os4) |
+| Camada do synth: oscilador | motores com serrilhado em MAX, Analog não senoide em MAX | 17,75 (só a descida 4x) |
+| Camada do synth: oscilador | motores com serrilhado em ECO | 15,5 (só a descida 2x) |
+| Camada do synth: DRIVE | DRIVE > 0, ECO ou MAX | 31 (Os2) ou 36 (Os4) |
+| Camada do synth: saturação de saída | ECO ou MAX, sem amostra tocando | 31 ou 36 |
+| Camada do synth: FM-X | ECO ou MAX | 15,5 |
+| Cadeia de efeitos com AMP ligado | sempre (desde a 0.17.0) | 36 (Os4) |
+
+O motor (`src/latcomp.rs`, `KvEngine::update_latency`) soma o atraso de cada camada ligada, acha o
+maior e atrasa as outras até ele (arredondado para amostra inteira); depois faz o mesmo entre as
+cadeias de efeitos em uso. A cadeia master não entra (todo o som passa por ela). Com nada a alinhar,
+o atraso é zero e o som é o mesmo de antes. A troca de atraso tem passagem suave de 10 ms. O IR do
+corpo/sala (`IrKernel::LATENCY`) atrasa só o sinal molhado e não entra na conta.
+
+Atraso máximo hoje: cerca de 90 amostras (1,9 ms a 48 kHz), synth em MAX com DRIVE e saída;
+o ECO fica perto de 77. Com tudo DESLIGADO e sem AMP: zero.
