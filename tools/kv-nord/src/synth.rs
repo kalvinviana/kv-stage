@@ -687,6 +687,38 @@ impl KvSynth {
         (0..3).map(|k| self.morph_src[k].clamp(0.0, 1.0) * self.morph[k][MORPH_VOL]).sum()
     }
 
+    /// Atraso que a SOBREAMOSTRAGEM põe no som desta camada (amostras da taxa base), para o motor
+    /// alinhar as seções. `fm` = a camada toca pelo FM-X (que só passa pelo filtro daqui).
+    pub fn latency(&self, fm: bool) -> f32 {
+        use crate::latcomp::lat;
+        let lvl = self.oversample;
+        if lvl == 0 {
+            return 0.0;
+        }
+        let smp = self.smp.is_some();
+        if fm && !smp {
+            // FM-X a 2x (ECONÔMICA e MÁXIMA), depois só o filtro
+            return lat::DOWN2;
+        }
+        let osc = if smp {
+            0.0
+        } else if self.engine != Engine::Analog {
+            if self.engine.aliases() {
+                if lvl >= 2 { lat::DOWN4 } else { lat::DOWN2 }
+            } else {
+                0.0
+            }
+        } else if lvl >= 2 && self.wave != Wave::Sine {
+            lat::DOWN4
+        } else {
+            0.0
+        };
+        let stage = if lvl >= 2 { lat::OS4 } else { lat::OS2 };
+        let drive = if self.drive.clamp(0.0, 1.0) > 0.0 { stage } else { 0.0 };
+        let out = if smp { 0.0 } else { stage };
+        osc + drive + out
+    }
+
     /// A camada toca uma amostra no lugar do oscilador?
     pub fn has_sample(&self) -> bool {
         self.smp.is_some()

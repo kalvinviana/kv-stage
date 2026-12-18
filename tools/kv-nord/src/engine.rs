@@ -999,6 +999,12 @@ pub struct KvEngine {
     fm_mode: bool,
     /// cadeias: piano, synth, órgão, master e as das camadas (XFX_LAYER)
     fx: [Box<KvFx>; 9],
+    /// alinhamento do atraso (6.2): uma linha por camada [seção][camada] e uma por cadeia
+    lat_src: [[crate::latcomp::LatComp; 4]; 3],
+    lat_chain: [crate::latcomp::LatComp; 9],
+    /// atraso de cada caminho neste bloco (amostras)
+    lat_src_d: [[usize; 4]; 3],
+    lat_chain_d: [usize; 9],
     sec: [Section; 3],
     master_gain: f32,
     master_smooth: f32,
@@ -1096,6 +1102,10 @@ impl KvEngine {
             fm: Box::new(KvFm::new(sample_rate)),
             fm_mode: false,
             fx,
+            lat_src: std::array::from_fn(|_| std::array::from_fn(|_| crate::latcomp::LatComp::new(sample_rate))),
+            lat_chain: std::array::from_fn(|_| crate::latcomp::LatComp::new(sample_rate)),
+            lat_src_d: [[0; 4]; 3],
+            lat_chain_d: [0; 9],
             sec: [Section::new(), Section::new(), Section::new()],
             master_gain: 1.0,
             master_smooth: 1.0,
@@ -2427,6 +2437,62 @@ impl KvEngine {
     /// Fim de uma seção: camadas somadas (TODAS) ou cada uma com o seu AMP/CALOR e a sua cadeia
     /// de efeitos (LAYER SLCT por camada), volume/pan da seção e soma na saída.
     #[allow(clippy::too_many_arguments)]
+    /// Atraso de cada caminho para todos saírem juntos (6.2): cada camada é atrasada até a camada
+    /// mais lenta (sobreamostragem do órgão e do synth) e cada cadeia de efeitos até a mais lenta
+    /// (válvula do AMP a 4x). Só conta o que está ligado; sem sobreamostragem nada é atrasado.
+    fn update_latency(&mut self) {
+        let nl = [2usize, 4, 2];
+        let mut src = [[0.0f32; 4]; 3];
+        let mut on = [[false; 4]; 3];
+        for s in 0..3 {
+            for l in 0..nl[s] {
+                on[s][l] = self.sec[s].on && self.layer_on[s][l];
+                src[s][l] = match s {
+                    SEC_ORGAN => {
+                        let o = if l == 0 { &self.b3 } else { &self.b3_b };
+                        if o.oversample { crate::latcomp::lat::OS4 } else { 0.0 }
+                    }
+                    SEC_SYNTH => {
+                        if l == 0 {
+                            self.va.latency(self.fm_mode)
+                        } else {
+                            self.syn_l[l - 1].latency(self.fm_mode_l[l - 1])
+                        }
+                    }
+                    _ => 0.0,
+                };
+            }
+        }
+        let top = (0..3).flat_map(|s| (0..4).map(move |l| (s, l))).filter(|&(s, l)| on[s][l]).map(|(s, l)| src[s][l]).fold(0.0f32, f32::max);
+        for s in 0..3 {
+            for l in 0..4 {
+                self.lat_src_d[s][l] = (top - src[s][l]).max(0.0).round() as usize;
+            }
+        }
+        // cadeias em uso: a da seção, ou a de cada camada com LAYER SLCT
+        let mut chain_lat = [0.0f32; 9];
+        let mut used = [false; 9];
+        if self.fx_all_on {
+            for s in 0..3 {
+                for l in 0..nl[s] {
+                    if on[s][l] {
+                        let c = if self.fx_layers[s] { fx_chain_of(s, l) } else { s };
+                        used[c] = true;
+                    }
+                }
+            }
+            for c in 0..9 {
+                if c != FX_MASTER {
+                    chain_lat[c] = self.fx[c].latency();
+                }
+            }
+        }
+        let ctop = (0..9).filter(|&c| used[c]).map(|c| chain_lat[c]).fold(0.0f32, f32::max);
+        for c in 0..9 {
+            self.lat_chain_d[c] = (ctop - chain_lat[c]).max(0.0).round() as usize;
+        }
+    }
+
     fn finish_section(&mut self, s: usize, nl: usize, n: usize, target: f32, k_smooth: f32, live: [bool; 4], skip: bool, out_l: &mut [f32], out_r: &mut [f32]) {
         let (gl, gr) = self.sec[s].gains();
         let mut sm = self.sec[s].smooth;
@@ -2475,6 +2541,7 @@ impl KvEngine {
             if self.fx_all_on {
                 self.fx[s].process_block(&mut bl[..n], &mut br[..n], self.bpm);
             }
+            self.lat_chain[s].process(&mut bl[..n], &mut br[..n], self.lat_chain_d[s]);
             for i in 0..n {
                 out_l[i] += bl[i];
                 out_r[i] += br[i];
@@ -2520,6 +2587,7 @@ impl KvEngine {
             if self.fx_all_on {
                 self.fx[c].process_block(xl, xr, self.bpm);
             }
+            self.lat_chain[c].process(xl, xr, self.lat_chain_d[c]);
             for i in 0..n {
                 out_l[i] += xl[i];
                 out_r[i] += xr[i];
@@ -2530,6 +2598,7 @@ impl KvEngine {
     fn render_block(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         let n = out_l.len();
         let quiet_limit = (self.sample_rate * QUIET_SECONDS) as usize;
+        self.update_latency();
         let k_smooth = 1.0 - (-1.0 / (0.01 * self.sample_rate)).exp();
         // volume de cada camada (rampa curta ao mexer no fader / ligar e desligar)
         let mut lg = [[(0.0f32, 0.0f32); 4]; 3];
@@ -2583,6 +2652,8 @@ impl KvEngine {
             if live_of(lg[SEC_PIANO][1]) {
                 self.piano_b.render_add(bl, br);
             }
+            self.lat_src[SEC_PIANO][0].process(al, ar, self.lat_src_d[SEC_PIANO][0]);
+            self.lat_src[SEC_PIANO][1].process(bl, br, self.lat_src_d[SEC_PIANO][1]);
             for i in 0..n {
                 let (ga, gb) = (ramp(lg[SEC_PIANO][0], i), ramp(lg[SEC_PIANO][1], i));
                 al[i] *= ga;
@@ -2662,6 +2733,10 @@ impl KvEngine {
                         quiet = 0;
                     }
                 }
+            }
+            for l in 0..nl {
+                let (a, b) = self.lay.split_at_mut(2 * l + 1);
+                self.lat_src[s][l].process(&mut a[2 * l][..n], &mut b[0][..n], self.lat_src_d[s][l]);
             }
             self.finish_section(s, nl, n, target, k_smooth, live, skip, out_l, out_r);
             let sec = &mut self.sec[s];
@@ -3014,6 +3089,45 @@ mod tests {
         // expressão baixa o volume geral
         e.controller(11, 0);
         assert_eq!(e.expression, 0.0);
+    }
+
+    #[test]
+    fn atraso_alinha_as_secoes_pelo_caminho_mais_lento() {
+        // DESLIGADA: nada passa por sobreamostragem, nenhum atraso a mais
+        let mut e = KvEngine::new(SR);
+        render(&mut e, 0.05);
+        assert!(e.lat_src_d.iter().flatten().all(|&d| d == 0));
+        assert!(e.lat_chain_d.iter().all(|&d| d == 0));
+        // ECO com piano e órgão: o órgão atrasa 36 amostras, o piano espera o mesmo tanto
+        let mut e = only(SEC_PIANO);
+        e.set_param(P_SEC_BASE + SEC_ORGAN * SEC_STRIDE, 1.0);
+        e.set_param(X_OVERSAMPLE, 1.0);
+        render(&mut e, 0.05);
+        let os4 = crate::latcomp::lat::OS4.round() as usize;
+        assert_eq!(e.lat_src_d[SEC_PIANO][0], os4);
+        assert_eq!(e.lat_src_d[SEC_ORGAN][0], 0);
+        // seção sozinha: nada para alinhar, nenhum atraso
+        let mut e = only(SEC_ORGAN);
+        e.set_param(X_OVERSAMPLE, 1.0);
+        render(&mut e, 0.05);
+        assert_eq!(e.lat_src_d[SEC_ORGAN][0], 0);
+    }
+
+    #[test]
+    fn atraso_alinha_as_cadeias_com_amp() {
+        // AMP ligado só na cadeia do piano: a do órgão espera as 36 amostras da válvula
+        let mut e = only(SEC_PIANO);
+        e.set_param(P_SEC_BASE + SEC_ORGAN * SEC_STRIDE, 1.0);
+        e.set_param(E_FX_ALL_ON, 1.0);
+        e.set_param(P_FX_BASE + SEC_PIANO * FX_STRIDE + 8, 1.0);
+        render(&mut e, 0.05);
+        let os4 = crate::latcomp::lat::OS4.round() as usize;
+        assert_eq!(e.lat_chain_d[SEC_PIANO], 0);
+        assert_eq!(e.lat_chain_d[SEC_ORGAN], os4);
+        // sem o órgão, a cadeia do piano está sozinha e continua sem atraso a mais
+        e.set_param(P_SEC_BASE + SEC_ORGAN * SEC_STRIDE, 0.0);
+        render(&mut e, 0.05);
+        assert_eq!(e.lat_chain_d[SEC_PIANO], 0);
     }
 
     fn idx(name: &str) -> usize {
