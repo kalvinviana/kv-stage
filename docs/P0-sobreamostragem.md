@@ -144,3 +144,11 @@ corpo/sala (`IrKernel::LATENCY`) atrasa só o sinal molhado e não entra na cont
 
 Atraso máximo hoje: cerca de 90 amostras (1,9 ms a 48 kHz), synth em MAX com DRIVE e saída;
 o ECO fica perto de 77. Com tudo DESLIGADO e sem AMP: zero.
+
+## Troca tocando (0.17.2)
+
+Trocar a SOBREAMOSTRAGEM com notas soando mudava o caminho do som de uma vez (os filtros novos
+começam vazios e o atraso muda), e a onda pulava: com o synth, de ECO ou MAX para DESLIGADA, cerca
+de 8 vezes o passo normal. Agora `KvEngine::render_add` abaixa o volume em 5 ms, aplica a troca no
+silêncio, segura 3 ms (o maior atraso, ~90 amostras, cabe nisso a 44,1 kHz ou mais) e volta em 5 ms.
+Antes do primeiro bloco (programa abrindo) a troca vale na hora, sem a pausa.

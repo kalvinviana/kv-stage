@@ -387,6 +387,10 @@ pub const X_OVERSAMPLE: usize = X_BODY_MIX + 1;
 /// padrão da SOBREAMOSTRAGEM (0 = como antes)
 pub const OVERSAMPLE_DEFAULT: f32 = 0.0;
 pub const NUM_PARAMS: usize = X_OVERSAMPLE + 1;
+/// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
+const OS_FADE_SECONDS: f32 = 0.005;
+/// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
+const OS_HOLD_SECONDS: f32 = 0.003;
 /// índice do parâmetro `name` do bloco dos clássicos na camada `l` (0 = A .. 3 = D)
 pub fn syn2_idx(l: usize, name: &str) -> usize {
     X_SYN2_BASE + l * SYN2_N + SYN2_PARAMS.iter().position(|q| q.name == name).expect(name)
@@ -1005,6 +1009,12 @@ pub struct KvEngine {
     /// atraso de cada caminho neste bloco (amostras)
     lat_src_d: [[usize; 4]; 3],
     lat_chain_d: [usize; 9],
+    /// SOBREAMOSTRAGEM em uso, a pedida, o volume da passagem e se já tocou algum bloco
+    os_level: u8,
+    os_target: u8,
+    os_gain: f32,
+    os_started: bool,
+    os_hold: usize,
     sec: [Section; 3],
     master_gain: f32,
     master_smooth: f32,
@@ -1106,6 +1116,11 @@ impl KvEngine {
             lat_chain: std::array::from_fn(|_| crate::latcomp::LatComp::new(sample_rate)),
             lat_src_d: [[0; 4]; 3],
             lat_chain_d: [0; 9],
+            os_level: 0,
+            os_target: 0,
+            os_gain: 1.0,
+            os_started: false,
+            os_hold: 0,
             sec: [Section::new(), Section::new(), Section::new()],
             master_gain: 1.0,
             master_smooth: 1.0,
@@ -1236,7 +1251,20 @@ impl KvEngine {
 
     fn apply(&mut self, i: usize, v: f32) {
         if i == X_OVERSAMPLE {
-            let lvl = v.round().clamp(0.0, 2.0) as u8;
+            // tocando, a troca espera o volume descer (render_add); antes do 1º bloco vale na hora
+            self.os_target = v.round().clamp(0.0, 2.0) as u8;
+            if !self.os_started {
+                self.set_oversample(self.os_target);
+            }
+            return;
+        }
+        self.apply_other(i, v);
+    }
+
+    /// Troca a SOBREAMOSTRAGEM em todo o motor (0 desligada, 1 econômica, 2 máxima).
+    fn set_oversample(&mut self, lvl: u8) {
+        self.os_level = lvl;
+        {
             let on = lvl >= 1;
             self.va.oversample = lvl;
             for l in self.syn_l.iter_mut() {
@@ -1248,8 +1276,10 @@ impl KvEngine {
             for f in self.fm_l.iter_mut() {
                 f.set_oversample(lvl);
             }
-            return;
         }
+    }
+
+    fn apply_other(&mut self, i: usize, v: f32) {
         if (X_SYN2_BASE..X_BODY_IR).contains(&i) {
             let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
             if l == 0 {
@@ -2420,8 +2450,37 @@ impl KvEngine {
         diag::peak(&diag::PEAK_IN, left[..n].iter().fold(0.0f32, |a, x| a.max(x.abs())));
         let mut done = 0;
         while done < n {
-            let m = (n - done).min(self.buf[0].len());
+            let mut m = (n - done).min(self.buf[0].len());
+            // troca da SOBREAMOSTRAGEM tocando: o caminho do som muda de atraso de uma vez, o que
+            // estalava. O volume desce em 5 ms, a troca acontece no silêncio, espera 3 ms (os filtros
+            // novos começam vazios e o som leva até ~90 amostras para passar) e volta em 5 ms.
+            let fading = self.os_target != self.os_level || self.os_gain < 1.0;
+            if fading {
+                if self.os_target != self.os_level && self.os_gain <= 0.0 {
+                    self.set_oversample(self.os_target);
+                    self.os_hold = (OS_HOLD_SECONDS * self.sample_rate) as usize;
+                }
+                m = m.min(64);
+            }
             self.render_block(&mut left[done..done + m], &mut right[done..done + m]);
+            if fading {
+                let step = 1.0 / (OS_FADE_SECONDS * self.sample_rate).max(1.0);
+                let down = self.os_target != self.os_level;
+                let mut g = self.os_gain;
+                for i in done..done + m {
+                    if down {
+                        g = (g - step).max(0.0);
+                    } else if self.os_hold > 0 {
+                        self.os_hold -= 1;
+                    } else {
+                        g = (g + step).min(1.0);
+                    }
+                    left[i] *= g;
+                    right[i] *= g;
+                }
+                self.os_gain = g;
+            }
+            self.os_started = true;
             done += m;
         }
         diag::peak(&diag::PEAK_OUT, left[..n].iter().chain(&right[..n]).fold(0.0f32, |a, x| a.max(x.abs())));
@@ -3128,6 +3187,26 @@ mod tests {
         e.set_param(P_SEC_BASE + SEC_ORGAN * SEC_STRIDE, 0.0);
         render(&mut e, 0.05);
         assert_eq!(e.lat_chain_d[SEC_PIANO], 0);
+    }
+
+    #[test]
+    fn trocar_a_sobreamostragem_tocando_nao_estala_no_motor() {
+        // antes: tocando o synth, trocar ECO ou MAX para DESLIGADA saltava ~8 vezes o passo normal
+        let step = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
+        for sec in [SEC_SYNTH, SEC_ORGAN] {
+            let mut e = only(sec);
+            chord(&mut e);
+            let (l, _) = render(&mut e, 1.0);
+            let normal = step(&l[24_000..]);
+            for os in [1.0, 2.0, 0.0, 2.0, 1.0, 0.0] {
+                e.set_param(X_OVERSAMPLE, os);
+                let (l, r) = render(&mut e, 0.1);
+                assert!(l.iter().chain(&r).all(|x| x.is_finite()));
+                let s = step(&l);
+                assert!(s < normal * 1.5 + 1e-3, "seção {sec}, nível {os}: salto {s} (normal {normal})");
+                assert_eq!(e.os_level, os as u8, "a troca tem que acontecer em 0,1 s");
+            }
+        }
     }
 
     fn idx(name: &str) -> usize {

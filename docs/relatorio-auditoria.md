@@ -70,7 +70,8 @@ Ainda faltam: as outras correções da Etapa 6 (o alinhamento do atraso entre as
 | 0.16.2 | 17/12 | #40 | 9688bc3 | 115 | Coluna SYN D escondida com os menus abertos (segunda tentativa) |
 | 0.16.3 | 17/12 | #41 | 9d08a17 | 117 | Coluna SYN D atrás dos menus, pela ordem das peças no projeto do PC (causa real) |
 | 0.17.0 | 17/12 | #42 | 158bcb8 | 119 | Válvula do AMP sempre a 4x (A3, correção 6.1) |
-| 0.17.1 | 18/12 | #44 | — | — | Seções e camadas alinhadas no tempo (A5, correção 6.2) |
+| 0.17.1 | 18/12 | #44 | 418daca | 121 | Seções e camadas alinhadas no tempo (A5, correção 6.2) |
+| 0.17.2 | 18/12 | #45 | — | — | Sem estalo ao trocar a SOBREAMOSTRAGEM tocando (achado no PC) |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -188,7 +189,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 ## 10. Próximos passos, em ordem
 
 1. Atualizar o PC para a 0.17.0 com os comandos da seção 11 e conferir o chiado do AMP (seção 6).
-2. Atualizar o PC para a 0.17.1 (correção 6.2, atraso alinhado entre as seções).
+2. Atualizar o PC para a 0.17.2 (atraso alinhado entre as seções e troca da SOBREAMOSTRAGEM sem estalo).
 3. Correções 6.5 e 6.6 (testes automáticos que não mudam o som).
 4. Medições 5.2 a 5.6 no PC; com a 5.2, a correção 6.4 (fita a 2x).
 5. A partir de 21/12/2026: o X que não fecha (4.2), com a sessão do Claude no PC.
