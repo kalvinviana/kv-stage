@@ -697,16 +697,6 @@ const var LAYERS = {
 const var LAYER_ABC = ["A", "B", "C", "D"];
 // 4ª camada do synth: coluna própria SYN D (Fader_8, Btn_ON_OFF_8, Btn_SELECT_8), como no PC desde 15/12
 const var HOOK = {}; // funções definidas mais adiante (piano)
-// a coluna SYN D some enquanto o EDITAR ou o SETTINGS está aberto: no projeto do PC ela ficava
-// na frente desses painéis mesmo com setZLevel. Os painéis entram em SYND.panels quando são criados.
-const var SYND = {cols: [Content.getComponent("Fader_8"), Content.getComponent("Btn_ON_OFF_8"), Content.getComponent("Led_36"),
-	Content.getComponent("Btn_SELECT_8"), Content.getComponent("Led_37")], panels: []};
-inline function synDUpdate()
-{
-	local aberto = false;
-	for (sdp in SYND.panels) if (sdp.get("visible")) aberto = true;
-	for (sdc in SYND.cols) sdc.set("visible", !aberto);
-}
 
 // ---------- setas < > das telas: clique na metade esquerda volta um, na direita avança um ----------
 // (botão direito também volta). As áreas de clique ficam por cima das linhas das telas e são
@@ -1869,7 +1859,6 @@ EditPanel.set("allowCallbacks", "Clicks Only");
 EditPanel.set("visible", false);
 // na frente das peças do painel (colunas do synth etc.), mesmo que o projeto do PC tenha guardado outra ordem
 EditPanel.setZLevel("Front");
-SYND.panels.push(EditPanel);
 EditPanel.data.title = "";
 EditPanel.data.sub = "";
 EditPanel.data.info = "";
@@ -3523,7 +3512,7 @@ inline function editOpen(page)
 	editFxRows();
 	ampInfo();
 	irInfo();
-	EditPanel.set("visible", true); synDUpdate();
+	EditPanel.set("visible", true);
 	EditPanel.repaint();
 	EditPanel.startTimer(250);
 }
@@ -3554,7 +3543,7 @@ inline function onEditClose(component, value)
 {
 	if (value < 0.5) return;
 	EditPanel.stopTimer();
-	EditPanel.set("visible", false); synDUpdate();
+	EditPanel.set("visible", false);
 	if (editPage == "synth" || editPage == "synthx" || editPage == "synthc" || editPage == "synthm") syncSynthPanel();
 	editPage = "";
 }
@@ -3628,7 +3617,6 @@ SettingsPanel.set("allowCallbacks", "Clicks Only");
 SettingsPanel.set("visible", false);
 // sempre por cima de tudo: o projeto do PC guardou a coluna SYN D depois do SETTINGS e ela aparecia na frente
 SettingsPanel.setZLevel("AlwaysOnTop");
-SYND.panels.push(SettingsPanel);
 SettingsPanel.setPaintRoutine(function(g)
 {
 	g.fillAll(0xF8161616);
@@ -5084,7 +5072,7 @@ inline function settingsShow()
 	SetMicIn.setValue(Math.round(kvGet("VocMicInput")) + 1);
 	SetMicGain.setValue(Math.round(kvGet("VocMicGain") / 6) + 1);
 	versaoLer();
-	SettingsPanel.set("visible", true); synDUpdate();
+	SettingsPanel.set("visible", true);
 	SettingsPanel.repaint();
 }
 inline function onSetMulti(component, value)
@@ -5139,7 +5127,7 @@ inline function onProgMake(component, value)
 {
 	if (value < 0.5 || CAT.programas.length == 0) return;
 	applyNordProgram(CAT.programas[NPROG.i % CAT.programas.length], true);
-	SettingsPanel.set("visible", false); synDUpdate();
+	SettingsPanel.set("visible", false);
 }
 ProgMake.setControlCallback(onProgMake);
 HOOK.catalog = function() { SettingsPanel.repaint(); };
@@ -5175,20 +5163,20 @@ inline function onProgAll(component, value)
 	if (value < 0.5 || CAT.programas.length == 0 || NORD_IMPORT.on) return;
 	NORD_IMPORT.on = true;
 	NORD_IMPORT.i = 0;
-	SettingsPanel.set("visible", false); synDUpdate();
+	SettingsPanel.set("visible", false);
 	ImportTimer.startTimer(60);
 }
 ProgAll.setControlCallback(onProgAll);
 inline function onSetClose(component, value)
 {
 	if (value < 0.5) return;
-	SettingsPanel.set("visible", false); synDUpdate();
+	SettingsPanel.set("visible", false);
 }
 SetClose.setControlCallback(onSetClose);
 inline function onSettingsBtn(component, value)
 {
 	if (value < 0.5) return;
-	if (SettingsPanel.get("visible")) { SettingsPanel.set("visible", false); synDUpdate(); }
+	if (SettingsPanel.get("visible")) SettingsPanel.set("visible", false);
 	else settingsShow();
 }
 Content.getComponent("Btn_SETTINGS_1").set("isMomentary", true);
