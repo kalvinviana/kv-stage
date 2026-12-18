@@ -1,0 +1,219 @@
+# KV Stage: relatório de andamento da auditoria técnica
+
+| | |
+|---|---|
+| **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
+| **Repositório** | `kalvinviana/kv-stage` |
+| **Data** | 17/12/2026 (horário de Brasília) |
+| **Versão no main** | 0.17.0 (PR #42, commit 158bcb8) |
+| **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
+| **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
+
+---
+
+## 1. Resumo executivo
+
+Desde a auditoria v2.0 (16/12/2026), o KV Stage passou da versão 0.13.0 para a 0.17.0, em sete entregas juntadas no main. Os três problemas reais que a auditoria e as medições acharam no motor de som estão corrigidos:
+
+1. **Lentidão no silêncio (denormais):** com a FITA ou o TRAFO ligados, o motor ficava até 17 vezes mais lento depois de soltar as notas. Corrigido na 0.14.0: de cerca de 183 para 12 µs por bloco.
+2. **Pico sem proteção:** um acorde forte com piano, synth e órgão chegava a +5 dBFS e a placa cortava seco. Corrigido na 0.14.0: a saída nunca passa de 0 dBFS.
+3. **Chiado metálico do AMP nos agudos:** com a SOBREAMOSTRAGEM DESLIGADA (o padrão), a válvula do AMP dos efeitos serrilhava nas notas agudas. Corrigido na 0.17.0: de -66 para -90 dB abaixo da nota, ou seja, inaudível.
+
+No PC de palco, a versão 0.16.3 está instalada e conferida. O motor usa no pior caso 26,6% de um núcleo com tudo ligado, o pior bloco de áudio usou 33% do tempo disponível e nenhum bloco atrasou. O som com o ASIO da UR22 voltou a funcionar.
+
+Ainda faltam: alinhar o atraso entre as seções (6.2, a próxima), as outras correções da Etapa 6, o X que não fecha o programa (depende da sessão do Claude no PC, a partir de 21/12/2026), os testes de escuta e de longa duração no PC e as decisões listadas na seção 9.
+
+---
+
+## 2. Escopo e método
+
+**Escopo.** Todos os achados da auditoria v2.0 e as 34 tarefas que faltavam na tabela de tarefas, organizados em 9 etapas: preparar o PC, destravar, ferramentas de teste, pendências antigas, medições no PC, correções de código, escuta, decisões e teste de várias horas.
+
+**Regras de trabalho.**
+- Cada correção de código é uma PR separada, com versão nova, testes automáticos e build no GitHub, e só entra no main com o "Sim, junta" do Kalvin.
+- Depois de cada mudança juntada, o PC é atualizado com os comandos da seção 11, e a saída é conferida para pegar erros de sincronização.
+- Mudanças que alteram o som precisam ser ouvidas no PC.
+
+**Como as medições foram feitas.**
+- **Na nuvem (máquina de 4 núcleos):** testes automáticos do motor (185 testes, mais o teste de "nenhuma alocação no áudio" com 209 cenários), `kv-golden` (159 cenários gravados e comparados bit a bit e por banda de frequência), `kv-aliasing` (serrilhado de cada estágio), `kv-bench` e `kv-engine-teste` (uso de CPU). Os números de CPU daqui não valem para o PC de palco, só para comparar uma versão com a outra.
+- **No PC de palco:** `diag.txt` do programa (taxa, bloco, tempo por bloco), `kv-engine-teste.exe` e a escuta dos arquivos WAV que ele grava.
+
+---
+
+## 3. Achados da auditoria e situação de cada um
+
+| # | Achado | Como foi confirmado | O que foi feito | Versão | Situação |
+|---|---|---|---|---|---|
+| A1 | Denormais na FITA e no TRAFO deixam o motor lento no silêncio | Medido: FITA 161 µs e TRAFO 135 µs por bloco no silêncio, contra 9 µs sem eles | FTZ/DAZ só durante o bloco do motor e limpeza nos filtros da fita e do trafo | 0.14.0 | **Feito** |
+| A2 | Soma das camadas sem limitador | Medido: piano + synth + órgão, acorde de 10 notas na força máxima, pico +5,0 dBFS, 3,6% das amostras acima de 0 dBFS | PROTEÇÃO DE PICO no fim do master (age acima de -1 dBFS) | 0.14.0 | **Feito.** Baixar os volumes internos é a decisão 8.11 |
+| A3 | Serrilhado do AMP dos efeitos com a SOBREAMOSTRAGEM DESLIGADA | Medido: -57 dB a 3520 Hz e -66 dB a 1760 Hz com drive alto | Válvula do AMP sempre a 4x | 0.17.0 | **Feito** (detalhes na seção 6) |
+| A4 | Serrilhado da FITA com drive alto em notas agudas | Medido: -65 dB a 1760 Hz e -26 dB a 3520 Hz com +12 dB de drive | Curva da fita a 2x (correção 6.4) | — | **Pendente** |
+| A5 | Seções com atrasos diferentes (sobreamostragem) | Leitura do código: 36 amostras a 4x e 31 a 2x, a 48 kHz | Alinhar o atraso entre as seções (correção 6.2) | — | **Próxima** |
+| A6 | Troca de IR pode estalar | Leitura do código | Troca de IR suave (correção 6.3) | — | **Pendente** (precisa dos IRs em `C:\KV\IR`) |
+| A7 | Medir o tempo por bloco em vez da média de CPU | Pedido da auditoria | Tempo médio e pior bloco no `diag.txt` | 0.15.0 | **Feito** |
+| A8 | Alocações e travas no áudio | Leitura e teste automático | Motor sem pedir memória durante o som, teste de 209 cenários no GitHub | 0.13.0 | **Feito** (antes da auditoria) |
+| A9 | TRAFO, CALOR, DELAY e ring mod com sobreamostragem | Medido: já ficam entre -80 e -104 dB sem ela | Nenhuma mudança necessária | — | **Fechado por medição** (decisão 8.6) |
+
+**Pontos em que a auditoria errou**, confirmados por medição: as estimativas de CPU estavam de 20 a 50 vezes altas (a fita custa cerca de 0,1% de um núcleo, não 5 a 20%). O teste mínimo sugerido (440 Hz, harmônicos 2 a 5) não acha o serrilhado, que só aparece em notas agudas. O atraso da sobreamostragem não é N/8. O coeficiente do integrador a 4x é a^(1/4), não a^4. O comparativo completo, item por item, fica fora do repositório, na pasta do projeto `kv-stage-auditoria/`.
+
+---
+
+## 4. Versões entregues desde a auditoria
+
+| Versão | Data | PR | Commit | Build | O que entrou |
+|---|---|---|---|---|---|
+| 0.14.0 | 16/12 | #35 | 727397a | 104 | Fim da lentidão no silêncio (A1) e proteção de pico (A2) |
+| 0.15.0 | 17/12 | #36 | 4a0dbb6 | 106 | Ferramentas de medir no PC (`kv-bench`, `kv-golden`, `kv-aliasing`), tempo por bloco no `diag.txt`, atualizador `build/Atualizar-KV.ps1` |
+| 0.15.1 | 17/12 | #37 | e39f6ff | — | Teclado de 88 teclas ocupando o quadro inteiro; botões de efeito que não mudavam nada |
+| 0.16.0 | 17/12 | #38 | ac442ab | 111 | Synth com 4 colunas (SYN A a D) |
+| 0.16.1 | 17/12 | #39 | 95aa694 | 113 | SETTINGS sempre na frente (primeira tentativa para a coluna SYN D) |
+| 0.16.2 | 17/12 | #40 | 9688bc3 | 115 | Coluna SYN D escondida com os menus abertos (segunda tentativa) |
+| 0.16.3 | 17/12 | #41 | 9d08a17 | 117 | Coluna SYN D atrás dos menus, pela ordem das peças no projeto do PC (causa real) |
+| 0.17.0 | 17/12 | #42 | 158bcb8 | 119 | Válvula do AMP sempre a 4x (A3, correção 6.1) |
+
+O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
+
+**Sobre a coluna SYN D (0.16.1 a 0.16.3).** A coluna aparecia por cima do menu SETTINGS no PC. A causa estava fora do repositório: o projeto do HISE no PC guarda a lista das peças da tela em `XmlPresetBackups/KVStageUIData/KVStageDesktop.xml`, e essa lista era de 15/12, sem as 5 peças da coluna nova. O HISE põe as peças que faltam no fim da lista, ou seja, na frente de tudo. A 0.16.3 corrige a lista pelo atualizador (com cópia de segurança), e o Kalvin confirmou no PC que a coluna ficou atrás do menu.
+
+---
+
+## 5. Testes no PC de palco
+
+| Teste | Resultado | Situação |
+|---|---|---|
+| Versão instalada | 0.16.3 build 117, conferida no SETTINGS | Ok |
+| Som com o ASIO da UR22 | Toca normalmente ("Ouço o som") | Ok (pendência antiga resolvida) |
+| `diag.txt` | 48 kHz, bloco de 480 amostras (10 ms), pior bloco 33% do tempo disponível, 6% com piano tocando, nenhum bloco atrasado | Ok |
+| Coluna SYN D | Atrás do EDITAR e do SETTINGS | Ok |
+| Teclado da tela | 88 teclas no quadro inteiro | Ok |
+| `kv-engine-teste.exe` (Etapa 5.1) | Tudo ligado 26,6% de um núcleo (24,8% na segunda rodada); órgão B3 5,7%; pad do synth 14,4%; FM de 8 operadores 10,4%, no pior caso 26,1% | Ok, com folga |
+| Escuta dos 4 WAV do teste | Nenhum estalo, corte ou chiado | Ok |
+| ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X | **Pendente** (seção 8) |
+
+---
+
+## 6. Correção 6.1 em detalhe: válvula do AMP sempre a 4x (0.17.0)
+
+**Problema.** A válvula do AMP das cadeias de efeitos só rodava a 4x com a SOBREAMOSTRAGEM em ECONÔMICA ou MÁXIMA. Com a chave DESLIGADA, que é o padrão, as notas agudas com drive alto ganhavam um chiado metálico (serrilhado).
+
+**Mudança.** A válvula passa a rodar sempre a 4x, com qualquer valor da SOBREAMOSTRAGEM. O pré-filtro, o gabinete e o EQ continuam na taxa normal, porque são lineares e não serrilham. Só a `kv_nord.dll` muda; os scripts e os 801 parâmetros são os mesmos.
+
+| Medição | Antes | Depois |
+|---|---|---|
+| Serrilhado, lá 6 (1760 Hz), drive no máximo, SOBREAMOSTRAGEM DESLIGADA | -65,8 dB | **-90,1 dB** |
+| Serrilhado, AMP SMALL | -93,1 dB | -93,7 dB |
+| `kv-golden`, cenários idênticos bit a bit | — | 154 de 159 |
+| `kv-golden`, os 5 cenários com o AMP | — | Diferem só pelo atraso; volume +0,00 dB; maior diferença em qualquer banda 0,03 dB |
+| CPU com as 4 cadeias de efeitos cheias (nuvem) | ~14% | ~15% de um núcleo |
+| Testes automáticos | — | 185 testes e o teste sem alocação passaram; scripts do HISE sem problemas |
+
+**Efeito colateral conhecido.** A cadeia com o AMP ligado sai 36 amostras (0,75 ms a 48 kHz) depois das outras. Isso já acontecia com a SOBREAMOSTRAGEM ligada. A correção 6.2 alinha esse atraso.
+
+**Teste no PC.** Depois de atualizar: synth com AMP, drive alto, SOBREAMOSTRAGEM DESLIGADA, tocar o lá 6. Passa se o chiado metálico some e o som do AMP continua o mesmo nas notas médias e graves.
+
+---
+
+## 7. Situação do plano por etapa
+
+| Etapa | Descrição | Situação |
+|---|---|---|
+| 1 | Preparar o PC uma vez | **Feita em parte.** Cópias antigas movidas para `C:\KV\backup\antigos`; o projeto do HISE passou a usar `hise/Scripts`. Falta anotar o PC (1.4) |
+| 2 | Destravar: sincronizar, recompilar, gerar o .exe | **Em parte.** Sincronização feita (0.16.3). Falta gerar o `.exe` novo (2.3), conferir tudo no `.exe` (2.4) e levar para o Git o que só existe no PC (2.5) |
+| 3 | Ferramentas para testar sem o Claude | **Feita** (0.15.0) |
+| 4 | Pendências antigas | 4.1 som no ASIO: **resolvido**; conflito com o navegador: contorno conhecido. 4.2 X que não fecha: **espera 21/12**. 4.3 synth mudo e 4.4 tirar a UR22 tocando: **testes pendentes** |
+| 5 | Medir no PC | 5.1 **feita**. 5.2 CPU no HISE, 5.3 silêncio, 5.4 pico, 5.5 taxas e 5.6 `kv-bench` e `kv-aliasing`: **pendentes** |
+| 6 | Correções de código, uma PR por vez | 6.1 **feita** (0.17.0). As outras na seção 8 |
+| 7 | Ouvir e conferir | **Pendente** |
+| 8 | Decisões | **Pendentes** (seção 9) |
+| 9 | Teste de várias horas e versão candidata | **Pendente** (é a última) |
+
+---
+
+## 8. Pendências e próximos passos
+
+### Correções de código (Etapa 6)
+
+| Item | O que é | Precisa antes | Situação |
+|---|---|---|---|
+| 6.2 | Alinhar o atraso entre as seções (36 amostras) | Nada | **Próxima** |
+| 6.3 | Troca de IR suave, sem estalo | IRs em `C:\KV\IR` (7.1) | Espera os IRs |
+| 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | Espera a 5.2 |
+| 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | A fazer |
+| 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | A fazer |
+| 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | A fazer |
+| 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | A fazer |
+| 6.9 | Versão gravada dentro do preset | Nada | A fazer |
+| 6.10 | Registrar as decisões e o atraso de cada seção em `docs/decisoes.md` | Decisões da seção 9 | Espera decisões |
+| 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | Espera material |
+| 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | Espera decisão |
+| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | Espera arquivos |
+| 6.14 | Direção e oitavas do arpejo e afinação fina do `.ns4p` | 2 ou 3 arquivos `.ns4p` | Espera arquivos |
+| 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | Espera testes |
+| 6.16 | Juntar as duas cópias dos scripts (`Scripts/` e `hise/Scripts/`) | Decisão 8.10 | Espera decisão |
+| 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | Espera |
+
+### Problemas em aberto no PC
+
+- **ASIO ocupado pelo navegador.** Se o navegador estiver tocando som pela UR22 quando o KV abre, o ASIO não abre. Contorno: fechar o som do navegador e deixar o Windows a 48000 Hz, a mesma taxa do KV.
+- **O X não fecha o programa** (4.2). A correção é no HISE compilado no PC e depende da sessão do Claude no PC, que volta em 21/12/2026. Contorno: fechar pelo Gerenciador de Tarefas.
+- **Texto do SETTINGS que confunde.** Quando o programa é que está velho, o aviso "(outra versao: atualize a kv_nord.dll)" manda atualizar a dll. É uma correção pequena, que espera o sim do Kalvin.
+
+### Riscos
+
+- Os números de CPU da nuvem não valem para o PC de palco. Toda decisão de CPU usa as medições do PC (Etapa 5).
+- Enquanto o `.exe` não for gerado de novo (2.3), o programa de palco não tem as correções do motor que vieram depois da última exportação.
+- Com a proteção de pico sempre ligada, 72 de 159 cenários de teste passam de -1 dBFS e são segurados por ela. O som fica protegido, mas baixar os volumes internos (8.11) deixaria o som mais aberto.
+
+---
+
+## 9. Decisões pendentes do Kalvin
+
+| # | Decisão | Sugestão |
+|---|---|---|
+| 8.1 | Quais motores do synth ganham melhorias de som primeiro | Wavetable, FM4 e Phase Dist |
+| 8.2 | Ajustes próprios de cada filtro | Depois da Etapa 5 |
+| 8.3 | Sobras do ND, sala limpa, histórico e licença | Conversar antes de apagar qualquer coisa |
+| 8.4 | Marcas de versão (tags) no GitHub | Criar na versão candidata da Etapa 9 (só pelo site, o Claude não consegue) |
+| 8.5 | Modos novos de síntese e ideias maiores | Só depois da Etapa 5 |
+| 8.6 | Itens fechados por medição | Aceitar como estão |
+| 8.7 | Desejos da Boutique (EQ dinâmico, compressor de grupo, M/S) | Depois da tela montada (6.12) |
+| 8.8 | Padrão da SOBREAMOSTRAGEM e do ZDF | Depois de ouvir (7.3) |
+| 8.9 | AMP sempre a 4x | **Decidida: sim** (feito na 0.17.0) |
+| 8.10 | Qual cópia dos scripts é a oficial | `hise/Scripts/` (já é a usada no PC) |
+| 8.11 | Baixar os volumes internos | Ouvir o teste 5.4 antes |
+
+---
+
+## 10. Próximos passos, em ordem
+
+1. Atualizar o PC para a 0.17.0 com os comandos da seção 11 e conferir o chiado do AMP (seção 6).
+2. Correção 6.2: alinhar o atraso entre as seções.
+3. Correções 6.5 e 6.6 (testes automáticos que não mudam o som).
+4. Medições 5.2 a 5.6 no PC; com a 5.2, a correção 6.4 (fita a 2x).
+5. A partir de 21/12/2026: o X que não fecha (4.2), com a sessão do Claude no PC.
+6. Gerar o `.exe` novo (2.3) e fazer a conferência e a escuta (2.4 e Etapa 7).
+7. Teste de várias horas e versão candidata (Etapa 9).
+
+---
+
+## 11. Como atualizar o PC depois de cada mudança
+
+Feche o HISE e rode no PowerShell:
+
+```powershell
+cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-KV.ps1 }
+```
+
+O `git pull` vem antes porque o PowerShell lê o script inteiro ao começar: sem ele, a versão nova do atualizador só valeria na rodada seguinte. O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`, copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Depois, abra o HISE e confira a versão no SETTINGS. Cole a saída no chat para conferir se houve erro de sincronização.
+
+---
+
+## 12. Referências
+
+- [CHANGELOG.md](../CHANGELOG.md): o que mudou em cada versão, com PR e commit.
+- [docs/P0-sobreamostragem.md](P0-sobreamostragem.md): onde há sobreamostragem e quanto serrilhado cada estágio tem.
+- [docs/threads-e-alocacoes.md](threads-e-alocacoes.md): motor sem pedir memória durante o som.
+- [docs/plano-mestre-status.md](plano-mestre-status.md): quadro do plano mestre (STAGE e BOUTIQUE).
+- [docs/decisoes.md](decisoes.md): decisões de cada parte.
+- [build/Atualizar-KV.ps1](../build/Atualizar-KV.ps1): atualizador do PC.
+- Ferramentas no ramo `builds`: `kv_nord.dll`, `kv-engine-teste.exe`, `kv-bench.exe`, `kv-golden.exe`, `kv-aliasing.exe`, `kv-nord-teste.exe`, `kv-nord-info.exe`, `kv-biblioteca.exe`.
