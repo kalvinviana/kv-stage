@@ -2,7 +2,10 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.16.3 (17/12/2026)
+## 0.17.0 (17/12/2026)
+- Válvula do AMP das cadeias de efeitos sempre a 4x (correção 6.1 do plano da auditoria): antes ela só rodava a 4x com a SOBREAMOSTRAGEM em ECONÔMICA ou MÁXIMA, e com a SOBREAMOSTRAGEM DESLIGADA (o padrão) as notas agudas com drive alto ganhavam um chiado metálico (serrilhado). Medido com o kv-aliasing, lá 6 (1760 Hz) a 48 kHz, válvula com drive no máximo: de -66 dB para -90 dB abaixo do sinal (inaudível). O volume e o timbre ficam iguais: no kv-golden, os cenários com o AMP mudam menos de 0,03 dB em qualquer banda, e os outros 154 de 159 saem idênticos bit a bit. Custo: com as 4 cadeias de efeitos cheias, cerca de 1 ponto a mais de um núcleo (o `kv-engine-teste` foi de ~14% para ~15% aqui). A cadeia com o AMP ligado passa a sair 36 amostras (0,75 ms a 48 kHz) depois das outras, o mesmo que já acontecia com a SOBREAMOSTRAGEM ligada; alinhar esse atraso entre as seções é a correção 6.2. Só a `kv_nord.dll` muda; os scripts e os 801 parâmetros são os mesmos.
+
+## 0.16.3 (17/12/2026, PR #41, commit 9d08a17)
 - Coluna SYN D atrás do EDITAR e do SETTINGS, sem sumir. A causa: o projeto do HISE no PC guarda a lista das peças do painel em `XmlPresetBackups/KVStageUIData/KVStageDesktop.xml` (a peça que vem depois na lista fica na frente). Essa lista é de 15/12 e não tem as 5 peças da coluna SYN D (fader, ON/OFF, SELECT e os 2 LEDs), então o HISE as punha no fim, depois do SETTINGS. O `build/Atualizar-KV.ps1` agora põe essas 5 peças logo antes do EDITAR nessa lista (guarda o arquivo antigo no backup; não mexe se já estiverem no lugar). O esconder da 0.16.2 saiu: a coluna continua visível, atrás dos menus. Só os scripts e o atualizador mudam; o som e o motor são os mesmos.
 
 ## 0.16.2 (17/12/2026, PR #40, commit 9688bc3)

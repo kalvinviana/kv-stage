@@ -30,8 +30,8 @@ QUALIDADE no EDITAR do MASTER:
 
 | Nível | O que faz | CPU extra (pior caso, todas as camadas) |
 |---|---|---|
-| 0 DESLIGADA (padrão) | exatamente como antes (kv-golden 159/159 bit a bit) | 0 |
-| 1 ECONÔMICA | válvula do AMP e pré do órgão a 4x; DRIVE, saturação final do synth e motores FM 2/4 op, FM-X, PHASE DIST, RING, iPD, DCO, LA, ENSEMBLE a 2x | ~+9 pontos (35% → 44%) |
+| 0 DESLIGADA (padrão) | exatamente como antes (kv-golden 159/159 bit a bit), menos a válvula do AMP dos efeitos, que desde a 0.17.0 roda sempre a 4x | 0 |
+| 1 ECONÔMICA | pré do órgão a 4x (a válvula do AMP já fica sempre a 4x); DRIVE, saturação final do synth e motores FM 2/4 op, FM-X, PHASE DIST, RING, iPD, DCO, LA, ENSEMBLE a 2x | ~+9 pontos (35% → 44%) |
 | 2 MÁXIMA | tudo a 4x, inclusive os osciladores do ANALOG (menos a senoide) | ~+22 pontos (35% → 57%) |
 
 - `src/oversample.rs`: meia banda FIR de fase linear (Kaiser β 9, ~90 dB): 2x→1x passa até
@@ -59,7 +59,7 @@ Serrilhado em dB abaixo do sinal, nota 93 (1760 Hz), 48 kHz: desligada / econôm
 | LP24 (synth.rs) | tanh na saída | 1x | -115 | | | OK |
 | Filtros de época LEVE/ALTA (vafilter.rs) | tanhc por estágio | 1x / 2x | -83 | -89 | -89 | OK |
 | CALOR synth/master (warmth.rs) | válvula em banda 80–1100 Hz | 1x | -90 | | | OK (banda limitada) |
-| AMP dos efeitos, válvula (kvfx.rs AmpEq) | tanh_offset | 1x | -66 | -88 | -89 | **4x** (uma por cadeia, barato) |
+| AMP dos efeitos, válvula (kvfx.rs AmpEq) | tanh_offset | 1x | -66 | -88 | -89 | **4x sempre** desde 0.17.0 (uma por cadeia, barato; -90 dB desligada) |
 | AMP dos efeitos SMALL drive 0,5 | idem | 1x | -93 | | | OK |
 | AMP rig pré 12AX7 + britânico (ampsim.rs) | tanh_offset / x/(1+|x|^2,5) | 1x | -90 | | | OK |
 | AMP rig pré transistor (ampsim.rs) | x/(1+|x|^2,5)^0,4 | 1x | -80 | | | OK (a 44,1 kHz: -75; pendente se ouvir) |

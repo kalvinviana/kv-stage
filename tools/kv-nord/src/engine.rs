@@ -376,12 +376,13 @@ pub const X_BODY_IR: usize = X_SYN2_BASE + 4 * SYN2_N;
 pub const X_BODY_MIX: usize = X_BODY_IR + 1;
 /// SOBREAMOSTRAGEM dos estágios que serrilham (medidos com kv-aliasing):
 /// 0 = desligada (exatamente como antes);
-/// 1 = ECONÔMICA: válvula do AMP dos efeitos e pré do órgão a 4x (um por cadeia, custa pouco);
+/// 1 = ECONÔMICA: pré do órgão a 4x (custa pouco);
 ///     DRIVE e saturação final do synth e motores FM 2/4 op, PHASE DIST, RING, iPD, DCO, LA e
 ///     ENSEMBLE a 2x (o ADAA foi medido e descartado: abaixa os agudos);
 /// 2 = MÁXIMA: o mesmo a 4x, inclusive os osciladores do ANALOG (custa caro: ver kv-bench).
 /// FM-X de 8 operadores: o motor inteiro a 2x (ECONÔMICA e MÁXIMA; 4x não limpava mais).
 /// O AMP do Keyscape (rig), a fita, o transformador e o CALOR já ficam abaixo de -76 dB a 1x.
+/// A válvula do AMP das cadeias de efeitos roda sempre a 4x, com qualquer valor (desde 0.17.0).
 pub const X_OVERSAMPLE: usize = X_BODY_MIX + 1;
 /// padrão da SOBREAMOSTRAGEM (0 = como antes)
 pub const OVERSAMPLE_DEFAULT: f32 = 0.0;
@@ -1230,9 +1231,6 @@ impl KvEngine {
             self.va.oversample = lvl;
             for l in self.syn_l.iter_mut() {
                 l.oversample = lvl;
-            }
-            for f in self.fx.iter_mut() {
-                f.oversample = on;
             }
             self.b3.oversample = on;
             self.b3_b.oversample = on;
