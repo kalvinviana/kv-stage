@@ -1,4 +1,5 @@
 //! Mede o custo de CPU do motor no pior caso (tudo ligado). Uso: kv-bench [npno_ep]
+//! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
 use kv_nord::engine::*;
 use std::path::Path;
 use std::time::Instant;
@@ -115,4 +116,16 @@ fn main() {
         for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "OrganLayerBOn"] { on(e, n, 1.0); }
         on(e, "SynBUnison", 3.0); on(e, "SynCUnison", 3.0); os(e);
     }, 12);
+    // como no PC: as 4 camadas do synth (A-D) com unison máximo, todas as seções e efeitos, máxima;
+    // e cada seção sozinha no mesmo cenário (o pior bloco depende da seção mais pesada)
+    let full = |e: &KvEngine, p: bool, s: bool, o: bool| {
+        sec(e, p, s, o); load_ep(e); on(e, "Unison", 3.0); all_fx(e); rigs(e);
+        for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn", "OrganLayerBOn"] { on(e, n, 1.0); }
+        for n in ["SynBUnison", "SynCUnison", "SynDUnison"] { on(e, n, 3.0); }
+        os(e);
+    };
+    run("OS: TUDO + synth A-D, máxima", &|e| full(e, true, true, true), 12);
+    run("OS: só piano (A+B), mesmo cenário, máxima", &|e| full(e, true, false, false), 12);
+    run("OS: só synth (A-D), mesmo cenário, máxima", &|e| full(e, false, true, false), 12);
+    run("OS: só órgão (A+B), mesmo cenário, máxima", &|e| full(e, false, false, true), 12);
 }

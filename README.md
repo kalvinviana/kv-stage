@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.17.2** (18/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.18.0** (18/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -41,6 +41,7 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 - [x] Válvula do AMP sem chiado nos agudos com qualquer SOBREAMOSTRAGEM (0.17.0)
 - [x] Seções e camadas alinhadas no tempo quando alguma passa pela sobreamostragem ou pelo AMP (0.17.1)
 - [x] Trocar a SOBREAMOSTRAGEM tocando sem estalo (0.17.2)
+- [x] Motor dividido entre os núcleos do processador: tudo ligado na MAX sem chiado por falta de tempo (0.18.0)
 - [x] Ferramentas para medir no PC e atualizador `build/Atualizar-KV.ps1` (0.15.0)
 - [ ] Fechar no X do `.exe` (espera a sessão do Claude no PC, a partir de 21/12/2026)
 - [ ] ASIO quando o navegador está usando a UR22 (contorno: fechar o som do navegador e deixar o Windows a 48000 Hz)

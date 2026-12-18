@@ -37,6 +37,19 @@ começo de `render_add` (209 de 209 cenários acusam).
 | wavetables e granular | 1, uma vez | ao criar o motor (~0,2–0,4 s); termina |
 | diagnóstico | 1 por processo | grava o `diag.txt` (pasta do kvnord) uma vez por segundo |
 | busca da pasta NORD (`lib.rs`) | 1 por pedido | ao pedir a lista; termina |
+| `kv-nucleo-1` a `kv-nucleo-3` (0.18.0, `src/pool.rs`) | o número de núcleos menos um, até 3 por motor (`KV_NUCLEOS=n` muda: total contando o do áudio) | durante cada bloco de áudio: camadas do synth, órgão e piano ao mesmo tempo; dormem entre os blocos (prioridade de áudio no Windows) |
 
-As paradas ficam esperando no canal (não gastam CPU). Pendente, se fizer diferença no PC:
+As paradas ficam esperando no canal (não gastam CPU).
+
+### Núcleos extras (0.18.0)
+
+O bloco de áudio é dividido em trabalhos independentes (`Job` em `engine.rs`): o som de cada
+camada do synth, o órgão inteiro e o piano inteiro, cada um com a sua área de trabalho
+(`SecWork`). O compilador confere que dois trabalhos nunca mexem na mesma parte do motor. A
+thread de áudio do HISE acorda os núcleos extras, pega trabalhos ela mesma e só espera os que
+outro núcleo já começou (nunca um que ainda está na fila); depois faz o resto do synth, soma as
+seções na mesma ordem de antes e passa no master. Sem memória pedida, sem trava: só contadores
+atômicos e `park`/`unpark`. Um erro (pânico) num núcleo extra volta para a thread de áudio e
+cai na guarda de sempre (`lib.rs`, `mod guard`). O teste `sem_alocacao` conta também o que os
+núcleos extras fazem durante o bloco. Pendente, se fizer diferença no PC:
 juntar as 11 de piano numa fila só (abriria os pianos um de cada vez).

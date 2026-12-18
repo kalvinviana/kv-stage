@@ -22,6 +22,7 @@ pub mod fontes;
 pub mod irconv;
 pub mod organ;
 pub mod piano;
+pub mod pool;
 pub mod synth;
 pub mod tape;
 pub mod trafo;

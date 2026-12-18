@@ -4,6 +4,7 @@
 //! e roda o motor em todos os cenários do kv-golden e em mais alguns (todos os motores do synth,
 //! FM-X, arpejo, vocoder, camadas, sobreamostragem, troca de parâmetros tocando).
 //! As wavetables são geradas fora do áudio (`REALTIME`), como no HISE.
+//! Desde a 0.18.0 parte do bloco roda em núcleos extras: o que eles fazem também conta.
 use kv_nord::engine::*;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -46,6 +47,8 @@ fn idx(name: &str) -> usize {
 
 /// Roda o cenário e devolve quantas alocações aconteceram dentro de `render_add`.
 fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
+    // trabalhos do bloco feitos nos núcleos extras contam como áudio também
+    kv_nord::pool::set_job_hook(|on| NO_AUDIO.with(|c| c.set(on)));
     let sr = 48_000usize;
     let e = KvEngine::new(sr as f32);
     for (k, x) in params {
