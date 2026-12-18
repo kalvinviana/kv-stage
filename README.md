@@ -6,7 +6,9 @@ que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoa
 **Versão atual: 0.17.0** (17/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
-mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md).
+mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
+técnica (o que foi achado, medido, corrigido e o que falta) está no
+[relatório da auditoria](docs/relatorio-auditoria.md).
 
 ## Como funciona
 
@@ -30,13 +32,34 @@ mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md).
 - [x] HISE 4.1.0 compilado no PC (`build/Compilar-HISE.bat`)
 - [x] Piano com amostras e efeitos em tempo real
 - [x] Leitura direta da pasta NORD (programas, backups, amostras), sem converter
-- [x] Synth com os clássicos dos anos 70 a 90, arpejador e MORPH
+- [x] Synth com os clássicos dos anos 70 a 90, arpejador e MORPH, em 4 colunas (SYN A a D)
 - [x] Órgão com cinco modelos e Leslie
 - [x] Painel, programas com STORE / SAVE PROG / LOAD, listas com busca e favoritos
 - [x] Versão e build do motor na tela SETTINGS
-- [ ] Tela Boutique (edição completa): em esboço, ver abaixo
+- [x] Som com o ASIO da UR22 (conferido no PC em 17/12/2026)
+- [x] Motor sem lentidão no silêncio e com proteção de pico no master (0.14.0)
+- [x] Válvula do AMP sem chiado nos agudos com qualquer SOBREAMOSTRAGEM (0.17.0)
+- [x] Ferramentas para medir no PC e atualizador `build/Atualizar-KV.ps1` (0.15.0)
+- [ ] Alinhar o atraso entre as seções (próxima correção, 6.2 do relatório)
+- [ ] Fechar no X do `.exe` (espera a sessão do Claude no PC, a partir de 21/12/2026)
+- [ ] ASIO quando o navegador está usando a UR22 (contorno: fechar o som do navegador e deixar o Windows a 48000 Hz)
 - [ ] Gerar o `.exe` no HISE com a `kv_nord.dll` mais recente
-- [ ] Conferir o som com ASIO da UR22 e o fechar no X do `.exe`
+- [ ] Tela Boutique (edição completa): em esboço, ver abaixo
+
+A lista completa do que falta, com quem faz e como testar, está na seção 8 do
+[relatório da auditoria](docs/relatorio-auditoria.md).
+
+## Atualizar o PC
+
+Depois de cada mudança juntada no main, feche o HISE e rode no PowerShell:
+
+```powershell
+cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-KV.ps1 }
+```
+
+O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`,
+copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Depois, abra o
+HISE e confira a versão no SETTINGS.
 
 ## Testes
 
@@ -50,7 +73,10 @@ cargo run --release --bin kv-golden -- render depois    # depois
 cargo run --release --bin kv-golden -- compare antes depois
 ```
 
-`kv-aliasing` mede o serrilhado e `kv-bench` o uso de CPU.
+`kv-aliasing` mede o serrilhado e `kv-bench` o uso de CPU. No PC, as mesmas ferramentas vêm prontas do
+ramo `builds` (o atualizador baixa para `C:\KV\ferramentas`), junto com o `kv-engine-teste.exe`, que mede a
+CPU do motor sem o HISE e grava 4 sons para ouvir. O programa também escreve um `diag.txt` com a taxa, o
+tamanho do bloco e o tempo que o motor leva em cada bloco de áudio.
 
 ## Tela Boutique (esboço)
 
@@ -71,8 +97,8 @@ desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
 | `layout/` | Layout oficial do painel e os esboços da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
-| `docs/` | Anotações: decisões, formato dos programas `.ns4p`, sobreamostragem e o quadro do plano mestre |
-| `build/` | Script que compila o HISE no Windows |
+| `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real e o quadro do plano mestre |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`) e atualizar o PC (`Atualizar-KV.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
 | `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
 
