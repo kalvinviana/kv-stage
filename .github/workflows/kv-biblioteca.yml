@@ -8,7 +8,7 @@ on:
       - "hise/DspNetworks/**"
       - "hise/Scripts/**"
       - "tools/hise-check/**"
-      - "build/Atualizar-KV.ps1"
+      - "build/*.ps1"
       - ".github/workflows/kv-biblioteca.yml"
   # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada)
   pull_request:
@@ -18,7 +18,7 @@ on:
       - "hise/DspNetworks/**"
       - "hise/Scripts/**"
       - "tools/hise-check/**"
-      - "build/Atualizar-KV.ps1"
+      - "build/*.ps1"
       - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
 permissions:
@@ -35,13 +35,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Checar os scripts do HISE (nomes repetidos, chaves, KVP)
         run: python tools/hise-check/check_scripts.py hise
-      - name: Conferir o script Atualizar-KV.ps1 (erros de digitação no PowerShell)
+      - name: Conferir os scripts .ps1 de build (erros de digitação no PowerShell)
         shell: powershell
         run: |
-          $err = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\build\Atualizar-KV.ps1", [ref]$null, [ref]$err) | Out-Null
-          if ($err) { $err | ForEach-Object { Write-Host $_.ToString() }; exit 1 }
-          Write-Host "Atualizar-KV.ps1 sem erros de sintaxe"
+          $falhou = $false
+          foreach ($f in Get-ChildItem "$PWD\build\*.ps1") {
+            $err = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$err) | Out-Null
+            if ($err) { $falhou = $true; $err | ForEach-Object { Write-Host "$($f.Name): $($_.ToString())" } }
+            else { Write-Host "$($f.Name) sem erros de sintaxe" }
+          }
+          if ($falhou) { exit 1 }
       - name: Compilar
         working-directory: tools/kv-biblioteca
         run: cargo build --release

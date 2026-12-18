@@ -43,6 +43,7 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 - [x] Trocar a SOBREAMOSTRAGEM tocando sem estalo (0.17.2)
 - [x] Motor dividido entre os núcleos do processador: tudo ligado na MAX sem chiado por falta de tempo (0.18.0)
 - [x] Ferramentas para medir no PC e atualizador `build/Atualizar-KV.ps1` (0.15.0)
+- [x] Otimizador do Windows para tocar `build/Otimizar-Windows.ps1`, com `-Desfazer`
 - [ ] Fechar no X do `.exe` (espera a sessão do Claude no PC, a partir de 21/12/2026)
 - [ ] ASIO quando o navegador está usando a UR22 (contorno: fechar o som do navegador e deixar o Windows a 48000 Hz)
 - [ ] Gerar o `.exe` no HISE com a `kv_nord.dll` mais recente
@@ -62,6 +63,22 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`,
 copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Depois, abra o
 HISE e confira a versão no SETTINGS.
+
+## Antes de tocar
+
+Rode no PowerShell (não precisa ser administrador). Ele liga o plano de energia "Alto desempenho",
+desliga a economia de energia do USB (a UR22 não é desligada), avisa se o navegador, o Windows Update
+ou a bateria podem atrapalhar e abre o KV Stage com prioridade alta:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1
+```
+
+Depois de tocar, para voltar o Windows como estava:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer
+```
 
 ## Testes
 
@@ -100,7 +117,7 @@ desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
 | `layout/` | Layout oficial do painel e os esboços da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real e o quadro do plano mestre |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`) e atualizar o PC (`Atualizar-KV.ps1`) |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
 | `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
 
