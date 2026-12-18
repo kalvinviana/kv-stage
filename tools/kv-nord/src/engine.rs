@@ -933,6 +933,398 @@ impl Section {
 }
 
 
+/// Maior pedaço de áudio calculado de uma vez (o resto vem em pedaços).
+const MAX_CHUNK: usize = 4096;
+
+/// Rampa de volume de uma camada dentro do bloco (do valor anterior ao novo).
+#[inline(always)]
+fn ramp(g: (f32, f32), i: usize, n: usize) -> f32 {
+    g.0 + (g.1 - g.0) * (i as f32 + 1.0) / n as f32
+}
+
+fn live_of(g: (f32, f32)) -> bool {
+    g.0 > 1e-5 || g.1 > 1e-5
+}
+
+/// Área de trabalho de uma seção: som de cada camada, volume amostra a amostra e o que entra na
+/// saída. Uma por seção, para as seções poderem ser calculadas ao mesmo tempo (0.18.0).
+struct SecWork {
+    /// som de cada camada antes de somar (camada l nas posições 2l e 2l+1)
+    lay: [Vec<f32>; 8],
+    /// camadas somadas (TODAS)
+    buf: [Vec<f32>; 2],
+    /// volume da seção amostra a amostra (rampa do fader)
+    gbuf: Vec<f32>,
+    /// o que somar na saída: `buf` (camadas somadas) e/ou cada camada com a sua cadeia
+    add_buf: bool,
+    add_lay: u8,
+}
+
+impl SecWork {
+    fn new() -> Self {
+        Self {
+            lay: [0, 1, 2, 3, 4, 5, 6, 7].map(|_| vec![0.0; MAX_CHUNK]),
+            buf: [vec![0.0; MAX_CHUNK], vec![0.0; MAX_CHUNK]],
+            gbuf: vec![0.0; MAX_CHUNK],
+            add_buf: false,
+            add_lay: 0,
+        }
+    }
+
+    /// Soma a seção na saída (depois de calculada, na mesma ordem de antes da 0.18.0).
+    fn add_to(&self, n: usize, out_l: &mut [f32], out_r: &mut [f32]) {
+        if self.add_buf {
+            for i in 0..n {
+                out_l[i] += self.buf[0][i];
+                out_r[i] += self.buf[1][i];
+            }
+        }
+        for l in 0..4 {
+            if self.add_lay & (1 << l) != 0 {
+                for i in 0..n {
+                    out_l[i] += self.lay[2 * l][i];
+                    out_r[i] += self.lay[2 * l + 1][i];
+                }
+            }
+        }
+    }
+}
+
+/// Partes do motor que o fim de uma seção usa: a seção, a sua área de trabalho e, por camada
+/// (posição 0 = camada A / seção toda), o AMP, o CALOR, a cadeia de efeitos e o atraso da cadeia.
+struct SecFx<'a> {
+    s: usize,
+    nl: usize,
+    sec: &'a mut Section,
+    w: &'a mut SecWork,
+    amp: [Option<&'a mut AmpSim>; 4],
+    warm: [Option<&'a mut Warmth>; 4],
+    fx: [Option<&'a mut KvFx>; 4],
+    lat: [Option<&'a mut crate::latcomp::LatComp>; 4],
+    lat_d: [usize; 4],
+    fx_layers: bool,
+    fx_all_on: bool,
+    bpm: f32,
+    /// IR do corpo do piano (camadas A e B)
+    body: Option<&'a mut [Box<crate::irconv::IrSlot>; 2]>,
+    body_mix: f32,
+    /// VOCODER do synth e a voz do bloco
+    voc: Option<&'a mut Vocoder>,
+    mic: Option<&'a [f32]>,
+}
+
+impl SecFx<'_> {
+    /// Fim de uma seção: camadas somadas (TODAS) ou cada uma com o seu AMP/CALOR e a sua cadeia
+    /// de efeitos (LAYER SLCT por camada), volume/pan da seção. A soma na saída é `SecWork::add_to`.
+    fn process(&mut self, n: usize, target: f32, k_smooth: f32, live: [bool; 4], skip: bool) {
+        let (s, nl) = (self.s, self.nl);
+        let (gl, gr) = self.sec.gains();
+        let w = &mut *self.w;
+        let mut sm = self.sec.smooth;
+        for i in 0..n {
+            sm += (target - sm) * k_smooth;
+            w.gbuf[i] = sm;
+        }
+        self.sec.smooth = sm;
+        let trim = match s {
+            SEC_SYNTH => SYNTH_TRIM,
+            SEC_ORGAN => ORGAN_TRIM,
+            _ => 1.0, // o do piano já está no volume da seção
+        };
+        w.add_buf = false;
+        w.add_lay = 0;
+        if !self.fx_layers {
+            let [bl, br] = &mut w.buf;
+            for i in 0..n {
+                let (mut a, mut b) = (0.0f32, 0.0f32);
+                for l in 0..nl {
+                    a += w.lay[2 * l][i];
+                    b += w.lay[2 * l + 1][i];
+                }
+                if s != SEC_PIANO {
+                    a *= trim;
+                    b *= trim;
+                }
+                bl[i] = a;
+                br[i] = b;
+            }
+            if !skip {
+                if let Some(v) = self.voc.as_deref_mut() {
+                    v.process(&mut bl[..n], &mut br[..n], self.mic);
+                }
+                if let Some(b) = self.body.as_deref_mut() {
+                    body_ir(&mut b[0], self.body_mix, &mut bl[..n], &mut br[..n]);
+                }
+                // AMP (pré → amplificador → microfone), depois o CALOR; os dois antes do volume
+                // da seção, então o caráter não muda com o fader
+                if let Some(a) = self.amp[0].as_deref_mut() {
+                    a.process(&mut bl[..n], &mut br[..n]);
+                }
+                if let Some(a) = self.warm[0].as_deref_mut() {
+                    a.process(&mut bl[..n], &mut br[..n]);
+                }
+            }
+            for i in 0..n {
+                bl[i] *= w.gbuf[i] * gl;
+                br[i] *= w.gbuf[i] * gr;
+            }
+            if self.fx_all_on {
+                if let Some(f) = self.fx[0].as_deref_mut() {
+                    f.process_block(&mut bl[..n], &mut br[..n], self.bpm);
+                }
+            }
+            if let Some(d) = self.lat[0].as_deref_mut() {
+                d.process(&mut bl[..n], &mut br[..n], self.lat_d[0]);
+            }
+            w.add_buf = true;
+            return;
+        }
+        for l in 0..nl {
+            if !live[l] && self.fx[l].as_deref().map_or(true, |f| f.sleeping()) {
+                continue;
+            }
+            let (a, b) = w.lay.split_at_mut(2 * l + 1);
+            let (xl, xr) = (&mut a[2 * l][..n], &mut b[0][..n]);
+            if !live[l] {
+                xl.fill(0.0);
+                xr.fill(0.0);
+            } else {
+                if s != SEC_PIANO {
+                    for i in 0..n {
+                        xl[i] *= trim;
+                        xr[i] *= trim;
+                    }
+                }
+                if l == 0 {
+                    if let Some(v) = self.voc.as_deref_mut() {
+                        v.process(xl, xr, self.mic);
+                    }
+                }
+                if l < 2 {
+                    if let Some(b) = self.body.as_deref_mut() {
+                        body_ir(&mut b[l], self.body_mix, xl, xr);
+                    }
+                }
+                if let Some(a) = self.amp[l].as_deref_mut() {
+                    a.process(xl, xr);
+                }
+                if let Some(a) = self.warm[l].as_deref_mut() {
+                    a.process(xl, xr);
+                }
+            }
+            for i in 0..n {
+                xl[i] *= w.gbuf[i] * gl;
+                xr[i] *= w.gbuf[i] * gr;
+            }
+            if self.fx_all_on {
+                if let Some(f) = self.fx[l].as_deref_mut() {
+                    f.process_block(xl, xr, self.bpm);
+                }
+            }
+            if let Some(d) = self.lat[l].as_deref_mut() {
+                d.process(xl, xr, self.lat_d[l]);
+            }
+            w.add_lay |= 1 << l;
+        }
+    }
+}
+
+/// Piano inteiro (camada A: amostras ou modelos; camada B: outro piano de amostras).
+struct PianoJob<'a> {
+    fx: SecFx<'a>,
+    piano: &'a mut KvPiano,
+    ep: &'a mut KvEp,
+    ep_rec: &'a mut [KvPiano; EP_REC_SLOTS],
+    ep_tone: &'a mut EpTone,
+    ep_buf: &'a mut [Vec<f32>; 2],
+    clav: &'a mut KvClav,
+    cp: &'a mut KvCp,
+    piano_b: &'a mut KvPiano,
+    lat_src: &'a mut [crate::latcomp::LatComp; 4],
+    lat_src_d: [usize; 4],
+    lg: [(f32, f32); 4],
+    n: usize,
+    target: f32,
+    k_smooth: f32,
+}
+
+impl PianoJob<'_> {
+    fn run(mut self) {
+        let n = self.n;
+        let lg = self.lg;
+        {
+            let w = &mut *self.fx.w;
+            let (a, b) = w.lay.split_at_mut(2);
+            let (al, ar) = a.split_at_mut(1);
+            let (al, ar) = (&mut al[0][..n], &mut ar[0][..n]);
+            let (bl, br) = b.split_at_mut(1);
+            let (bl, br) = (&mut bl[0][..n], &mut br[0][..n]);
+            al.fill(0.0);
+            ar.fill(0.0);
+            self.piano.render_add(al, ar);
+            self.ep.render_add(al, ar);
+            {
+                let [el, er] = &mut *self.ep_buf;
+                el[..n].fill(0.0);
+                er[..n].fill(0.0);
+                for r in self.ep_rec.iter_mut() {
+                    r.render_add(&mut el[..n], &mut er[..n]);
+                }
+                self.ep_tone.process(&mut el[..n], &mut er[..n]);
+                // as gravações vêm normalizadas bem mais altas que o modelo: mesmo nível ao trocar
+                for i in 0..n {
+                    al[i] += el[i] * EP_REC_TRIM;
+                    ar[i] += er[i] * EP_REC_TRIM;
+                }
+            }
+            self.clav.render_add(al, ar);
+            self.cp.render_add(al, ar);
+            bl.fill(0.0);
+            br.fill(0.0);
+            if live_of(lg[1]) {
+                self.piano_b.render_add(bl, br);
+            }
+            self.lat_src[0].process(al, ar, self.lat_src_d[0]);
+            self.lat_src[1].process(bl, br, self.lat_src_d[1]);
+            for i in 0..n {
+                let (ga, gb) = (ramp(lg[0], i, n), ramp(lg[1], i, n));
+                al[i] *= ga;
+                ar[i] *= ga;
+                bl[i] *= gb;
+                br[i] *= gb;
+            }
+        }
+        self.fx.process(n, self.target, self.k_smooth, [live_of(lg[0]), live_of(lg[1]), false, false], false);
+    }
+}
+
+/// Órgão inteiro (camadas A e B); deixa de ser calculado quando fica em silêncio sem teclas.
+struct OrganJob<'a> {
+    fx: SecFx<'a>,
+    b3: &'a mut KvOrgan,
+    b3_b: &'a mut KvOrgan,
+    lat_src: &'a mut [crate::latcomp::LatComp; 4],
+    lat_src_d: [usize; 4],
+    lg: [(f32, f32); 4],
+    n: usize,
+    target: f32,
+    k_smooth: f32,
+    quiet_limit: usize,
+}
+
+impl OrganJob<'_> {
+    fn run(mut self) {
+        let n = self.n;
+        let g = self.lg;
+        let skip = self.fx.sec.sleeping;
+        let mut quiet = self.fx.sec.quiet_frames;
+        let keys = self.fx.sec.keys_down;
+        let mut live = [false; 4];
+        for l in 0..2 {
+            live[l] = !skip && live_of(g[l]);
+        }
+        {
+            let w = &mut *self.fx.w;
+            for l in 0..2 {
+                if !live[l] {
+                    w.lay[2 * l][..n].fill(0.0);
+                    w.lay[2 * l + 1][..n].fill(0.0);
+                }
+            }
+            for i in 0..n {
+                let mut acc = [0.0f32; 2];
+                for l in 0..2 {
+                    if !live[l] {
+                        continue;
+                    }
+                    let [a, b] = if l == 0 { self.b3.render_frame() } else { self.b3_b.render_frame() };
+                    let k = ramp(g[l], i, n);
+                    let (x, y) = (a * k, b * k);
+                    w.lay[2 * l][i] = x;
+                    w.lay[2 * l + 1][i] = y;
+                    acc[0] += x;
+                    acc[1] += y;
+                }
+                if !skip {
+                    if keys == 0 && acc[0].abs() < QUIET_LEVEL && acc[1].abs() < QUIET_LEVEL {
+                        quiet += 1;
+                    } else {
+                        quiet = 0;
+                    }
+                }
+            }
+            for l in 0..2 {
+                let (a, b) = w.lay.split_at_mut(2 * l + 1);
+                self.lat_src[l].process(&mut a[2 * l][..n], &mut b[0][..n], self.lat_src_d[l]);
+            }
+        }
+        self.fx.process(n, self.target, self.k_smooth, live, skip);
+        let sec = &mut *self.fx.sec;
+        sec.quiet_frames = quiet;
+        if !skip && (quiet >= self.quiet_limit || (!sec.on && sec.smooth < 1e-4)) {
+            sec.sleeping = true;
+        }
+    }
+}
+
+/// Som de uma camada do synth (A..D), com o volume da camada; o resto do synth vem depois.
+struct SynJob<'a> {
+    syn: &'a mut KvSynth,
+    fm: &'a mut KvFm,
+    use_fm: bool,
+    l: &'a mut Vec<f32>,
+    r: &'a mut Vec<f32>,
+    g: (f32, f32),
+    n: usize,
+}
+
+impl SynJob<'_> {
+    fn run(self) {
+        let n = self.n;
+        for i in 0..n {
+            let [a, b] = if self.use_fm {
+                let [a, b] = self.fm.render_frame();
+                self.syn.post_filter(a, b)
+            } else {
+                self.syn.render_frame()
+            };
+            let k = ramp(self.g, i, n);
+            self.l[i] = a * k;
+            self.r[i] = b * k;
+        }
+    }
+}
+
+enum Job<'a> {
+    Piano(PianoJob<'a>),
+    Organ(OrganJob<'a>),
+    Syn(SynJob<'a>),
+}
+
+// os trabalhos vão para outros núcleos: tudo o que eles levam tem de poder mudar de thread
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<Job<'static>>();
+};
+
+/// Trabalhos de um bloco; `Pool::run` entrega cada posição a um núcleo só.
+struct Jobs<'a>([std::cell::UnsafeCell<Option<Job<'a>>>; 6]);
+
+// SAFETY: cada posição é pega por um único núcleo (`Pool::run` dá cada índice uma vez) e cada
+// trabalho mexe em partes diferentes do motor (a separação é conferida pelo compilador ao montar).
+unsafe impl Sync for Jobs<'_> {}
+
+fn run_job(j: &Jobs<'_>, i: usize) {
+    // SAFETY: ver `Jobs`
+    if let Some(job) = unsafe { (*j.0[i].get()).take() } {
+        match job {
+            Job::Piano(p) => p.run(),
+            Job::Organ(o) => o.run(),
+            Job::Syn(s) => s.run(),
+        }
+    }
+}
+
 /// Gravações de piano elétrico: uma por modelo que tem gravação (o Clavinet não tem).
 pub const EP_REC_SLOTS: usize = 5;
 
@@ -979,10 +1371,10 @@ pub struct KvEngine {
     layer_on: [[bool; 4]; 3],
     layer_gain: [[f32; 4]; 3],
     layer_smooth: [[f32; 4]; 3],
-    /// som de cada camada antes de somar (camada l nas posições 2l e 2l+1)
-    lay: [Vec<f32>; 8],
-    /// volume da seção amostra a amostra (rampa do fader)
-    gbuf: Vec<f32>,
+    /// área de trabalho de cada seção (som das camadas, volume, o que soma na saída)
+    work: [SecWork; 3],
+    /// núcleos extras do processador (0.18.0)
+    pool: crate::pool::Pool,
     /// KEY ZONE: nota mais grave e mais aguda que cada seção toca
     key_zone: [[u8; 2]; 3],
     /// LAYER SLCT: cada camada com a sua cadeia de efeitos (e o seu AMP/CALOR)
@@ -1046,7 +1438,6 @@ pub struct KvEngine {
     pedal: bool,
     synth_pedal_held: [bool; 128],
     bpm: f32,
-    buf: [Vec<f32>; 2],
     /// erros seguidos no áudio (ver `kve_render`): no limite o motor se cala
     pub render_faults: u32,
     /// testes: força um erro no render
@@ -1096,8 +1487,8 @@ impl KvEngine {
             layer_on: [[true, false, false, false]; 3],
             layer_gain: [[1.0; 4]; 3],
             layer_smooth: [[1.0, 0.0, 0.0, 0.0]; 3],
-            lay: [0, 1, 2, 3, 4, 5, 6, 7].map(|_| vec![0.0; 4096]),
-            gbuf: vec![0.0; 4096],
+            work: [0, 1, 2].map(|_| SecWork::new()),
+            pool: crate::pool::Pool::new(crate::pool::default_workers()),
             key_zone: [[21, 108]; 3],
             fx_layers: [false; 3],
             mod_trig: [false; 9],
@@ -1144,7 +1535,6 @@ impl KvEngine {
             pedal: false,
             synth_pedal_held: [false; 128],
             bpm: 120.0,
-            buf: [vec![0.0; 4096], vec![0.0; 4096]],
             render_faults: 0,
             #[cfg(test)]
             test_panic: false,
@@ -2450,7 +2840,7 @@ impl KvEngine {
         diag::peak(&diag::PEAK_IN, left[..n].iter().fold(0.0f32, |a, x| a.max(x.abs())));
         let mut done = 0;
         while done < n {
-            let mut m = (n - done).min(self.buf[0].len());
+            let mut m = (n - done).min(MAX_CHUNK);
             // troca da SOBREAMOSTRAGEM tocando: o caminho do som muda de atraso de uma vez, o que
             // estalava. O volume desce em 5 ms, a troca acontece no silêncio, espera 3 ms (os filtros
             // novos começam vazios e o som leva até ~90 amostras para passar) e volta em 5 ms.
@@ -2493,9 +2883,6 @@ impl KvEngine {
         diag::SECTIONS.store(bits, Ordering::Relaxed);
     }
 
-    /// Fim de uma seção: camadas somadas (TODAS) ou cada uma com o seu AMP/CALOR e a sua cadeia
-    /// de efeitos (LAYER SLCT por camada), volume/pan da seção e soma na saída.
-    #[allow(clippy::too_many_arguments)]
     /// Atraso de cada caminho para todos saírem juntos (6.2): cada camada é atrasada até a camada
     /// mais lenta (sobreamostragem do órgão e do synth) e cada cadeia de efeitos até a mais lenta
     /// (válvula do AMP a 4x). Só conta o que está ligado; sem sobreamostragem nada é atrasado.
@@ -2552,108 +2939,6 @@ impl KvEngine {
         }
     }
 
-    fn finish_section(&mut self, s: usize, nl: usize, n: usize, target: f32, k_smooth: f32, live: [bool; 4], skip: bool, out_l: &mut [f32], out_r: &mut [f32]) {
-        let (gl, gr) = self.sec[s].gains();
-        let mut sm = self.sec[s].smooth;
-        for i in 0..n {
-            sm += (target - sm) * k_smooth;
-            self.gbuf[i] = sm;
-        }
-        self.sec[s].smooth = sm;
-        let trim = match s {
-            SEC_SYNTH => SYNTH_TRIM,
-            SEC_ORGAN => ORGAN_TRIM,
-            _ => 1.0, // o do piano já está no volume da seção
-        };
-        if !self.fx_layers[s] {
-            let [bl, br] = &mut self.buf;
-            for i in 0..n {
-                let (mut a, mut b) = (0.0f32, 0.0f32);
-                for l in 0..nl {
-                    a += self.lay[2 * l][i];
-                    b += self.lay[2 * l + 1][i];
-                }
-                if s != SEC_PIANO {
-                    a *= trim;
-                    b *= trim;
-                }
-                bl[i] = a;
-                br[i] = b;
-            }
-            if !skip {
-                if s == SEC_SYNTH {
-                    let mic = if self.mic_on { Some(&self.mic[..n]) } else { None };
-                    self.vocoder.process(&mut bl[..n], &mut br[..n], mic);
-                }
-                if s == SEC_PIANO {
-                    body_ir(&mut self.body[0], self.body_mix, &mut bl[..n], &mut br[..n]);
-                }
-                // AMP (pré → amplificador → microfone), depois o CALOR; os dois antes do volume
-                // da seção, então o caráter não muda com o fader
-                self.amp[s].process(&mut bl[..n], &mut br[..n]);
-                self.warm[s].process(&mut bl[..n], &mut br[..n]);
-            }
-            for i in 0..n {
-                bl[i] *= self.gbuf[i] * gl;
-                br[i] *= self.gbuf[i] * gr;
-            }
-            if self.fx_all_on {
-                self.fx[s].process_block(&mut bl[..n], &mut br[..n], self.bpm);
-            }
-            self.lat_chain[s].process(&mut bl[..n], &mut br[..n], self.lat_chain_d[s]);
-            for i in 0..n {
-                out_l[i] += bl[i];
-                out_r[i] += br[i];
-            }
-            return;
-        }
-        for l in 0..nl {
-            let c = fx_chain_of(s, l);
-            if !live[l] && self.fx[c].sleeping() {
-                continue;
-            }
-            let (a, b) = self.lay.split_at_mut(2 * l + 1);
-            let (xl, xr) = (&mut a[2 * l][..n], &mut b[0][..n]);
-            if !live[l] {
-                xl.fill(0.0);
-                xr.fill(0.0);
-            } else {
-                if s != SEC_PIANO {
-                    for i in 0..n {
-                        xl[i] *= trim;
-                        xr[i] *= trim;
-                    }
-                }
-                if s == SEC_SYNTH && l == 0 {
-                    let mic = if self.mic_on { Some(&self.mic[..n]) } else { None };
-                    self.vocoder.process(xl, xr, mic);
-                }
-                if s == SEC_PIANO && l < 2 {
-                    body_ir(&mut self.body[l], self.body_mix, xl, xr);
-                }
-                if l == 0 {
-                    self.amp[s].process(xl, xr);
-                    self.warm[s].process(xl, xr);
-                } else {
-                    self.amp_x[c - 4].process(xl, xr);
-                    self.warm_x[c - 4].process(xl, xr);
-                }
-            }
-            for i in 0..n {
-                xl[i] *= self.gbuf[i] * gl;
-                xr[i] *= self.gbuf[i] * gr;
-            }
-            if self.fx_all_on {
-                self.fx[c].process_block(xl, xr, self.bpm);
-            }
-            self.lat_chain[c].process(xl, xr, self.lat_chain_d[c]);
-            for i in 0..n {
-                out_l[i] += xl[i];
-                out_r[i] += xr[i];
-            }
-        }
-    }
-
     fn render_block(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         let n = out_l.len();
         let quiet_limit = (self.sample_rate * QUIET_SECONDS) as usize;
@@ -2677,115 +2962,152 @@ impl KvEngine {
                 lg[s][l] = (a, b);
             }
         }
-        let ramp = |g: (f32, f32), i: usize| g.0 + (g.1 - g.0) * (i as f32 + 1.0) / n as f32;
-        let live_of = |g: (f32, f32)| g.0 > 1e-5 || g.1 > 1e-5;
-        // ---- piano: camada A (amostras ou modelos) e B (outro piano de amostras) ----
-        {
-            let (a, b) = self.lay.split_at_mut(2);
-            let (al, ar) = a.split_at_mut(1);
-            let (al, ar) = (&mut al[0][..n], &mut ar[0][..n]);
-            let (bl, br) = b.split_at_mut(1);
-            let (bl, br) = (&mut bl[0][..n], &mut br[0][..n]);
-            al.fill(0.0);
-            ar.fill(0.0);
-            self.piano.render_add(al, ar);
-            self.ep.render_add(al, ar);
-            {
-                let [el, er] = &mut self.ep_buf;
-                el[..n].fill(0.0);
-                er[..n].fill(0.0);
-                for r in self.ep_rec.iter_mut() {
-                    r.render_add(&mut el[..n], &mut er[..n]);
-                }
-                self.ep_tone.process(&mut el[..n], &mut er[..n]);
-                // as gravações vêm normalizadas bem mais altas que o modelo: mesmo nível ao trocar
-                for i in 0..n {
-                    al[i] += el[i] * EP_REC_TRIM;
-                    ar[i] += er[i] * EP_REC_TRIM;
-                }
+        // amostras Nord das camadas do synth: o synth da camada lê a amostra no lugar do
+        // oscilador (o banco novo entra assim que abrir; o anterior é liberado fora do áudio)
+        let mut smp = [false; 4];
+        for l in 0..4 {
+            let bank = if self.syn_smp_on[l].load(Ordering::Acquire) { self.syn_smp[l].current_bank() } else { None };
+            smp[l] = bank.is_some();
+            let syn = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+            syn.smp_gain = SMP_TRIM / 0.33;
+            if let Some(old) = syn.set_sample(bank) {
+                self.syn_smp[l].recycle(old);
             }
-            self.clav.render_add(al, ar);
-            self.cp.render_add(al, ar);
-            bl.fill(0.0);
-            br.fill(0.0);
-            if live_of(lg[SEC_PIANO][1]) {
-                self.piano_b.render_add(bl, br);
-            }
-            self.lat_src[SEC_PIANO][0].process(al, ar, self.lat_src_d[SEC_PIANO][0]);
-            self.lat_src[SEC_PIANO][1].process(bl, br, self.lat_src_d[SEC_PIANO][1]);
-            for i in 0..n {
-                let (ga, gb) = (ramp(lg[SEC_PIANO][0], i), ramp(lg[SEC_PIANO][1], i));
-                al[i] *= ga;
-                ar[i] *= ga;
-                bl[i] *= gb;
-                br[i] *= gb;
-            }
-            let s = &self.sec[SEC_PIANO];
-            let target = if s.on && (self.solo == 0 || self.solo & 1 != 0) { s.gain * PIANO_TRIM } else { 0.0 };
-            self.finish_section(SEC_PIANO, 2, n, target, k_smooth, [live_of(lg[0][0]), live_of(lg[0][1]), false, false], false, out_l, out_r);
         }
-        // ---- synth e órgão: deixam de ser calculados quando ficam em silêncio sem teclas ----
-        for s in [SEC_SYNTH, SEC_ORGAN] {
-            let sec = &self.sec[s];
-            let target = if sec.on && (self.solo == 0 || self.solo & (1 << s) != 0) { sec.gain } else { 0.0 };
-            let skip = sec.sleeping;
-            let mut quiet = sec.quiet_frames;
-            let keys = sec.keys_down;
-            let nl = if s == SEC_SYNTH { 4 } else { 2 };
-            let g = lg[s];
-            let mut live = [false; 4];
-            for l in 0..nl {
-                live[l] = !skip && live_of(g[l]);
+        let solo = self.solo;
+        let target_of = |sec: &Section, s: usize| if sec.on && (solo == 0 || solo & (1 << s) != 0) { sec.gain } else { 0.0 };
+        let piano_target = target_of(&self.sec[SEC_PIANO], SEC_PIANO) * PIANO_TRIM;
+        let organ_target = target_of(&self.sec[SEC_ORGAN], SEC_ORGAN);
+        // synth: deixa de ser calculado quando fica em silêncio sem teclas
+        let syn_target = target_of(&self.sec[SEC_SYNTH], SEC_SYNTH);
+        let syn_skip = self.sec[SEC_SYNTH].sleeping;
+        let mut syn_live = [false; 4];
+        for l in 0..4 {
+            syn_live[l] = !syn_skip && live_of(lg[SEC_SYNTH][l]);
+            if !syn_live[l] {
+                self.work[SEC_SYNTH].lay[2 * l][..n].fill(0.0);
+                self.work[SEC_SYNTH].lay[2 * l + 1][..n].fill(0.0);
             }
-            // amostras Nord das camadas do synth: o synth da camada lê a amostra no lugar do
-            // oscilador (o banco novo entra assim que abrir; o anterior é liberado fora do áudio)
-            let mut smp = [false; 4];
-            if s == SEC_SYNTH {
-                for l in 0..4 {
-                    let bank = if self.syn_smp_on[l].load(Ordering::Acquire) { self.syn_smp[l].current_bank() } else { None };
-                    smp[l] = bank.is_some();
-                    let syn = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
-                    syn.smp_gain = SMP_TRIM / 0.33;
-                    if let Some(old) = syn.set_sample(bank) {
-                        self.syn_smp[l].recycle(old);
+        }
+        // ---- trabalhos independentes do bloco, divididos entre os núcleos (0.18.0): cada camada
+        // do synth (só o som da camada), o órgão inteiro e o piano inteiro. A soma na saída fica
+        // para depois, na ordem de sempre (piano, synth, órgão): o som é o mesmo bit a bit. ----
+        let ok = {
+            let [a0, _, a2] = &mut self.amp;
+            let [x0, _, _, _, x4] = &mut self.amp_x;
+            let [w0, _, w2, _] = &mut self.warm;
+            let [y0, _, _, _, y4] = &mut self.warm_x;
+            let [f0, _, f2, _, f4, _, _, _, f8] = &mut self.fx;
+            let [c0, _, c2, _, c4, _, _, _, c8] = &mut self.lat_chain;
+            let [s0, _, s2] = &mut self.sec;
+            let [k0, k1, k2] = &mut self.work;
+            let [ls0, _, ls2] = &mut self.lat_src;
+            let lcd = self.lat_chain_d;
+            let piano = PianoJob {
+                fx: SecFx {
+                    s: SEC_PIANO,
+                    nl: 2,
+                    sec: s0,
+                    w: k0,
+                    amp: [Some(&mut **a0), Some(&mut **x0), None, None],
+                    warm: [Some(&mut **w0), Some(&mut **y0), None, None],
+                    fx: [Some(&mut **f0), Some(&mut **f4), None, None],
+                    lat: [Some(c0), Some(c4), None, None],
+                    lat_d: [lcd[0], lcd[4], 0, 0],
+                    fx_layers: self.fx_layers[SEC_PIANO],
+                    fx_all_on: self.fx_all_on,
+                    bpm: self.bpm,
+                    body: Some(&mut self.body),
+                    body_mix: self.body_mix,
+                    voc: None,
+                    mic: None,
+                },
+                piano: &mut self.piano,
+                ep: &mut self.ep,
+                ep_rec: &mut self.ep_rec,
+                ep_tone: &mut self.ep_tone,
+                ep_buf: &mut self.ep_buf,
+                clav: &mut self.clav,
+                cp: &mut self.cp,
+                piano_b: &mut self.piano_b,
+                lat_src: ls0,
+                lat_src_d: self.lat_src_d[SEC_PIANO],
+                lg: lg[SEC_PIANO],
+                n,
+                target: piano_target,
+                k_smooth,
+            };
+            let organ = OrganJob {
+                fx: SecFx {
+                    s: SEC_ORGAN,
+                    nl: 2,
+                    sec: s2,
+                    w: k2,
+                    amp: [Some(&mut **a2), Some(&mut **x4), None, None],
+                    warm: [Some(&mut **w2), Some(&mut **y4), None, None],
+                    fx: [Some(&mut **f2), Some(&mut **f8), None, None],
+                    lat: [Some(c2), Some(c8), None, None],
+                    lat_d: [lcd[2], lcd[8], 0, 0],
+                    fx_layers: self.fx_layers[SEC_ORGAN],
+                    fx_all_on: self.fx_all_on,
+                    bpm: self.bpm,
+                    body: None,
+                    body_mix: 0.0,
+                    voc: None,
+                    mic: None,
+                },
+                b3: &mut self.b3,
+                b3_b: &mut self.b3_b,
+                lat_src: ls2,
+                lat_src_d: self.lat_src_d[SEC_ORGAN],
+                lg: lg[SEC_ORGAN],
+                n,
+                target: organ_target,
+                k_smooth,
+                quiet_limit,
+            };
+            let mut jobs = Jobs([0, 1, 2, 3, 4, 5].map(|_| std::cell::UnsafeCell::new(None)));
+            let mut nj = 0;
+            {
+                let [la, ra, lb, rb, lc, rc, ld, rd] = &mut k1.lay;
+                let [sb, sc, sd] = &mut self.syn_l;
+                let [fb, fc, fd] = &mut self.fm_l;
+                let fml = self.fm_mode_l;
+                let layers: [(&mut KvSynth, &mut KvFm, bool, &mut Vec<f32>, &mut Vec<f32>); 4] = [
+                    (&mut self.va, &mut self.fm, self.fm_mode && !smp[0], la, ra),
+                    (&mut **sb, &mut **fb, fml[0] && !smp[1], lb, rb),
+                    (&mut **sc, &mut **fc, fml[1] && !smp[2], lc, rc),
+                    (&mut **sd, &mut **fd, fml[2] && !smp[3], ld, rd),
+                ];
+                for (l, (syn, fm, use_fm, bl, br)) in layers.into_iter().enumerate() {
+                    if syn_live[l] {
+                        *jobs.0[nj].get_mut() = Some(Job::Syn(SynJob { syn, fm, use_fm, l: bl, r: br, g: lg[SEC_SYNTH][l], n }));
+                        nj += 1;
                     }
                 }
             }
-            for l in 0..nl {
-                if !live[l] {
-                    self.lay[2 * l][..n].fill(0.0);
-                    self.lay[2 * l + 1][..n].fill(0.0);
-                }
-            }
-            for i in 0..n {
-                let mut acc = [0.0f32; 2];
-                for l in 0..nl {
-                    if !live[l] {
-                        continue;
-                    }
-                    let [a, b] = if s == SEC_ORGAN {
-                        if l == 0 { self.b3.render_frame() } else { self.b3_b.render_frame() }
-                    } else if l == 0 {
-                        if self.fm_mode && !smp[0] {
-                            let [a, b] = self.fm.render_frame();
-                            self.va.post_filter(a, b)
-                        } else {
-                            self.va.render_frame()
+            *jobs.0[nj].get_mut() = Some(Job::Organ(organ));
+            *jobs.0[nj + 1].get_mut() = Some(Job::Piano(piano));
+            nj += 2;
+            self.pool.run(nj, &jobs, run_job)
+        };
+        if !ok {
+            panic!("erro num núcleo extra do motor");
+        }
+        // ---- synth: volume nas camadas, silêncio, atraso, AMP/efeitos ----
+        {
+            let keys = self.sec[SEC_SYNTH].keys_down;
+            let mut quiet = self.sec[SEC_SYNTH].quiet_frames;
+            let w = &mut self.work[SEC_SYNTH];
+            if !syn_skip {
+                for i in 0..n {
+                    let mut acc = [0.0f32; 2];
+                    for l in 0..4 {
+                        if syn_live[l] {
+                            acc[0] += w.lay[2 * l][i];
+                            acc[1] += w.lay[2 * l + 1][i];
                         }
-                    } else if self.fm_mode_l[l - 1] && !smp[l] {
-                        let [a, b] = self.fm_l[l - 1].render_frame();
-                        self.syn_l[l - 1].post_filter(a, b)
-                    } else {
-                        self.syn_l[l - 1].render_frame()
-                    };
-                    let k = ramp(g[l], i);
-                    let (x, y) = (a * k, b * k);
-                    self.lay[2 * l][i] = x;
-                    self.lay[2 * l + 1][i] = y;
-                    acc[0] += x;
-                    acc[1] += y;
-                }
-                if !skip {
+                    }
                     if keys == 0 && acc[0].abs() < QUIET_LEVEL && acc[1].abs() < QUIET_LEVEL {
                         quiet += 1;
                     } else {
@@ -2793,16 +3115,45 @@ impl KvEngine {
                     }
                 }
             }
-            for l in 0..nl {
-                let (a, b) = self.lay.split_at_mut(2 * l + 1);
-                self.lat_src[s][l].process(&mut a[2 * l][..n], &mut b[0][..n], self.lat_src_d[s][l]);
+            for l in 0..4 {
+                let (a, b) = w.lay.split_at_mut(2 * l + 1);
+                self.lat_src[SEC_SYNTH][l].process(&mut a[2 * l][..n], &mut b[0][..n], self.lat_src_d[SEC_SYNTH][l]);
             }
-            self.finish_section(s, nl, n, target, k_smooth, live, skip, out_l, out_r);
-            let sec = &mut self.sec[s];
+            let [_, a1, _] = &mut self.amp;
+            let [_, x1, x2, x3, _] = &mut self.amp_x;
+            let [_, w1, _, _] = &mut self.warm;
+            let [_, y1, y2, y3, _] = &mut self.warm_x;
+            let [_, f1, _, _, _, f5, f6, f7, _] = &mut self.fx;
+            let [_, c1, _, _, _, c5, c6, c7, _] = &mut self.lat_chain;
+            let lcd = self.lat_chain_d;
+            let mut fx = SecFx {
+                s: SEC_SYNTH,
+                nl: 4,
+                sec: &mut self.sec[SEC_SYNTH],
+                w: &mut self.work[SEC_SYNTH],
+                amp: [Some(&mut **a1), Some(&mut **x1), Some(&mut **x2), Some(&mut **x3)],
+                warm: [Some(&mut **w1), Some(&mut **y1), Some(&mut **y2), Some(&mut **y3)],
+                fx: [Some(&mut **f1), Some(&mut **f5), Some(&mut **f6), Some(&mut **f7)],
+                lat: [Some(c1), Some(c5), Some(c6), Some(c7)],
+                lat_d: [lcd[1], lcd[5], lcd[6], lcd[7]],
+                fx_layers: self.fx_layers[SEC_SYNTH],
+                fx_all_on: self.fx_all_on,
+                bpm: self.bpm,
+                body: None,
+                body_mix: 0.0,
+                voc: Some(&mut self.vocoder),
+                mic: if self.mic_on { Some(&self.mic[..n]) } else { None },
+            };
+            fx.process(n, syn_target, k_smooth, syn_live, syn_skip);
+            let sec = &mut self.sec[SEC_SYNTH];
             sec.quiet_frames = quiet;
-            if !skip && (quiet >= quiet_limit || (!sec.on && sec.smooth < 1e-4)) {
+            if !syn_skip && (quiet >= quiet_limit || (!sec.on && sec.smooth < 1e-4)) {
                 sec.sleeping = true;
             }
+        }
+        // soma das seções na saída, na ordem de sempre
+        for s in [SEC_PIANO, SEC_SYNTH, SEC_ORGAN] {
+            self.work[s].add_to(n, out_l, out_r);
         }
         // ---- master ----
         let target = self.master_gain * self.expression;
@@ -3187,6 +3538,67 @@ mod tests {
         e.set_param(P_SEC_BASE + SEC_ORGAN * SEC_STRIDE, 0.0);
         render(&mut e, 0.05);
         assert_eq!(e.lat_chain_d[SEC_PIANO], 0);
+    }
+
+    /// 0.18.0: com núcleos extras o som é o mesmo, bit a bit, que num núcleo só (tudo ligado,
+    /// todas as camadas, LAYER SLCT, sobreamostragem MAX, notas entrando e saindo).
+    #[test]
+    fn nucleos_extras_dao_o_mesmo_som_bit_a_bit() {
+        let play = |workers: usize| {
+            let mut e = KvEngine::new(SR);
+            e.pool = crate::pool::Pool::new(workers);
+            assert_eq!(e.pool.workers(), workers);
+            for n in ["PianoOn", "SynthOn", "OrganOn", "PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn", "OrganLayerBOn"] {
+                e.set_param(idx(n), 1.0);
+            }
+            e.set_param(idx("PianoModel"), 1.0);
+            e.set_param(idx("Unison"), 3.0);
+            e.set_param(idx("SynBUnison"), 2.0);
+            e.set_param(idx("SynDWaveform"), 4.0);
+            e.set_param(idx("OversampleMode"), 2.0);
+            for p in ["Synth", "Organ"] {
+                e.set_param(idx(&format!("{p}AmpOn")), 1.0);
+                e.set_param(idx(&format!("{p}DelayOn")), 1.0);
+            }
+            let mut out = Vec::new();
+            for (k, key) in [48u8, 55, 60, 64, 67, 72].iter().enumerate() {
+                e.note_on(*key, 90 + k as u8 * 5);
+                let (l, r) = render(&mut e, 0.05);
+                out.extend(l);
+                out.extend(r);
+                if k == 2 {
+                    // cada camada do synth com a sua cadeia (LAYER SLCT) no meio da música
+                    e.set_param(idx("SynthFxLayers"), 1.0);
+                }
+            }
+            for key in [48u8, 60, 67] {
+                e.note_off(key);
+            }
+            let (l, r) = render(&mut e, 0.2);
+            out.extend(l);
+            out.extend(r);
+            out
+        };
+        let one = play(0);
+        assert!(one.iter().any(|v| v.abs() > 1e-3));
+        for w in [1, 3] {
+            let many = play(w);
+            assert!(one.iter().zip(&many).all(|(a, b)| a.to_bits() == b.to_bits()), "{w} núcleos extras");
+        }
+    }
+
+    /// Erro (pânico) num trabalho de um núcleo extra chega à thread de áudio (a guarda do lib.rs
+    /// conta e o motor segue no bloco seguinte).
+    #[test]
+    fn erro_num_nucleo_extra_vira_erro_do_render() {
+        let mut e = KvEngine::new(SR);
+        e.pool = crate::pool::Pool::new(2);
+        let jobs = Jobs([0, 1, 2, 3, 4, 5].map(|_| std::cell::UnsafeCell::new(None)));
+        assert!(e.pool.run(3, &jobs, run_job));
+        assert!(!e.pool.run(3, &jobs, |_, i| assert!(i != 1, "erro de teste")));
+        chord(&mut e);
+        let (l, _) = render(&mut e, 0.1);
+        assert!(l.iter().all(|v| v.is_finite()));
     }
 
     #[test]

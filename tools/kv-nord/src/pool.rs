@@ -1,0 +1,282 @@
+//! Núcleos extras do processador para o motor (0.18.0).
+//!
+//! O HISE chama o motor numa única thread de áudio. Com tudo ligado e a SOBREAMOSTRAGEM na MAX,
+//! um núcleo só não dá conta em todos os blocos (o diag.txt mostrou blocos passando de 100%), e o
+//! som sai com um chiado rápido. Aqui o bloco é dividido em trabalhos independentes (cada camada
+//! do synth, o órgão, o piano) que rodam ao mesmo tempo em outros núcleos.
+//!
+//! Regras de tempo real:
+//! - nada de memória pedida ou liberada durante o áudio (as threads nascem com o motor);
+//! - a thread de áudio nunca espera um trabalho que ainda não começou: ela mesma pega os
+//!   trabalhos que sobraram. Se o Windows atrasar os núcleos extras (navegador pesado), o bloco
+//!   sai como antes, todo na thread de áudio; ela só espera um trabalho que outro núcleo já está
+//!   fazendo;
+//! - os núcleos extras dormem entre os blocos (não gastam processador nem bateria) e, no Windows,
+//!   pedem a mesma prioridade de áudio do HISE (MMCSS "Pro Audio").
+//!
+//! O resultado é o mesmo, bit a bit, com qualquer número de núcleos: cada trabalho mexe só nas
+//! suas partes do motor e a soma das seções acontece depois, na ordem de sempre.
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread::{JoinHandle, Thread};
+
+/// No máximo 3 núcleos extras (o motor tem até 6 trabalhos por bloco).
+pub const MAX_WORKERS: usize = 3;
+
+/// Testes: chamado com `true` antes e `false` depois de cada trabalho num núcleo extra (o teste
+/// sem_alocacao conta a memória pedida também ali).
+static JOB_HOOK: AtomicUsize = AtomicUsize::new(0);
+
+pub fn set_job_hook(f: fn(bool)) {
+    JOB_HOOK.store(f as usize, Ordering::Release);
+}
+
+fn job_hook(on: bool) {
+    let h = JOB_HOOK.load(Ordering::Acquire);
+    if h != 0 {
+        // SAFETY: só `set_job_hook` grava aqui, sempre um `fn(bool)`
+        let f: fn(bool) = unsafe { std::mem::transmute::<usize, fn(bool)>(h) };
+        f(on);
+    }
+}
+
+/// Quantos núcleos extras usar: KV_NUCLEOS=n (total, contando o do áudio; 1 = como antes da
+/// 0.18.0) ou o processador menos um, até `MAX_WORKERS`.
+pub fn default_workers() -> usize {
+    if let Some(n) = std::env::var("KV_NUCLEOS").ok().and_then(|v| v.trim().parse::<usize>().ok()) {
+        return n.saturating_sub(1).min(MAX_WORKERS);
+    }
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).saturating_sub(1).min(MAX_WORKERS)
+}
+
+struct Shared {
+    /// geração do bloco (32 bits altos) e próximo trabalho a pegar (32 bits baixos)
+    slot: AtomicU64,
+    njobs: AtomicUsize,
+    done: AtomicUsize,
+    failed: AtomicBool,
+    stop: AtomicBool,
+    ctx: AtomicPtr<()>,
+    func: AtomicUsize,
+    call: AtomicUsize,
+}
+
+type Call = unsafe fn(*const (), usize, usize);
+
+/// SAFETY: `ctx` aponta para um `C` vivo e `f` é um `fn(&C, usize)` (ver `Pool::run`).
+unsafe fn call_as<C>(ctx: *const (), f: usize, i: usize) {
+    let f: fn(&C, usize) = std::mem::transmute::<usize, fn(&C, usize)>(f);
+    f(&*(ctx as *const C), i)
+}
+
+impl Shared {
+    fn claim(&self, gen: u64) -> Option<usize> {
+        loop {
+            let s = self.slot.load(Ordering::Acquire);
+            if s >> 32 != gen {
+                return None;
+            }
+            let i = (s & 0xffff_ffff) as usize;
+            if i >= self.njobs.load(Ordering::Acquire) {
+                return None;
+            }
+            if self.slot.compare_exchange_weak(s, s + 1, Ordering::AcqRel, Ordering::Acquire).is_ok() {
+                return Some(i);
+            }
+        }
+    }
+
+    fn exec(&self, i: usize, worker: bool) {
+        let ctx = self.ctx.load(Ordering::Acquire) as *const ();
+        let f = self.func.load(Ordering::Acquire);
+        let call = self.call.load(Ordering::Acquire);
+        if worker {
+            job_hook(true);
+        }
+        let r = catch_unwind(AssertUnwindSafe(|| {
+            // SAFETY: gravados por `Pool::run` antes da geração; o `C` vive até todos terminarem
+            let call: Call = unsafe { std::mem::transmute::<usize, Call>(call) };
+            unsafe { call(ctx, f, i) }
+        }));
+        if worker {
+            job_hook(false);
+        }
+        if r.is_err() {
+            self.failed.store(true, Ordering::Relaxed);
+        }
+        self.done.fetch_add(1, Ordering::Release);
+    }
+}
+
+pub struct Pool {
+    shared: Arc<Shared>,
+    threads: Vec<(Thread, Option<JoinHandle<()>>)>,
+}
+
+impl Pool {
+    pub fn new(workers: usize) -> Self {
+        let shared = Arc::new(Shared {
+            slot: AtomicU64::new(0),
+            njobs: AtomicUsize::new(0),
+            done: AtomicUsize::new(0),
+            failed: AtomicBool::new(false),
+            stop: AtomicBool::new(false),
+            ctx: AtomicPtr::new(std::ptr::null_mut()),
+            func: AtomicUsize::new(0),
+            call: AtomicUsize::new(0),
+        });
+        let mut threads = Vec::new();
+        for w in 0..workers.min(MAX_WORKERS) {
+            let sh = shared.clone();
+            let h = std::thread::Builder::new().name(format!("kv-nucleo-{}", w + 1)).spawn(move || worker(sh));
+            if let Ok(h) = h {
+                threads.push((h.thread().clone(), Some(h)));
+            }
+        }
+        Self { shared, threads }
+    }
+
+    /// Núcleos extras em uso.
+    pub fn workers(&self) -> usize {
+        self.threads.len()
+    }
+
+    /// Roda `f(ctx, 0..n)`, cada índice uma vez, dividido entre a thread que chama e os núcleos
+    /// extras; volta quando todos terminaram. `false` se algum trabalho deu erro (pânico).
+    pub fn run<C: Sync>(&self, n: usize, ctx: &C, f: fn(&C, usize)) -> bool {
+        if n == 0 {
+            return true;
+        }
+        if self.threads.is_empty() || n == 1 {
+            for i in 0..n {
+                f(ctx, i);
+            }
+            return true;
+        }
+        let sh = &*self.shared;
+        sh.ctx.store(ctx as *const C as *mut (), Ordering::Relaxed);
+        sh.func.store(f as usize, Ordering::Relaxed);
+        sh.call.store(call_as::<C> as Call as usize, Ordering::Relaxed);
+        sh.njobs.store(n, Ordering::Relaxed);
+        sh.done.store(0, Ordering::Relaxed);
+        sh.failed.store(false, Ordering::Relaxed);
+        let gen = ((sh.slot.load(Ordering::Relaxed) >> 32) + 1) & 0xffff_ffff;
+        sh.slot.store(gen << 32, Ordering::Release);
+        for (t, _) in &self.threads {
+            t.unpark();
+        }
+        while let Some(i) = sh.claim(gen) {
+            sh.exec(i, false);
+        }
+        // só falta o que outro núcleo já começou
+        let mut spins = 0u32;
+        while sh.done.load(Ordering::Acquire) < n {
+            if spins < 4096 {
+                std::hint::spin_loop();
+                spins += 1;
+            } else {
+                std::thread::yield_now();
+            }
+        }
+        !sh.failed.load(Ordering::Relaxed)
+    }
+}
+
+impl Drop for Pool {
+    fn drop(&mut self) {
+        self.shared.stop.store(true, Ordering::Release);
+        for (t, h) in &mut self.threads {
+            t.unpark();
+            if let Some(h) = h.take() {
+                let _ = h.join();
+            }
+        }
+    }
+}
+
+fn worker(sh: Arc<Shared>) {
+    audio_priority();
+    let mut seen = sh.slot.load(Ordering::Acquire) >> 32;
+    loop {
+        if sh.stop.load(Ordering::Acquire) {
+            break;
+        }
+        let gen = sh.slot.load(Ordering::Acquire) >> 32;
+        if gen != seen {
+            seen = gen;
+            while let Some(i) = sh.claim(gen) {
+                sh.exec(i, true);
+            }
+        }
+        std::thread::park();
+    }
+}
+
+/// Windows: a mesma classe de prioridade da thread de áudio (MMCSS "Pro Audio") e prioridade
+/// crítica, para o Windows não tirar tempo destes núcleos quando outro programa pesa.
+/// avrt.dll é aberta na hora (não precisa ligar a biblioteca no HISE).
+#[cfg(windows)]
+fn audio_priority() {
+    type AvSet = unsafe extern "system" fn(*const u16, *mut u32) -> isize;
+    extern "system" {
+        fn LoadLibraryW(name: *const u16) -> isize;
+        fn GetProcAddress(m: isize, name: *const u8) -> usize;
+        fn GetCurrentThread() -> isize;
+        fn SetThreadPriority(h: isize, p: i32) -> i32;
+    }
+    const AVRT: [u16; 9] = [b'a' as u16, b'v' as u16, b'r' as u16, b't' as u16, b'.' as u16, b'd' as u16, b'l' as u16, b'l' as u16, 0];
+    const TASK: [u16; 10] = [b'P' as u16, b'r' as u16, b'o' as u16, b' ' as u16, b'A' as u16, b'u' as u16, b'd' as u16, b'i' as u16, b'o' as u16, 0];
+    // SAFETY: funções do Windows com textos terminados em zero
+    unsafe {
+        let m = LoadLibraryW(AVRT.as_ptr());
+        if m != 0 {
+            let p = GetProcAddress(m, b"AvSetMmThreadCharacteristicsW\0".as_ptr());
+            if p != 0 {
+                let f: AvSet = std::mem::transmute::<usize, AvSet>(p);
+                let mut idx = 0u32;
+                f(TASK.as_ptr(), &mut idx);
+            }
+        }
+        // THREAD_PRIORITY_TIME_CRITICAL
+        SetThreadPriority(GetCurrentThread(), 15);
+    }
+}
+
+#[cfg(not(windows))]
+fn audio_priority() {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::UnsafeCell;
+
+    struct Cells([UnsafeCell<u64>; 6]);
+    // SAFETY: cada índice é usado por um trabalho só
+    unsafe impl Sync for Cells {}
+
+    #[test]
+    fn cada_trabalho_roda_uma_vez() {
+        let p = Pool::new(3);
+        let c = Cells([0, 0, 0, 0, 0, 0].map(UnsafeCell::new));
+        for round in 0..2000u64 {
+            let n = 2 + (round % 5) as usize;
+            assert!(p.run(n, &c, |c, i| unsafe { *c.0[i].get() += 1 }));
+        }
+        let total: u64 = c.0.iter().map(|x| unsafe { *x.get() }).sum();
+        assert_eq!(total, (0..2000u64).map(|r| 2 + r % 5).sum::<u64>());
+    }
+
+    #[test]
+    fn erro_num_trabalho_volta_false_e_segue() {
+        let p = Pool::new(2);
+        let c = Cells([0, 0, 0, 0, 0, 0].map(UnsafeCell::new));
+        let ok = p.run(4, &c, |_, i| {
+            if i == 2 {
+                panic!("erro de teste num núcleo");
+            }
+        });
+        assert!(!ok);
+        assert!(p.run(4, &c, |c, i| unsafe { *c.0[i].get() += 1 }));
+    }
+}
