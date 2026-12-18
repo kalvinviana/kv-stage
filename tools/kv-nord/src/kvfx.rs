@@ -710,7 +710,8 @@ struct AmpEq {
     /// tanh(asym·0,3) em f64, para a curva da válvula
     tb_asym: f64,
     filt_f: f32,
-    /// saturação da válvula sobreamostrada 4x (sem serrilhado nas notas agudas)
+    /// saturação da válvula sempre sobreamostrada 4x (sem serrilhado nas notas agudas, com
+    /// qualquer SOBREAMOSTRAGEM: custa pouco, uma por cadeia)
     os: [crate::oversample::Os4; 2],
 }
 impl AmpEq {
@@ -757,7 +758,7 @@ impl AmpEq {
         };
     }
     #[inline]
-    fn run(&mut self, t: Amp, x: [f32; 2], sr: f32, os4: bool) -> [f32; 2] {
+    fn run(&mut self, t: Amp, x: [f32; 2], sr: f32) -> [f32; 2] {
         let mut out = [0.0; 2];
         for c in 0..2 {
             let mut y = x[c];
@@ -770,7 +771,7 @@ impl AmpEq {
                     // válvula: curva assimétrica suave (gera pares), sem degrau
                     let a = self.asym;
                     let tb = self.tb_asym;
-                    let s = if os4 { self.os[c].run(y, |u| crate::fastmath::tanh_offset(u, a * 0.3, tb)) } else { crate::fastmath::tanh_offset(y, a * 0.3, tb) };
+                    let s = self.os[c].run(y, |u| crate::fastmath::tanh_offset(u, a * 0.3, tb));
                     y = s * self.comp * (1.0 + 0.25 * a);
                     for f in self.cab[c].iter_mut() {
                         y = f.run(y);
@@ -1333,8 +1334,6 @@ pub struct KvFx {
     pub mod2_amount: f32,
     pub amp: Amp,
     pub drive: f32,
-    /// SOBREAMOSTRAGEM: a válvula do AMP roda a 4x (parâmetro OversampleMode)
-    pub oversample: bool,
     pub bass: f32,
     pub mid: f32,
     pub mid_freq: f32,
@@ -1386,7 +1385,6 @@ impl KvFx {
             mod2_amount: 0.35,
             amp: Amp::Off,
             drive: 0.0,
-            oversample: false,
             bass: 0.0,
             mid: 0.0,
             mid_freq: 1000.0,
@@ -1530,7 +1528,7 @@ impl KvFx {
             y = self.e2.run(self.mod2, y, self.mod2_rate, self.mod2_amount, sr);
         }
         if self.amp != Amp::Off {
-            y = self.ampeq.run(self.amp, y, sr, self.oversample);
+            y = self.ampeq.run(self.amp, y, sr);
         }
         if self.comp_on {
             y = self.comp.run(y, self.comp_amount, self.comp_fast, sr);
