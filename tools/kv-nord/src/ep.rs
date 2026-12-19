@@ -74,11 +74,27 @@ struct Voice {
     prev_flux: f32,
     bell_mix: f32,
     env: f32,
+    /// amostras seguidas em silêncio (a voz desliga depois de QUIET_AMOSTRAS)
     quiet: u32,
+    /// ruído do martelo e do feltro: cada voz tem o seu, para o som não depender do tamanho do
+    /// bloco (com um ruído só para todas, a ordem das amostras mudava com o bloco; correção 6.5)
+    rng: u32,
     /// palheta do Wurlitzer (captador eletrostático, sem derivada)
     wurli: bool,
     noise: f32,
     noise_mul: f32,
+}
+
+/// Amostras seguidas com a haste parada (abaixo de 2e-5) para a voz desligar: 5 pedaços de 256,
+/// como antes, mas contadas amostra a amostra para não depender do bloco.
+const QUIET_AMOSTRAS: u32 = 5 * 256;
+
+/// Ruído branco de -1 a 1 (xorshift de 32 bits).
+fn noise(rng: &mut u32) -> f32 {
+    *rng ^= *rng << 13;
+    *rng ^= *rng >> 17;
+    *rng ^= *rng << 5;
+    (*rng as f32 / u32::MAX as f32) * 2.0 - 1.0
 }
 
 /// Variações fixas de cada tecla (o instrumento real não é perfeito): número pseudoaleatório.
@@ -191,11 +207,10 @@ impl KvEp {
         self.eq_on = bass.abs() > 0.05 || treble.abs() > 0.05;
     }
 
-    fn noise(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 17;
-        self.rng ^= self.rng << 5;
-        (self.rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+    /// Semente do ruído de uma nota nova: anda uma vez por nota, na ordem das notas.
+    fn seed(&mut self) -> u32 {
+        noise(&mut self.rng);
+        self.rng
     }
 
     pub fn active_voices(&self) -> usize {
@@ -241,6 +256,7 @@ impl KvEp {
             t60 = [ft, ft * 0.7, (0.3 - 0.2 * t).max(0.06), 0.04];
             gain = [1.0, 0.12 * self.beat * 2.0, (0.12 + 0.2 * hard) * 2.0 * self.bell, 0.03 + 0.05 * hard];
         }
+        let seed = self.seed();
         let vc = &mut self.voices[key as usize];
         let was_active = vc.active;
         if !was_active {
@@ -299,6 +315,7 @@ impl KvEp {
             g * tilt * v.powf(0.57) * 0.022 / w0.sin() / vc.h * (220.0 / f0).powf(0.12) / vc.drive.powf(0.6)
         };
         vc.quiet = 0;
+        vc.rng = seed;
         // batida do martelo (ruído mecânico curto)
         vc.noise = 0.015 * v * v * 2.0 * self.noise_level;
         vc.noise_mul = (-1.0 / (0.004 * sr)).exp();
@@ -378,15 +395,9 @@ impl KvEp {
                 if !self.voices[ki].active {
                     continue;
                 }
-                let mut nz = [0f32; 256];
-                if self.voices[ki].noise > 1e-6 {
-                    for x in nz[..m].iter_mut() {
-                        *x = self.noise();
-                    }
-                }
                 let v = &mut self.voices[ki];
                 let mut peak = 0f32;
-                for (i, out) in bus[..m].iter_mut().enumerate() {
+                for out in bus[..m].iter_mut() {
                     // força do martelo: meio cosseno (área 1)
                     let force = if v.pulse_pos < v.pulse_len {
                         let p = v.pulse_pos / v.pulse_len;
@@ -414,21 +425,24 @@ impl KvEp {
                         vel * v.out_gain
                     };
                     if v.noise > 1e-6 {
-                        y += nz[i] * v.noise;
+                        // tirado só quando usado: o ruído da voz não depende do bloco
+                        y += noise(&mut v.rng) * v.noise;
                         v.noise *= v.noise_mul;
                     }
                     *out += y;
                     peak = peak.max(x.abs());
+                    // desliga na amostra em que a haste ficou parada tempo bastante
+                    if x.abs() < 2e-5 && v.pulse_pos >= v.pulse_len && v.noise < 1e-6 {
+                        v.quiet += 1;
+                        if v.quiet >= QUIET_AMOSTRAS {
+                            v.active = false;
+                            break;
+                        }
+                    } else {
+                        v.quiet = 0;
+                    }
                 }
                 v.env = peak;
-                if v.pulse_pos >= v.pulse_len && peak < 2e-5 && v.noise < 1e-6 {
-                    v.quiet += 1;
-                    if v.quiet > 4 {
-                        v.active = false;
-                    }
-                } else {
-                    v.quiet = 0;
-                }
             }
             // bobina/cabo e pré-amplificador
             let suitcase = self.model == EpModel::RhodesSuitcase;

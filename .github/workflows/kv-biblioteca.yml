@@ -68,6 +68,10 @@ jobs:
           ./target-avx2/release/kv-golden.exe hashes | tr -d '\r' > target/golden-ref-avx2.txt
           echo "$(wc -l < target/golden-ref.txt) cenários"
           diff target/golden-ref.txt target/golden-ref-avx2.txt && echo "dll AVX2: mesmo som bit a bit"
+      - name: Mesmo som com qualquer tamanho de bloco (blocos de 32 a 512 contra o de 256)
+        working-directory: tools/kv-nord
+        shell: bash
+        run: ./target/release/kv-golden.exe blocos
       - name: Testar o motor KV
         working-directory: tools/kv-nord
         run: cargo test --release --lib
