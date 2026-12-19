@@ -333,11 +333,11 @@ struct Voice {
     acc_cap: f32,
     /// amostra Nord tocada como oscilador (camada do synth com amostra)
     smp: SmpVoice,
-    /// DRIVE sobreamostrado 4x (um por canal)
-    os_drive: [crate::oversample::Os4; 2],
+    /// DRIVE sobreamostrado 4x (os dois canais juntos)
+    os_drive: crate::oversample::Os4x2,
     /// osciladores ANALOG a 4x e a saturação final do circuito (SOBREAMOSTRAGEM)
-    os_osc: [crate::oversample::Down4; 2],
-    os_out: [crate::oversample::Os4; 2],
+    os_osc: crate::oversample::Down4x2,
+    os_out: crate::oversample::Os4x2,
     /// volume dos últimos quadros (para atrasar junto com a saturação sobreamostrada)
     g_hist: GHist,
     g_w: u8,
@@ -1300,13 +1300,13 @@ impl KvSynth {
                 if self.oversample >= 2 && self.wave != Wave::Sine {
                     // 4 passos a 4x e decimação: a serra/pulso/sync ficam sem serrilhado também no agudo
                     let s4 = sr * 4.0;
-                    let (mut bl, mut br) = ([0f32; 4], [0f32; 4]);
+                    let mut bx = [[0f32; 2]; 4];
                     for j in 0..4 {
                         let (a, b) = analog_bank(v, self.wave, uni, ctrl, f, s4, 0.999875, &uni_det, &pan_g, osc2_level, osc2_wave, osc2_ratio, duo, self.sub_level);
-                        bl[j] = a;
-                        br[j] = b;
+                        bx[j] = [a, b];
                     }
-                    (v.os_osc[0].run(bl), v.os_osc[1].run(br))
+                    let [a, b] = v.os_osc.run(bx);
+                    (a, b)
                 } else {
                     analog_bank(v, self.wave, uni, ctrl, f, sr, 0.9995, &uni_det, &pan_g, osc2_level, osc2_wave, osc2_ratio, duo, self.sub_level)
                 }
@@ -1330,7 +1330,8 @@ impl KvSynth {
             let (l, rr) = if drive > 0.0 {
                 if self.oversample >= 2 {
                     let sat = |u: f32| (u * drive_g).ftanh() * drive_out;
-                    (v.os_drive[0].run(l, sat), v.os_drive[1].run(rr, sat))
+                    let [a, b] = v.os_drive.run([l, rr], sat);
+                    (a, b)
                 } else if self.oversample == 1 {
                     let sat = |u: f32| (u * drive_g).ftanh() * drive_out;
                     (v.os2_drive[0].run(l, sat), v.os2_drive[1].run(rr, sat))
@@ -1416,7 +1417,8 @@ impl KvSynth {
                 (l, rr, smp_gain)
             } else if self.oversample >= 2 {
                 let sat = |u: f32| (u * 0.8).ftanh() * 1.25;
-                (v.os_out[0].run(l, sat), v.os_out[1].run(rr, sat), 1.0)
+                let [a, b] = v.os_out.run([l, rr], sat);
+                (a, b, 1.0)
             } else if self.oversample == 1 {
                 let sat = |u: f32| (u * 0.8).ftanh() * 1.25;
                 (v.os2_out[0].run(l, sat), v.os2_out[1].run(rr, sat), 1.0)
