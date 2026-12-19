@@ -3,6 +3,9 @@
 //! Para otimizar sem mudar o som: renderize antes, mude o código, renderize de novo e compare.
 //! KV_GOLDEN_OS=1 (ou 2) renderiza com a SOBREAMOSTRAGEM ECONÔMICA (ou MÁXIMA);
 //! `kv-golden spectrum a b` compara o espectro em bandas (para mudanças de algoritmo).
+//! `kv-golden hashes [filtro]` renderiza sem gravar e escreve uma linha "cenário assinatura" por
+//! cenário: o GitHub publica a lista (kv-nord/golden-ref.txt) e o build\Testar-KV.ps1 compara a do PC
+//! com ela para saber se o som do PC é o mesmo, bit a bit.
 use kv_nord::engine::*;
 use std::io::Write;
 fn idx(name: &str) -> usize { (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}")) }
@@ -66,6 +69,18 @@ fn main() {
                 println!("{n:32} diferença {db:7.1} dB do sinal, {dbfs:7.1} dBFS (pico {:6.1} dBFS){}", 20.0 * md.log10(), if nonfinite { " NÃO FINITO!" } else { "" });
             }
             println!("{} cenários, {} idênticos bit a bit; pior diferença {:.1} dBFS", names.len(), exact, worst);
+        }
+        "hashes" => {
+            // FNV-1a de 64 bits sobre os bytes da saída: basta para saber se é igual bit a bit
+            let filt = a.get(2).cloned().unwrap_or_default();
+            for (name, p) in scenarios() {
+                if !name.contains(&filt) { continue; }
+                let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+                for x in render(&p) {
+                    for b in x.to_le_bytes() { h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3); }
+                }
+                println!("{name} {h:016x}");
+            }
         }
         "spectrum" => {
             // A/B quando o algoritmo muda de propósito (ex.: sobreamostragem): o atraso dos

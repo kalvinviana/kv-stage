@@ -44,6 +44,7 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 - [x] Motor dividido entre os núcleos do processador: tudo ligado na MAX sem chiado por falta de tempo (0.18.0)
 - [x] Ferramentas para medir no PC e atualizador `build/Atualizar-KV.ps1` (0.15.0)
 - [x] Otimizador do Windows para tocar `build/Otimizar-Windows.ps1`, com `-Desfazer`
+- [x] Um comando para testar o PC `build/Testar-KV.ps1`, com relatório em `C:\KV\testes\relatorio.txt`
 - [ ] Fechar no X do `.exe` (espera a sessão do Claude no PC, a partir de 21/12/2026)
 - [ ] ASIO quando o navegador está usando a UR22: na 0.18.2 o KV tenta o ASIO de novo e, se não abrir, toca pelo Windows Audio na UR22 e avisa (SETTINGS > TENTAR ASIO volta); falta conferir no PC com o `.exe` novo
 - [ ] Gerar o `.exe` no HISE com a `kv_nord.dll` mais recente
@@ -64,6 +65,21 @@ O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nor
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
 copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Depois, abra o
 HISE e confira a versão no SETTINGS.
+
+## Testar o PC
+
+Depois de atualizar, feche o navegador e o HISE e rode no PowerShell. Leva uns 3 minutos
+(`-Rapido` leva menos):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Testar-KV.ps1
+```
+
+Ele confere se o som deste PC é igual, bit a bit, ao som oficial que o GitHub publica, mede a CPU de
+cada cenário e compara com a rodada anterior, roda o motor completo (grava 4 WAV para ouvir), lê o
+`diag.txt` do KV Stage e avisa se o `.exe` está mais velho que os scripts. Cada item sai como OK,
+ATENCAO ou FALHOU, com o que fazer, e tudo fica em `C:\KV\testes\relatorio.txt`
+(`notepad C:\KV\testes\relatorio.txt` abre). Ele não muda nada no KV Stage nem no Windows.
 
 ## Antes de tocar
 
@@ -123,7 +139,7 @@ desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
 | `layout/` | Layout oficial do painel e os esboços da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real e o quadro do plano mestre |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
 | `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
 
