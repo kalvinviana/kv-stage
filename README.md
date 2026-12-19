@@ -68,18 +68,28 @@ HISE e confira a versão no SETTINGS.
 
 ## Testar o PC
 
-Depois de atualizar, feche o navegador e o HISE e rode no PowerShell. Leva uns 3 minutos
+Depois de atualizar, feche o navegador e o HISE e rode no PowerShell. Leva uns 6 minutos
 (`-Rapido` leva menos):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Testar-KV.ps1
 ```
 
+Para ele mesmo limpar o PC antes de medir, use `-Limpar`: ele pergunta e fecha navegadores, Teams,
+Discord, Spotify, WhatsApp, Steam, OneDrive, Dropbox e Zoom (o HISE e o KV Stage você fecha, porque podem
+ter algo sem salvar), liga o plano "Alto desempenho" e espera 20 s. Fechar o navegador fecha também a
+conversa com o Claude; o teste continua sozinho e o relatório fica salvo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Testar-KV.ps1 -Limpar
+```
+
 Ele confere se o som deste PC é igual, bit a bit, ao som oficial que o GitHub publica, mede a CPU de
 cada cenário e compara com a rodada anterior, roda o motor completo (grava 4 WAV para ouvir), lê o
 `diag.txt` do KV Stage e avisa se o `.exe` está mais velho que os scripts. Cada item sai como OK,
 ATENCAO ou FALHOU, com o que fazer, e tudo fica em `C:\KV\testes\relatorio.txt`
-(`notepad C:\KV\testes\relatorio.txt` abre). Ele não muda nada no KV Stage nem no Windows.
+(`notepad C:\KV\testes\relatorio.txt` abre). Ele também avisa se o Windows Update está
+trabalhando ou se o notebook está na bateria. Sem `-Limpar`, ele não muda nada no KV Stage nem no Windows.
 
 ## Antes de tocar
 
