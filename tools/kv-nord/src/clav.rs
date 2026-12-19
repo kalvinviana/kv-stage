@@ -30,10 +30,23 @@ struct Voice {
     /// captadores: atraso (amostras) entre os dois pontos de leitura
     pick_a: usize,
     pick_b: usize,
+    /// amostras seguidas em silêncio (a voz desliga com QUIET_AMOSTRAS)
     quiet: u32,
     age: u64,
     click: f32,
     click_mul: f32,
+    /// sorteio do ruído desta nota (cada nota tem o seu: o som não depende do tamanho do bloco)
+    rng: u32,
+}
+
+/// Amostras em silêncio até a voz desligar (eram 4 pedaços de 256).
+const QUIET_AMOSTRAS: u32 = 4 * 256;
+
+fn noise(rng: &mut u32) -> f32 {
+    *rng ^= *rng << 13;
+    *rng ^= *rng >> 17;
+    *rng ^= *rng << 5;
+    (*rng as f32 / u32::MAX as f32) * 2.0 - 1.0
 }
 
 pub struct KvClav {
@@ -98,11 +111,10 @@ impl KvClav {
         [make(900.0, 0.9, true), make(260.0, 0.7, true), make(2600.0, 0.8, false), make(850.0, 0.7, false)]
     }
 
-    fn rand(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 17;
-        self.rng ^= self.rng << 5;
-        (self.rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+    /// Semente do ruído de uma nota nova: anda uma vez por nota, na ordem das notas.
+    fn seed(&mut self) -> u32 {
+        noise(&mut self.rng);
+        self.rng
     }
 
     pub fn active_voices(&self) -> usize {
@@ -149,12 +161,9 @@ impl KvClav {
             *b = (-x * x).exp() * v.powf(1.3) * 0.9;
         }
         // um pouco de ruído (ataque "duro" do Clavinet)
-        let mut nz = Vec::with_capacity(len);
-        for _ in 0..len {
-            nz.push(self.rand());
-        }
-        for (i, b) in buf.iter_mut().enumerate().take(len) {
-            *b += nz[i] * 0.05 * v * (0.5 + self.brightness);
+        let mut rng = self.seed();
+        for b in buf.iter_mut().take(len) {
+            *b += noise(&mut rng) * 0.05 * v * (0.5 + self.brightness);
         }
         let (pa, pb) = ((len as f32 * 0.07) as usize, (len as f32 * 0.16) as usize);
         let nl = self.noise_level;
@@ -176,6 +185,7 @@ impl KvClav {
             age: self.clock,
             click: 0.02 * v * 2.0 * nl,
             click_mul: (-1.0 / (0.002 * sr)).exp(),
+            rng,
             ..Default::default()
         };
     }
@@ -249,17 +259,12 @@ impl KvClav {
 
     fn render_chunk(&mut self, out: &mut [f32]) {
         let n = out.len();
-        let mut nz = [0f32; 256];
-        for x in nz[..n].iter_mut() {
-            *x = self.rand();
-        }
         let pickup = self.pickup;
         let drive = 1.0 + 6.0 * self.drive;
         for v in self.voices.iter_mut().filter(|v| v.active) {
             let len = v.len;
             let blen = v.buf.len();
-            let mut peak = 0f32;
-            for i in 0..n {
+            for o_i in out.iter_mut().take(n) {
                 // laço: leitura no fim da corda, passa-baixas, passa-tudo (afinação fina), ganho
                 let r = (v.w + blen - len) % blen;
                 let x = v.buf[r];
@@ -282,20 +287,21 @@ impl KvClav {
                 };
                 v.w = (v.w + 1) % blen;
                 if v.click > 1e-6 {
-                    o += nz[i] * v.click;
+                    o += noise(&mut v.rng) * v.click;
                     v.click *= v.click_mul;
                 }
                 // captador magnético: leve saturação
-                out[i] += (o * drive).ftanh() / drive * 0.6;
-                peak = peak.max(y.abs());
-            }
-            if peak < 1e-5 && v.click < 1e-6 {
-                v.quiet += 1;
-                if v.quiet > 3 {
-                    v.active = false;
+                *o_i += (o * drive).ftanh() / drive * 0.6;
+                // silêncio contado amostra a amostra: a voz desliga na mesma amostra com qualquer bloco
+                if y.abs() < 1e-5 && v.click < 1e-6 {
+                    v.quiet += 1;
+                    if v.quiet >= QUIET_AMOSTRAS {
+                        v.active = false;
+                        break;
+                    }
+                } else {
+                    v.quiet = 0;
                 }
-            } else {
-                v.quiet = 0;
             }
         }
         // corta graves abaixo de ~40 Hz (como a saída do D6)
