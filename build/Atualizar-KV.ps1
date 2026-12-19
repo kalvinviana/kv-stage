@@ -105,14 +105,29 @@ Ok 'backup feito'
 # 3. Motor
 Passo 'Baixando a kv_nord.dll do ramo builds'
 # AVX2: a dll feita para processadores com AVX2 (quase todos de 2013 em diante) e mais rapida
-# e da o mesmo som bit a bit. O Windows diz se o processador tem (IsProcessorFeaturePresent 40).
+# e da o mesmo som bit a bit. Quem responde e o kv-cpu.exe, que pergunta direto ao processador
+# (CPUID) e confere se o Windows aceita AVX. O IsProcessorFeaturePresent(40) do Windows so fica
+# de reserva: em varias versoes do Windows 10 ele diz "nao" mesmo com AVX2 (aconteceu no i7-8550U).
 $temAvx2 = $false
+$cpuNome = 'processador'
+try { $cpuNome = ((Get-CimInstance Win32_Processor | Select-Object -First 1).Name).Trim() } catch { }
+New-Item -ItemType Directory -Force $Ferramentas | Out-Null
+$kvCpu = Join-Path $Ferramentas 'kv-cpu.exe'
+$respCpu = ''
 try {
-    Add-Type -Namespace KV -Name Cpu -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint f);' -ErrorAction Stop
-    $temAvx2 = [KV.Cpu]::IsProcessorFeaturePresent(40)
-} catch { Aviso "nao consegui conferir o AVX2 do processador; usando a dll comum" }
+    Baixar 'kv-nord/kv-cpu.exe' $kvCpu
+    $respCpu = ((& $kvCpu) | Out-String).Trim()
+    $temAvx2 = ($LASTEXITCODE -eq 0)
+} catch {
+    try {
+        Add-Type -Namespace KV -Name Cpu -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint f);' -ErrorAction Stop
+        $temAvx2 = [KV.Cpu]::IsProcessorFeaturePresent(40)
+        $respCpu = "kv-cpu.exe nao rodou; o Windows respondeu avx2: $(if ($temAvx2) { 'sim' } else { 'nao' })"
+    } catch { Aviso "nao consegui conferir o AVX2 do processador; usando a dll comum (para forcar: -Avx2)" }
+}
+if ($respCpu) { Ok "$cpuNome; $respCpu" }
 $usarAvx2 = $Avx2 -or ($temAvx2 -and -not $SemAvx2)
-if ($Avx2 -and -not $temAvx2) { Aviso 'voce pediu -Avx2, mas o Windows diz que o processador nao tem AVX2; se o KV nao abrir, rode de novo com -SemAvx2' }
+if ($Avx2 -and -not $temAvx2) { Aviso 'voce pediu -Avx2, mas o teste diz que o processador nao tem AVX2; se o KV nao abrir, rode de novo com -SemAvx2' }
 $origem = if ($usarAvx2) { 'kv-nord/avx2/kv_nord.dll' } else { 'kv-nord/kv_nord.dll' }
 try { Baixar $origem $dll } catch { Parar "nao consegui baixar a kv_nord.dll ($($_.Exception.Message)); a antiga continua no lugar" }
 $versao = (Invoke-WebRequest -UseBasicParsing -Uri "$Base/kv-nord/versao.txt").Content.Trim()
@@ -189,7 +204,7 @@ if (-not $SemScripts) {
 # 5. Ferramentas de teste
 Passo "Baixando as ferramentas de teste para $Ferramentas"
 New-Item -ItemType Directory -Force $Ferramentas | Out-Null
-foreach ($f in 'kv-engine-teste.exe', 'kv-bench.exe', 'kv-golden.exe', 'kv-aliasing.exe', 'kv-nord-info.exe', 'kv-nord-teste.exe') {
+foreach ($f in 'kv-engine-teste.exe', 'kv-bench.exe', 'kv-golden.exe', 'kv-aliasing.exe', 'kv-nord-info.exe', 'kv-nord-teste.exe', 'kv-cpu.exe') {
     try { Baixar "kv-nord/$f" (Join-Path $Ferramentas $f); Ok $f } catch { Aviso "$f nao baixou ($($_.Exception.Message))" }
 }
 

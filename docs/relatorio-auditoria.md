@@ -81,7 +81,8 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | sem versão | 18/12 | #47 | 6e38142 | 127 | Otimizador do Windows (`build/Otimizar-Windows.ps1`) |
 | 0.18.1 | 19/12 | #48 | 2a28dc6 | 129 | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
 | 0.18.2 | 19/12 | #49 | 1a95dfe | 131 | ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso |
-| sem versão | 19/12 | próxima | | | Atualizador instala a dll AVX2 quando o processador tem AVX2 (mesmo som, até 11% mais rápida) |
+| sem versão | 19/12 | #50 | b34ba3a | 133 | Atualizador instala a dll AVX2 quando o processador tem AVX2 (mesmo som, até 11% mais rápida) |
+| sem versão | 19/12 | próxima | | | AVX2 conferido direto no processador (`kv-cpu.exe`): no i7-8550U do PC o Windows dizia que não tinha |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
