@@ -3610,6 +3610,20 @@ inline function versaoMotorTexto()
 }
 versaoLer();
 
+// estado do áudio, para o SETTINGS (o resto do cuidado com o ASIO está no fim do script)
+const var AUDIO_G = {fase: 0, tentativas: 0, aviso: ""};
+const var AUDIO_FLAG = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/audio-reserva.txt");
+const var AUDIO_CHAVES = ["ur22", "steinberg", "yamaha"];
+inline function audioAberto()
+{
+	return Settings.getCurrentSampleRate() > 0 && Settings.getCurrentAudioDevice() != "";
+}
+inline function audioEstado()
+{
+	if (AUDIO_G.aviso != "") return AUDIO_G.aviso;
+	if (!audioAberto()) return "sem audio aberto";
+	return Settings.getCurrentAudioDeviceType() + ": " + Settings.getCurrentAudioDevice();
+}
 const var SettingsPanel = Content.addPanel("SettingsPanel", 220, 170);
 SettingsPanel.setPosition(220, 170, 1100, 760);
 SettingsPanel.set("saveInPreset", false);
@@ -3636,6 +3650,12 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.setFont("Arial Bold", 17);
 	g.setColour(0xFFFF6A5A);
 	g.drawAlignedText("AUDIO", [30, 66, 300, 24], "left");
+	// estado do áudio (0.18.2): driver e placa, ou o aviso do ASIO ocupado
+	g.setFont("Arial", 12);
+	g.setColour(AUDIO_G.aviso != "" ? 0xFFFFC040 : 0xFFB0B0B0);
+	g.drawFittedText(audioEstado(), [100, 62, 222, 32], "left", 2, 0.8);
+	g.setFont("Arial Bold", 17);
+	g.setColour(0xFFFF6A5A);
 	g.drawAlignedText("ENTRADAS MIDI", [500, 66, 300, 24], "left");
 	g.drawAlignedText("BIBLIOTECA NORD", [790, 66, 300, 24], "left");
 	g.drawAlignedText("PROGRAMAS NORD", [790, 362, 300, 24], "left");
@@ -5248,6 +5268,119 @@ JanelaCanto.setMouseCallback(function(event)
 		if (Math.abs(nz - Settings.getZoomLevel()) > 0.001) Settings.setZoomLevel(nz);
 	}
 });
+
+// ---------- AUDIO: ASIO ocupado (0.18.2) ----------
+// O driver ASIO da UR22 não abre quando outro programa (o navegador, por exemplo) usa a placa
+// pelo Windows com outra taxa: o HISE mostra "ASIO could not be opened" e o KV Stage fica mudo.
+// Aqui, depois de abrir, o KV confere a cada 1,5 s se o áudio está aberto. Se o ASIO falhar, ele
+// tenta o ASIO mais uma vez; se falhar de novo, passa para o "Windows Audio" (que divide a placa
+// com o navegador) na UR22 a 48000 Hz e avisa na tela. Na próxima abertura ele tenta o ASIO
+// primeiro. SETTINGS > TENTAR ASIO volta para o ASIO quando a placa estiver livre.
+// Quem escolhe o Windows Audio no SETTINGS por conta própria não é mudado (só a reserva volta).
+const var AudioTimer = Engine.createTimerObject();
+// escolhe a UR22 (ou outra placa Steinberg/Yamaha) entre os aparelhos do driver atual
+inline function audioEscolherPlaca()
+{
+	local nomes = Settings.getAvailableDeviceNames();
+	local a = 0;
+	local b = 0;
+	for (a = 0; a < nomes.length; a++)
+	{
+		for (b = 0; b < AUDIO_CHAVES.length; b++)
+		{
+			if (nomes[a].toLowerCase().indexOf(AUDIO_CHAVES[b]) != -1)
+			{
+				if (Settings.getCurrentAudioDevice() != nomes[a]) Settings.setAudioDevice(nomes[a]);
+				return nomes[a];
+			}
+		}
+	}
+	return "";
+}
+inline function audioAviso(msg)
+{
+	AUDIO_G.aviso = msg;
+	if (msg != "") kvTela("Screen_1_L6", msg);
+	SettingsPanel.repaint();
+}
+inline function audioTentarAsio()
+{
+	Settings.setAudioDeviceType("ASIO");
+	audioEscolherPlaca();
+}
+inline function audioIrWindows()
+{
+	local tipos = Settings.getAvailableDeviceTypes();
+	local tipo = tipos.indexOf("Windows Audio") != -1 ? "Windows Audio" : (tipos.indexOf("DirectSound") != -1 ? "DirectSound" : "");
+	if (tipo == "") return false;
+	Settings.setAudioDeviceType(tipo);
+	audioEscolherPlaca();
+	local taxas = Settings.getAvailableSampleRates();
+	if (taxas.indexOf(48000) != -1 && Settings.getCurrentSampleRate() != 48000) Settings.setSampleRate(48000);
+	local blocos = Settings.getAvailableBufferSizes();
+	if (blocos.indexOf(480) != -1) Settings.setBufferSize(480);
+	AUDIO_FLAG.writeString("ASIO nao abriu; o KV passou para " + tipo + ". Na proxima abertura ele tenta o ASIO primeiro.");
+	return true;
+}
+AudioTimer.setTimerCallback(function()
+{
+	var tipo = Settings.getCurrentAudioDeviceType();
+	if (audioAberto())
+	{
+		AUDIO_G.tentativas = 0;
+		// a última abertura ficou na reserva: tenta o ASIO primeiro, uma vez
+		if (AUDIO_G.fase == 0 && tipo != "ASIO" && AUDIO_FLAG.isFile())
+		{
+			AUDIO_G.fase = 1;
+			audioTentarAsio();
+			return;
+		}
+		if (tipo == "ASIO")
+		{
+			if (AUDIO_FLAG.isFile()) AUDIO_FLAG.deleteFileOrDirectory();
+			if (AUDIO_G.fase == 1 || AUDIO_G.fase == 2) audioAviso("ASIO aberto na " + Settings.getCurrentAudioDevice());
+			AUDIO_G.fase = 3;
+			AUDIO_G.aviso = "";
+		}
+		else if (AUDIO_G.fase < 2)
+		{
+			AUDIO_G.fase = 3;
+			AUDIO_G.aviso = "";
+		}
+		return;
+	}
+	// áudio fechado: só mexe no ASIO ou na volta para ele (o Windows Audio escolhido à mão fica)
+	if (tipo == "ASIO" || AUDIO_G.fase == 1)
+	{
+		AUDIO_G.tentativas++;
+		if (AUDIO_G.tentativas == 1)
+		{
+			audioAviso("ASIO nao abriu, tentando de novo...");
+			audioTentarAsio();
+			return;
+		}
+		AUDIO_G.fase = 2;
+		if (audioIrWindows())
+			audioAviso("ASIO ocupado (navegador?): tocando pelo Windows Audio. SETTINGS > TENTAR ASIO");
+		else
+			audioAviso("ASIO ocupado e sem Windows Audio: feche o som do navegador");
+		return;
+	}
+	if (AUDIO_G.tentativas == 0) audioAviso("Sem audio: confira a UR22 em SETTINGS > AUDIO");
+	AUDIO_G.tentativas = 1;
+});
+// SETTINGS: estado do áudio e o botão para voltar ao ASIO
+const var SetAsio = setButton("SetAsio", "TENTAR ASIO", 330, 60, 130, false);
+inline function onSetAsio(component, value)
+{
+	if (value < 0.5) return;
+	AUDIO_G.fase = 1;
+	AUDIO_G.tentativas = 0;
+	audioAviso("Tentando o ASIO...");
+	audioTentarAsio();
+}
+SetAsio.setControlCallback(onSetAsio);
+if (!Engine.isPlugin()) AudioTimer.startTimer(1500);
 
 // fim da abertura: grava o estado uma vez
 KV_BULK.on = false;
