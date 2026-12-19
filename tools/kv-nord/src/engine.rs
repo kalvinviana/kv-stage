@@ -974,14 +974,29 @@ impl Section {
 /// Maior pedaço de áudio calculado de uma vez (o resto vem em pedaços).
 const MAX_CHUNK: usize = 4096;
 
-/// Rampa de volume de uma camada dentro do bloco (do valor anterior ao novo).
-#[inline(always)]
-fn ramp(g: (f32, f32), i: usize, n: usize) -> f32 {
-    g.0 + (g.1 - g.0) * (i as f32 + 1.0) / n as f32
+/// Passo da rampa de volume das camadas, em amostras. A rampa anda numa grade fixa de 256
+/// amostras contadas desde o início, e não por bloco: assim o volume de cada amostra é o mesmo
+/// com qualquer tamanho de bloco (correção 6.5). Com blocos de 256 é a rampa de sempre.
+const RAMPA: usize = 256;
+
+/// Rampa de volume de uma camada num trecho da grade: vai de `a` (começo do trecho de 256) a
+/// `b` (fim dele); `p` é onde o bloco começa dentro do trecho.
+#[derive(Clone, Copy)]
+struct Rampa {
+    a: f32,
+    b: f32,
+    p: u32,
 }
 
-fn live_of(g: (f32, f32)) -> bool {
-    g.0 > 1e-5 || g.1 > 1e-5
+impl Rampa {
+    #[inline(always)]
+    fn em(self, i: usize) -> f32 {
+        self.a + (self.b - self.a) * ((self.p as usize + i) as f32 + 1.0) / RAMPA as f32
+    }
+
+    fn viva(self) -> bool {
+        self.a > 1e-5 || self.b > 1e-5
+    }
 }
 
 /// Área de trabalho de uma seção: som de cada camada, volume amostra a amostra e o que entra na
@@ -1180,7 +1195,7 @@ struct PianoJob<'a> {
     piano_b: &'a mut KvPiano,
     lat_src: &'a mut [crate::latcomp::LatComp; 4],
     lat_src_d: [usize; 4],
-    lg: [(f32, f32); 4],
+    lg: [Rampa; 4],
     n: usize,
     target: f32,
     k_smooth: f32,
@@ -1219,20 +1234,20 @@ impl PianoJob<'_> {
             self.cp.render_add(al, ar);
             bl.fill(0.0);
             br.fill(0.0);
-            if live_of(lg[1]) {
+            if lg[1].viva() {
                 self.piano_b.render_add(bl, br);
             }
             self.lat_src[0].process(al, ar, self.lat_src_d[0]);
             self.lat_src[1].process(bl, br, self.lat_src_d[1]);
             for i in 0..n {
-                let (ga, gb) = (ramp(lg[0], i, n), ramp(lg[1], i, n));
+                let (ga, gb) = (lg[0].em(i), lg[1].em(i));
                 al[i] *= ga;
                 ar[i] *= ga;
                 bl[i] *= gb;
                 br[i] *= gb;
             }
         }
-        self.fx.process(n, self.target, self.k_smooth, [live_of(lg[0]), live_of(lg[1]), false, false], false);
+        self.fx.process(n, self.target, self.k_smooth, [lg[0].viva(), lg[1].viva(), false, false], false);
     }
 }
 
@@ -1243,7 +1258,7 @@ struct OrganJob<'a> {
     b3_b: &'a mut KvOrgan,
     lat_src: &'a mut [crate::latcomp::LatComp; 4],
     lat_src_d: [usize; 4],
-    lg: [(f32, f32); 4],
+    lg: [Rampa; 4],
     n: usize,
     target: f32,
     k_smooth: f32,
@@ -1259,7 +1274,7 @@ impl OrganJob<'_> {
         let keys = self.fx.sec.keys_down;
         let mut live = [false; 4];
         for l in 0..2 {
-            live[l] = !skip && live_of(g[l]);
+            live[l] = !skip && g[l].viva();
         }
         {
             let w = &mut *self.fx.w;
@@ -1276,7 +1291,7 @@ impl OrganJob<'_> {
                         continue;
                     }
                     let [a, b] = if l == 0 { self.b3.render_frame() } else { self.b3_b.render_frame() };
-                    let k = ramp(g[l], i, n);
+                    let k = g[l].em(i);
                     let (x, y) = (a * k, b * k);
                     w.lay[2 * l][i] = x;
                     w.lay[2 * l + 1][i] = y;
@@ -1312,7 +1327,7 @@ struct SynJob<'a> {
     use_fm: bool,
     l: &'a mut Vec<f32>,
     r: &'a mut Vec<f32>,
-    g: (f32, f32),
+    g: Rampa,
     n: usize,
 }
 
@@ -1326,7 +1341,7 @@ impl SynJob<'_> {
             } else {
                 self.syn.render_frame()
             };
-            let k = ramp(self.g, i, n);
+            let k = self.g.em(i);
             self.l[i] = a * k;
             self.r[i] = b * k;
         }
@@ -1408,7 +1423,11 @@ pub struct KvEngine {
     /// camadas [seção][A, B, C, D] (só o synth tem C e D)
     layer_on: [[bool; 4]; 3],
     layer_gain: [[f32; 4]; 3],
+    /// rampa de volume das camadas na grade de `RAMPA` amostras: valor no fim do trecho atual
+    /// (`layer_smooth`), no começo dele (`layer_seg_a`) e onde o próximo bloco começa no trecho
     layer_smooth: [[f32; 4]; 3],
+    layer_seg_a: [[f32; 4]; 3],
+    layer_pos: usize,
     /// área de trabalho de cada seção (som das camadas, volume, o que soma na saída)
     work: [SecWork; 3],
     /// núcleos extras do processador (0.18.0)
@@ -1525,6 +1544,8 @@ impl KvEngine {
             layer_on: [[true, false, false, false]; 3],
             layer_gain: [[1.0; 4]; 3],
             layer_smooth: [[1.0, 0.0, 0.0, 0.0]; 3],
+            layer_seg_a: [[1.0, 0.0, 0.0, 0.0]; 3],
+            layer_pos: 0,
             work: [0, 1, 2].map(|_| SecWork::new()),
             pool: crate::pool::Pool::new(crate::pool::default_workers()),
             key_zone: [[21, 108]; 3],
@@ -2879,6 +2900,11 @@ impl KvEngine {
         let mut done = 0;
         while done < n {
             let mut m = (n - done).min(MAX_CHUNK);
+            // rampa de volume de camada andando: o pedaço termina no fim do trecho da grade, para
+            // o volume de cada amostra não depender do tamanho do bloco (correção 6.5)
+            if self.layer_rampando() {
+                m = m.min(RAMPA - self.layer_pos);
+            }
             // troca da SOBREAMOSTRAGEM tocando: o caminho do som muda de atraso de uma vez, o que
             // estalava. O volume desce em 5 ms, a troca acontece no silêncio, espera 3 ms (os filtros
             // novos começam vazios e o som leva até ~90 amostras para passar) e volta em 5 ms.
@@ -2977,29 +3003,62 @@ impl KvEngine {
         }
     }
 
+    /// Volume que a camada quer agora (fader, liga/desliga e MORPH do volume do synth).
+    fn layer_target(&self, s: usize, l: usize) -> f32 {
+        let mut t = if self.layer_on[s][l] { self.layer_gain[s][l] } else { 0.0 };
+        // MORPH do volume das camadas do synth: soma ao fader (o fader vale 1,4 no ganho)
+        if s == SEC_SYNTH && self.layer_on[s][l] {
+            let mv = if l == 0 { self.va.morph_volume() } else { self.syn_l[l - 1].morph_volume() };
+            if mv != 0.0 {
+                t = morph_layer_gain(t, mv);
+            }
+        }
+        t
+    }
+
+    /// Quanto a rampa das camadas anda em cada trecho de RAMPA amostras (10 ms).
+    fn k_rampa(&self) -> f32 {
+        1.0 - (-(RAMPA as f32) / (0.01 * self.sample_rate)).exp()
+    }
+
+    /// Alguma rampa de volume de camada ainda anda (ou vai andar no próximo trecho)? Parada é
+    /// quando o trecho começa e termina no mesmo valor e o próximo também daria o mesmo.
+    fn layer_rampando(&self) -> bool {
+        let k = self.k_rampa();
+        for s in 0..3 {
+            for l in 0..4 {
+                let (a, b) = (self.layer_seg_a[s][l], self.layer_smooth[s][l]);
+                if a != b || b + (self.layer_target(s, l) - b) * k != b {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     fn render_block(&mut self, out_l: &mut [f32], out_r: &mut [f32]) {
         let n = out_l.len();
         let quiet_limit = (self.sample_rate * QUIET_SECONDS) as usize;
         self.update_latency();
         let k_smooth = 1.0 - (-1.0 / (0.01 * self.sample_rate)).exp();
         // volume de cada camada (rampa curta ao mexer no fader / ligar e desligar)
-        let mut lg = [[(0.0f32, 0.0f32); 4]; 3];
+        // na grade de RAMPA amostras: no começo de cada trecho calcula o valor do fim dele; o
+        // render_add corta o bloco no fim do trecho enquanto alguma rampa anda
+        let pos = self.layer_pos;
+        let k_rampa = self.k_rampa();
+        let mut lg = [[Rampa { a: 0.0, b: 0.0, p: 0 }; 4]; 3];
         for s in 0..3 {
             for l in 0..4 {
-                let mut t = if self.layer_on[s][l] { self.layer_gain[s][l] } else { 0.0 };
-                // MORPH do volume das camadas do synth: soma ao fader (o fader vale 1,4 no ganho)
-                if s == SEC_SYNTH && self.layer_on[s][l] {
-                    let mv = if l == 0 { self.va.morph_volume() } else { self.syn_l[l - 1].morph_volume() };
-                    if mv != 0.0 {
-                        t = morph_layer_gain(t, mv);
-                    }
+                if pos == 0 {
+                    let t = self.layer_target(s, l);
+                    let a = self.layer_smooth[s][l];
+                    self.layer_seg_a[s][l] = a;
+                    self.layer_smooth[s][l] = a + (t - a) * k_rampa;
                 }
-                let a = self.layer_smooth[s][l];
-                let b = a + (t - a) * (1.0 - (-(n as f32) / (0.01 * self.sample_rate)).exp());
-                self.layer_smooth[s][l] = b;
-                lg[s][l] = (a, b);
+                lg[s][l] = Rampa { a: self.layer_seg_a[s][l], b: self.layer_smooth[s][l], p: pos as u32 };
             }
         }
+        self.layer_pos = (pos + n) % RAMPA;
         // amostras Nord das camadas do synth: o synth da camada lê a amostra no lugar do
         // oscilador (o banco novo entra assim que abrir; o anterior é liberado fora do áudio)
         let mut smp = [false; 4];
@@ -3021,7 +3080,7 @@ impl KvEngine {
         let syn_skip = self.sec[SEC_SYNTH].sleeping;
         let mut syn_live = [false; 4];
         for l in 0..4 {
-            syn_live[l] = !syn_skip && live_of(lg[SEC_SYNTH][l]);
+            syn_live[l] = !syn_skip && lg[SEC_SYNTH][l].viva();
             if !syn_live[l] {
                 self.work[SEC_SYNTH].lay[2 * l][..n].fill(0.0);
                 self.work[SEC_SYNTH].lay[2 * l + 1][..n].fill(0.0);
