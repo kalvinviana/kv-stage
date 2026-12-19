@@ -413,3 +413,105 @@ mod tests {
         assert!(b < a - 10.0, "direto {a:.1} dB, 4x {b:.1} dB");
     }
 }
+
+// ---- os dois canais (esquerdo e direito) juntos (0.18.6) ----
+// A mesma conta de `Down4`/`Up4`/`Os4`, na mesma ordem, feita em cada canal: o som é o mesmo
+// bit a bit, e o processador calcula os dois canais de uma vez (o synth na MÁXIMA fica mais leve).
+/// `Line` com um par de amostras (esquerda, direita) em cada posição.
+#[derive(Clone, Copy)]
+struct Line2<const L: usize, const D: usize> {
+    buf: [[f32; 2]; D],
+    w: usize,
+}
+impl<const L: usize, const D: usize> Default for Line2<L, D> {
+    fn default() -> Self {
+        Self { buf: [[0.0; 2]; D], w: 0 }
+    }
+}
+impl<const L: usize, const D: usize> Line2<L, D> {
+    #[inline]
+    fn push(&mut self, x: [f32; 2]) {
+        self.w = if self.w == 0 { L - 1 } else { self.w - 1 };
+        self.buf[self.w] = x;
+        self.buf[self.w + L] = x;
+    }
+    #[inline]
+    fn last(&self) -> &[[f32; 2]; L] {
+        self.buf[self.w..self.w + L].try_into().unwrap()
+    }
+}
+#[inline]
+fn hb2<const L: usize, const N: usize>(s: &[[f32; 2]; L], c: &[f32; N]) -> [f32; 2] {
+    let m = 2 * N - 1;
+    let mut y = [0.5 * s[m][0], 0.5 * s[m][1]];
+    for j in 0..N {
+        let k = 2 * j + 1;
+        y[0] += c[j] * (s[m - k][0] + s[m + k][0]);
+        y[1] += c[j] * (s[m - k][1] + s[m + k][1]);
+    }
+    y
+}
+#[inline]
+fn hb_up2<const L: usize, const N: usize>(s: &[[f32; 2]; L], c: &[f32; N]) -> [[f32; 2]; 2] {
+    let h = N - 1;
+    let mut y = [0.0f32; 2];
+    for j in 0..N {
+        y[0] += c[j] * (s[h - j][0] + s[h + 1 + j][0]);
+        y[1] += c[j] * (s[h - j][1] + s[h + 1 + j][1]);
+    }
+    [[2.0 * y[0], 2.0 * y[1]], s[h]]
+}
+/// `Down4` para os dois canais.
+#[derive(Clone, Copy, Default)]
+pub struct Down4x2 {
+    a: Line2<L2, D2>,
+    b: Line2<L1, D1>,
+}
+impl Down4x2 {
+    #[inline]
+    pub fn run(&mut self, x: [[f32; 2]; 4]) -> [f32; 2] {
+        let c = coefs();
+        self.a.push(x[0]);
+        let y0 = hb2(self.a.last(), &c.c2);
+        self.a.push(x[1]);
+        self.a.push(x[2]);
+        let y1 = hb2(self.a.last(), &c.c2);
+        self.a.push(x[3]);
+        self.b.push(y0);
+        self.b.push(y1);
+        hb2(self.b.last(), &c.c1)
+    }
+}
+/// `Up4` para os dois canais.
+#[derive(Clone, Copy, Default)]
+pub struct Up4x2 {
+    a: Line2<U1, DU1>,
+    b: Line2<U2, DU2>,
+}
+impl Up4x2 {
+    #[inline]
+    pub fn run(&mut self, x: [f32; 2]) -> [[f32; 2]; 4] {
+        let c = coefs();
+        self.a.push(x);
+        let e = hb_up2(self.a.last(), &c.c1);
+        self.b.push(e[0]);
+        let o0 = hb_up2(self.b.last(), &c.c2);
+        self.b.push(e[1]);
+        let o1 = hb_up2(self.b.last(), &c.c2);
+        [o0[0], o0[1], o1[0], o1[1]]
+    }
+}
+/// `Os4` para os dois canais (a mesma `f` em cada um).
+#[derive(Clone, Copy, Default)]
+pub struct Os4x2 {
+    up: Up4x2,
+    down: Down4x2,
+}
+impl Os4x2 {
+    #[inline]
+    pub fn run(&mut self, x: [f32; 2], f: impl Fn(f32) -> f32) -> [f32; 2] {
+        let u = self.up.run(x);
+        let g = |p: [f32; 2]| [f(p[0]), f(p[1])];
+        self.down.run([g(u[0]), g(u[1]), g(u[2]), g(u[3])])
+    }
+}
