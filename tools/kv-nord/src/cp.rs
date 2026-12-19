@@ -140,10 +140,9 @@ struct Voice {
     a2: [f32; MAXC],
     y1: [f32; MAXC],
     y2: [f32; MAXC],
-    /// estimativa da amplitude de cada componente (para parar os que já sumiram)
-    amp: [f32; MAXC],
-    /// decaimento da estimativa por bloco de 256 amostras
-    blk: [f32; MAXC],
+    /// amostras até cada componente cair abaixo de 1e-6, quando para de ser calculado. Conta
+    /// amostra a amostra: a corda para na mesma amostra com qualquer tamanho de bloco.
+    life: [u32; MAXC],
     freq: [f32; MAXC],
     t60: [f32; MAXC],
     /// ataque gravado: qual entrada, posição e passo de leitura, ganho
@@ -153,6 +152,8 @@ struct Voice {
     res_gain: f32,
     noise: f32,
     noise_mul: f32,
+    /// sorteio do ruído desta nota (cada nota tem o seu: o som não depende do tamanho do bloco)
+    rng: u32,
     age: u64,
 }
 
@@ -168,8 +169,7 @@ impl Default for Voice {
             a2: [0.0; MAXC],
             y1: [0.0; MAXC],
             y2: [0.0; MAXC],
-            amp: [0.0; MAXC],
-            blk: [0.0; MAXC],
+            life: [0; MAXC],
             freq: [0.0; MAXC],
             t60: [0.0; MAXC],
             res_entry: 0,
@@ -178,9 +178,17 @@ impl Default for Voice {
             res_gain: 0.0,
             noise: 0.0,
             noise_mul: 0.0,
+            rng: 1,
             age: 0,
         }
     }
+}
+
+fn noise(rng: &mut u32) -> f32 {
+    *rng ^= *rng << 13;
+    *rng ^= *rng >> 17;
+    *rng ^= *rng << 5;
+    (*rng as f32 / u32::MAX as f32) * 2.0 - 1.0
 }
 
 /// Variações fixas de cada tecla (o instrumento real não é perfeito): número pseudoaleatório.
@@ -278,11 +286,10 @@ impl KvCp {
         self.eq_on = bass.abs() > 0.05 || treble.abs() > 0.05;
     }
 
-    fn rand(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 17;
-        self.rng ^= self.rng << 5;
-        (self.rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+    /// Semente do ruído de uma nota nova: anda uma vez por nota, na ordem das notas.
+    fn seed(&mut self) -> u32 {
+        noise(&mut self.rng);
+        self.rng
     }
 
     pub fn active_voices(&self) -> usize {
@@ -304,12 +311,35 @@ impl KvCp {
         (best.0, best.2)
     }
 
-    fn set_res(a1: &mut f32, a2: &mut f32, blk: &mut f32, f: f32, t60: f32, sr: f32) {
+    fn set_res(a1: &mut f32, a2: &mut f32, f: f32, t60: f32, sr: f32) {
         let w = TAU * f / sr;
         let r = (-6.907_755 / (t60.max(0.002) * sr)).exp();
         *a1 = 2.0 * r * w.cos();
         *a2 = -r * r;
-        *blk = r.powi(256);
+    }
+
+    /// Amostras até a amplitude `a` cair abaixo de 1e-6 com o raio r = √(−a2).
+    fn life_of(a: f32, a2: f32) -> u32 {
+        let lr = -(-a2).sqrt().ln();
+        if a <= 1e-6 || lr <= 0.0 {
+            return 0;
+        }
+        ((a / 1e-6).ln() / lr).ceil().min(u32::MAX as f32) as u32
+    }
+
+    /// Troca o raio do componente j mantendo a amplitude e a fase atuais, e refaz a vida dele.
+    fn set_radius(v: &mut Voice, j: usize, a1: f32, a2: f32) {
+        // y[n-2] = A·r^-1·cos(θ - w): só muda o raio
+        let r_old = (-v.a2[j]).sqrt().max(1e-9);
+        let r_new = (-a2).sqrt();
+        v.y2[j] *= r_old / r_new;
+        // o que faltava cair no raio velho, agora no novo: r_old^vida = r_new^vida_nova
+        let (lo, ln) = (-r_old.ln(), -r_new.ln());
+        if ln > 0.0 {
+            v.life[j] = (v.life[j] as f32 * lo / ln).ceil().min(u32::MAX as f32) as u32;
+        }
+        v.a1[j] = a1;
+        v.a2[j] = a2;
     }
 
     /// Para depressa a voz (nova batida na mesma tecla ou falta de vozes).
@@ -317,17 +347,11 @@ impl KvCp {
         let sr = self.sr;
         let v = &mut self.voices[i];
         for j in 0..v.nc {
-            if v.amp[j] > 0.0 && v.t60[j] > t {
+            if v.life[j] > 0 && v.t60[j] > t {
                 v.t60[j] = t;
-                let (mut a1, mut a2, mut blk) = (0.0, 0.0, 0.0);
-                Self::set_res(&mut a1, &mut a2, &mut blk, v.freq[j], t, sr);
-                // mantém a amplitude e a fase atuais (só muda o raio): y[n-2] = A·r^-1·cos(θ - w)
-                let r_old = (-v.a2[j]).sqrt().max(1e-9);
-                let r_new = (-a2).sqrt();
-                v.y2[j] *= r_old / r_new;
-                v.a1[j] = a1;
-                v.a2[j] = a2;
-                v.blk[j] = blk;
+                let (mut a1, mut a2) = (0.0, 0.0);
+                Self::set_res(&mut a1, &mut a2, v.freq[j], t, sr);
+                Self::set_radius(v, j, a1, a2);
             }
         }
         v.held = false;
@@ -380,8 +404,10 @@ impl KvCp {
         let b70 = if cp70 { e.b * 0.8 } else { 0.0 };
         let nyq = sr * 0.45;
         self.clock += 1;
+        let seed = self.seed();
         let v = &mut self.voices[idx];
         *v = Voice::default();
+        v.rng = seed;
         v.active = true;
         v.key = k;
         v.held = true;
@@ -402,17 +428,16 @@ impl KvCp {
                 a *= (f / 160.0).powf(0.8);
             }
             let t60 = if c.t60 > 0.25 { (c.t60 * sus).min(40.0) } else { c.t60 };
-            let (mut a1, mut a2, mut blk) = (0.0, 0.0, 0.0);
-            Self::set_res(&mut a1, &mut a2, &mut blk, f, t60, sr);
+            let (mut a1, mut a2) = (0.0, 0.0);
+            Self::set_res(&mut a1, &mut a2, f, t60, sr);
             // estado inicial de A·r^n·cos(w·n + fase): os valores em n = -1 e n = -2
             let w = TAU * f / sr;
             let r = (-a2).sqrt();
             v.a1[nc] = a1;
             v.a2[nc] = a2;
-            v.blk[nc] = blk;
             v.y1[nc] = a * (c.phase - w).cos() / r;
             v.y2[nc] = a * (c.phase - 2.0 * w).cos() / (r * r);
-            v.amp[nc] = a.abs().max(1e-9);
+            v.life[nc] = Self::life_of(a.abs().max(1e-9), a2);
             v.freq[nc] = f;
             v.t60[nc] = t60;
             nc += 1;
@@ -443,15 +468,10 @@ impl KvCp {
         let nl = 2.0 * self.noise_level;
         let v = &mut self.voices[i];
         for j in 0..v.nc {
-            if v.amp[j] > 0.0 && v.t60[j] > td {
-                let (mut a1, mut a2, mut blk) = (0.0, 0.0, 0.0);
-                Self::set_res(&mut a1, &mut a2, &mut blk, v.freq[j], td, sr);
-                let r_old = (-v.a2[j]).sqrt().max(1e-9);
-                let r_new = (-a2).sqrt();
-                v.y2[j] *= r_old / r_new;
-                v.a1[j] = a1;
-                v.a2[j] = a2;
-                v.blk[j] = blk;
+            if v.life[j] > 0 && v.t60[j] > td {
+                let (mut a1, mut a2) = (0.0, 0.0);
+                Self::set_res(&mut a1, &mut a2, v.freq[j], td, sr);
+                Self::set_radius(v, j, a1, a2);
                 v.t60[j] = td;
             }
         }
@@ -510,22 +530,18 @@ impl KvCp {
         while done < n {
             let m = (n - done).min(256);
             let mut bus = [0f32; 256];
-            let mut nz = [0f32; 256];
-            if self.voices.iter().any(|v| v.active && v.noise > 1e-7) {
-                for x in nz[..m].iter_mut() {
-                    *x = self.rand();
-                }
-            }
             for v in self.voices.iter_mut().filter(|v| v.active) {
                 let mut alive = false;
                 for j in 0..v.nc {
-                    if v.amp[j] < 1e-6 {
+                    if v.life[j] == 0 {
                         continue;
                     }
                     alive = true;
                     let (a1, a2) = (v.a1[j], v.a2[j]);
                     let (mut y1, mut y2) = (v.y1[j], v.y2[j]);
-                    for o in bus[..m].iter_mut() {
+                    let k = m.min(v.life[j] as usize);
+                    v.life[j] -= k as u32;
+                    for o in bus[..k].iter_mut() {
                         let y = a1 * y1 + a2 * y2;
                         y2 = y1;
                         y1 = y;
@@ -533,10 +549,6 @@ impl KvCp {
                     }
                     v.y1[j] = y1;
                     v.y2[j] = y2;
-                    v.amp[j] *= v.blk[j];
-                    if v.amp[j] < 1e-6 {
-                        v.amp[j] = 0.0;
-                    }
                 }
                 if v.res_gain > 0.0 {
                     let res = &b.entries[v.res_entry].res;
@@ -555,8 +567,12 @@ impl KvCp {
                 }
                 if v.noise > 1e-7 {
                     alive = true;
-                    for (i, o) in bus[..m].iter_mut().enumerate() {
-                        *o += nz[i] * v.noise;
+                    // amostra a amostra: o ruído acaba na mesma amostra com qualquer bloco
+                    for o in bus[..m].iter_mut() {
+                        if v.noise <= 1e-7 {
+                            break;
+                        }
+                        *o += noise(&mut v.rng) * v.noise;
                         v.noise *= v.noise_mul;
                     }
                 }

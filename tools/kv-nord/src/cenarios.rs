@@ -61,5 +61,46 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn", "OrganLayerBOn"] { camadas.push((n.to_string(), 1.0)); }
     for n in ["SynBUnison", "SynCUnison", "SynDUnison"] { camadas.push((n.to_string(), 3.0)); }
     v.push(("tudo_camadas".into(), camadas));
+    // acrescentados em 19/12/2026 (0.18.5): os instrumentos que faltavam. Pianos CP-70 e CP-80,
+    // botões do piano, do Rhodes/Wurlitzer e do Clavinet, registros e percussão do órgão, e os
+    // efeitos das cadeias do piano e do órgão (até aqui só a do synth era testada).
+    let piano = |m: f32| { let mut b = only("Piano"); b.push(("PianoModel".into(), m)); b };
+    for m in 5..7 { add(&mut v, format!("pno_m{m}"), only("Piano"), &[("PianoModel", m as f32), ("PianoWarmth", 0.5)]); }
+    for m in 1..7 { add(&mut v, format!("pno_botoes{m}"), piano(m as f32), &[("PianoTimbre", 3.0), ("PianoDynComp", 2.0), ("PianoTouch", 2.0), ("PianoUnison", 2.0), ("PianoWidth", 0.5), ("PianoRelease", 1.0), ("PianoSoftRel", 1.0), ("PianoResonance", 1.0), ("PianoSoundboard", 1.0)]); }
+    let ep = ["EpHardness", "EpBark", "EpPickup", "EpBell", "EpSustain", "EpBeat", "EpDamper", "EpNoise", "EpVariation"];
+    for m in 1..4 { for (nome, x, eq) in [("max", 1.0f32, 12.0f32), ("min", 0.0, -12.0)] {
+        let mut b = piano(m as f32); for k in ep { b.push((k.to_string(), x)); }
+        b.push(("EpBass".into(), eq)); b.push(("EpTreble".into(), eq)); v.push((format!("pno_ep_{nome}{m}"), b));
+    }}
+    for c in [0, 1, 3] { add(&mut v, format!("pno_clav_capt{c}"), piano(4.0), &[("ClavPickup", c as f32)]); }
+    for f in ["ClavBrilliant", "ClavTreble", "ClavMedium", "ClavSoft", "ClavMute"] { add(&mut v, format!("pno_clav_{}", f[4..].to_lowercase()), piano(4.0), &[(f, 1.0)]); }
+    for c in 0..3 { add(&mut v, format!("pno_calor{c}"), piano(2.0), &[("PianoWarmth", 0.9), ("PianoWarmthChar", c as f32)]); }
+    let regs: [[f32; 9]; 6] = [[8., 8., 8., 0., 0., 0., 0., 0., 0.], [8.; 9], [8., 0., 8., 0., 0., 0., 0., 0., 8.], [0., 0., 8., 8., 0., 0., 0., 0., 0.], [8., 0., 0., 0., 0., 0., 8., 8., 8.], [6., 8., 8., 6., 0., 0., 0., 0., 3.]];
+    for (i, r) in regs.iter().enumerate() {
+        let mut b = only("Organ"); for (j, x) in r.iter().enumerate() { b.push((format!("Drawbar{}", j + 1), *x)); } v.push((format!("org_reg{i}"), b));
+    }
+    for t in [0.0, 1.0] { for so in [0.0, 1.0] { for fa in [0.0, 1.0] {
+        add(&mut v, format!("org_perc_t{t}_s{so}_f{fa}"), only("Organ"), &[("PercOn", 1.0), ("PercThird", t), ("PercSoft", so), ("PercFast", fa)]);
+    }}}
+    add(&mut v, "org_sem_clique".into(), only("Organ"), &[("OrganClick", 0.0)]);
+    add(&mut v, "org_vazamento".into(), only("Organ"), &[("OrganLeak", 1.0)]);
+    add(&mut v, "org_perc_nivel".into(), only("Organ"), &[("PercOn", 1.0), ("OrganPercLevel", 1.0), ("OrganPercDecay", 1.0)]);
+    for m in 1..5 {
+        let mut b = only("Organ"); b.push(("OrganModel".into(), m as f32)); for j in 1..10 { b.push((format!("Drawbar{j}"), 8.0)); } v.push((format!("org_cheio{m}"), b));
+    }
+    for c in 0..3 { add(&mut v, format!("org_calor{c}"), only("Organ"), &[("OrganWarmth", 0.9), ("OrganWarmthChar", c as f32)]); }
+    for (sec, base) in [("Piano", piano(1.0)), ("Organ", only("Organ"))] {
+        let pre = if sec == "Piano" { "pnofx" } else { "orgfx" };
+        let fx = |v: &mut Vec<(String, Vec<(String, f32)>)>, nome: &str, extra: &[(&str, f32)]| {
+            let mut b = base.clone(); for (k, x) in extra { b.push((format!("{sec}{k}"), *x)); } v.push((format!("{pre}_{nome}"), b));
+        };
+        for t in [0, 3, 6] { fx(&mut v, &format!("mod1_{t}"), &[("Mod1On", 1.0), ("Mod1Type", t as f32), ("Mod1Rate", 5.0), ("Mod1Amount", 0.7)]); }
+        for t in [0, 3, 6] { fx(&mut v, &format!("mod2_{t}"), &[("Mod2On", 1.0), ("Mod2Type", t as f32), ("Mod2Rate", 1.5), ("Mod2Amount", 0.7)]); }
+        for t in [1, 4] { fx(&mut v, &format!("amp_{t}"), &[("AmpOn", 1.0), ("AmpType", t as f32), ("Drive", 0.6), ("Bass", 4.0), ("Mid", -3.0), ("Treble", 5.0)]); }
+        fx(&mut v, "comp", &[("CompOn", 1.0), ("CompAmount", 0.8)]);
+        fx(&mut v, "delay", &[("DelayOn", 1.0), ("DelayTime", 230.0), ("DelayFeedback", 0.6), ("DelayMix", 0.5), ("DelayPingPong", 1.0)]);
+        for t in [0, 3] { fx(&mut v, &format!("rev_{t}"), &[("ReverbOn", 1.0), ("ReverbType", t as f32), ("ReverbColor", 2.0), ("ReverbMix", 0.6)]); }
+        fx(&mut v, "rig", &[("RigOn", 1.0), ("RigPreType", 2.0), ("RigAmpType", 3.0), ("RigMicType", 1.0), ("RigMicPos", 0.6), ("RigPreDrive", 0.6), ("RigAmpGain", 0.6)]);
+    }
     v
 }
