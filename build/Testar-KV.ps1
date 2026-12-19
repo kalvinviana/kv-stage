@@ -5,6 +5,10 @@ Uso (no PowerShell):
   powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Testar-KV.ps1
 
 Opcoes:
+  -Limpar       antes de medir, fecha o que atrapalha: navegadores, Teams, Discord, Spotify,
+                WhatsApp, Steam, OneDrive, Dropbox e Zoom (pergunta antes; o HISE e o KV Stage
+                voce fecha), liga o plano Alto desempenho (Otimizar-Windows.ps1 -SemAbrir) e
+                espera 20 s. Para voltar o plano de energia: Otimizar-Windows.ps1 -Desfazer
   -Rapido       mede cada cenario de CPU por 2 s (o normal e 4 s) e pula o serrilhado
   -Raiz C:\KV   pasta do KV (padrao C:\KV)
 
@@ -26,7 +30,8 @@ Nao muda nada no KV Stage, nos scripts, na dll nem no Windows.
 #>
 param(
     [string]$Raiz = 'C:\KV',
-    [switch]$Rapido
+    [switch]$Rapido,
+    [switch]$Limpar
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -53,6 +58,12 @@ function Nota($nivel, $texto) {
 function Info($texto) { Escrever "            $texto" 'Gray' }
 function Num($s) { [double]::Parse($s, [Globalization.CultureInfo]::InvariantCulture) }
 function Fmt($x) { $x.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture) }
+# programas que disputam o processador (os nomes exatos: o msedgewebview2 e o chrome-native-host
+# sao pecas que outros programas usam por dentro, nao o navegador)
+$pesados = @('chrome', 'msedge', 'firefox', 'opera', 'brave', 'vivaldi', 'Teams', 'ms-teams', 'Discord', 'Spotify', 'WhatsApp', 'steam', 'steamwebhelper', 'OneDrive', 'Dropbox', 'Zoom')
+function ProgramasPesados { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -in $pesados }) }
+function ProgramasKV { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'HISE*' -or $_.ProcessName -like 'KV*Stage*' }) }
+$otimizou = $false
 # roda um programa e devolve as linhas (as que ele escreve no stderr tambem, sem parar o teste)
 function Rodar($exe) {
     $ErrorActionPreference = 'Continue'
@@ -73,7 +84,7 @@ try {
     Escrever "KV Stage - teste do PC ($($quando.ToString('dd/MM/yyyy HH:mm')))" 'White'
     Escrever "Computador: $env:COMPUTERNAME  $win" 'White'
     if ($versaoFerr) { Escrever "Ferramentas: $versaoFerr" 'White' }
-    Write-Host 'Leva uns 5 minutos. Nao precisa mexer no PC enquanto roda.'
+    Write-Host 'Leva uns 6 minutos. Nao precisa mexer no PC enquanto roda.'
 
     # 1. Ferramentas e programas abertos
     Passo 'Ferramentas e programas abertos'
@@ -83,9 +94,51 @@ try {
         throw 'sem ferramentas'
     }
     Nota 'OK' "ferramentas em $Ferramentas"
-    $abertos = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(HISE|KV.*Stage|chrome|msedge|firefox|opera|brave)' } | ForEach-Object { $_.ProcessName } | Sort-Object -Unique)
-    if ($abertos) { Nota 'ATENCAO' ("abertos: " + ($abertos -join ', ') + '. As medidas de CPU saem mais altas; feche e teste de novo para comparar.') }
-    else { Nota 'OK' 'nenhum navegador nem o HISE/KV Stage aberto (as medidas de CPU valem)' }
+
+    if ($Limpar) {
+        Passo 'Limpando o PC antes de medir'
+        if (@(ProgramasKV).Count) {
+            Write-Host '   O HISE ou o KV Stage esta aberto. Feche voce mesmo (pode ter algo sem salvar) e aperte Enter.' -ForegroundColor Yellow
+            [void](Read-Host '   Enter para continuar')
+        }
+        $lista = @(ProgramasPesados)
+        if ($lista.Count) {
+            $nomes = ($lista | ForEach-Object { $_.ProcessName } | Sort-Object -Unique) -join ', '
+            Write-Host "   Vou fechar: $nomes" -ForegroundColor Yellow
+            Write-Host '   Salve o que precisar antes. O navegador fecha inteiro, inclusive a conversa com o Claude: o teste' -ForegroundColor Yellow
+            Write-Host '   continua sozinho e o relatorio fica em C:\KV\testes\relatorio.txt. O Chrome e o Edge oferecem reabrir as abas.' -ForegroundColor Yellow
+            $r = Read-Host '   Enter para fechar (ou N e Enter para nao fechar nada)'
+            if ($r -notmatch '^[nN]') {
+                foreach ($p in $lista) { try { if ($p.MainWindowHandle -ne [IntPtr]::Zero) { [void]$p.CloseMainWindow() } } catch { } }
+                $limite = (Get-Date).AddSeconds(10)
+                while (@(ProgramasPesados).Count -and (Get-Date) -lt $limite) { Start-Sleep -Milliseconds 500 }
+                foreach ($p in @(ProgramasPesados)) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { } }
+                Start-Sleep -Seconds 1
+                $resto = @(ProgramasPesados)
+                if ($resto.Count) { Info ('nao fecharam: ' + (($resto | ForEach-Object { $_.ProcessName } | Sort-Object -Unique) -join ', ')) }
+                else { Info "fechados: $nomes" }
+            } else { Info 'voce escolheu nao fechar nada' }
+        } else { Info 'nenhum navegador ou programa pesado aberto' }
+        $otim = Join-Path $PSScriptRoot 'Otimizar-Windows.ps1'
+        if (Test-Path $otim) {
+            Info 'plano de energia Alto desempenho e USB sem economia (Otimizar-Windows.ps1 -SemAbrir)'
+            try { & powershell -NoProfile -ExecutionPolicy Bypass -File $otim -SemAbrir -Raiz $Raiz | Out-Null; $otimizou = ($LASTEXITCODE -eq 0); if (-not $otimizou) { Info 'o Otimizar-Windows.ps1 parou no meio (rode ele sozinho para ver o motivo)' } } catch { Info "o Otimizar-Windows.ps1 nao rodou: $($_.Exception.Message)" }
+        }
+        Write-Host '   Esperando 20 s para o Windows se acalmar...'
+        Start-Sleep -Seconds 20
+    }
+
+    $abertos = @(@(ProgramasPesados) + @(ProgramasKV) | ForEach-Object { $_.ProcessName } | Sort-Object -Unique)
+    if ($abertos.Count) { Nota 'ATENCAO' ("abertos: " + ($abertos -join ', ') + '. As medidas de CPU saem mais altas; feche e teste de novo, ou rode o teste com -Limpar.') }
+    else { Nota 'OK' 'nenhum navegador, HISE, KV Stage ou programa pesado aberto (as medidas de CPU valem)' }
+    if (@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -in @('TiWorker', 'TrustedInstaller', 'MoUsoCoreWorker', 'wuauclt') }).Count) {
+        Nota 'ATENCAO' 'o Windows Update esta trabalhando agora: as medidas de CPU saem mais altas. Espere ele terminar e teste de novo.'
+    }
+    try {
+        $bateria = Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop | Select-Object -First 1
+        if ($bateria -and $bateria.BatteryStatus -eq 1) { Nota 'ATENCAO' 'o notebook esta na bateria: o processador fica mais lento. Ligue o carregador e teste de novo.' }
+        elseif ($bateria) { Info 'carregador ligado' }
+    } catch { }
 
     # 2. Processador
     Passo 'Processador'
@@ -109,7 +162,20 @@ try {
     Passo 'Som: comparando com o som oficial do GitHub (bit a bit)'
     $ref = Join-Path $Ferramentas 'golden-ref.txt'
     $t0 = Get-Date
-    $saidaGolden = @(Rodar (Join-Path $pastaMedir 'kv-golden.exe') hashes | Where-Object { $_ -match '^\S+ [0-9a-f]{16}$' })
+    $totalRef = 0
+    if (Test-Path $ref) { $totalRef = @(Get-Content $ref).Count }
+    $feitos = 0
+    # aqui sem o Rodar, para mostrar o andamento enquanto o kv-golden calcula
+    $exeGolden = Join-Path $pastaMedir 'kv-golden.exe'
+    $saidaGolden = @(& { $ErrorActionPreference = 'Continue'; & $exeGolden hashes 2>&1 } | ForEach-Object {
+        $linha = "$_"
+        if ($linha -match '^\S+ [0-9a-f]{16}$') {
+            $feitos++
+            if ($feitos % 5 -eq 0) { Write-Host -NoNewline ("`r            calculando o som: $feitos" + $(if ($totalRef) { " de $totalRef" } else { '' }) + ' cenarios') }
+            $linha
+        }
+    })
+    Write-Host ("`r" + (' ' * 60) + "`r") -NoNewline
     $saidaGolden | Set-Content -Encoding UTF8 (Join-Path $Pasta 'som-assinaturas.txt')
     $seg = [int]((Get-Date) - $t0).TotalSeconds
     if ($LASTEXITCODE -ne 0 -or $saidaGolden.Count -eq 0) {
@@ -277,3 +343,7 @@ $corFim = if ($conta['FALHOU']) { 'Red' } elseif ($conta['ATENCAO']) { 'Yellow' 
 foreach ($l in $topo) { Write-Host $l -ForegroundColor $corFim }
 Write-Host "Relatorio: $arqRel"
 Write-Host "Para abrir: notepad $(Join-Path $Testes 'relatorio.txt')"
+if ($otimizou) {
+    Write-Host 'O Windows ficou no plano Alto desempenho (bom para tocar). Para voltar como estava:'
+    Write-Host '  powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer'
+}
