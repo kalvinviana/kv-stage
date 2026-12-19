@@ -31,7 +31,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: Checar os scripts do HISE (nomes repetidos, chaves, KVP)
         run: python tools/hise-check/check_scripts.py hise
@@ -77,7 +77,7 @@ jobs:
       - name: Testar o kv-biblioteca
         working-directory: tools/kv-biblioteca
         run: cargo test --release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.event_name != 'pull_request'
         with:
           name: kv-biblioteca-windows
