@@ -5,7 +5,9 @@ Como rodar (PowerShell, com o HISE e o KV Stage FECHADOS):
   powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-KV.ps1
 
 Opcoes:
-  -Avx2         usa a kv_nord.dll mais rapida (PCs de 2013 em diante)
+  -SemAvx2      usa a kv_nord.dll comum mesmo se o processador tiver AVX2
+                (sem opcao, o atualizador confere o processador e usa a dll AVX2, mais
+                rapida, quando ele tem AVX2; o som das duas e o mesmo)
   -SemScripts   nao copia os scripts do HISE (so o motor e as ferramentas)
   -SemGit       nao atualiza a pasta do repositorio (C:\KV\kv-stage)
   -Raiz D:\KV   outra pasta do KV (padrao: KV_ROOT ou C:\KV)
@@ -13,7 +15,8 @@ Opcoes:
 O que faz:
   1. Atualiza C:\KV\kv-stage com o main do GitHub (so se nao houver mudancas locais).
   2. Guarda a kv_nord.dll e os scripts atuais em C:\KV\backup\<data-hora>.
-  3. Baixa a kv_nord.dll nova do ramo builds e poe em C:\KV\KVStage.
+  3. Baixa a kv_nord.dll nova do ramo builds e poe em C:\KV\KVStage (a AVX2 se o
+     processador tiver AVX2).
   4. Copia os scripts de kv-stage\hise\Scripts para C:\KV\KVStage\Scripts.
   5. Poe a coluna SYN D antes do EDITAR e do SETTINGS na lista de pecas do projeto do HISE
      (XmlPresetBackups\KVStageUIData\KVStageDesktop.xml), para ela ficar atras dos menus.
@@ -24,6 +27,7 @@ Nada e apagado: o que foi trocado fica no backup.
 param(
     [string]$Raiz = $(if ($env:KV_ROOT) { $env:KV_ROOT } else { 'C:\KV' }),
     [switch]$Avx2,
+    [switch]$SemAvx2,
     [switch]$SemScripts,
     [switch]$SemGit
 )
@@ -100,10 +104,19 @@ Ok 'backup feito'
 
 # 3. Motor
 Passo 'Baixando a kv_nord.dll do ramo builds'
-$origem = if ($Avx2) { 'kv-nord/avx2/kv_nord.dll' } else { 'kv-nord/kv_nord.dll' }
+# AVX2: a dll feita para processadores com AVX2 (quase todos de 2013 em diante) e mais rapida
+# e da o mesmo som bit a bit. O Windows diz se o processador tem (IsProcessorFeaturePresent 40).
+$temAvx2 = $false
+try {
+    Add-Type -Namespace KV -Name Cpu -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint f);' -ErrorAction Stop
+    $temAvx2 = [KV.Cpu]::IsProcessorFeaturePresent(40)
+} catch { Aviso "nao consegui conferir o AVX2 do processador; usando a dll comum" }
+$usarAvx2 = $Avx2 -or ($temAvx2 -and -not $SemAvx2)
+if ($Avx2 -and -not $temAvx2) { Aviso 'voce pediu -Avx2, mas o Windows diz que o processador nao tem AVX2; se o KV nao abrir, rode de novo com -SemAvx2' }
+$origem = if ($usarAvx2) { 'kv-nord/avx2/kv_nord.dll' } else { 'kv-nord/kv_nord.dll' }
 try { Baixar $origem $dll } catch { Parar "nao consegui baixar a kv_nord.dll ($($_.Exception.Message)); a antiga continua no lugar" }
 $versao = (Invoke-WebRequest -UseBasicParsing -Uri "$Base/kv-nord/versao.txt").Content.Trim()
-Ok "kv_nord.dll trocada: $versao$(if ($Avx2) { ' (AVX2)' })"
+Ok "kv_nord.dll trocada: $versao$(if ($usarAvx2) { ' (AVX2)' } else { ' (comum)' })"
 
 # 4. Scripts do HISE
 if (-not $SemScripts) {
