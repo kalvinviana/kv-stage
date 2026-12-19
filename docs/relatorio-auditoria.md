@@ -5,7 +5,7 @@
 | **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
 | **Repositório** | `kalvinviana/kv-stage` |
 | **Data** | 19/12/2026 (horário de Brasília), atualizado a cada entrega |
-| **Versão no main** | 0.18.0 (PR #46, commit d45bf3a, build 125); 0.18.1 na PR seguinte (diag.txt com versão e núcleos) |
+| **Versão no main** | 0.18.1 (PR #48, commit 2a28dc6, build 129); 0.18.2 na PR seguinte (ASIO ocupado) |
 | **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
 | **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
 
@@ -79,7 +79,8 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | 0.17.2 | 18/12 | #45 | a73d7b1 | 123 | Sem estalo ao trocar a SOBREAMOSTRAGEM tocando (A10, achado no PC) |
 | 0.18.0 | 18/12 | #46 | d45bf3a | 125 | Motor dividido entre os núcleos do processador (A11, chiado na MAX) |
 | sem versão | 18/12 | #47 | 6e38142 | 127 | Otimizador do Windows (`build/Otimizar-Windows.ps1`) |
-| 0.18.1 | 19/12 | próxima | | | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
+| 0.18.1 | 19/12 | #48 | 2a28dc6 | 129 | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
+| 0.18.2 | 19/12 | próxima | | | ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -102,7 +103,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | Teclado da tela | 88 teclas no quadro inteiro | Ok |
 | `kv-engine-teste.exe` (Etapa 5.1) | Tudo ligado 26,6% de um núcleo (24,8% na segunda rodada); órgão B3 5,7%; pad do synth 14,4%; FM de 8 operadores 10,4%, no pior caso 26,1% | Ok, com folga |
 | Escuta dos 4 WAV do teste | Nenhum estalo, corte ou chiado | Ok |
-| ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X | **Pendente** (seção 8) |
+| ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X; em 19/12 de novo, com o navegador aberto | **Na 0.18.2**: tenta o ASIO de novo e passa para o Windows Audio com aviso (falta o `.exe` novo e conferir no PC). O X é a 4.2 |
 
 ---
 
@@ -173,7 +174,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 ### Problemas em aberto no PC
 
 - **Navegador pesando durante o show.** Trocar de página no navegador tira tempo do processador; na 0.17.2 isso fazia blocos atrasarem na MAX. A 0.18.0 dá aos núcleos extras a prioridade de áudio do Windows. Mesmo assim, o melhor no palco é deixar o navegador fechado e o Windows em "Melhor desempenho" com o carregador ligado. O `build/Otimizar-Windows.ps1` faz esses ajustes de energia e USB, avisa do navegador e abre o KV Stage com prioridade alta; `-Desfazer` volta tudo.
-- **ASIO ocupado pelo navegador.** Se o navegador estiver tocando som pela UR22 quando o KV abre, o ASIO não abre. Contorno: fechar o som do navegador e deixar o Windows a 48000 Hz, a mesma taxa do KV.
+- **ASIO ocupado pelo navegador.** Se o navegador estiver tocando som pela UR22 quando o KV abre, o ASIO não abre. Na 0.18.2 o KV tenta de novo e, se não der, toca pelo Windows Audio na UR22 (um pouco mais de atraso) e avisa; SETTINGS > TENTAR ASIO volta. Para evitar de vez: escolher outro aparelho na saída de som do Windows, ou deixar a UR22 a 48000 Hz sem modo exclusivo.
 - **O X não fecha o programa** (4.2). A correção é no HISE compilado no PC e depende da sessão do Claude no PC, que volta em 21/12/2026. Contorno: fechar pelo Gerenciador de Tarefas.
 - **Texto do SETTINGS que confunde.** Quando o programa é que está velho, o aviso "(outra versao: atualize a kv_nord.dll)" manda atualizar a dll. É uma correção pequena, que espera o sim do Kalvin.
 
