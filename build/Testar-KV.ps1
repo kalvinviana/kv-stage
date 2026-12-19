@@ -11,8 +11,9 @@ Opcoes:
 O que ele faz, em ordem:
   1. Confere as ferramentas (o build\Atualizar-KV.ps1 baixa todas) e o que esta aberto no PC.
   2. Processador: tem AVX2? (kv-cpu.exe)
-  3. Som: renderiza os cenarios fixos e compara, bit a bit, com o som oficial que o GitHub
-     publica a cada build (golden-ref.txt). Diferente = o motor deste PC nao soa como o oficial.
+  3. Som: renderiza os cenarios fixos (e variacoes com a sobreamostragem, 44,1 e 96 kHz e blocos
+     de 32 a 512) e compara, bit a bit, com o som oficial que o GitHub publica a cada build
+     (golden-ref.txt). Diferente = o motor deste PC nao soa como o oficial.
   4. CPU: mede cada cenario do kv-bench (o mesmo codigo da dll instalada: AVX2 ou comum)
      e compara com a rodada anterior.
   5. Motor completo: kv-engine-teste (grava 4 WAV para ouvir).
@@ -72,7 +73,7 @@ try {
     Escrever "KV Stage - teste do PC ($($quando.ToString('dd/MM/yyyy HH:mm')))" 'White'
     Escrever "Computador: $env:COMPUTERNAME  $win" 'White'
     if ($versaoFerr) { Escrever "Ferramentas: $versaoFerr" 'White' }
-    Write-Host 'Leva uns 3 minutos. Nao precisa mexer no PC enquanto roda.'
+    Write-Host 'Leva uns 5 minutos. Nao precisa mexer no PC enquanto roda.'
 
     # 1. Ferramentas e programas abertos
     Passo 'Ferramentas e programas abertos'
@@ -155,9 +156,11 @@ try {
     if ($medidas.Count -eq 0) {
         Nota 'FALHOU' 'o kv-bench nao mediu nada (mande este relatorio no chat)'
     } else {
-        $pesado = $medidas | Sort-Object uso -Descending | Select-Object -First 1
-        $altos = @($medidas | Where-Object { $_.uso -ge 80 })
-        $medios = @($medidas | Where-Object { $_.uso -ge 50 -and $_.uso -lt 80 })
+        # TAXA e BLOCO medem outras taxas e blocos menores que os do PC (48 kHz, 480): so informam
+        $notas = @($medidas | Where-Object { $_.cenario -notmatch '^(TAXA|BLOCO):' })
+        $pesado = $notas | Sort-Object uso -Descending | Select-Object -First 1
+        $altos = @($notas | Where-Object { $_.uso -ge 80 })
+        $medios = @($notas | Where-Object { $_.uso -ge 50 -and $_.uso -lt 80 })
         $subiu = @()
         foreach ($m in $medidas) {
             $txt = '{0,-55} {1,6}%' -f $m.cenario, (Fmt $m.uso)
@@ -173,8 +176,9 @@ try {
         } elseif ($medios.Count) {
             Nota 'ATENCAO' ("$($medios.Count) cenario(s) entre 50% e 80%: " + (($medios | ForEach-Object { $_.cenario }) -join '; ') + '. Pode chiar com o navegador aberto; feche o navegador e rode o build\Otimizar-Windows.ps1 antes de tocar.')
         } else {
-            Nota 'OK' ("$($medidas.Count) cenarios abaixo de 50%; o mais pesado: $($pesado.cenario) com $(Fmt $pesado.uso)%")
+            Nota 'OK' ("$($notas.Count) cenarios abaixo de 50%; o mais pesado: $($pesado.cenario) com $(Fmt $pesado.uso)%")
         }
+        if ($notas.Count -lt $medidas.Count) { Info 'Os cenarios TAXA e BLOCO (outras taxas e blocos menores que os do PC) so informam: nao entram na nota.' }
         if ($subiu.Count) {
             Nota 'ATENCAO' ("ficou 10 pontos ou mais acima da rodada anterior ($quandoAnterior): " + ($subiu -join '; ') + '. Se o PC estava igual (navegador fechado, carregador ligado), mande este relatorio no chat.')
         }

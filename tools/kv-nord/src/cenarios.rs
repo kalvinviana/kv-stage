@@ -49,6 +49,17 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     all.push(("PianoModel".into(), 1.0)); all.push(("Unison".into(), 3.0));
     for p in ["Piano", "Synth", "Organ", "Master"] { for f in ["Mod1On", "Mod2On", "AmpOn", "CompOn", "DelayOn", "ReverbOn"] { all.push((format!("{p}{f}"), 1.0)); } }
     for p in ["Piano", "Synth", "Organ"] { all.push((format!("{p}RigOn"), 1.0)); all.push((format!("{p}RigPreType"), 5.0)); all.push((format!("{p}RigAmpType"), 2.0)); }
-    v.push(("tudo".into(), all));
+    v.push(("tudo".into(), all.clone()));
+    // acrescentados em 19/12/2026 (PR #52): os motores do synth que faltavam, roubo de vozes,
+    // valores no limite e tudo com todas as camadas (synth A-D)
+    for m in [0, 10, 11, 12, 13, 14, 15] { add(&mut v, format!("syn_motor{m}"), only("Synth"), &[("OscMode", m as f32), ("OscCtrl", 0.5)]); }
+    add(&mut v, "syn_roubo_poly4".into(), only("Synth"), &[("SynthPolyphony", 4.0), ("Unison", 3.0)]);
+    add(&mut v, "syn_limites".into(), only("Synth"), &[("Resonance", 1.0), ("FilterDrive", 1.0), ("Cutoff", 20000.0), ("FilterEnv", 1.0), ("Unison", 3.0), ("OscCtrl", 1.0), ("Analog", 1.0)]);
+    add(&mut v, "org_limites".into(), only("Organ"), &[("RotaryOn", 1.0), ("RotaryFast", 1.0), ("RotaryDrive", 1.0), ("OrganWarmth", 1.0), ("PercOn", 1.0)]);
+    fxbase(&mut v, "fx_limites".into(), &[("SynthDelayOn", 1.0), ("SynthDelayFeedback", 0.95), ("SynthDelayMix", 1.0), ("SynthReverbOn", 1.0), ("SynthReverbMix", 1.0), ("SynthRigOn", 1.0), ("SynthRigPreDrive", 1.0), ("SynthRigAmpGain", 1.0), ("TapeOn", 1.0), ("TrafoOn", 1.0), ("MasterWarmth", 1.0)]);
+    let mut camadas = all;
+    for n in ["PianoLayerBOn", "SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn", "OrganLayerBOn"] { camadas.push((n.to_string(), 1.0)); }
+    for n in ["SynBUnison", "SynCUnison", "SynDUnison"] { camadas.push((n.to_string(), 3.0)); }
+    v.push(("tudo_camadas".into(), camadas));
     v
 }

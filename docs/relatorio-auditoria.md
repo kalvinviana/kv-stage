@@ -162,8 +162,8 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | extra | Um comando de testes com relatório (`build/Testar-KV.ps1`) e o som do PC comparado com o oficial, bit a bit | Nada | **Feito** (falta rodar no PC) |
 | 6.3 | Troca de IR suave, sem estalo | IRs em `C:\KV\IR` (7.1) | Espera os IRs |
 | 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | Espera a 5.2 |
-| 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | A fazer |
-| 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | A fazer |
+| 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | **Em parte** (PR #52): o `kv-golden hashes` e o kv-bench rodam com 44,1 e 96 kHz e blocos de 32 a 512, o GitHub confere que a dll AVX2 dá o mesmo som e o PC confere que dá o mesmo som do GitHub; falta conferir que o som é o mesmo entre blocos diferentes |
+| 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | **Em parte** (PR #52): cenários de limites e de roubo de vozes no kv-golden e no kv-bench |
 | 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | A fazer |
 | 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | A fazer |
 | 6.9 | Versão gravada dentro do preset | Nada | A fazer |
