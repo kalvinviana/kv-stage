@@ -58,6 +58,8 @@ pub mod diag {
 
     /// Núcleos extras que o motor abriu (0.18.0, `crate::pool`), gravado quando o motor nasce.
     pub static NUCLEOS_EXTRAS: AtomicU32 = AtomicU32::new(0);
+    /// Quantos núcleos extras estão presos num núcleo físico (KV_NUCLEOS_FIXOS, `crate::pool`).
+    pub static NUCLEOS_PRESOS: AtomicU32 = AtomicU32::new(0);
     /// Trabalhos do bloco feitos no último segundo pela thread de áudio e pelos núcleos extras:
     /// mostra se os núcleos extras estão mesmo ajudando no PC.
     pub static JOBS_AUDIO: AtomicU64 = AtomicU64::new(0);
@@ -70,6 +72,10 @@ pub mod diag {
         t.push_str(&format!("processador: {} nucleos; o motor usa {} (1 do audio + {} extras)", cpus, extras + 1, extras));
         if let Some(v) = kv_nucleos {
             t.push_str(&format!(" (KV_NUCLEOS={})", v.trim()));
+        }
+        let presos = NUCLEOS_PRESOS.load(Ordering::Relaxed);
+        if presos > 0 {
+            t.push_str(&format!("; {} extras presos, cada um num nucleo fisico (KV_NUCLEOS_FIXOS)", presos));
         }
         t.push_str("\r\n");
         t

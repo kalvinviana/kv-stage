@@ -14,6 +14,13 @@
 //! - os núcleos extras dormem entre os blocos (não gastam processador nem bateria) e, no Windows,
 //!   pedem a mesma prioridade de áudio do HISE (MMCSS "Pro Audio").
 //!
+//! Núcleos presos (KV_NUCLEOS_FIXOS=1, desligado se não tiver): cada núcleo extra fica preso num
+//! núcleo físico diferente, pulando o primeiro (o Windows e o driver de áudio usam muito ele).
+//! O Windows mostra cada núcleo físico como dois (Hyper-Threading); soltos, dois núcleos extras
+//! podem cair no mesmo núcleo físico e um atrasa o outro. Presos, cada um tem o seu, mas não podem
+//! fugir quando outro programa pesa naquele núcleo. Só medindo no PC para saber o que é melhor
+//! (o build\Testar-KV.ps1 mede as duas formas). O som não muda.
+//!
 //! O resultado é o mesmo, bit a bit, com qualquer número de núcleos: cada trabalho mexe só nas
 //! suas partes do motor e a soma das seções acontece depois, na ordem de sempre.
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -39,6 +46,18 @@ fn job_hook(on: bool) {
         let f: fn(bool) = unsafe { std::mem::transmute::<usize, fn(bool)>(h) };
         f(on);
     }
+}
+
+/// KV_NUCLEOS_FIXOS=1 (ou "sim"): prender cada núcleo extra num núcleo físico diferente.
+pub fn fixos_pedido() -> bool {
+    std::env::var("KV_NUCLEOS_FIXOS").map(|v| matches!(v.trim(), "1" | "sim" | "SIM" | "Sim")).unwrap_or(false)
+}
+
+/// Qual núcleo físico cada núcleo extra pega: pula o primeiro e dá um diferente a cada um; os que
+/// sobrarem (processador com poucos núcleos físicos) ficam soltos. `fisicos` = máscara de cada
+/// núcleo físico (os núcleos do Windows que são dele).
+pub fn escolher_fixos(fisicos: &[usize], workers: usize) -> Vec<Option<usize>> {
+    (0..workers).map(|w| fisicos.get(w + 1).copied()).collect()
 }
 
 /// Quantos núcleos extras usar: KV_NUCLEOS=n (total, contando o do áudio; 1 = como antes da
@@ -129,14 +148,18 @@ impl Pool {
             call: AtomicUsize::new(0),
         });
         let mut threads = Vec::new();
-        for w in 0..workers.min(MAX_WORKERS) {
+        let n = workers.min(MAX_WORKERS);
+        let fixos = if fixos_pedido() { escolher_fixos(&nucleos_fisicos(), n) } else { vec![None; n] };
+        let presos = fixos.iter().filter(|m| m.is_some()).count();
+        for (w, &mascara) in fixos.iter().enumerate() {
             let sh = shared.clone();
-            let h = std::thread::Builder::new().name(format!("kv-nucleo-{}", w + 1)).spawn(move || worker(sh));
+            let h = std::thread::Builder::new().name(format!("kv-nucleo-{}", w + 1)).spawn(move || worker(sh, mascara));
             if let Ok(h) = h {
                 threads.push((h.thread().clone(), Some(h)));
             }
         }
         crate::engine::diag::NUCLEOS_EXTRAS.store(threads.len() as u32, Ordering::Relaxed);
+        crate::engine::diag::NUCLEOS_PRESOS.store(presos.min(threads.len()) as u32, Ordering::Relaxed);
         Self { shared, threads }
     }
 
@@ -199,8 +222,11 @@ impl Drop for Pool {
     }
 }
 
-fn worker(sh: Arc<Shared>) {
+fn worker(sh: Arc<Shared>, mascara: Option<usize>) {
     audio_priority();
+    if let Some(m) = mascara {
+        prender(m);
+    }
     let mut seen = sh.slot.load(Ordering::Acquire) >> 32;
     loop {
         if sh.stop.load(Ordering::Acquire) {
@@ -250,6 +276,59 @@ fn audio_priority() {
 #[cfg(not(windows))]
 fn audio_priority() {}
 
+/// Windows: a máscara de cada núcleo físico (os dois núcleos que o Windows mostra por núcleo
+/// físico, ou um só sem Hyper-Threading), na ordem do processador. Vazio se não deu para saber.
+#[cfg(all(windows, target_pointer_width = "64"))]
+pub fn nucleos_fisicos() -> Vec<usize> {
+    // SYSTEM_LOGICAL_PROCESSOR_INFORMATION (64 bits): máscara, tipo, e 16 bytes que variam
+    #[repr(C)]
+    struct Info {
+        mascara: usize,
+        tipo: u32,
+        _resto: [u64; 2],
+    }
+    extern "system" {
+        fn GetLogicalProcessorInformation(b: *mut Info, len: *mut u32) -> i32;
+    }
+    let tam = std::mem::size_of::<Info>();
+    let mut len = 0u32;
+    // SAFETY: a primeira chamada só pergunta o tamanho; a segunda escreve no máximo `len` bytes
+    unsafe {
+        GetLogicalProcessorInformation(std::ptr::null_mut(), &mut len);
+        let n = len as usize / tam;
+        if n == 0 {
+            return Vec::new();
+        }
+        let mut v: Vec<Info> = Vec::with_capacity(n);
+        if GetLogicalProcessorInformation(v.as_mut_ptr(), &mut len) == 0 {
+            return Vec::new();
+        }
+        v.set_len((len as usize / tam).min(n));
+        // RelationProcessorCore = 0
+        v.iter().filter(|i| i.tipo == 0 && i.mascara != 0).map(|i| i.mascara).collect()
+    }
+}
+
+#[cfg(not(all(windows, target_pointer_width = "64")))]
+pub fn nucleos_fisicos() -> Vec<usize> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+fn prender(mascara: usize) {
+    extern "system" {
+        fn GetCurrentThread() -> isize;
+        fn SetThreadAffinityMask(h: isize, m: usize) -> usize;
+    }
+    // SAFETY: muda só a thread que chama
+    unsafe {
+        SetThreadAffinityMask(GetCurrentThread(), mascara);
+    }
+}
+
+#[cfg(not(windows))]
+fn prender(_mascara: usize) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,6 +337,29 @@ mod tests {
     struct Cells([UnsafeCell<u64>; 6]);
     // SAFETY: cada índice é usado por um trabalho só
     unsafe impl Sync for Cells {}
+
+    #[test]
+    fn fixos_pulam_o_primeiro_e_nao_repetem() {
+        let quatro = [0b11, 0b1100, 0b11_0000, 0b1100_0000];
+        assert_eq!(escolher_fixos(&quatro, 3), vec![Some(0b1100), Some(0b11_0000), Some(0b1100_0000)]);
+        assert_eq!(escolher_fixos(&[0b11, 0b1100], 3), vec![Some(0b1100), None, None]);
+        assert_eq!(escolher_fixos(&[], 2), vec![None, None]);
+    }
+
+    /// No Windows (o CI roda nele): cada núcleo físico tem o seu pedaço, sem repetir.
+    #[cfg(windows)]
+    #[test]
+    fn nucleos_fisicos_do_windows() {
+        let f = nucleos_fisicos();
+        assert!(!f.is_empty());
+        let mut visto = 0usize;
+        for m in &f {
+            assert_eq!(visto & m, 0, "{f:?}");
+            visto |= m;
+        }
+        let logicos = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+        assert!(f.len() <= logicos, "{f:?}");
+    }
 
     #[test]
     fn cada_trabalho_roda_uma_vez() {

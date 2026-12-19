@@ -73,7 +73,7 @@ fn main() {
     }
     let keys = [36, 48, 55, 60, 64, 67, 71, 74];
     let (l, r, t) = run(&mut e, 10.0, &chord(0.0, 9.0, &keys));
-    let line = format!("Tudo ligado (piano+órgão+synth, 8 notas, supersaw unison 3, 4 cadeias de efeitos cheias): {:.1}% de um núcleo\n", 100.0 * t / 10.0);
+    let line = format!("Tudo ligado (piano+órgão+synth, 8 notas, supersaw unison 3, 4 cadeias de efeitos cheias): {:.1}% do tempo real\n", 100.0 * t / 10.0);
     report += &line;
     wav(&out.join("tudo-ligado.wav"), &l, &r);
 
@@ -89,7 +89,7 @@ fn main() {
     e.set_param(P_ORG_ROT_FAST, 1.0);
     let notes2: Vec<_> = notes.iter().filter(|x| x.0 >= 3.0).map(|x| (x.0 - 3.0, x.1, x.2)).collect();
     let (l2, r2, t2) = run(&mut e, 4.0, &notes2);
-    report += &format!("Órgão B3 + Leslie + vibrato C3, 5 notas: {:.1}% de um núcleo\n", 100.0 * (t1 + t2) / 7.0);
+    report += &format!("Órgão B3 + Leslie + vibrato C3, 5 notas: {:.1}% do tempo real\n", 100.0 * (t1 + t2) / 7.0);
     wav(&out.join("orgao-b3.wav"), &[l, l2].concat(), &[r, r2].concat());
 
     // 3) synth analógico: pad e baixo
@@ -112,7 +112,7 @@ fn main() {
     let mut notes = chord(0.1, 2.5, &[48, 55, 60, 63]);
     notes.extend(chord(3.0, 2.5, &[46, 53, 58, 62]));
     let (l, r, t) = run(&mut e, 7.0, &notes);
-    report += &format!("Synth pad analógico (Ladder, drift, chorus, hall): {:.1}% de um núcleo\n", 100.0 * t / 7.0);
+    report += &format!("Synth pad analógico (Ladder, drift, chorus, hall): {:.1}% do tempo real\n", 100.0 * t / 7.0);
     wav(&out.join("synth-pad.wav"), &l, &r);
 
     // 4) FM de 8 operadores: cada som do KV, um acorde de cada; o último com "grão" de 12 bits
@@ -133,7 +133,7 @@ fn main() {
         ar.extend(r);
         tt += t;
     }
-    report += &format!("FM 8 operadores, 5 notas: {:.1}% de um núcleo\n", 100.0 * tt / 15.0);
+    report += &format!("FM 8 operadores, 5 notas: {:.1}% do tempo real\n", 100.0 * tt / 15.0);
     wav(&out.join("fm-8op.wav"), &al, &ar);
     // pior caso do FM: 16 vozes, 8 operadores, algoritmo de 8
     let mut e = KvEngine::new(SR);
@@ -143,7 +143,7 @@ fn main() {
     e.set_param(P_FM_PATCH, 4.0);
     let keys: Vec<u8> = (40..56).collect();
     let (_, _, t) = run(&mut e, 5.0, &chord(0.0, 5.0, &keys));
-    report += &format!("FM pior caso (16 vozes x 8 operadores): {:.1}% de um núcleo\n", 100.0 * t / 5.0);
+    report += &format!("FM pior caso (16 vozes x 8 operadores): {:.1}% do tempo real\n", 100.0 * t / 5.0);
 
     print!("{report}");
     std::fs::write(out.join("teste-motor.txt"), report).unwrap();
