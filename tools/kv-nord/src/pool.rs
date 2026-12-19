@@ -102,6 +102,8 @@ impl Shared {
         if worker {
             job_hook(false);
         }
+        let conta = if worker { &crate::engine::diag::JOBS_EXTRA } else { &crate::engine::diag::JOBS_AUDIO };
+        conta.fetch_add(1, Ordering::Relaxed);
         if r.is_err() {
             self.failed.store(true, Ordering::Relaxed);
         }
@@ -134,6 +136,7 @@ impl Pool {
                 threads.push((h.thread().clone(), Some(h)));
             }
         }
+        crate::engine::diag::NUCLEOS_EXTRAS.store(threads.len() as u32, Ordering::Relaxed);
         Self { shared, threads }
     }
 
@@ -152,6 +155,7 @@ impl Pool {
             for i in 0..n {
                 f(ctx, i);
             }
+            crate::engine::diag::JOBS_AUDIO.fetch_add(n as u64, Ordering::Relaxed);
             return true;
         }
         let sh = &*self.shared;

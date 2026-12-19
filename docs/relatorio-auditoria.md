@@ -4,8 +4,8 @@
 |---|---|
 | **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
 | **Repositório** | `kalvinviana/kv-stage` |
-| **Data** | 18/12/2026 (horário de Brasília), atualizado a cada entrega |
-| **Versão no main** | 0.18.0 (PR #46, commit d45bf3a, build 125) |
+| **Data** | 19/12/2026 (horário de Brasília), atualizado a cada entrega |
+| **Versão no main** | 0.18.0 (PR #46, commit d45bf3a, build 125); 0.18.1 na PR seguinte (diag.txt com versão e núcleos) |
 | **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
 | **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
 
@@ -22,7 +22,7 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage passou da versão 0.13.0 para a 
 5. **Estalo ao trocar a SOBREAMOSTRAGEM tocando** (achado no PC em 18/12). Corrigido na 0.17.2: a troca acontece num silêncio de ~13 ms.
 6. **Chiado rápido na MAX com tudo ligado** (achado no PC em 18/12). O `diag.txt` mostrou 101 blocos de áudio passando de 100% do tempo (pior 167%), mais quando o navegador pesa. O motor rodava num núcleo só. Na 0.18.0 (PR #46, juntada) ele se divide entre os núcleos: o mesmo cenário cai de 68% para 28% do tempo real na nuvem, com o som idêntico bit a bit.
 
-No PC de palco, a versão 0.17.2 está instalada (o Kalvin ouve a pausa curta da troca da SOBREAMOSTRAGEM, como esperado). Com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usa 26,6% de um núcleo e nenhum bloco atrasa. Na MAX com todas as camadas, a média fica em 41% e alguns blocos passavam de 100%, o que a 0.18.0 resolve. O som com o ASIO da UR22 voltou a funcionar.
+No PC de palco, a versão 0.18.0 está instalada (`kv_nord.dll` build 127, commit 6e38142, atualizada em 18/12). Com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usa 26,6% de um núcleo e nenhum bloco atrasa. Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0); a média ficou parecida (43,1%), e a 0.18.1 mostra no `diag.txt` se os núcleos extras estão trabalhando. O `.exe` do PC ainda é o de 15/12 (a tela mostra 0.11) e precisa ser gerado de novo no HISE. O som com o ASIO da UR22 voltou a funcionar.
 
 Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não fecha o programa (depende da sessão do Claude no PC, a partir de 21/12/2026), os testes de escuta e de longa duração no PC e as decisões listadas na seção 9.
 
@@ -53,7 +53,7 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | A4 | Serrilhado da FITA com drive alto em notas agudas | Medido: -65 dB a 1760 Hz e -26 dB a 3520 Hz com +12 dB de drive | Curva da fita a 2x (correção 6.4) | — | **Pendente** |
 | A5 | Seções com atrasos diferentes (sobreamostragem) | Leitura do código: 36 amostras a 4x e 31 a 2x, a 48 kHz | Alinhar o atraso entre as seções (correção 6.2) | 0.17.1 | **Feito** |
 | A10 | Estalo ao trocar a SOBREAMOSTRAGEM tocando (achado no PC) | Medido: salto de ~8 vezes o passo normal da onda; já existia na 0.17.0 | Volume desce, troca no silêncio, espera os filtros e volta (~13 ms) | 0.17.2 | **Feito** |
-| A11 | Chiado rápido na MAX com tudo ligado (achado no PC) | `diag.txt` do PC: 101 blocos acima de 100%, pior 167%; nuvem: o synth com 4 camadas é 58% de 69% | Motor dividido entre os núcleos do processador | 0.18.0 | **Feito** (falta conferir no PC) |
+| A11 | Chiado rápido na MAX com tudo ligado (achado no PC) | `diag.txt` do PC: 101 blocos acima de 100%, pior 167%; nuvem: o synth com 4 camadas é 58% de 69% | Motor dividido entre os núcleos do processador | 0.18.0 | **Feito** (no PC: 6 blocos acima de 100% em 138 s; a 0.18.1 confere os núcleos) |
 | A6 | Troca de IR pode estalar | Leitura do código | Troca de IR suave (correção 6.3) | — | **Pendente** (precisa dos IRs em `C:\KV\IR`) |
 | A7 | Medir o tempo por bloco em vez da média de CPU | Pedido da auditoria | Tempo médio e pior bloco no `diag.txt` | 0.15.0 | **Feito** |
 | A8 | Alocações e travas no áudio | Leitura e teste automático | Motor sem pedir memória durante o som, teste de 209 cenários no GitHub | 0.13.0 | **Feito** (antes da auditoria) |
@@ -78,6 +78,8 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | 0.17.1 | 18/12 | #44 | 418daca | 121 | Seções e camadas alinhadas no tempo (A5, correção 6.2) |
 | 0.17.2 | 18/12 | #45 | a73d7b1 | 123 | Sem estalo ao trocar a SOBREAMOSTRAGEM tocando (A10, achado no PC) |
 | 0.18.0 | 18/12 | #46 | d45bf3a | 125 | Motor dividido entre os núcleos do processador (A11, chiado na MAX) |
+| sem versão | 18/12 | #47 | 6e38142 | 127 | Otimizador do Windows (`build/Otimizar-Windows.ps1`) |
+| 0.18.1 | 19/12 | próxima | | | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -89,12 +91,13 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Teste | Resultado | Situação |
 |---|---|---|
-| Versão instalada | 0.17.2 build 123 (atualizado em 18/12; backup em `C:\KV\backup\20261217-2352`) | Ok |
+| Versão instalada | `kv_nord.dll` 0.18.0 build 127 (6e38142), atualizada em 18/12 (backup em `C:\KV\backup\20261218-2112`). O `.exe` ainda é o de 15/12 (tela mostra 0.11) | Ok; falta gerar o `.exe` no HISE |
+| `build/Otimizar-Windows.ps1` (18/12) | Ligou o Alto desempenho, desligou a suspensão do USB, avisou do Chrome e do Edge abertos e abriu o KV Stage com prioridade alta; `-Desfazer` voltou tudo | Ok |
 | Som com o ASIO da UR22 | Toca normalmente ("Ouço o som") | Ok (pendência antiga resolvida) |
 | `diag.txt` | 48 kHz, bloco de 480 amostras (10 ms), pior bloco 33% do tempo disponível, 6% com piano tocando, nenhum bloco atrasado | Ok |
 | Alinhamento das seções (0.17.1) | Atualizado e tocando | Ok |
 | Trocar a SOBREAMOSTRAGEM tocando | Na 0.17.1 estalava; na 0.17.2 se ouve só uma pausa curta | Ok (pausa esperada) |
-| MAX com todas as camadas de cada seção (18/12) | Chiado rápido às vezes, mais ao usar o navegador. `diag.txt` (176 s, 16 notas): média 40,6%, pior do último segundo 53,5%, 101 blocos acima de 100% desde que abriu, pior 167% | **Corrigido na 0.18.0** (falta conferir no PC) |
+| MAX com todas as camadas de cada seção (18/12) | Chiado rápido às vezes, mais ao usar o navegador. `diag.txt` (176 s, 16 notas): média 40,6%, pior do último segundo 53,5%, 101 blocos acima de 100% desde que abriu, pior 167% | **Melhorou muito na 0.18.0**: `diag.txt` na MAX com tudo (138 s, 281 notas): média 43,1%, pior do último segundo 79,2%, 6 blocos acima de 100%, pior 114,6%. A 0.18.1 mostra se os núcleos extras estão trabalhando |
 | Coluna SYN D | Atrás do EDITAR e do SETTINGS | Ok |
 | Teclado da tela | 88 teclas no quadro inteiro | Ok |
 | `kv-engine-teste.exe` (Etapa 5.1) | Tudo ligado 26,6% de um núcleo (24,8% na segunda rodada); órgão B3 5,7%; pad do synth 14,4%; FM de 8 operadores 10,4%, no pior caso 26,1% | Ok, com folga |
@@ -150,7 +153,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 6.2 | Alinhar o atraso entre as seções (36 amostras) | Nada | **Feita** na 0.17.1 |
 | extra | Troca da SOBREAMOSTRAGEM sem estalo (A10) | Nada | **Feita** na 0.17.2 |
 | extra | Motor dividido entre os núcleos (A11) | Nada | **Feito** (0.18.0) |
-| extra | Otimizador do Windows (`build/Otimizar-Windows.ps1`) | Nada | **Na PR #47** |
+| extra | Otimizador do Windows (`build/Otimizar-Windows.ps1`) | Nada | **Feito** (PR #47, 6e38142; testado no PC) |
 | 6.3 | Troca de IR suave, sem estalo | IRs em `C:\KV\IR` (7.1) | Espera os IRs |
 | 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | Espera a 5.2 |
 | 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | A fazer |
@@ -202,7 +205,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 ## 10. Próximos passos, em ordem
 
-1. Atualizar o PC para a 0.18.0 (build 125), rodar o `build/Otimizar-Windows.ps1` e tocar na MAX com tudo ligado; colar o `diag.txt` (os blocos acima de 100% devem parar de aumentar).
+1. Atualizar o PC para a 0.18.1, rodar o `build/Otimizar-Windows.ps1`, fechar o navegador e tocar na MAX com tudo ligado; colar o `diag.txt` (as linhas `processador:` e `trabalhos no ultimo segundo:` dizem se os núcleos extras estão ajudando).
 2. Conferir no PC o chiado do AMP nos agudos (seção 6), que ainda não foi testado.
 3. Correções 6.5 e 6.6 (testes automáticos que não mudam o som).
 4. Medições 5.2 a 5.6 no PC; com a 5.2, a correção 6.4 (fita a 2x).
