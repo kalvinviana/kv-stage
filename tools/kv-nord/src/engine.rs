@@ -56,6 +56,34 @@ pub mod diag {
     /// blocos em que o motor sozinho passou de 100% do tempo do bloco, desde que abriu
     pub static LATE: AtomicU64 = AtomicU64::new(0);
 
+    /// Núcleos extras que o motor abriu (0.18.0, `crate::pool`), gravado quando o motor nasce.
+    pub static NUCLEOS_EXTRAS: AtomicU32 = AtomicU32::new(0);
+    /// Trabalhos do bloco feitos no último segundo pela thread de áudio e pelos núcleos extras:
+    /// mostra se os núcleos extras estão mesmo ajudando no PC.
+    pub static JOBS_AUDIO: AtomicU64 = AtomicU64::new(0);
+    pub static JOBS_EXTRA: AtomicU64 = AtomicU64::new(0);
+
+    /// Linhas fixas do topo do diag.txt: versão do motor e núcleos.
+    pub fn header_lines(cpus: usize, kv_nucleos: Option<&str>) -> String {
+        let extras = NUCLEOS_EXTRAS.load(Ordering::Relaxed);
+        let mut t = format!("versao: {}\r\n", crate::versao::text());
+        t.push_str(&format!("processador: {} nucleos; o motor usa {} (1 do audio + {} extras)", cpus, extras + 1, extras));
+        if let Some(v) = kv_nucleos {
+            t.push_str(&format!(" (KV_NUCLEOS={})", v.trim()));
+        }
+        t.push_str("\r\n");
+        t
+    }
+
+    /// Linha dos trabalhos do último segundo; zera os números.
+    pub fn jobs_line() -> String {
+        let a = JOBS_AUDIO.swap(0, Ordering::Relaxed);
+        let x = JOBS_EXTRA.swap(0, Ordering::Relaxed);
+        let tot = a + x;
+        let pct = if tot > 0 { x as f64 * 100.0 / tot as f64 } else { 0.0 };
+        format!("trabalhos no ultimo segundo: {} no nucleo do audio, {} nos nucleos extras ({:.0}% nos extras)\r\n", a, x, pct)
+    }
+
     /// Uso do tempo do bloco em décimos de por cento: `ns` gastos num bloco de `frames` amostras
     /// a `sample_rate` Hz. 1000 = 100%.
     pub fn load_permille(ns: u64, frames: u32, sample_rate: f32) -> u32 {
@@ -133,6 +161,8 @@ pub mod diag {
         STARTED.call_once(move || {
             std::thread::spawn(move || {
                 let t0 = std::time::Instant::now();
+                let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+                let kv_nucleos = std::env::var("KV_NUCLEOS").ok();
                 loop {
                     std::thread::sleep(std::time::Duration::from_secs(1));
                     let pin = f32::from_bits(PEAK_IN.swap(0, Ordering::Relaxed));
@@ -156,7 +186,9 @@ pub mod diag {
                         (sec >> 3) & 1, (sec >> 4) & 1, (sec >> 5) & 1,
                     );
                     let mut txt = txt;
+                    txt.insert_str(txt.find("\r\n").map(|i| i + 2).unwrap_or(0), &header_lines(cpus, kv_nucleos.as_deref()));
                     txt.push_str(&block_lines());
+                    txt.push_str(&jobs_line());
                     let faults = FAULTS.load(Ordering::Relaxed);
                     if faults > 0 {
                         let last = LAST_FAULT.lock().map(|g| g.clone()).unwrap_or_default();

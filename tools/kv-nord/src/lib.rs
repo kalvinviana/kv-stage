@@ -728,6 +728,29 @@ mod tests {
         assert!(t.contains("pior uso:"), "{t}");
     }
 
+    /// 0.18.1: o diag.txt diz qual motor está rodando e se os núcleos extras ajudam.
+    #[test]
+    fn versao_e_nucleos_no_diag() {
+        use engine::diag;
+        let h = diag::header_lines(8, Some("2"));
+        assert!(h.starts_with("versao: motor "), "{h}");
+        assert!(h.contains(env!("CARGO_PKG_VERSION")), "{h}");
+        assert!(h.contains("processador: 8 nucleos; o motor usa "), "{h}");
+        assert!(h.contains("(KV_NUCLEOS=2)"), "{h}");
+        assert!(!diag::header_lines(4, None).contains("KV_NUCLEOS"));
+        // um bloco dividido entre núcleos aparece na conta de trabalhos
+        let p = crate::pool::Pool::new(2);
+        let c = std::sync::atomic::AtomicU32::new(0);
+        assert!(p.run(4, &c, |c, _| {
+            c.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }));
+        assert_eq!(c.load(std::sync::atomic::Ordering::Relaxed), 4);
+        let t = diag::jobs_line();
+        assert!(t.starts_with("trabalhos no ultimo segundo: "), "{t}");
+        assert!(t.contains("nos nucleos extras ("), "{t}");
+        assert!(!t.starts_with("trabalhos no ultimo segundo: 0 no nucleo do audio, 0 "), "{t}");
+    }
+
     #[test]
     fn rejects_unknown_extension() {
         let dir = std::env::temp_dir().join("kvn_test.txt");
