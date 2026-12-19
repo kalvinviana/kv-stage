@@ -207,6 +207,15 @@ New-Item -ItemType Directory -Force $Ferramentas | Out-Null
 foreach ($f in 'kv-engine-teste.exe', 'kv-bench.exe', 'kv-golden.exe', 'kv-aliasing.exe', 'kv-nord-info.exe', 'kv-nord-teste.exe', 'kv-cpu.exe') {
     try { Baixar "kv-nord/$f" (Join-Path $Ferramentas $f); Ok $f } catch { Aviso "$f nao baixou ($($_.Exception.Message))" }
 }
+# as mesmas ferramentas de medir feitas para AVX2 (o build\Testar-KV.ps1 usa estas quando o
+# processador tem AVX2, para medir o mesmo codigo da dll) e a referencia do som oficial
+$ferrAvx2 = Join-Path $Ferramentas 'avx2'
+New-Item -ItemType Directory -Force $ferrAvx2 | Out-Null
+foreach ($f in 'kv-golden.exe', 'kv-bench.exe') {
+    try { Baixar "kv-nord/avx2/$f" (Join-Path $ferrAvx2 $f); Ok "avx2\$f" } catch { Aviso "avx2\$f nao baixou ($($_.Exception.Message))" }
+}
+try { Baixar 'kv-nord/golden-ref.txt' (Join-Path $Ferramentas 'golden-ref.txt'); Ok 'golden-ref.txt (assinaturas do som oficial)' } catch { Aviso "golden-ref.txt nao baixou ($($_.Exception.Message))" }
+Set-Content -Encoding ASCII -Path (Join-Path $Ferramentas 'versao.txt') -Value $versao
 
 # 6. No do HISE
 Passo 'Conferindo o no do motor no HISE'
@@ -222,3 +231,4 @@ Write-Host ''
 Write-Host "PRONTO. Versao baixada: $versao" -ForegroundColor Green
 Write-Host "Backup em: $Backup"
 Write-Host 'Agora abra o HISE (passo 4 do roteiro) e confira a versao em SETTINGS.'
+Write-Host 'Para testar o PC: powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Testar-KV.ps1'

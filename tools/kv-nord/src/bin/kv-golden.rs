@@ -3,6 +3,10 @@
 //! Para otimizar sem mudar o som: renderize antes, mude o código, renderize de novo e compare.
 //! KV_GOLDEN_OS=1 (ou 2) renderiza com a SOBREAMOSTRAGEM ECONÔMICA (ou MÁXIMA);
 //! `kv-golden spectrum a b` compara o espectro em bandas (para mudanças de algoritmo).
+//! `kv-golden hashes [filtro]` renderiza sem gravar e escreve uma linha "cenário assinatura" por
+//! cenário: o GitHub publica a lista (kv-nord/golden-ref.txt) e o build\Testar-KV.ps1 compara a do PC
+//! com ela para saber se o som do PC é o mesmo, bit a bit. Além dos cenários de sempre, ele faz
+//! variações de um grupo deles com a SOBREAMOSTRAGEM, a 44,1 e 96 kHz e com blocos de 32 a 512.
 use kv_nord::engine::*;
 use std::io::Write;
 fn idx(name: &str) -> usize { (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}")) }
@@ -10,26 +14,56 @@ fn idx(name: &str) -> usize { (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.
 use kv_nord::cenarios::scenarios;
 
 fn render(params: &[(String, f32)]) -> Vec<f32> {
-    let sr = 48_000usize;
-    let mut e = KvEngine::new(sr as f32);
     // KV_GOLDEN_OS=1|2: renderiza tudo com a SOBREAMOSTRAGEM ligada (para A/B com a desligada)
-    if let Ok(v) = std::env::var("KV_GOLDEN_OS") { e.set_param(idx("OversampleMode"), v.parse().unwrap_or(0.0)); }
+    let os = std::env::var("KV_GOLDEN_OS").ok().map(|v| v.parse().unwrap_or(0.0));
+    render_cfg(params, 48_000, 256, os)
+}
+
+/// Mesmo roteiro com outra taxa, outro tamanho de bloco e, se pedir, a SOBREAMOSTRAGEM.
+/// Com 48 kHz e blocos de 256 é exatamente o `render` de sempre.
+fn render_cfg(params: &[(String, f32)], sr: usize, bloco: usize, os: Option<f32>) -> Vec<f32> {
+    let mut e = KvEngine::new(sr as f32);
+    if let Some(v) = os { e.set_param(idx("OversampleMode"), v); }
     for (k, x) in params { e.set_param(idx(k), *x); }
     let total = sr * 3;
-    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
-    let mut out = Vec::with_capacity(total * 2);
+    let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
+    let mut out = Vec::with_capacity(total * 2 + bloco * 2);
     let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84];
     let mut c = 0;
     let mut b = 0;
+    let mut soltou = false;
     while c < total {
         if b < keys.len() && c >= b * 4096 { e.note_on(keys[b], 60 + (b as u8 * 7)); b += 1; }
-        if c == sr * 2 { for &k in &keys { e.note_off(k); } }
+        if !soltou && c >= sr * 2 { for &k in &keys { e.note_off(k); } soltou = true; }
         l.fill(0.0); r.fill(0.0);
         e.render_add(&mut l, &mut r);
-        for i in 0..256 { out.push(l[i]); out.push(r[i]); }
-        c += 256;
+        for i in 0..bloco { out.push(l[i]); out.push(r[i]); }
+        c += bloco;
     }
     out
+}
+
+/// Os cenários do `hashes`: cada cenário como sempre e, no fim, variações (SOBREAMOSTRAGEM
+/// ECONÔMICA e MÁXIMA, outras taxas e outros tamanhos de bloco) num grupo que cobre cada parte
+/// do motor. O nome da variação vem depois de "@". Só acrescentar no fim.
+fn variacoes() -> Vec<(String, Vec<(String, f32)>, usize, usize, Option<f32>)> {
+    let base = scenarios();
+    let mut v: Vec<_> = base.iter().map(|(n, p)| (n.clone(), p.clone(), 48_000, 256, None)).collect();
+    let grupo = |n: &str| {
+        n == "tudo" || n == "tudo_camadas" || n.starts_with("syn_mode") || n.starts_with("syn_motor")
+            || n.starts_with("org_m") && n.ends_with("_r1") || n.starts_with("pno_m") || n == "master_chain"
+            || n == "syn_w0_f0_u3_c0.6" || n == "fx_amp_2" || n == "rig_p5_a2" || n == "syn_vocoder"
+    };
+    for (os, nome) in [(1.0f32, "os_eco"), (2.0, "os_max")] {
+        for (n, p) in base.iter().filter(|(n, _)| grupo(n)) { v.push((format!("{n}@{nome}"), p.clone(), 48_000, 256, Some(os))); }
+    }
+    for sr in [44_100usize, 96_000] {
+        for (n, p) in base.iter().filter(|(n, _)| grupo(n)) { v.push((format!("{n}@{}k", sr / 1000), p.clone(), sr, 256, None)); }
+    }
+    for bloco in [32usize, 64, 480, 512] {
+        for (n, p) in base.iter().filter(|(n, _)| grupo(n)) { v.push((format!("{n}@bloco{bloco}"), p.clone(), 48_000, bloco, None)); }
+    }
+    v
 }
 
 fn main() {
@@ -66,6 +100,18 @@ fn main() {
                 println!("{n:32} diferença {db:7.1} dB do sinal, {dbfs:7.1} dBFS (pico {:6.1} dBFS){}", 20.0 * md.log10(), if nonfinite { " NÃO FINITO!" } else { "" });
             }
             println!("{} cenários, {} idênticos bit a bit; pior diferença {:.1} dBFS", names.len(), exact, worst);
+        }
+        "hashes" => {
+            // FNV-1a de 64 bits sobre os bytes da saída: basta para saber se é igual bit a bit
+            let filt = a.get(2).cloned().unwrap_or_default();
+            for (name, p, sr, bloco, os) in variacoes() {
+                if !name.contains(&filt) { continue; }
+                let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+                for x in render_cfg(&p, sr, bloco, os) {
+                    for b in x.to_le_bytes() { h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3); }
+                }
+                println!("{name} {h:016x}");
+            }
         }
         "spectrum" => {
             // A/B quando o algoritmo muda de propósito (ex.: sobreamostragem): o atraso dos

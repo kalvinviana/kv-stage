@@ -82,7 +82,8 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | 0.18.1 | 19/12 | #48 | 2a28dc6 | 129 | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
 | 0.18.2 | 19/12 | #49 | 1a95dfe | 131 | ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso |
 | sem versão | 19/12 | #50 | b34ba3a | 133 | Atualizador instala a dll AVX2 quando o processador tem AVX2 (mesmo som, até 11% mais rápida) |
-| sem versão | 19/12 | próxima | | | AVX2 conferido direto no processador (`kv-cpu.exe`): no i7-8550U do PC o Windows dizia que não tinha |
+| sem versão | 19/12 | #51 | dd9b029 | 135 | AVX2 conferido direto no processador (`kv-cpu.exe`), com a pergunta ao Windows de reserva |
+| sem versão | 19/12 | próxima | | | Um comando para testar o PC (`build/Testar-KV.ps1`): som igual ao oficial bit a bit, CPU por cenário, diag.txt e .exe, num relatório só |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -137,9 +138,9 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 |---|---|---|
 | 1 | Preparar o PC uma vez | **Feita em parte.** Cópias antigas movidas para `C:\KV\backup\antigos`; o projeto do HISE passou a usar `hise/Scripts`. Falta anotar o PC (1.4) |
 | 2 | Destravar: sincronizar, recompilar, gerar o .exe | **Em parte.** Sincronização feita (0.16.3) e `.exe` novo gerado (2.3, 19/12). Falta conferir tudo no `.exe` (2.4) e levar para o Git o que só existe no PC (2.5) |
-| 3 | Ferramentas para testar sem o Claude | **Feita** (0.15.0) |
+| 3 | Ferramentas para testar sem o Claude | **Feita** (0.15.0). Desde 19/12 um comando só roda todas e dá a nota: `build/Testar-KV.ps1` |
 | 4 | Pendências antigas | 4.1 som no ASIO: **resolvido**; conflito com o navegador: contorno conhecido. 4.2 X que não fecha: **espera 21/12**. 4.3 synth mudo e 4.4 tirar a UR22 tocando: **testes pendentes** |
-| 5 | Medir no PC | 5.1 **feita**. 5.2 CPU no HISE: **começada** (MAX com tudo ligado, 18/12: blocos atrasados, levou à 0.18.0). 5.3 silêncio, 5.4 pico, 5.5 taxas e 5.6 `kv-bench` e `kv-aliasing`: **pendentes** |
+| 5 | Medir no PC | 5.1 **feita**. 5.2 CPU no HISE: **começada** (MAX com tudo ligado, 18/12: blocos atrasados, levou à 0.18.0). 5.3 silêncio, 5.4 pico, 5.5 taxas: **pendentes**. 5.6 `kv-bench` e `kv-aliasing`: o `build/Testar-KV.ps1` roda os dois e grava no relatório (falta rodar no PC) |
 | 6 | Correções de código, uma PR por vez | 6.1 **feita** (0.17.0), 6.2 **feita** (0.17.1). Fora da lista, achados no PC: estalo da troca (0.17.2) e núcleos (0.18.0). As outras na seção 8 |
 | 7 | Ouvir e conferir | **Pendente** |
 | 8 | Decisões | **Pendentes** (seção 9) |
@@ -158,10 +159,11 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | extra | Troca da SOBREAMOSTRAGEM sem estalo (A10) | Nada | **Feita** na 0.17.2 |
 | extra | Motor dividido entre os núcleos (A11) | Nada | **Feito** (0.18.0) |
 | extra | Otimizador do Windows (`build/Otimizar-Windows.ps1`) | Nada | **Feito** (PR #47, 6e38142; testado no PC) |
+| extra | Um comando de testes com relatório (`build/Testar-KV.ps1`) e o som do PC comparado com o oficial, bit a bit | Nada | **Feito** (falta rodar no PC) |
 | 6.3 | Troca de IR suave, sem estalo | IRs em `C:\KV\IR` (7.1) | Espera os IRs |
 | 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | Espera a 5.2 |
-| 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | A fazer |
-| 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | A fazer |
+| 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | **Em parte** (PR #52): o `kv-golden hashes` e o kv-bench rodam com 44,1 e 96 kHz e blocos de 32 a 512, o GitHub confere que a dll AVX2 dá o mesmo som e o PC confere que dá o mesmo som do GitHub; falta conferir que o som é o mesmo entre blocos diferentes |
+| 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | **Em parte** (PR #52): cenários de limites e de roubo de vozes no kv-golden e no kv-bench |
 | 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | A fazer |
 | 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | A fazer |
 | 6.9 | Versão gravada dentro do preset | Nada | A fazer |
@@ -179,7 +181,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 - **Navegador pesando durante o show.** Trocar de página no navegador tira tempo do processador; na 0.17.2 isso fazia blocos atrasarem na MAX. A 0.18.0 dá aos núcleos extras a prioridade de áudio do Windows. Mesmo assim, o melhor no palco é deixar o navegador fechado e o Windows em "Melhor desempenho" com o carregador ligado. O `build/Otimizar-Windows.ps1` faz esses ajustes de energia e USB, avisa do navegador e abre o KV Stage com prioridade alta; `-Desfazer` volta tudo.
 - **ASIO ocupado pelo navegador.** Se o navegador estiver tocando som pela UR22 quando o KV abre, o ASIO não abre. Na 0.18.2 o KV tenta de novo e, se não der, toca pelo Windows Audio na UR22 (um pouco mais de atraso) e avisa; SETTINGS > TENTAR ASIO volta. Para evitar de vez: escolher outro aparelho na saída de som do Windows, ou deixar a UR22 a 48000 Hz sem modo exclusivo.
 - **O X não fecha o programa** (4.2). A correção é no HISE compilado no PC e depende da sessão do Claude no PC, que volta em 21/12/2026. Contorno: fechar pelo Gerenciador de Tarefas.
-- **Texto do SETTINGS que confunde.** Quando o programa é que está velho, o aviso "(outra versao: atualize a kv_nord.dll)" manda atualizar a dll. É uma correção pequena, que espera o sim do Kalvin.
+- **Texto do SETTINGS que confunde.** Quando o programa é que está velho, o aviso "(outra versao: atualize a kv_nord.dll)" manda atualizar a dll. É uma correção pequena, que espera o sim do Kalvin. O `build/Testar-KV.ps1` já avisa quando o `KVStage.exe` está mais velho que os scripts.
 
 ### Riscos
 

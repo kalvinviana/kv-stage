@@ -6,12 +6,13 @@ use std::time::Instant;
 fn idx(name: &str) -> usize {
     (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}"))
 }
-fn run(label: &str, setup: &dyn Fn(&KvEngine), notes: usize) {
+fn run(label: &str, setup: &dyn Fn(&KvEngine), notes: usize) { run_cfg(label, setup, notes, 48_000, 256) }
+// a mesma medida com outra taxa e outro tamanho de bloco (o PC toca a 48 kHz com blocos de 480)
+fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize) {
     // KV_BENCH_FILTRO=texto: só os cenários cujo nome tem o texto
     if let Ok(f) = std::env::var("KV_BENCH_FILTRO") {
         if !label.contains(&f) { return; }
     }
-    let sr = 48_000usize;
     let mut e = KvEngine::new(sr as f32);
     setup(&e);
     // acordes grandes segurados (notas espalhadas), como tocar com pedal
@@ -19,18 +20,20 @@ fn run(label: &str, setup: &dyn Fn(&KvEngine), notes: usize) {
     // KV_BENCH_SEG=n: segundos de áudio por cenário (padrão 20; menos para medir com o callgrind)
     let secs: usize = std::env::var("KV_BENCH_SEG").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
     let total = secs * sr;
-    let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
+    let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     // aquece (carrega coisas, wavetables etc.)
-    for _ in 0..200 { e.render_add(&mut l, &mut r); }
+    for _ in 0..(200 * 256 / bloco).max(1) { e.render_add(&mut l, &mut r); }
     let t = Instant::now();
     let mut c = 0;
     let mut k = 0;
+    let mut trocou = false;
     while c < total {
-        if c % (sr / 2) == 0 && k < keys.len() { e.note_on(keys[k], 100); k += 1; }
-        if c == total / 2 { for &n in &keys { e.note_off(n); } for &n in &keys { e.note_on(n, 110); } }
+        // uma nota a cada 4 s (com 48 kHz e blocos de 256 é o mesmo de antes) e, na metade, todas juntas
+        if k < keys.len() && c >= k * 4 * sr { e.note_on(keys[k], 100); k += 1; }
+        if !trocou && c >= total / 2 { trocou = true; for &n in &keys { e.note_off(n); } for &n in &keys { e.note_on(n, 110); } }
         l.fill(0.0); r.fill(0.0);
         e.render_add(&mut l, &mut r);
-        c += 256;
+        c += bloco;
     }
     let el = t.elapsed().as_secs_f64();
     println!("{label:55} {:5.1}% de um núcleo (tempo real = 100%)", 100.0 * el / secs as f64);
@@ -128,4 +131,16 @@ fn main() {
     run("OS: só piano (A+B), mesmo cenário, máxima", &|e| full(e, true, false, false), 12);
     run("OS: só synth (A-D), mesmo cenário, máxima", &|e| full(e, false, true, false), 12);
     run("OS: só órgão (A+B), mesmo cenário, máxima", &|e| full(e, false, false, true), 12);
+    // acrescentados em 19/12/2026 (PR #52): como o PC toca (48 kHz, blocos de 480), outras taxas,
+    // blocos pequenos e roubo de vozes
+    let sobre = |e: &KvEngine, v: f32| on(e, "OversampleMode", v);
+    run_cfg("PC: TUDO + synth A-D, máxima, bloco 480", &|e| full(e, true, true, true), 12, 48_000, 480);
+    run_cfg("PC: TUDO + synth A-D, econômica, bloco 480", &|e| { full(e, true, true, true); sobre(e, 1.0); }, 12, 48_000, 480);
+    run_cfg("PC: TUDO + synth A-D, desligada, bloco 480", &|e| { full(e, true, true, true); sobre(e, 0.0); }, 12, 48_000, 480);
+    run_cfg("PC: TUDO + VOCODER 20 bandas, máxima, bloco 480", &|e| { full(e, true, true, true); on(e, "VocOn", 1.0); on(e, "VocBands", 20.0); }, 12, 48_000, 480);
+    run_cfg("TAXA: TUDO + synth A-D, máxima, 44,1 kHz", &|e| full(e, true, true, true), 12, 44_100, 256);
+    run_cfg("TAXA: TUDO + synth A-D, máxima, 96 kHz", &|e| full(e, true, true, true), 12, 96_000, 256);
+    run_cfg("BLOCO: TUDO + synth A-D, máxima, bloco 64", &|e| full(e, true, true, true), 12, 48_000, 64);
+    run_cfg("BLOCO: TUDO + synth A-D, máxima, bloco 128", &|e| full(e, true, true, true), 12, 48_000, 128);
+    run("VOZES: synth analógico, 32 notas em 16 vozes (roubo)", &|e| { sec(e, false, true, false); on(e, "SynthPolyphony", 16.0); on(e, "Unison", 3.0); }, 32);
 }

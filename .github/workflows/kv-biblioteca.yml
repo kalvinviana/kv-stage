@@ -31,7 +31,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - name: Checar os scripts do HISE (nomes repetidos, chaves, KVP)
         run: python tools/hise-check/check_scripts.py hise
@@ -59,7 +59,15 @@ jobs:
       - name: Compilar KV Nord para AVX2 (PCs de 2013 em diante, mais rápido)
         working-directory: tools/kv-nord
         shell: bash
-        run: RUSTFLAGS="-C target-cpu=x86-64-v3" CARGO_TARGET_DIR=target-avx2 cargo build --release --lib
+        run: RUSTFLAGS="-C target-cpu=x86-64-v3" CARGO_TARGET_DIR=target-avx2 cargo build --release --lib --bin kv-golden --bin kv-bench
+      - name: Assinaturas do som (referência do Testar-KV.ps1; a AVX2 tem que dar o mesmo som)
+        working-directory: tools/kv-nord
+        shell: bash
+        run: |
+          ./target/release/kv-golden.exe hashes | tr -d '\r' > target/golden-ref.txt
+          ./target-avx2/release/kv-golden.exe hashes | tr -d '\r' > target/golden-ref-avx2.txt
+          echo "$(wc -l < target/golden-ref.txt) cenários"
+          diff target/golden-ref.txt target/golden-ref-avx2.txt && echo "dll AVX2: mesmo som bit a bit"
       - name: Testar o motor KV
         working-directory: tools/kv-nord
         run: cargo test --release --lib
@@ -69,7 +77,7 @@ jobs:
       - name: Testar o kv-biblioteca
         working-directory: tools/kv-biblioteca
         run: cargo test --release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.event_name != 'pull_request'
         with:
           name: kv-biblioteca-windows
@@ -82,9 +90,9 @@ jobs:
           cp tools/kv-biblioteca/target/release/kv-biblioteca.exe "$RUNNER_TEMP/"
           cp tools/kv-nord/target/release/kv-nord-teste.exe tools/kv-nord/target/release/kv-engine-teste.exe tools/kv-nord/target/release/kv-nord-info.exe tools/kv-nord/target/release/kv_nord.dll "$RUNNER_TEMP/"
           # ferramentas de medir no PC (plano da auditoria, Etapa 5): CPU, comparação de som e serrilhado
-          cp tools/kv-nord/target/release/kv-bench.exe tools/kv-nord/target/release/kv-golden.exe tools/kv-nord/target/release/kv-aliasing.exe tools/kv-nord/target/release/kv-cpu.exe "$RUNNER_TEMP/"
+          cp tools/kv-nord/target/release/kv-bench.exe tools/kv-nord/target/release/kv-golden.exe tools/kv-nord/target/release/kv-aliasing.exe tools/kv-nord/target/release/kv-cpu.exe tools/kv-nord/target/golden-ref.txt "$RUNNER_TEMP/"
           mkdir -p "$RUNNER_TEMP/avx2"
-          cp tools/kv-nord/target-avx2/release/kv_nord.dll "$RUNNER_TEMP/avx2/"
+          cp tools/kv-nord/target-avx2/release/kv_nord.dll tools/kv-nord/target-avx2/release/kv-golden.exe tools/kv-nord/target-avx2/release/kv-bench.exe "$RUNNER_TEMP/avx2/"
           git config user.name "kv-build"
           git config user.email "kv-build@users.noreply.github.com"
           git reset -q --hard
@@ -94,10 +102,10 @@ jobs:
           cp "$RUNNER_TEMP/kv-biblioteca.exe" kv-biblioteca/
           mkdir -p kv-nord
           cp "$RUNNER_TEMP/kv-nord-teste.exe" "$RUNNER_TEMP/kv-engine-teste.exe" "$RUNNER_TEMP/kv-nord-info.exe" "$RUNNER_TEMP/kv_nord.dll" kv-nord/
-          cp "$RUNNER_TEMP/kv-bench.exe" "$RUNNER_TEMP/kv-golden.exe" "$RUNNER_TEMP/kv-aliasing.exe" "$RUNNER_TEMP/kv-cpu.exe" kv-nord/
+          cp "$RUNNER_TEMP/kv-bench.exe" "$RUNNER_TEMP/kv-golden.exe" "$RUNNER_TEMP/kv-aliasing.exe" "$RUNNER_TEMP/kv-cpu.exe" "$RUNNER_TEMP/golden-ref.txt" kv-nord/
           # mesmo nome, outra pasta: é só copiar esta no lugar da normal em C:\KV\KVStage
           mkdir -p kv-nord/avx2
-          cp "$RUNNER_TEMP/avx2/kv_nord.dll" kv-nord/avx2/
+          cp "$RUNNER_TEMP/avx2/kv_nord.dll" "$RUNNER_TEMP/avx2/kv-golden.exe" "$RUNNER_TEMP/avx2/kv-bench.exe" kv-nord/avx2/
           # qual versão e build estão nesta pasta (o mesmo texto que a tela SETTINGS mostra do motor)
           echo "KV Stage ${VER}  build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" > kv-nord/versao.txt
           git add kv-biblioteca/kv-biblioteca.exe kv-nord/
