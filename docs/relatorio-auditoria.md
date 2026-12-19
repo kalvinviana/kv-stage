@@ -5,7 +5,7 @@
 | **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
 | **Repositório** | `kalvinviana/kv-stage` |
 | **Data** | 19/12/2026 (horário de Brasília), atualizado a cada entrega |
-| **Versão no main** | 0.18.1 (PR #48, commit 2a28dc6, build 129); 0.18.2 na PR seguinte (ASIO ocupado) |
+| **Versão no main** | 0.18.2 (PR #49, commit 1a95dfe, build 131) |
 | **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
 | **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
 
@@ -80,7 +80,8 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | 0.18.0 | 18/12 | #46 | d45bf3a | 125 | Motor dividido entre os núcleos do processador (A11, chiado na MAX) |
 | sem versão | 18/12 | #47 | 6e38142 | 127 | Otimizador do Windows (`build/Otimizar-Windows.ps1`) |
 | 0.18.1 | 19/12 | #48 | 2a28dc6 | 129 | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
-| 0.18.2 | 19/12 | próxima | | | ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso |
+| 0.18.2 | 19/12 | #49 | 1a95dfe | 131 | ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso |
+| sem versão | 19/12 | próxima | | | Atualizador instala a dll AVX2 quando o processador tem AVX2 (mesmo som, até 11% mais rápida) |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -92,7 +93,8 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Teste | Resultado | Situação |
 |---|---|---|
-| Versão instalada | `kv_nord.dll` 0.18.0 build 127 (6e38142), atualizada em 18/12 (backup em `C:\KV\backup\20261218-2112`). O `.exe` ainda é o de 15/12 (tela mostra 0.11) | Ok; falta gerar o `.exe` no HISE |
+| Versão instalada | `kv_nord.dll` 0.18.2 build 131 (1a95dfe), atualizada em 19/12 (backup em `C:\KV\backup\20261218-2218`). `.exe` gerado de novo no HISE em 19/12 | Ok; falta conferir a versão na tela e o `diag.txt` na MAX |
+| Gerar o `.exe` no HISE (2.3, 19/12) | O export parou em "Hardcoded FX Sanity check failed / Missing parameter: PianoBodyIR": o projeto tinha aberto sem a dll do efeito compilada, e o HISE guardou os parâmetros antigos. Compilar a dll, salvar, fechar e abrir o HISE de novo resolveu | Ok |
 | `build/Otimizar-Windows.ps1` (18/12) | Ligou o Alto desempenho, desligou a suspensão do USB, avisou do Chrome e do Edge abertos e abriu o KV Stage com prioridade alta; `-Desfazer` voltou tudo | Ok |
 | Som com o ASIO da UR22 | Toca normalmente ("Ouço o som") | Ok (pendência antiga resolvida) |
 | `diag.txt` | 48 kHz, bloco de 480 amostras (10 ms), pior bloco 33% do tempo disponível, 6% com piano tocando, nenhum bloco atrasado | Ok |
@@ -133,7 +135,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | Etapa | Descrição | Situação |
 |---|---|---|
 | 1 | Preparar o PC uma vez | **Feita em parte.** Cópias antigas movidas para `C:\KV\backup\antigos`; o projeto do HISE passou a usar `hise/Scripts`. Falta anotar o PC (1.4) |
-| 2 | Destravar: sincronizar, recompilar, gerar o .exe | **Em parte.** Sincronização feita (0.16.3). Falta gerar o `.exe` novo (2.3), conferir tudo no `.exe` (2.4) e levar para o Git o que só existe no PC (2.5) |
+| 2 | Destravar: sincronizar, recompilar, gerar o .exe | **Em parte.** Sincronização feita (0.16.3) e `.exe` novo gerado (2.3, 19/12). Falta conferir tudo no `.exe` (2.4) e levar para o Git o que só existe no PC (2.5) |
 | 3 | Ferramentas para testar sem o Claude | **Feita** (0.15.0) |
 | 4 | Pendências antigas | 4.1 som no ASIO: **resolvido**; conflito com o navegador: contorno conhecido. 4.2 X que não fecha: **espera 21/12**. 4.3 synth mudo e 4.4 tirar a UR22 tocando: **testes pendentes** |
 | 5 | Medir no PC | 5.1 **feita**. 5.2 CPU no HISE: **começada** (MAX com tudo ligado, 18/12: blocos atrasados, levou à 0.18.0). 5.3 silêncio, 5.4 pico, 5.5 taxas e 5.6 `kv-bench` e `kv-aliasing`: **pendentes** |
@@ -181,7 +183,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 ### Riscos
 
 - Os números de CPU da nuvem não valem para o PC de palco (o notebook mediu cerca de 1,2 vez a nuvem). Toda decisão de CPU usa as medições do PC (Etapa 5).
-- Enquanto o `.exe` não for gerado de novo (2.3), o programa de palco não tem as correções do motor que vieram depois da última exportação.
+- Cada mudança nos scripts do HISE só chega ao programa de palco quando o `.exe` é gerado de novo no HISE (como na 2.3, feita em 19/12).
 - Com a proteção de pico sempre ligada, 72 de 159 cenários de teste passam de -1 dBFS e são segurados por ela. O som fica protegido, mas baixar os volumes internos (8.11) deixaria o som mais aberto.
 
 ---
