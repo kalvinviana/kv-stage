@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.18.2** (19/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.18.3** (19/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -90,6 +90,21 @@ cada cenário e compara com a rodada anterior, roda o motor completo (grava 4 WA
 ATENCAO ou FALHOU, com o que fazer, e tudo fica em `C:\KV\testes\relatorio.txt`
 (`notepad C:\KV\testes\relatorio.txt` abre). Ele também avisa se o Windows Update está
 trabalhando ou se o notebook está na bateria. Sem `-Limpar`, ele não muda nada no KV Stage nem no Windows.
+
+### Núcleos do processador
+
+O motor usa até 4 núcleos: o do áudio e 3 extras. Um processador de 4 núcleos físicos aparece no
+Windows como 8 (Hyper-Threading), e por padrão o Windows escolhe onde cada núcleo extra roda. Desde a
+0.18.3 dá para prender cada núcleo extra num núcleo físico diferente (pulando o primeiro). O teste do
+PC mede as duas formas no cenário mais pesado e diz qual ganhou. Para ligar, rode no PowerShell e
+abra o KV Stage de novo (o som não muda, só onde ele é calculado):
+
+```powershell
+setx KV_NUCLEOS_FIXOS 1
+```
+
+Para voltar ao padrão: `setx KV_NUCLEOS_FIXOS 0`. Ligado, o `diag.txt` mostra "extras presos" na
+linha do processador.
 
 ## Antes de tocar
 

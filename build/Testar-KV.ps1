@@ -18,7 +18,8 @@ O que ele faz, em ordem:
   3. Som: renderiza os cenarios fixos (e variacoes com a sobreamostragem, 44,1 e 96 kHz e blocos
      de 32 a 512) e compara, bit a bit, com o som oficial que o GitHub publica a cada build
      (golden-ref.txt). Diferente = o motor deste PC nao soa como o oficial.
-  4. CPU: mede cada cenario do kv-bench (o mesmo codigo da dll instalada: AVX2 ou comum)
+  4. CPU: mede cada cenario do kv-bench (o mesmo codigo da dll instalada: AVX2 ou comum) e
+     compara os nucleos extras soltos (o Windows escolhe) com presos (cada um num nucleo fisico)
      e compara com a rodada anterior.
   5. Motor completo: kv-engine-teste (grava 4 WAV para ouvir).
   6. Serrilhado: kv-aliasing (informativo; os numeros sao do projeto, nao dependem do PC).
@@ -84,7 +85,7 @@ try {
     Escrever "KV Stage - teste do PC ($($quando.ToString('dd/MM/yyyy HH:mm')))" 'White'
     Escrever "Computador: $env:COMPUTERNAME  $win" 'White'
     if ($versaoFerr) { Escrever "Ferramentas: $versaoFerr" 'White' }
-    Write-Host 'Leva uns 6 minutos. Nao precisa mexer no PC enquanto roda.'
+    Write-Host 'Leva uns 7 minutos. Nao precisa mexer no PC enquanto roda.'
 
     # 1. Ferramentas e programas abertos
     Passo 'Ferramentas e programas abertos'
@@ -157,6 +158,9 @@ try {
     }
     $dllPC = Join-Path $KV 'kv_nord.dll'
     if (Test-Path $dllPC) { Info "dll instalada: $dllPC ($((Get-Item $dllPC).LastWriteTime.ToString('dd/MM/yyyy HH:mm')))" }
+    $fixosUsuario = [Environment]::GetEnvironmentVariable('KV_NUCLEOS_FIXOS', 'User')
+    if ($fixosUsuario -match '^(1|sim)$') { Info 'KV_NUCLEOS_FIXOS ligado: o KV Stage prende cada nucleo extra num nucleo fisico' }
+    else { Info 'nucleos extras soltos (o Windows escolhe onde rodam; KV_NUCLEOS_FIXOS desligado)' }
 
     # 3. Som igual ao oficial
     Passo 'Som: comparando com o som oficial do GitHub (bit a bit)'
@@ -204,7 +208,7 @@ try {
 
     # 4. CPU por cenario
     $segBench = if ($Rapido) { 2 } else { 4 }
-    Passo "CPU: cada cenario do kv-bench ($segBench s cada; % de um nucleo, 100% = o motor sozinho gastou o tempo todo)"
+    Passo "CPU: cada cenario do kv-bench ($segBench s cada; % do tempo real com os nucleos que o motor usa, 100% = gastou o tempo todo)"
     $env:KV_BENCH_SEG = "$segBench"
     $saidaBench = Rodar (Join-Path $pastaMedir 'kv-bench.exe')
     Remove-Item Env:KV_BENCH_SEG -ErrorAction SilentlyContinue
@@ -217,7 +221,7 @@ try {
     }
     $medidas = @()
     foreach ($l in $saidaBench) {
-        if ($l -match '^(.+?)\s+([0-9]+\.[0-9]+)% de um') { $medidas += [pscustomobject]@{ cenario = $Matches[1].Trim(); uso = (Num $Matches[2]) } }
+        if ($l -match '^(.+?)\s+([0-9]+\.[0-9]+)% (de um|do tempo)') { $medidas += [pscustomobject]@{ cenario = $Matches[1].Trim(); uso = (Num $Matches[2]) } }
     }
     if ($medidas.Count -eq 0) {
         Nota 'FALHOU' 'o kv-bench nao mediu nada (mande este relatorio no chat)'
@@ -240,7 +244,7 @@ try {
         if ($altos.Count) {
             Nota 'FALHOU' ("$($altos.Count) cenario(s) acima de 80%: " + (($altos | ForEach-Object { $_.cenario }) -join '; ') + '. Tocando assim deve chiar: use a SOBREAMOSTRAGEM ECO ou DESLIGADA, feche o navegador e rode o build\Otimizar-Windows.ps1.')
         } elseif ($medios.Count) {
-            Nota 'ATENCAO' ("$($medios.Count) cenario(s) entre 50% e 80%: " + (($medios | ForEach-Object { $_.cenario }) -join '; ') + '. Pode chiar com o navegador aberto; feche o navegador e rode o build\Otimizar-Windows.ps1 antes de tocar.')
+            Nota 'ATENCAO' ("$($medios.Count) cenario(s) entre 50% e 80%: " + (($medios | ForEach-Object { $_.cenario }) -join '; ') + $(if ($Limpar) { '. Da para tocar, com menos folga; se chiar, use a SOBREAMOSTRAGEM ECO nesses casos.' } else { '. Pode chiar com o navegador aberto; feche o navegador e rode o build\Otimizar-Windows.ps1 antes de tocar (ou teste com -Limpar).' }))
         } else {
             Nota 'OK' ("$($notas.Count) cenarios abaixo de 50%; o mais pesado: $($pesado.cenario) com $(Fmt $pesado.uso)%")
         }
@@ -251,12 +255,44 @@ try {
         $medidas | ForEach-Object { [pscustomobject]@{ cenario = $_.cenario; uso = (Fmt $_.uso); quando = $quando.ToString('dd/MM/yyyy HH:mm') } } | Export-Csv -NoTypeInformation -Encoding UTF8 $arqAnterior
     }
 
+    # 4b. Nucleos extras soltos x presos (KV_NUCLEOS_FIXOS), no cenario do PC mais pesado
+    Passo 'Nucleos extras: soltos (o Windows escolhe) x presos (cada um num nucleo fisico)'
+    $fixosAntes = $env:KV_NUCLEOS_FIXOS
+    $comp = @{ '0' = @(); '1' = @() }
+    $env:KV_BENCH_FILTRO = 'PC: TUDO + synth A-D, m'
+    $env:KV_BENCH_SEG = "$segBench"
+    foreach ($rodada in 1..2) {
+        foreach ($modo in '0', '1') {
+            $env:KV_NUCLEOS_FIXOS = $modo
+            foreach ($l in (Rodar (Join-Path $pastaMedir 'kv-bench.exe'))) {
+                if ($l -match '([0-9]+\.[0-9]+)% (de um|do tempo)') { $comp[$modo] += (Num $Matches[1]) }
+            }
+        }
+    }
+    Remove-Item Env:KV_BENCH_FILTRO, Env:KV_BENCH_SEG -ErrorAction SilentlyContinue
+    if ($null -ne $fixosAntes) { $env:KV_NUCLEOS_FIXOS = $fixosAntes } else { Remove-Item Env:KV_NUCLEOS_FIXOS -ErrorAction SilentlyContinue }
+    if ($comp['0'].Count -and $comp['1'].Count) {
+        $solto = ($comp['0'] | Measure-Object -Average).Average
+        $preso = ($comp['1'] | Measure-Object -Average).Average
+        Info ('tudo + synth A-D na maxima, bloco 480 (media de 2 rodadas de cada): soltos {0}%, presos {1}%' -f (Fmt $solto), (Fmt $preso))
+        $dif = $solto - $preso
+        if ($dif -ge 3) {
+            Nota 'OK' ("presos ganharam: $(Fmt $preso)% contra $(Fmt $solto)% soltos. Para o KV Stage usar assim: setx KV_NUCLEOS_FIXOS 1 e abra o KV Stage de novo (para voltar: setx KV_NUCLEOS_FIXOS 0)")
+        } elseif ($dif -le -3) {
+            Nota 'OK' ("soltos ganharam: $(Fmt $solto)% contra $(Fmt $preso)% presos. Deixe como esta (o Windows escolhe)" + $(if ($fixosUsuario -match '^(1|sim)$') { '; para desligar: setx KV_NUCLEOS_FIXOS 0 e abra o KV Stage de novo' } else { '' }))
+        } else {
+            Nota 'OK' "empate (diferenca menor que 3 pontos): soltos $(Fmt $solto)%, presos $(Fmt $preso)%. Tanto faz; deixe como esta"
+        }
+    } else {
+        Info 'nao deu para comparar (o kv-bench desta versao nao tem o cenario do PC); rode o build\Atualizar-KV.ps1'
+    }
+
     # 5. Motor completo
     Passo 'Motor completo (kv-engine-teste, grava 4 WAV)'
     $saidaMotor = Rodar (Join-Path $Ferramentas 'kv-engine-teste.exe') $Pasta
     $usos = @()
     foreach ($l in $saidaMotor) {
-        if ($l -match '^(.+?):\s+([0-9]+\.[0-9]+)% de um') { $usos += (Num $Matches[2]); Info $l }
+        if ($l -match '^(.+?):\s+([0-9]+\.[0-9]+)% (de um|do tempo)') { $usos += (Num $Matches[2]); Info $l }
     }
     $wavs = @(Get-ChildItem $Pasta -Filter *.wav -ErrorAction SilentlyContinue)
     if ($usos.Count -eq 0 -or $wavs.Count -eq 0) {
@@ -323,7 +359,7 @@ try {
     if ($_.Exception.Message -ne 'sem ferramentas') { Nota 'FALHOU' "o teste parou: $($_.Exception.Message) (mande este relatorio no chat)" }
 } finally {
     [Console]::OutputEncoding = $encAntigo
-    Remove-Item Env:KV_BENCH_SEG -ErrorAction SilentlyContinue
+    Remove-Item Env:KV_BENCH_SEG, Env:KV_BENCH_FILTRO -ErrorAction SilentlyContinue
 }
 
 # Relatorio: resumo no topo, depois tudo

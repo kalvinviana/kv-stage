@@ -1,5 +1,6 @@
 //! Mede o custo de CPU do motor no pior caso (tudo ligado). Uso: kv-bench [npno_ep]
 //! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
+//! KV_NUCLEOS_FIXOS=1 prende cada núcleo extra num núcleo físico diferente (só no Windows).
 use kv_nord::engine::*;
 use std::path::Path;
 use std::time::Instant;
@@ -36,7 +37,7 @@ fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloc
         c += bloco;
     }
     let el = t.elapsed().as_secs_f64();
-    println!("{label:55} {:5.1}% de um núcleo (tempo real = 100%)", 100.0 * el / secs as f64);
+    println!("{label:55} {:5.1}% do tempo real (100% = o motor gastou o tempo todo)", 100.0 * el / secs as f64);
 }
 fn main() {
     let ep = std::env::args().nth(1);
