@@ -114,9 +114,11 @@ try {
                 $limite = (Get-Date).AddSeconds(10)
                 while (@(ProgramasPesados).Count -and (Get-Date) -lt $limite) { Start-Sleep -Milliseconds 500 }
                 foreach ($p in @(ProgramasPesados)) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { } }
-                Start-Sleep -Seconds 1
+                # o Windows leva alguns segundos para tirar da lista os processos fechados
+                $limite = (Get-Date).AddSeconds(15)
+                while (@(ProgramasPesados).Count -and (Get-Date) -lt $limite) { Start-Sleep -Milliseconds 500 }
                 $resto = @(ProgramasPesados)
-                if ($resto.Count) { Info ('nao fecharam: ' + (($resto | ForEach-Object { $_.ProcessName } | Sort-Object -Unique) -join ', ')) }
+                if ($resto.Count) { Info ('ainda abertos depois de 15 s: ' + (($resto | ForEach-Object { $_.ProcessName } | Sort-Object -Unique) -join ', ') + ' (feche voce mesmo e rode o teste de novo)') }
                 else { Info "fechados: $nomes" }
             } else { Info 'voce escolheu nao fechar nada' }
         } else { Info 'nenhum navegador ou programa pesado aberto' }
