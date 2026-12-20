@@ -871,8 +871,34 @@ loadUserSounds();
 const var NORD_SMP = [];
 // o que cada camada está tocando (vai junto no preset, no painel KVNames);
 // synSmp = amostra Nord de cada camada do synth ("" = motor do synth)
+// ver = versão do KV Stage que gravou o programa (desde a 0.18.8; os programas de antes não têm)
 const var NAMES = {pnoA: "", pnoB: "", pnoBPath: "", pnoBIdx: -1, syn: ["Synth Init", "Synth Init", "Synth Init", "Synth Init"], org: ["Organ Init", "Organ Init"],
-	synIdx: [0, 0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", "", ""]};
+	synIdx: [0, 0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", "", ""], ver: Engine.getVersion()};
+// versão gravada no programa que acabou de abrir ("" = programa de antes da 0.18.8)
+const var PRESET_VER = {lida: ""};
+// true quando a versão a ("0.18.8") é mais nova que b
+inline function verMaisNova(a, b)
+{
+	local pa = a.split(".");
+	local pb = b.split(".");
+	local i = 0;
+	local x = 0;
+	local y = 0;
+	for (i = 0; i < 3; i++)
+	{
+		x = i < pa.length ? parseInt(pa[i]) : 0;
+		y = i < pb.length ? parseInt(pb[i]) : 0;
+		if (x != y) return x > y;
+	}
+	return false;
+}
+// aviso para a tela quando o programa foi gravado numa versão mais nova que esta
+inline function presetVerAviso()
+{
+	if (PRESET_VER.lida != "" && verMaisNova(PRESET_VER.lida, Engine.getVersion()))
+		return "gravado na versao " + PRESET_VER.lida + ": atualize o KV Stage";
+	return "";
+}
 const var KVNames = Content.addPanel("KVNames", 0, 0);
 KVNames.setPosition(0, 0, 1, 1);
 KVNames.set("visible", false);
@@ -1634,7 +1660,10 @@ inline function onNames(component, value)
 	if (!isDefined(value) || !isDefined(value.syn)) return;
 	// presets antigos não têm synSmp: as camadas voltam para o motor do synth
 	local smp = isDefined(value.synSmp) ? value.synSmp : ["", "", "", ""];
-	for (key in value) if (key != "synSmp") NAMES[key] = value[key];
+	// a versão do programa fica à parte: o próximo SAVE grava a versão deste KV Stage
+	PRESET_VER.lida = isDefined(value.ver) ? "" + value.ver : "";
+	for (key in value) if (key != "synSmp" && key != "ver") NAMES[key] = value[key];
+	NAMES.ver = Engine.getVersion();
 	// presets de antes da camada D: 3 camadas
 	while (NAMES.syn.length < 4) NAMES.syn.push("Synth Init");
 	while (NAMES.synIdx.length < 4) NAMES.synIdx.push(0);
@@ -1646,6 +1675,8 @@ inline function onNames(component, value)
 	}
 	if (NAMES.pnoBPath != "") loadPianoB(NAMES.pnoBPath);
 	updateScreens();
+	// (showProgram fica mais adiante, com os programas)
+	if (presetVerAviso() != "" && isDefined(HOOK.progMsg)) HOOK.progMsg(presetVerAviso());
 }
 KVNames.setControlCallback(onNames);
 
@@ -3858,6 +3889,7 @@ inline function showProgram(msg)
 	local i = 0;
 	for (i = 0; i < 10; i++) Content.getComponent(PROG_LED[i]).setValue(i == n ? 1 : 0);
 }
+HOOK.progMsg = function(msg) { showProgram(msg); };
 inline function progNoStore() { showProgram("Banco " + bankName(bank) + " é da pasta NORD: grave em A a H"); }
 inline function storeStart(name)
 {
@@ -3882,6 +3914,8 @@ inline function progCancel(msg)
 inline function progSave(b, n, name)
 {
 	local k = progName(b, n);
+	// o programa leva a versão deste KV Stage (NAMES.ver)
+	saveNames();
 	Engine.saveUserPreset(k);
 	PROG_NAMES.o[k] = name != "" ? name : progAutoName();
 	PROG_NAMES_FILE.writeObject({nomes: PROG_NAMES.o});
@@ -3902,8 +3936,9 @@ inline function progOpen(n)
 	local f = progFile(bank, n);
 	if (f.isFile())
 	{
+		PRESET_VER.lida = "";
 		Engine.loadUserPreset(f);
-		showProgram("");
+		showProgram(presetVerAviso());
 	}
 	else showProgram("vazio: use STORE para gravar aqui");
 }

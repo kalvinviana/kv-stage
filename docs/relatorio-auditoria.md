@@ -5,7 +5,7 @@
 | **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
 | **Repositório** | `kalvinviana/kv-stage` |
 | **Data** | 20/12/2026 (horário de Brasília), atualizado a cada entrega |
-| **Versão no main** | 0.18.7 (PR #59, commit ed3bbb7, build 153) |
+| **Versão no main** | 0.18.7 (PR #59, commit ed3bbb7, build 153); a 0.18.8 é a próxima |
 | **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
 | **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
 
@@ -91,7 +91,8 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | 0.18.6 | 19/12 | #57 | 31f35b5 | 149 | Synth uns 15% mais leve na SOBREAMOSTRAGEM MÁXIMA (canais esquerdo e direito juntos nos pontos a 4x de cada voz), mesmo som nas 510 assinaturas; no PC, o cenário mais pesado de 52,3% para 44,7% |
 | sem versão | 19/12 | #58 | 02552ca | 151 | `Testar-KV.ps1 -Limpar` espera até 15 s antes de dizer que um programa não fechou (o aviso "nao fecharam: chrome" aparecia com o Chrome já fechado) |
 | 0.18.7 | 19/12 | #59 | ed3bbb7 | 153 | Válvula do AMP e synth na ECONÔMICA com os canais esquerdo e direito juntos: ECONÔMICA uns 11% mais leve, MÁXIMA uns 3%, mesmo som nas 510 assinaturas; no PC, a ECONÔMICA de 40,0% para 35,3% |
-| sem versão | 20/12 | #60 | | | Item 6.7 fechado por medição: o CALOR pesa uns 1% de um núcleo no total e a FITA uns 0,15% (só documentos) |
+| sem versão | 20/12 | #60 | 0aa7a6d | — | Item 6.7 fechado por medição: o CALOR pesa uns 1% de um núcleo no total e a FITA uns 0,15% (só documentos) |
+| 0.18.8 | 20/12 | próxima | | | Versão do KV Stage gravada dentro de cada programa, com aviso ao abrir um programa de versão mais nova (6.9) |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -174,7 +175,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | **Em parte** (PR #52): cenários de limites e de roubo de vozes no kv-golden e no kv-bench |
 | 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | **Fechado por medição** (20/12): o CALOR gasta uns 0,25% de um núcleo em cada um dos 4 lugares onde vem ligado (piano, synth, órgão e master), uns 1% no total, e a FITA uns 0,15% quando ligada; deixar os dois mais leves ganharia no máximo meio ponto. O mesmo tipo de ganho foi feito onde pesava: no synth da MÁXIMA (0.18.6, uns 15% a menos) e no AMP e na ECONÔMICA (0.18.7, uns 11% a menos na ECONÔMICA), com som idêntico |
 | 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | Começada: CALOR e FITA medidos no 6.7 |
-| 6.9 | Versão gravada dentro do preset | Nada | A fazer |
+| 6.9 | Versão gravada dentro do preset | Nada | **Feita** na 0.18.8 (cada programa guarda a versão que o gravou; aviso ao abrir um programa de versão mais nova); falta o teste no PC |
 | 6.10 | Registrar as decisões e o atraso de cada seção em `docs/decisoes.md` | Decisões da seção 9 | Espera decisões |
 | 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | Espera material |
 | 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | Espera decisão |

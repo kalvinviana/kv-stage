@@ -2,7 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (20/12/2026, PR #60): item 6.7 fechado por medição
+## 0.18.8 (20/12/2026): versão gravada dentro de cada programa (correção 6.9)
+- Pedido do Kalvin ("Pode estudar" o 6.9, depois "Faz a PR").
+- Cada programa gravado (STORE, SAVE PROG e IMPORTAR TUDO dos programas Nord) guarda a versão do KV Stage que gravou, junto com os nomes das camadas (painel `KVNames`, campo `ver`). Até aqui o programa não sabia de qual versão vinha: o KV Stage adivinhava pela quantidade de valores salvos (200 antes dos ajustes finos, menos de 410 antes das camadas), o que continua valendo para os programas antigos.
+- Ao abrir um programa gravado numa versão mais nova que a instalada, a linha de baixo da tela de programas diz "gravado na versao X: atualize o KV Stage". Os programas de antes da 0.18.8, sem versão, abrem como antes, sem aviso. Gravar de novo um programa antigo põe a versão atual nele.
+- Só o script do HISE muda; o motor é o mesmo da 0.18.7 (a dll só muda de número), e o som também.
+
+## Sem versão nova (20/12/2026, PR #60, commit 0aa7a6d): item 6.7 fechado por medição
 - Pedido do Kalvin ("Pode estudar" o 6.7, depois "Faz a PR" para fechar por medição). Só documentos: o programa e a dll não mudam.
 - Medido na nuvem (dll AVX2, 48 kHz, bloco 480, duas rodadas): o CALOR gasta uns 0,25% de um núcleo (de 0,23% a 0,32%, com qualquer um dos 3 tipos e com os graves no centro) em cada lugar onde está ligado. Ele vem ligado por padrão em 4 lugares (piano, synth, órgão e master), uns 1% no total. A FITA gasta uns 0,15% a 0,20%, e só quando está ligada.
 - No PC a SOBREAMOSTRAGEM ECONÔMICA fica em uns 35%: deixar o CALOR e a FITA mais leves com o mesmo som ganharia no máximo meio ponto, então o 6.7 fica fechado por medição, como o A9. Esses números são o começo do 6.8 (CPU de cada efeito e de cada voz).
