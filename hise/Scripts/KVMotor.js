@@ -99,14 +99,22 @@ const var KV_TELA = {
 	"Screen_4_L1": [200, 802, 218, 30, 22], "Screen_4_L2": [200, 836, 218, 28, 19],
 	"Screen_4_L3": [200, 872, 218, 26, 17]
 };
+// marcas de alteração (*): o texto de cada linha fica guardado sem as marcas (KV_TELA_RAW) e as
+// marcas da linha (MK_PRE, calculadas no bloco MARCAS DE ALTERAÇÃO) entram na frente do nome
+const var KV_TELA_RAW = {};
+const var MK_PRE = {};
 inline function kvTela(id, txt)
 {
 	local l = Content.getComponent(id);
 	local t = KV_TELA[id];
 	local s = t[4];
 	local maxW = t[2] - 12; // bordas internas da linha
+	local raw = "" + txt;
+	KV_TELA_RAW[id] = raw;
+	local pre = MK_PRE[id];
+	if (isDefined(pre) && pre != "") raw = raw.indexOf("<  ") == 0 ? "<  " + pre + raw.substring(3, raw.length) : pre + raw;
 	// as setas ficam a um espaço do nome ("< Nome >"), sobra mais lugar para a letra grande
-	local tx = ("" + txt).replace("<  ", "< ").replace("  >", " >");
+	local tx = raw.replace("<  ", "< ").replace("  >", " >");
 	// 5% de folga para o negrito
 	while (s > 11 && Engine.getStringWidth(tx, l.get("fontName"), s, 0) * 1.05 > maxW) s -= 1;
 	if (l.get("fontSize") != s) l.set("fontSize", s);
@@ -1603,6 +1611,97 @@ inline function initFromPanel()
 const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain"];
 const var SET_KEEP = [];
 
+// ---------- MARCAS DE ALTERAÇÃO (*) ----------
+// Depois de abrir ou gravar um programa, o KV guarda uma foto dos ajustes e do que cada camada
+// toca. A cada 250 ms compara com a foto e marca o que mudou:
+// - nome do programa (tela PROGRAM, linha 2): um * por seção mudada (*** = as três);
+// - linhas Piano / Synth / Organ da tela PROGRAM: um * por camada mudada (ou um, se só mudou
+//   algo da seção toda, como ligar/desligar ou os efeitos dela);
+// - nome do som da camada escolhida na tela de cada seção: * quando aquela camada mudou.
+// Conta como mudança: ligar/desligar a seção ou a camada, trocar o som/instrumento ou mexer em
+// qualquer ajuste dela. Master, TRANSPOSE, tempo e os ajustes do SETTINGS não contam.
+// As marcas somem ao abrir (inclusive LOAD) ou gravar (STORE / SAVE PROG).
+// seção de cada parâmetro (0 piano, 1 synth, 2 órgão, -1 não conta) e a camada (0..3 = A..D,
+// -1 = a seção toda)
+const var MK_SEC = [];
+const var MK_LAY = [];
+const var MK_SKIP = ["Transpose", "SoloMask", "EffectsOn", "Panic", "TempoBpm", "OversampleMode", "SynthFilterQuality"];
+inline function mkUpper(n, i)
+{
+	local c = n.substring(i, i + 1);
+	return c != "" && c != c.toLowerCase();
+}
+inline function mkClass(n)
+{
+	if (MK_SKIP.indexOf(n) >= 0 || SET_PARAMS.indexOf(n) >= 0 || n.indexOf("Reserved") >= 0
+		|| n.indexOf("Master") == 0 || n.indexOf("Tape") == 0 || n.indexOf("Trafo") == 0) return [-1, -1];
+	// camadas B, C e D do synth e B do órgão (os ajustes do som)
+	if (n.indexOf("SynB") == 0) return [1, 1];
+	if (n.indexOf("SynC") == 0) return [1, 2];
+	if (n.indexOf("SynD") == 0) return [1, 3];
+	if (n.indexOf("OrgB") == 0) return [2, 1];
+	// camada A (os mesmos nomes sem prefixo)
+	if (isDefined(SYN_LAYER_P[n])) return [1, 0];
+	if (isDefined(ORG_LAYER_P[n])) return [2, 0];
+	local secs = ["Piano", "Synth", "Organ"];
+	local s = 0;
+	for (s = 0; s < 3; s++)
+	{
+		local sn = secs[s];
+		// liga e volume de cada camada: PianoLayerAOn, SynthLayerCGain...
+		if (n.indexOf(sn + "Layer") == 0) return [s, LAYER_ABC.indexOf(n.substring(sn.length + 5, sn.length + 6))];
+		// efeitos de cada camada: PianoBMod1On, SynthDReverbMix... (PianoBass e PianoBodyIR são da seção)
+		if (n.indexOf(sn) == 0 && n.length > sn.length + 1 && mkUpper(n, sn.length + 1))
+		{
+			local li = LAYER_ABC.indexOf(n.substring(sn.length, sn.length + 1));
+			if (li > 0) return [s, li];
+		}
+		if (n.indexOf(sn) == 0) return [s, -1];
+	}
+	if (n.indexOf("Ep") == 0 || n.indexOf("Clav") == 0) return [0, -1];
+	if (n.indexOf("Voc") == 0 || n.indexOf("Arp") == 0 || n.indexOf("Vib") == 0 || n == "OscEnvOn") return [1, -1];
+	if (n.indexOf("Rotary") == 0 || n.indexOf("Leslie") == 0) return [2, -1];
+	return [-1, -1];
+}
+inline function mkBuild()
+{
+	local j = 0;
+	for (j = 0; j < KV_N; j++) { MK_SEC.push(-1); MK_LAY.push(-1); }
+	for (k in KVP)
+	{
+		j = KVP[k] - KVP_OFFSET;
+		if (j < 0 || j >= KV_N) continue;
+		local c = mkClass(k);
+		MK_SEC[j] = c[0];
+		MK_LAY[j] = c[1];
+	}
+}
+mkBuild();
+// foto: base = valores, bnames = o que cada camada toca; settle = toques do timer em que a foto
+// ainda acompanha o estado (o que termina de abrir logo depois do preset não vira marca)
+const var MK = {base: [], bnames: [], settle: 0, sig: "", sec: [0, 0, 0], lay: [[0, 0], [0, 0, 0, 0], [0, 0]]};
+inline function mkNames()
+{
+	local smp = isDefined(NAMES.synSmp) ? NAMES.synSmp : ["", "", "", ""];
+	local sy = [];
+	local l = 0;
+	for (l = 0; l < 4; l++) sy.push((l < NAMES.syn.length ? NAMES.syn[l] : "") + "|" + (l < smp.length ? smp[l] : ""));
+	return [[NAMES.pnoA, NAMES.pnoB], sy, [NAMES.org[0], NAMES.org[1]]];
+}
+inline function mkSnap()
+{
+	local j = 0;
+	MK.base.clear();
+	for (j = 0; j < KV_N; j++) MK.base.push(kvValues[j]);
+	MK.bnames = mkNames();
+}
+// abriu ou gravou: tira a foto agora e por mais 3 toques (750 ms)
+inline function mkStart()
+{
+	mkSnap();
+	MK.settle = 3;
+}
+
 inline function onState(component, value)
 {
 	if (!isDefined(value) || !Array.isArray(value) || value.length < 200) return;
@@ -1652,6 +1751,7 @@ inline function onState(component, value)
 	Content.getComponent("MasterLevel").setValue(kvGet("MasterGain") / 1.5);
 	local d = 1;
 	for (d = 1; d <= 9; d++) Content.getComponent("Drawbar_" + d).setValue(kvGet("Drawbar" + d));
+	mkStart();
 }
 KVState.setControlCallback(onState);
 // nomes do que cada camada toca (e o piano da camada B) voltam com o preset
@@ -1674,6 +1774,7 @@ inline function onNames(component, value)
 		synSample(l, l < smp.length ? smp[l] : "");
 	}
 	if (NAMES.pnoBPath != "") loadPianoB(NAMES.pnoBPath);
+	mkStart();
 	updateScreens();
 	// (showProgram fica mais adiante, com os programas)
 	if (presetVerAviso() != "" && isDefined(HOOK.progMsg)) HOOK.progMsg(presetVerAviso());
@@ -3921,6 +4022,7 @@ inline function progSave(b, n, name)
 	PROG_NAMES_FILE.writeObject({nomes: PROG_NAMES.o});
 	bank = b;
 	program = n;
+	mkStart();
 	progCancel("gravado em " + k);
 }
 // STORE / SAVE PROG / YES confirmando: grava se há um lugar escolhido
@@ -5006,6 +5108,7 @@ inline function applyNordProgram(p, arm)
 	}
 	KVState.setValue(kvValues);
 	saveNames();
+	mkStart();
 	updateScreens();
 	if (!arm) return;
 	// grava num programa do KV: escolha o número (como o STORE), com o nome do programa Nord
@@ -5417,6 +5520,73 @@ inline function onSetAsio(component, value)
 SetAsio.setControlCallback(onSetAsio);
 if (!Engine.isPlugin()) AudioTimer.startTimer(1500);
 
+// ---------- MARCAS DE ALTERAÇÃO (*): o timer que compara com a foto ----------
+// (a foto e o que conta como mudança ficam no bloco MARCAS DE ALTERAÇÃO, perto do onState)
+const var MK_LINES = ["Screen_1_L2", "Screen_1_L3", "Screen_1_L4", "Screen_1_L5", "Screen_2_L2", "Screen_3_L1", "Screen_4_L1"];
+inline function mkStars(n)
+{
+	local t = "";
+	local i = 0;
+	for (i = 0; i < n; i++) t += "*";
+	return t;
+}
+const var MkTimer = Engine.createTimerObject();
+MkTimer.setTimerCallback(function()
+{
+	// durante a abertura e o IMPORTAR TUDO o estado está pela metade
+	if (KV_BULK.on || NORD_IMPORT.on) return;
+	if (MK.settle > 0) { MK.settle -= 1; mkSnap(); }
+	var s = 0;
+	var l = 0;
+	var j = 0;
+	var c = 0;
+	var sec = [0, 0, 0];
+	var lay = [[0, 0], [0, 0, 0, 0], [0, 0]];
+	if (MK.base.length == KV_N)
+	{
+		for (j = 0; j < KV_N; j++)
+		{
+			s = MK_SEC[j];
+			if (s >= 0 && Math.abs(kvValues[j] - MK.base[j]) > 0.00001)
+			{
+				sec[s] = 1;
+				l = MK_LAY[j];
+				if (l >= 0 && l < lay[s].length) lay[s][l] = 1;
+			}
+		}
+	}
+	var nm = mkNames();
+	if (MK.bnames.length == 3)
+		for (s = 0; s < 3; s++)
+			for (l = 0; l < nm[s].length; l++)
+				if (nm[s][l] != MK.bnames[s][l]) { sec[s] = 1; lay[s][l] = 1; }
+	var pre = {};
+	pre["Screen_1_L2"] = mkStars(sec[0] + sec[1] + sec[2]);
+	var rows = ["Screen_1_L3", "Screen_1_L4", "Screen_1_L5"];
+	for (s = 0; s < 3; s++)
+	{
+		c = 0;
+		for (l = 0; l < lay[s].length; l++) c += lay[s][l];
+		if (sec[s] > 0 && c == 0) c = 1;
+		pre[rows[s]] = mkStars(c);
+	}
+	pre["Screen_2_L2"] = lay[0][Math.range(LAYER.pno, 0, 1)] > 0 ? "*" : "";
+	pre["Screen_3_L1"] = lay[1][Math.range(LAYER.syn, 0, 3)] > 0 ? "*" : "";
+	pre["Screen_4_L1"] = lay[2][Math.range(LAYER.org, 0, 1)] > 0 ? "*" : "";
+	var sig = "";
+	for (id in MK_LINES) sig += pre[id] + "|";
+	if (sig == MK.sig) return;
+	MK.sig = sig;
+	for (id in MK_LINES)
+	{
+		if (MK_PRE[id] == pre[id]) continue;
+		MK_PRE[id] = pre[id];
+		if (isDefined(KV_TELA_RAW[id])) kvTela(id, KV_TELA_RAW[id]);
+	}
+});
+
 // fim da abertura: grava o estado uma vez
 KV_BULK.on = false;
 KVState.setValue(kvValues);
+mkStart();
+MkTimer.startTimer(250);
