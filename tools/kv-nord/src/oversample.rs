@@ -515,3 +515,43 @@ impl Os4x2 {
         self.down.run([g(u[0]), g(u[1]), g(u[2]), g(u[3])])
     }
 }
+/// `Down2` para os dois canais.
+#[derive(Clone, Copy, Default)]
+pub struct Down2x2 {
+    b: Line2<L1, D1>,
+}
+impl Down2x2 {
+    #[inline]
+    pub fn run(&mut self, x: [[f32; 2]; 2]) -> [f32; 2] {
+        self.b.push(x[0]);
+        let y = hb2(self.b.last(), &coefs().c1);
+        self.b.push(x[1]);
+        y
+    }
+}
+/// `Up2` para os dois canais.
+#[derive(Clone, Copy, Default)]
+pub struct Up2x2 {
+    a: Line2<U1, DU1>,
+}
+impl Up2x2 {
+    #[inline]
+    pub fn run(&mut self, x: [f32; 2]) -> [[f32; 2]; 2] {
+        self.a.push(x);
+        hb_up2(self.a.last(), &coefs().c1)
+    }
+}
+/// `Os2` para os dois canais (a mesma `f` em cada um).
+#[derive(Clone, Copy, Default)]
+pub struct Os2x2 {
+    up: Up2x2,
+    down: Down2x2,
+}
+impl Os2x2 {
+    #[inline]
+    pub fn run(&mut self, x: [f32; 2], f: impl Fn(f32) -> f32) -> [f32; 2] {
+        let u = self.up.run(x);
+        let g = |p: [f32; 2]| [f(p[0]), f(p[1])];
+        self.down.run([g(u[0]), g(u[1])])
+    }
+}

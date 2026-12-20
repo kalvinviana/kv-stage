@@ -5,7 +5,7 @@
 | **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
 | **Repositório** | `kalvinviana/kv-stage` |
 | **Data** | 19/12/2026 (horário de Brasília), atualizado a cada entrega |
-| **Versão no main** | 0.18.6 (PR #57, commit 31f35b5, build 149) |
+| **Versão no main** | 0.18.6 (PR #57, commit 31f35b5, build 149; a dll da build 151, do commit 02552ca, é a mesma); a 0.18.7 é a próxima |
 | **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
 | **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
 
@@ -89,7 +89,8 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | 0.18.4 | 19/12 | #55 | caad722 | 145 | Mesmo som com qualquer tamanho de bloco (correção 6.5): rampa das camadas na grade de 256 e ruído do Rhodes/Wurlitzer por nota, conferido pelo `kv-golden blocos` no GitHub |
 | 0.18.5 | 19/12 | #56 | 29928c7 | 147 | 75 cenários novos (CP-70 e CP-80, botões do piano, Rhodes, Wurlitzer e Clavinet, registros e percussão do órgão, efeitos do piano e do órgão), 510 assinaturas; CP e Clavinet corrigidos para soar igual com qualquer bloco |
 | 0.18.6 | 19/12 | #57 | 31f35b5 | 149 | Synth uns 15% mais leve na SOBREAMOSTRAGEM MÁXIMA (canais esquerdo e direito juntos nos pontos a 4x de cada voz), mesmo som nas 510 assinaturas; no PC, o cenário mais pesado de 52,3% para 44,7% |
-| sem versão | 20/12 | próxima | | | `Testar-KV.ps1 -Limpar` espera até 15 s antes de dizer que um programa não fechou (o aviso "nao fecharam: chrome" aparecia com o Chrome já fechado) |
+| sem versão | 19/12 | #58 | 02552ca | 151 | `Testar-KV.ps1 -Limpar` espera até 15 s antes de dizer que um programa não fechou (o aviso "nao fecharam: chrome" aparecia com o Chrome já fechado) |
+| 0.18.7 | 19/12 | próxima | | | Válvula do AMP e synth na ECONÔMICA com os canais esquerdo e direito juntos: ECONÔMICA uns 11% mais leve, MÁXIMA uns 3%, mesmo som nas 510 assinaturas |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -170,7 +171,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | Espera a 5.2 |
 | 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | **Feita** (PR #52 e 0.18.4): o `kv-golden hashes` e o kv-bench rodam com 44,1 e 96 kHz e blocos de 32 a 512; o `kv-golden blocos` confere no GitHub que o som é o mesmo entre blocos diferentes (1026 comparações, a pior a -95,7 dB do sinal); dois casos que mudavam com o bloco foram corrigidos (rampa das camadas e ruído do Rhodes/Wurlitzer); na 0.18.5, com 75 cenários novos de todos os instrumentos (1476 comparações), mais dois (CP-70/CP-80 e Clavinet) |
 | 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | **Em parte** (PR #52): cenários de limites e de roubo de vozes no kv-golden e no kv-bench |
-| 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | A fazer (na 0.18.6, o mesmo tipo de ganho no synth da MÁXIMA: uns 15% a menos, som idêntico) |
+| 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | A fazer (na 0.18.6, o mesmo tipo de ganho no synth da MÁXIMA: uns 15% a menos, som idêntico; na 0.18.7, no AMP e na ECONÔMICA: uns 11% a menos na ECONÔMICA) |
 | 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | A fazer |
 | 6.9 | Versão gravada dentro do preset | Nada | A fazer |
 | 6.10 | Registrar as decisões e o atraso de cada seção em `docs/decisoes.md` | Decisões da seção 9 | Espera decisões |

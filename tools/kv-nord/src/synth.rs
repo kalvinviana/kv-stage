@@ -341,9 +341,9 @@ struct Voice {
     /// volume dos últimos quadros (para atrasar junto com a saturação sobreamostrada)
     g_hist: GHist,
     g_w: u8,
-    /// nível ECONÔMICO: DRIVE e saída a 2x
-    os2_drive: [crate::oversample::Os2; 2],
-    os2_out: [crate::oversample::Os2; 2],
+    /// nível ECONÔMICO: DRIVE e saída a 2x (os dois canais juntos)
+    os2_drive: crate::oversample::Os2x2,
+    os2_out: crate::oversample::Os2x2,
 }
 
 /// Guarda o último valor de cada coeficiente do quadro e a entrada que o gerou: recalcula só
@@ -1334,7 +1334,8 @@ impl KvSynth {
                     (a, b)
                 } else if self.oversample == 1 {
                     let sat = |u: f32| (u * drive_g).ftanh() * drive_out;
-                    (v.os2_drive[0].run(l, sat), v.os2_drive[1].run(rr, sat))
+                    let [a, b] = v.os2_drive.run([l, rr], sat);
+                    (a, b)
                 } else {
                     ((l * drive_g).ftanh() * drive_out, (rr * drive_g).ftanh() * drive_out)
                 }
@@ -1421,7 +1422,8 @@ impl KvSynth {
                 (a, b, 1.0)
             } else if self.oversample == 1 {
                 let sat = |u: f32| (u * 0.8).ftanh() * 1.25;
-                (v.os2_out[0].run(l, sat), v.os2_out[1].run(rr, sat), 1.0)
+                let [a, b] = v.os2_out.run([l, rr], sat);
+                (a, b, 1.0)
             } else {
                 ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25, 1.0)
             };
