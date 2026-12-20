@@ -712,7 +712,8 @@ struct AmpEq {
     filt_f: f32,
     /// saturação da válvula sempre sobreamostrada 4x (sem serrilhado nas notas agudas, com
     /// qualquer SOBREAMOSTRAGEM: custa pouco, uma por cadeia)
-    os: [crate::oversample::Os4; 2],
+    /// (os dois canais juntos, 0.18.7)
+    os: crate::oversample::Os4x2,
 }
 impl AmpEq {
     fn new() -> Self {
@@ -727,7 +728,7 @@ impl AmpEq {
             asym: 0.0,
             tb_asym: 0.0,
             filt_f: 20000.0,
-            os: [crate::oversample::Os4::default(); 2],
+            os: crate::oversample::Os4x2::default(),
         }
     }
     fn configure(&mut self, t: Amp, drive: f32, bass: f32, mid: f32, mid_f: f32, treble: f32, sr: f32) {
@@ -759,25 +760,39 @@ impl AmpEq {
     }
     #[inline]
     fn run(&mut self, t: Amp, x: [f32; 2], sr: f32) -> [f32; 2] {
-        let mut out = [0.0; 2];
-        for c in 0..2 {
-            let mut y = x[c];
-            match t {
-                Amp::LowPass => y = self.filt[c].run(y, self.filt_f, 0.9, sr).0,
-                Amp::HighPass => y = self.filt[c].run(y, self.filt_f, 0.9, sr).2,
-                Amp::Off => {}
-                _ => {
-                    y = self.pre[c].run(y) * self.gain;
-                    // válvula: curva assimétrica suave (gera pares), sem degrau
-                    let a = self.asym;
-                    let tb = self.tb_asym;
-                    let s = self.os[c].run(y, |u| crate::fastmath::tanh_offset(u, a * 0.3, tb));
-                    y = s * self.comp * (1.0 + 0.25 * a);
+        let mut out = x;
+        match t {
+            Amp::LowPass => {
+                for c in 0..2 {
+                    out[c] = self.filt[c].run(out[c], self.filt_f, 0.9, sr).0;
+                }
+            }
+            Amp::HighPass => {
+                for c in 0..2 {
+                    out[c] = self.filt[c].run(out[c], self.filt_f, 0.9, sr).2;
+                }
+            }
+            Amp::Off => {}
+            _ => {
+                for c in 0..2 {
+                    out[c] = self.pre[c].run(out[c]) * self.gain;
+                }
+                // válvula: curva assimétrica suave (gera pares), sem degrau; os dois canais
+                // juntos a 4x, com a mesma conta de antes em cada um
+                let a = self.asym;
+                let tb = self.tb_asym;
+                let s = self.os.run(out, |u| crate::fastmath::tanh_offset(u, a * 0.3, tb));
+                for c in 0..2 {
+                    let mut y = s[c] * self.comp * (1.0 + 0.25 * a);
                     for f in self.cab[c].iter_mut() {
                         y = f.run(y);
                     }
+                    out[c] = y;
                 }
             }
+        }
+        for c in 0..2 {
+            let mut y = out[c];
             for f in self.eq[c].iter_mut() {
                 y = f.run(y);
             }

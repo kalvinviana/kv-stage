@@ -2,7 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (20/12/2026): aviso do Chrome no `Testar-KV.ps1 -Limpar`
+## 0.18.7 (19/12/2026): AMP e SOBREAMOSTRAGEM ECONÔMICA mais leves, com o mesmo som
+- Pedido do Kalvin ("Pode estudar" deixar os efeitos mais leves do mesmo jeito do synth, depois "Faz a PR").
+- A válvula do AMP (sempre a 4x, uma por cadeia) agora faz os canais esquerdo e direito juntos, e o synth na SOBREAMOSTRAGEM ECONÔMICA também (DRIVE e a saturação do circuito a 2x). É a mesma conta, na mesma ordem, em cada canal: as 510 assinaturas do `kv-golden hashes` não mudaram, também na dll AVX2. O órgão tem um canal só nesse ponto e ficou como estava.
+- Ganho medido na nuvem, num núcleo, dll AVX2 (média de duas rodadas): tudo + synth A-D na ECONÔMICA, bloco 480, de 36,3% para 32,4% (uns 11% a menos); o mesmo na MÁXIMA, de 43,5% para 42,2% (uns 3%); tudo com o AMP nas 3 seções, de 15,2% para 14,5%. A DESLIGADA não muda.
+
+## Sem versão nova (19/12/2026, PR #58, commit 02552ca, build 151): aviso do Chrome no `Testar-KV.ps1 -Limpar`
 - O `-Limpar` escrevia "nao fecharam: chrome" mesmo quando o Chrome fechava: ele olhava a lista de programas só 1 segundo depois de fechar, e o Windows ainda não tinha tirado o Chrome dela. Agora ele espera até 15 segundos, e só avisa "ainda abertos depois de 15 s" se o programa continuar aberto de verdade.
 
 ## 0.18.6 (19/12/2026, PR #57, commit 31f35b5, build 149): synth mais leve na SOBREAMOSTRAGEM MÁXIMA, com o mesmo som
