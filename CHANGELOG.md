@@ -2,7 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.18.7 (19/12/2026): AMP e SOBREAMOSTRAGEM ECONÔMICA mais leves, com o mesmo som
+## Sem versão nova (20/12/2026, PR #60): item 6.7 fechado por medição
+- Pedido do Kalvin ("Pode estudar" o 6.7, depois "Faz a PR" para fechar por medição). Só documentos: o programa e a dll não mudam.
+- Medido na nuvem (dll AVX2, 48 kHz, bloco 480, duas rodadas): o CALOR gasta uns 0,25% de um núcleo (de 0,23% a 0,32%, com qualquer um dos 3 tipos e com os graves no centro) em cada lugar onde está ligado. Ele vem ligado por padrão em 4 lugares (piano, synth, órgão e master), uns 1% no total. A FITA gasta uns 0,15% a 0,20%, e só quando está ligada.
+- No PC a SOBREAMOSTRAGEM ECONÔMICA fica em uns 35%: deixar o CALOR e a FITA mais leves com o mesmo som ganharia no máximo meio ponto, então o 6.7 fica fechado por medição, como o A9. Esses números são o começo do 6.8 (CPU de cada efeito e de cada voz).
+
+## 0.18.7 (19/12/2026, PR #59, commit ed3bbb7, build 153): AMP e SOBREAMOSTRAGEM ECONÔMICA mais leves, com o mesmo som
+- Teste no PC (20/12, build 153 AVX2, sem `-Limpar` e com o Chrome aberto): som igual nos 510 cenários; 9 OK, 2 ATENCAO (o Chrome aberto e o `diag.txt` ainda da build 149), 0 FALHOU. Comparado com a rodada da 0.18.6 também com o Chrome aberto: tudo + synth A-D na ECONÔMICA, bloco 480, de 40,0% para 35,3%; na MÁXIMA de 44,7% para 47,2% (variação da medida, o notebook esquenta); núcleos soltos 49,5% contra 51,3% presos (empate).
 - Pedido do Kalvin ("Pode estudar" deixar os efeitos mais leves do mesmo jeito do synth, depois "Faz a PR").
 - A válvula do AMP (sempre a 4x, uma por cadeia) agora faz os canais esquerdo e direito juntos, e o synth na SOBREAMOSTRAGEM ECONÔMICA também (DRIVE e a saturação do circuito a 2x). É a mesma conta, na mesma ordem, em cada canal: as 510 assinaturas do `kv-golden hashes` não mudaram, também na dll AVX2. O órgão tem um canal só nesse ponto e ficou como estava.
 - Ganho medido na nuvem, num núcleo, dll AVX2 (média de duas rodadas): tudo + synth A-D na ECONÔMICA, bloco 480, de 36,3% para 32,4% (uns 11% a menos); o mesmo na MÁXIMA, de 43,5% para 42,2% (uns 3%); tudo com o AMP nas 3 seções, de 15,2% para 14,5%. A DESLIGADA não muda.
