@@ -2,7 +2,11 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.18.6 (19/12/2026): synth mais leve na SOBREAMOSTRAGEM MÁXIMA, com o mesmo som
+## Sem versão nova (20/12/2026): aviso do Chrome no `Testar-KV.ps1 -Limpar`
+- O `-Limpar` escrevia "nao fecharam: chrome" mesmo quando o Chrome fechava: ele olhava a lista de programas só 1 segundo depois de fechar, e o Windows ainda não tinha tirado o Chrome dela. Agora ele espera até 15 segundos, e só avisa "ainda abertos depois de 15 s" se o programa continuar aberto de verdade.
+
+## 0.18.6 (19/12/2026, PR #57, commit 31f35b5, build 149): synth mais leve na SOBREAMOSTRAGEM MÁXIMA, com o mesmo som
+- Teste no PC (19/12, build 149 AVX2, com `-Limpar`): som igual nos 510 cenários; 9 OK, 2 ATENCAO, 0 FALHOU. O mais pesado (tudo + synth A-D na máxima, bloco 480) deu 44,7% na primeira rodada (52,3% na 0.18.5); numa segunda rodada logo depois, com o notebook quente, 58,1%. Tocando o som pesado na MÁXIMA, o Kalvin disse que "pode tocar", "tranquilo".
 - Pedido do Kalvin (estalo no som pesado com a MÁXIMA; "Pode começar" para o estudo, depois "Faz a PR"). No PC, tocando 24 minutos com tudo ligado e o synth A-D na MÁXIMA, o `diag.txt` deu média de 52% e 3025 blocos acima de 100% (o pior 168%).
 - O que o estudo mediu (na nuvem, cenário "PC: TUDO + synth A-D, máxima, bloco 480"): as 4 camadas do synth são quase 70% do trabalho e pesam quase igual. Os picos não vêm das notas novas: nos piores blocos um dos núcleos atrasa e o trabalho dele leva de 2 a 3 vezes mais. Dividir o synth em pedaços menores entre os núcleos ganharia só uns 4% do bloco, então ficou de fora.
 - A maior parte isolada é a decimação 4x de cada voz (16% do trabalho). Agora o synth faz os canais esquerdo e direito juntos nos três pontos a 4x de cada voz (osciladores ANALOG, DRIVE e a saturação do circuito), com a mesma conta e na mesma ordem em cada canal. O som é o mesmo, bit a bit: as 510 assinaturas do `kv-golden hashes` não mudaram, também na dll AVX2.
