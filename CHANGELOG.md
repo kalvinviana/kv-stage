@@ -2,7 +2,17 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.18.8 (20/12/2026): versão gravada dentro de cada programa (correção 6.9)
+## 0.19.0 (20/12/2026): marcas de alteração (*)
+- Pedido do Kalvin: copiar o conceito das páginas 7 a 9 do manual do OD Stage (seção de programa); ele escolheu começar pelas marcas ("Começa pelas marcas").
+- Depois de abrir ou gravar um programa, o KV Stage compara o que está tocando com o programa como foi aberto e marca o que mudou com um asterisco:
+  - nome do programa (tela de programas, linha 2): um * por seção mudada (*** = piano, synth e órgão);
+  - linhas Piano / Synth / Organ da tela de programas: um * por camada mudada (ou um só, quando mudou algo da seção toda, como ligar/desligar a seção ou os efeitos dela);
+  - nome do som da camada escolhida (SELECT) na tela do piano, do synth e do órgão: * quando aquela camada mudou.
+- Conta como mudança ligar ou desligar a seção ou a camada, trocar o som ou instrumento dela, ou mexer em qualquer ajuste dela. MASTER LEVEL, efeitos do master, TRANSPOSE, tempo, SOBREAMOSTRAGEM e os ajustes do SETTINGS não contam.
+- As marcas somem ao abrir um programa (inclusive LOAD, que desfaz as mudanças) ou gravar (STORE e SAVE PROG).
+- Só o script do HISE muda; o motor é o mesmo da 0.18.8 (a dll só muda de número), e o som também.
+
+## 0.18.8 (20/12/2026, PR #61, commit c400010, build 155): versão gravada dentro de cada programa (correção 6.9)
 - Pedido do Kalvin ("Pode estudar" o 6.9, depois "Faz a PR").
 - Cada programa gravado (STORE, SAVE PROG e IMPORTAR TUDO dos programas Nord) guarda a versão do KV Stage que gravou, junto com os nomes das camadas (painel `KVNames`, campo `ver`). Até aqui o programa não sabia de qual versão vinha: o KV Stage adivinhava pela quantidade de valores salvos (200 antes dos ajustes finos, menos de 410 antes das camadas), o que continua valendo para os programas antigos.
 - Ao abrir um programa gravado numa versão mais nova que a instalada, a linha de baixo da tela de programas diz "gravado na versao X: atualize o KV Stage". Os programas de antes da 0.18.8, sem versão, abrem como antes, sem aviso. Gravar de novo um programa antigo põe a versão atual nele.

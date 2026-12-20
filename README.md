@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.18.8** (20/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.19.0** (20/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -35,6 +35,7 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 - [x] Synth com os clássicos dos anos 70 a 90, arpejador e MORPH, em 4 colunas (SYN A a D)
 - [x] Órgão com cinco modelos e Leslie
 - [x] Painel, programas com STORE / SAVE PROG / LOAD, listas com busca e favoritos
+- [x] Marcas de alteração (*) no nome do programa, nas seções e na camada escolhida (0.19.0)
 - [x] Versão e build do motor na tela SETTINGS
 - [x] Som com o ASIO da UR22 (conferido no PC em 17/12/2026)
 - [x] Motor sem lentidão no silêncio e com proteção de pico no master (0.14.0)
