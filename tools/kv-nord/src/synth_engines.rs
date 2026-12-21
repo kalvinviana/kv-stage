@@ -41,13 +41,26 @@ pub enum Engine {
     /// cordas e metais de divisão de oitava (Solina, ARP Omni, Polymoog, Crumar, Elka) com
     /// o ensemble (três cópias moduladas) já dentro do motor; OSC CTRL = ensemble
     Ensemble,
+    // ---- modos novos (dez/2026) ----
+    /// FORMANTES: excitação (serra, pulso glotal, sopro, sussurro, coro) por 3 formantes de
+    /// vogal (F1-F3, a tabela do vocoder); OSC CTRL = vogal A-E-I-O-U; tabela = tamanho da voz
+    Formant,
+    /// BANCO DE FILTROS: 12 ressonadores (harmônico, metal, vidro, sino, aleatório) excitados por
+    /// serra e ruído; OSC CTRL = brilho e duração das ressonâncias; tabela = variação
+    FilterBank,
+    /// ACOPLADOS: 3 osciladores que modulam a fase um do outro; OSC CTRL = intensidade do
+    /// acoplamento (com teto); tabela = razões; forma = onda
+    Coupled,
+    /// RUÍDO como oscilador: branco, rosa, marrom, azul e ruído afinado na nota (OSC CTRL = cor
+    /// ou ressonância)
+    Noise,
 }
 
 impl Engine {
     /// Motores cujo som serrilha nas notas agudas e que rodam a 4x com a SOBREAMOSTRAGEM ligada
     /// (FM e distorções de fase; os de serra/pulso polyBLEP, que deixam resto no agudo).
     pub fn aliases(self) -> bool {
-        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble)
+        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble | Engine::Coupled)
     }
 }
 
@@ -569,6 +582,11 @@ pub struct ExtVoice {
     /// mips de meia oitava nas wavetables (com a SOBREAMOSTRAGEM ligada: o circuito de saída
     /// roda a 2x/4x e aguenta o topo da banda; desligada fica como sempre, mips de oitava)
     pub wt_half: bool,
+    /// modos novos: coeficientes (recalculados só quando nota, OSC CTRL, tipo ou tabela mudam)
+    /// e estados dos ressonadores / formantes / filtros de ruído
+    nk: (u32, u32, u32, u8, u16),
+    nc: [[f32; 3]; 12],
+    ns: [[f32; 2]; 12],
     /// coeficientes dos modos da marimba, recalculados só quando nota ou taxa mudam
     mar_key: (u32, u32),
     mar_c: [[f32; 3]; 4],
@@ -610,6 +628,9 @@ impl Default for ExtVoice {
             os: crate::oversample::Down4::default(),
             os2: crate::oversample::Down2::default(),
             wt_half: false,
+            nk: (0, 0, 0, u8::MAX, 0),
+            nc: [[0.0; 3]; 12],
+            ns: [[0.0; 2]; 12],
             mar_key: (0, 0),
             mar_c: [[0.0; 3]; 4],
         }
@@ -731,6 +752,16 @@ impl ExtVoice {
                 if sub == 4 {
                     self.modes = [[0.0; 4]; 4];
                 }
+            }
+            Engine::Formant | Engine::FilterBank | Engine::Coupled | Engine::Noise => {
+                self.ns = [[0.0; 2]; 12];
+                self.nk = (0, 0, 0, u8::MAX, 0);
+                self.ph = 0.0;
+                self.ph2 = 0.0;
+                self.op_ph = [0.0, (self.rnd() * 0.5 + 0.5).fract(), (self.rnd() * 0.5 + 0.5).fract(), 0.0];
+                self.op_fb = [0.0; 2];
+                self.vph = [0.0, 0.33, 0.67, 0.0, 0.0, 0.0];
+                self.excite = vel;
             }
             Engine::Granular => {
                 self.grains = [Grain::default(); 12];
@@ -1026,6 +1057,10 @@ impl ExtVoice {
                 y
             }
             Engine::Ensemble => self.ensemble(sub, dt, ctrl, sr),
+            Engine::Formant => self.formant(sub, table, f, dt, ctrl, sr),
+            Engine::FilterBank => self.filter_bank(sub, table, f, dt, ctrl, sr),
+            Engine::Coupled => self.coupled(sub, table, dt, ctrl),
+            Engine::Noise => self.noise(sub, f, ctrl, sr),
         }
     }
 
@@ -1199,6 +1234,201 @@ impl ExtVoice {
         y * 0.3
     }
 
+    /// Chave dos coeficientes dos modos novos: muda quando nota, OSC CTRL, taxa, tipo ou tabela mudam.
+    #[inline]
+    fn new_key(&mut self, f: f32, ctrl: f32, sr: f32, sub: u8, table: usize) -> bool {
+        let k = (f.to_bits(), ctrl.to_bits(), sr.to_bits(), sub, table as u16);
+        if k == self.nk {
+            return false;
+        }
+        self.nk = k;
+        true
+    }
+
+    /// SVF (Simper) passa-banda com ganho de pico 1: coeficientes (g, k, ganho).
+    fn bp_coefs(fc: f32, bw: f32, sr: f32, gain: f32) -> [f32; 3] {
+        let fc = fc.clamp(20.0, sr * 0.45);
+        let g = crate::fastmath::tan_filter(PI * fc / sr);
+        let q = (fc / bw.max(0.5)).clamp(0.5, 500.0);
+        [g, 1.0 / q, gain]
+    }
+
+    /// Um passo do SVF passa-banda (estado s = [ic1eq, ic2eq]); devolve a banda normalizada.
+    #[inline]
+    fn bp_run(s: &mut [f32; 2], c: &[f32; 3], x: f32) -> f32 {
+        let (g, k) = (c[0], c[1]);
+        let a1 = 1.0 / (1.0 + g * (g + k));
+        let v1 = a1 * (s[0] + g * (x - s[1]));
+        let v2 = s[1] + g * v1;
+        s[0] = 2.0 * v1 - s[0];
+        s[1] = 2.0 * v2 - s[1];
+        v1 * k
+    }
+
+    /// FORMANTES: excitação + 3 formantes da vogal (tabela do vocoder).
+    fn formant(&mut self, sub: u8, table: usize, f: f32, dt: f32, ctrl: f32, sr: f32) -> f32 {
+        if self.new_key(f, ctrl, sr, sub, table) {
+            let pos = ctrl.clamp(0.0, 1.0) * 4.0;
+            let i = (pos as usize).min(3);
+            let fr = pos - i as f32;
+            // tamanho da voz: baixo (-0,35 oit.) .. criança (+0,45 oit.)
+            let shift = crate::fastmath::exp2(-0.35 + 0.8 * (table % 8) as f32 / 7.0);
+            for k in 0..3 {
+                let (a, b) = (crate::vocoder::VOWELS[i][k], crate::vocoder::VOWELS[i + 1][k]);
+                let fc = (a.0 + (b.0 - a.0) * fr) * shift;
+                let bw = (a.1 + (b.1 - a.1) * fr) * shift * 1.3;
+                self.nc[k] = Self::bp_coefs(fc, bw, sr, crate::vocoder::FORMANT_GAIN[k]);
+            }
+        }
+        let ph = self.ph;
+        let saw = saw_blep(ph, dt);
+        let x = match sub {
+            0 => saw,
+            // pulso glotal: pulso estreito (mais rico, mais "voz")
+            1 => pulse_blep(ph, dt, 0.12) * 0.8,
+            // sopro: serra com ruído
+            2 => saw * 0.7 + self.rnd() * 0.5,
+            // sussurro: só ruído
+            3 => self.rnd() * 1.2,
+            // coro: três serras levemente desafinadas
+            _ => {
+                let mut y = saw * 0.6;
+                for c in 0..2 {
+                    let d = dt * (1.0 + [0.006, -0.0045][c]);
+                    let p = self.vph[c];
+                    y += saw_blep(p, d) * 0.5;
+                    self.vph[c] = (p + d).fract();
+                }
+                y
+            }
+        };
+        self.ph = (ph + dt).fract();
+        let mut y = 0.0;
+        for k in 0..3 {
+            let c = self.nc[k];
+            y += Self::bp_run(&mut self.ns[k], &c, x) * c[2];
+        }
+        y * 1.6
+    }
+
+    /// BANCO DE FILTROS: 12 ressonadores de 2 polos excitados por serra e ruído.
+    fn filter_bank(&mut self, sub: u8, table: usize, f: f32, dt: f32, ctrl: f32, sr: f32) -> f32 {
+        const METAL: [f32; 12] = [1.0, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16, 3.50, 3.60, 4.06, 4.15, 4.60];
+        const GLASS: [f32; 12] = [1.0, 2.32, 4.25, 6.63, 9.38, 12.5, 2.01, 4.6, 7.0, 10.1, 13.4, 16.0];
+        const BELL: [f32; 12] = [0.5, 1.0, 1.19, 1.56, 2.0, 2.51, 2.66, 3.01, 4.1, 5.4, 6.8, 8.2];
+        if self.new_key(f, ctrl, sr, sub, table) {
+            let mut seed = 0x9E37_79B9u32 ^ (table as u32).wrapping_mul(2_654_435_761);
+            // OSC CTRL: duração das ressonâncias (Q) e brilho (quanto os altos pesam)
+            let q = 20.0 + 380.0 * ctrl.clamp(0.0, 1.0);
+            let tilt = 0.35 + 0.6 * ctrl.clamp(0.0, 1.0);
+            for k in 0..12 {
+                let r = match sub {
+                    0 => (k + 1) as f32,
+                    1 => METAL[k],
+                    2 => GLASS[k],
+                    3 => BELL[k],
+                    _ => {
+                        seed ^= seed << 13;
+                        seed ^= seed >> 17;
+                        seed ^= seed << 5;
+                        1.0 + 11.0 * (seed as f32 / u32::MAX as f32)
+                    }
+                };
+                let fk = f * r;
+                // parcial acima de ~18 kHz some (sem dobrar no Nyquist)
+                let g = hz_fade(fk) * tilt.powi(k as i32) * if fk < sr * 0.45 { 1.0 } else { 0.0 };
+                self.nc[k] = Self::bp_coefs(fk.min(sr * 0.45), fk / q, sr, g);
+            }
+        }
+        let ph = self.ph;
+        let x = saw_blep(ph, dt) * 0.5 + self.rnd() * 0.35;
+        self.ph = (ph + dt).fract();
+        let mut y = 0.0;
+        for k in 0..12 {
+            let c = self.nc[k];
+            if c[2] > 0.0 {
+                y += Self::bp_run(&mut self.ns[k], &c, x) * c[2];
+            }
+        }
+        y * 1.1
+    }
+
+    /// ACOPLADOS: 3 osciladores em anel de modulação de fase, com teto no acoplamento.
+    fn coupled(&mut self, sub: u8, table: usize, dt: f32, ctrl: f32) -> f32 {
+        const RATIOS: [[f32; 3]; 8] = [
+            [1.0, 1.0, 1.0],
+            [1.0, 2.0, 3.0],
+            [1.0, 1.5, 2.0],
+            [1.0, 0.5, 1.5],
+            [1.0, 1.007, 0.993],
+            [1.0, 3.0, 5.0],
+            [1.0, 1.414, 2.236],
+            [1.0, 2.01, 0.499],
+        ];
+        let r = RATIOS[table % 8];
+        // teto de ~1,2 rad no acoplamento: acima disso vira ruído caótico
+        let amt = ctrl.clamp(0.0, 1.0) * 0.19;
+        let w = |p: f32| -> f32 {
+            match sub {
+                0 => crate::fastmath::sin_turns(p),
+                1 => 1.0 - 4.0 * (p - 0.5).abs(),
+                2 => crate::fastmath::sin_turns(p) + 0.3 * crate::fastmath::sin_turns(2.0 * p),
+                3 => (crate::fastmath::sin_turns(p) * 2.5).ftanh(),
+                _ => crate::fastmath::sin_turns(p + 0.25 * crate::fastmath::sin_turns(p)),
+            }
+        };
+        let mut out = [0f32; 3];
+        for k in 0..3 {
+            // cada um é modulado pelo anterior (o 1º pelo 3º do passo anterior)
+            let m = if k == 0 { self.vph[5] } else { out[k - 1] };
+            let p = (self.op_ph[k] + amt * m).rem_euclid(1.0);
+            out[k] = w(p);
+            self.op_ph[k] = (self.op_ph[k] + (dt * r[k]).min(0.45)).fract();
+        }
+        self.vph[5] = out[2];
+        ((out[0] + 0.6 * out[1] + 0.4 * out[2]) * 0.55).ftanh()
+    }
+
+    /// RUÍDO: branco, rosa, marrom, azul e afinado na nota.
+    fn noise(&mut self, sub: u8, f: f32, ctrl: f32, sr: f32) -> f32 {
+        let w = self.rnd();
+        let c = ctrl.clamp(0.0, 1.0);
+        match sub {
+            0 => w * (0.6 + 0.4 * c),
+            // rosa (Paul Kellet, versão econômica)
+            1 => {
+                let s = &mut self.ns[0];
+                s[0] = 0.99765 * s[0] + w * 0.099_046;
+                s[1] = 0.963 * s[1] + w * 0.296_516_4;
+                let s2 = &mut self.ns[1];
+                s2[0] = 0.57 * s2[0] + w * 1.052_691_3;
+                (self.ns[0][0] + self.ns[0][1] + self.ns[1][0] + w * 0.1848) * 0.25
+            }
+            // marrom: integrado com vazamento
+            2 => {
+                let s = &mut self.ns[0];
+                s[0] = (s[0] * 0.997 + w * 0.06).clamp(-1.0, 1.0);
+                s[0] * 2.5
+            }
+            // azul: diferença (mais agudo)
+            3 => {
+                let s = &mut self.ns[0];
+                let y = w - s[0];
+                s[0] = w;
+                y * 0.5
+            }
+            // afinado: passa-banda na nota, OSC CTRL = ressonância
+            _ => {
+                if self.new_key(f, c, sr, sub, 0) {
+                    let q = 4.0 + 150.0 * c;
+                    self.nc[0] = Self::bp_coefs(f, f / q, sr, 1.0);
+                }
+                let k = self.nc[0];
+                Self::bp_run(&mut self.ns[0], &k, w) * (1.5 + 3.0 * c)
+            }
+        }
+    }
+
     /// Coeficientes dos modos da marimba (eram powf/exp/cos/sin por amostra e por modo).
     fn marimba_coefs(&mut self, f: f32, sr: f32) {
         for (k, r) in MARIMBA.iter().enumerate() {
@@ -1327,7 +1557,7 @@ mod tests {
     fn every_engine_plays_in_tune_and_finite() {
         let engines = [
             Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm, Engine::Dco,
-            Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble,
+            Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant, Engine::FilterBank, Engine::Coupled, Engine::Noise,
         ];
         for e in engines {
             for sub in 0..5u8 {
@@ -1339,7 +1569,9 @@ mod tests {
                 let pk = x.iter().fold(0f32, |a, s| a.max(s.abs()));
                 assert!(pk > 0.01 && pk < 4.0, "{e:?} {sub}: {pk}");
                 // afinação: os que têm altura definida (sino/metal podem ter parciais fora)
-                if !(e == Engine::Additive && sub == 3) && e != Engine::Granular && e != Engine::RingAm && !(e == Engine::Fm4 && sub >= 2) {
+                // (formante com sussurro, banco de metal/vidro/sino/aleatório e o ruído não têm altura)
+                let sem_altura = (e == Engine::Formant && sub == 3) || (e == Engine::FilterBank && sub >= 1) || (e == Engine::Noise && sub < 4);
+                if !(e == Engine::Additive && sub == 3) && e != Engine::Granular && e != Engine::RingAm && !(e == Engine::Fm4 && sub >= 2) && !sem_altura {
                     let seg = &x[4800..];
                     let at = mag(seg, f) + mag(seg, 2.0 * f);
                     let off = mag(seg, f * 2f32.powf(0.5 / 12.0)) + mag(seg, 2.0 * f * 2f32.powf(0.5 / 12.0));

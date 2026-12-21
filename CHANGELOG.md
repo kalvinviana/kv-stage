@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.20.0 (21/12/2026): quatro motores novos no synth
+- Pedido do Kalvin (lista "O que falta", modos novos por último): FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO entram no seletor de motor (OSC MODE 16 a 19), em todas as camadas.
+  - FORMANTES: uma excitação (serra, pulso glotal, sopro, sussurro ou coro) passa por 3 formantes de vogal (a tabela do vocoder). OSC CTRL vai de A a E, I, O e U; a tabela escolhe o tamanho da voz (de baixo a criança).
+  - BANCO DE FILTROS: 12 ressonadores (harmônico, metal, vidro, sino ou aleatório) tocados por serra e ruído. OSC CTRL = duração e brilho das ressonâncias; a tabela muda o aleatório.
+  - ACOPLADOS: 3 osciladores que modulam a fase um do outro, com teto para não virar ruído; a tabela escolhe as razões e a forma escolhe a onda. Roda a 2x/4x com a SOBREAMOSTRAGEM ligada.
+  - RUÍDO: branco, rosa, marrom, azul e afinado na nota (OSC CTRL = cor ou ressonância).
+- Os sons que já existiam não mudam (kv-golden: os 246 cenários iguais bit a bit; 8 cenários novos para os motores novos). CPU com 12 vozes: 5 a 9% de um núcleo na nuvem, como os outros motores.
+- A faixa do OSC MODE foi de 0-15 para 0-19: **recompilar o nó do HISE** (o `kv_engine.h` mudou). Os programas antigos abrem iguais.
+
 ## 0.19.1 (21/12/2026): o que dava para fazer sem o PC
 - Pedido do Kalvin ("Faz tudo que nao precisa de pc"). O som não muda: as 510 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
 - **Defeito nos núcleos do processador (desde a 0.18.0), corrigido.** O teste do GitHub desta PR falhou num teste antigo (`pool::tests::cada_trabalho_roda_uma_vez`), e ele falha também no main (20 de 120 rodadas aqui). A causa: quando um núcleo extra se atrasava (o Windows tirou ele por um momento) e o bloco seguinte tinha mais trabalhos que o anterior (por exemplo, uma camada do synth começando a soar depois de um silêncio), esse núcleo podia pegar um trabalho "a mais" com a numeração velha. O trabalho rodava duas vezes no bloco (uma camada calculada em dobro: estalo) ou depois de o bloco ter terminado, com os dados do bloco anterior (podia até fechar o programa). Agora a geração do bloco, a quantidade de trabalhos e o próximo trabalho ficam num número só, que muda de uma vez. Teste novo (`bloco_pequeno_depois_grande_nao_repete_nem_atrasa`, 30 000 blocos alternando 2 e 16 trabalhos): no código antigo falha em 17 de 30 rodadas ("trabalho 2 rodou duas vezes"); no novo, 0 de 150. O som é o mesmo (565 assinaturas iguais, também com 4 núcleos). Não dá para saber daqui se algum estalo já ouvido no PC veio disso.
