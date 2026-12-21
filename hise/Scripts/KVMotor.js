@@ -261,7 +261,7 @@ const var LISTS = {
 	sub6: ["Vozes", "Vidro", "Cordas", "Ar", "Arquivo"],
 	sub7: ["Corda", "Arco", "Flauta", "Metal", "Marimba"],
 	sub2: ["1:1", "1:2", "1:3", "1:0.5", "Sino"],
-	wave: ["Saw", "SuperSaw", "Pulse", "Triangle", "Sine"],
+	wave: ["Saw", "SuperSaw", "Pulse", "Triangle", "Sine", "ESaw", "ESquare"],
 	voice: ["POLY", "MONO", "LEGATO", "DUO"],
 	unison: ["OFF", "1", "2", "3"],
 	lfoShape: ["triangle", "saw up", "square", "S&H", "saw down"],
@@ -477,6 +477,8 @@ inline function showDisp(id)
 			{
 				local om = Math.round(kvGet("OscMode"));
 				local wv = Math.round(kvGet("Waveform"));
+				// ESAW/ESQUARE (5, 6) só existem no ANALOG; nos outros modos valem como a última
+				if (om != 0 && wv > 4) wv = 4;
 				if (om == 1) c.set("text", wavetableName(Math.round(kvGet("Wavetable"))));
 				else if (om == 8) c.set("text", LISTS.sub8[wv] + " A" + fmtNum(Math.round(kvGet("Wavetable")) % 8 + 1, 0) + "W" + fmtNum(Math.floor(Math.round(kvGet("Wavetable")) / 8) % 8 + 1, 0));
 				else if (om == 0) c.set("text", LISTS.wave[wv]);
@@ -558,7 +560,12 @@ inline function stepDisp(id, dir)
 				local nt = 64 + WT_NAMES.length;
 				kvSet("Wavetable", (kvGet("Wavetable") + dir + nt) % nt);
 			}
-			else kvSet("Waveform", (kvGet("Waveform") + dir + 5) % 5);
+			else
+			{
+				// ANALOG: 7 formas (com as MISC ESAW e ESQUARE); os outros modos, 5 variações
+				local nw = kvGet("OscMode") == 0 ? 7 : 5;
+				kvSet("Waveform", (Math.min(Math.round(kvGet("Waveform")), nw - 1) + dir + nw) % nw);
+			}
 		}
 		else if (t == "vibSel") { vibSel = (vibSel + dir + 6) % 6; applyVib(); }
 		else if (t == "arpMode") { arpMode = (arpMode + dir + 3) % 3; applyArp(); }

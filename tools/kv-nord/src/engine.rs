@@ -659,7 +659,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("RotaryFast", 0.0, 1.0, 0.0),
     p("RotaryDrive", 0.0, 1.0, 0.2),
     p("OscMode", 0.0, 15.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM, DCO, PPG, Vetor, LA, iPD, Ensemble
-    p("Waveform", 0.0, 4.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine
+    p("Waveform", 0.0, 6.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine, ESaw, ESquare (MISC)
     p("Wavetable", 0.0, 127.0, 0.0), // 1-64 do KV, 65+ do usuário (C:\\KV\\Biblioteca\\Wavetables)
     p("OscCtrl", 0.0, 1.0, 0.0),
     p("Pitch", -24.0, 24.0, 0.0),
@@ -2146,6 +2146,8 @@ impl KvEngine {
                     2 => ksyn::Wave::Pulse,
                     3 => ksyn::Wave::Triangle,
                     4 => ksyn::Wave::Sine,
+                    5 => ksyn::Wave::ESaw,
+                    6 => ksyn::Wave::ESquare,
                     _ => ksyn::Wave::Saw,
                 };
             }
