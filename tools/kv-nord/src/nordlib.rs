@@ -827,8 +827,9 @@ fn ns3_synth_kv(b: &[u8], at: &dyn Fn(usize) -> usize) -> Vec<(&'static str, f32
         }
         _ => {
             // Classic: Sine, Triangle, Saw, Square, Pulse 33, Pulse 10, ESaw, ESquare
-            // -> KV 0 Saw, 1 SuperSaw, 2 Pulse, 3 Triangle, 4 Sine (a amostra também usa o filtro)
-            let w = [4.0, 3.0, 0.0, 2.0, 2.0, 2.0, 0.0, 2.0][(f(0x8e, 7, 3) as usize).min(7)];
+            // -> KV 0 Saw, 1 SuperSaw, 2 Pulse, 3 Triangle, 4 Sine, 5 ESaw, 6 ESquare (MISC)
+            // (a amostra também usa o filtro)
+            let w = [4.0, 3.0, 0.0, 2.0, 2.0, 2.0, 5.0, 6.0][(f(0x8e, 7, 3) as usize).min(7)];
             v.push(("OscMode", 0.0));
             v.push(("Waveform", w));
         }

@@ -22,6 +22,10 @@ pub enum Wave {
     Pulse,
     Triangle,
     Sine,
+    /// MISC: serra "estendida" (meio mais cheio, metal), OSC CTRL leva para a senoide
+    ESaw,
+    /// MISC: quadrada "estendida" (mais brilho), OSC CTRL leva para a senoide
+    ESquare,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -840,7 +844,8 @@ impl KvSynth {
             Wave::SuperSaw => 1,
             Wave::Pulse => 2,
             Wave::Triangle => 3,
-            Wave::Sine => 4,
+            // ESAW/ESQUARE só existem no ANALOG: nos outros motores valem como a última variação
+            Wave::Sine | Wave::ESaw | Wave::ESquare => 4,
         }
     }
 
@@ -1195,8 +1200,8 @@ impl KvSynth {
         // 2º oscilador: no DUO sem nível ajustado, toca com o nível e a forma do OSC 1
         let (osc2_level, osc2_wave) = if self.mono && self.duo && self.osc2_level <= 0.0 {
             (1.0, match self.wave {
-                Wave::Saw | Wave::SuperSaw => Osc2Wave::Saw,
-                Wave::Pulse => Osc2Wave::Pulse,
+                Wave::Saw | Wave::SuperSaw | Wave::ESaw => Osc2Wave::Saw,
+                Wave::Pulse | Wave::ESquare => Osc2Wave::Pulse,
                 Wave::Triangle => Osc2Wave::Triangle,
                 Wave::Sine => Osc2Wave::Sine,
             })
@@ -1490,6 +1495,47 @@ impl KvSynth {
     }
 }
 
+/// Formas MISC (como as "estendidas" do Nord: ESAW e ESQUARE). Cada uma soma à forma básica
+/// cópias dela 2x e 3x (serra) ou 3x e 5x (quadrada) mais agudas, todas com polyBLEP e na mesma
+/// fase (sem batimento): a serra ganha os harmônicos 2, 3, 4 e 6 (meio "metal") e a quadrada os
+/// 3, 5, 9 e 15 (mais brilho). Uma cópia que passaria de 0,45 da taxa sai, para não serrilhar.
+/// OSC CTRL leva a forma até a senoide (o SHAPE do Nord).
+#[inline]
+fn misc_wave(wave: Wave, ph: f32, dt: f32, ctrl: f32) -> f32 {
+    let saw = |m: f32| {
+        let d = dt * m;
+        if d > 0.45 {
+            return 0.0;
+        }
+        let p = (ph * m).fract();
+        2.0 * p - 1.0 - blep(p, d)
+    };
+    let sq = |m: f32| {
+        let d = dt * m;
+        if d > 0.45 {
+            return 0.0;
+        }
+        let p = (ph * m).fract();
+        let mut y = if p < 0.5 { 1.0 } else { -1.0 };
+        y += blep(p, d);
+        let mut t2 = p - 0.5;
+        if t2 < 0.0 {
+            t2 += 1.0;
+        }
+        y - blep(t2, d)
+    };
+    let y = if wave == Wave::ESaw {
+        (saw(1.0) + 0.35 * saw(2.0) + 0.2 * saw(3.0)) * 0.72
+    } else {
+        (sq(1.0) + 0.3 * sq(3.0) + 0.15 * sq(5.0)) * 0.7
+    };
+    if ctrl > 0.0 {
+        y + ((TAU * ph).sin() - y) * ctrl
+    } else {
+        y
+    }
+}
+
 /// Osciladores do motor ANALOG de uma voz (unison/super-saw, 2º oscilador e sub), na taxa `sr`
 /// (a base, ou 4x com a SOBREAMOSTRAGEM). `leak` = vazamento do integrador do triângulo.
 #[allow(clippy::too_many_arguments)]
@@ -1595,6 +1641,14 @@ fn analog_bank(
                     // OSC CTRL dobra a onda (mais harmônicos)
                     let g = 1.0 + 3.0 * ctrl;
                     (o.tri * g * PI * 0.5).sin()
+                }
+                Wave::ESaw | Wave::ESquare => {
+                    let y = misc_wave(wave, o.ph, dt, ctrl);
+                    o.ph += dt;
+                    if o.ph >= 1.0 {
+                        o.ph -= 1.0;
+                    }
+                    y
                 }
                 Wave::Sine => {
                     // OSC CTRL = realimentação (de senoide até quase serra)
@@ -1830,6 +1884,56 @@ mod tests {
         (a * a + b * b).sqrt() / x.len() as f32
     }
 
+    /// som da forma `w` (A3 220 Hz, sem filtro) com OSC CTRL `ctrl`
+    fn misc_render(w: Wave, ctrl: f32, note: u8) -> Vec<f32> {
+        let mut s = KvSynth::new(SR);
+        s.analog = 0.0;
+        s.filter_on = false;
+        s.wave = w;
+        s.osc_ctrl = ctrl;
+        s.note_on(note, 100);
+        render(&mut s, 24_000)[4800..].to_vec()
+    }
+
+    #[test]
+    fn misc_forms_have_their_harmonics_and_morph_to_sine() {
+        let h = |x: &[f32], k: f32| mag(x, 220.0 * k) / mag(x, 220.0);
+        let saw = misc_render(Wave::Saw, 0.0, 57);
+        let esaw = misc_render(Wave::ESaw, 0.0, 57);
+        // ESAW: 2º e 3º harmônicos mais fortes que na serra (meio mais cheio)
+        assert!(h(&esaw, 2.0) > h(&saw, 2.0) * 1.3, "{} {}", h(&esaw, 2.0), h(&saw, 2.0));
+        assert!(h(&esaw, 3.0) > h(&saw, 3.0) * 1.3);
+        // ESQUARE: só ímpares, 3º e 5º mais fortes que na quadrada
+        let sq = misc_render(Wave::Pulse, 0.0, 57);
+        let esq = misc_render(Wave::ESquare, 0.0, 57);
+        assert!(h(&esq, 2.0) < 0.01);
+        assert!(h(&esq, 3.0) > h(&sq, 3.0) * 1.3 && h(&esq, 5.0) > h(&sq, 5.0) * 1.3);
+        // OSC CTRL no máximo: senoide (o 3º harmônico que sobra é da saturação final, igual na senoide)
+        let sine = misc_render(Wave::Sine, 0.0, 57);
+        for w in [Wave::ESaw, Wave::ESquare] {
+            let x = misc_render(w, 1.0, 57);
+            assert!(h(&x, 2.0) < 0.01 && (h(&x, 3.0) - h(&sine, 3.0)).abs() < 0.01, "{w:?} {} {}", h(&x, 2.0), h(&x, 3.0));
+            // volume parecido com a serra
+            let g = rms(&misc_render(w, 0.0, 57)) / rms(&saw);
+            assert!((0.7..1.4).contains(&g), "{w:?} volume {g}");
+        }
+    }
+
+    #[test]
+    fn misc_forms_do_not_alias() {
+        for w in [Wave::ESaw, Wave::ESquare] {
+            let mut s = KvSynth::new(SR);
+            s.analog = 0.0;
+            s.filter_on = false;
+            s.wave = w;
+            s.note_on(93, 100); // A6 1760 Hz
+            let x = render(&mut s, 48_000);
+            let seg = &x[4800..];
+            let alias = mag(seg, 1760.0 * 6.0 + 600.0) + mag(seg, 1760.0 * 9.0 - 700.0);
+            assert!(alias < mag(seg, 1760.0) * 0.02, "{w:?} {alias}");
+        }
+    }
+
     #[test]
     fn saw_in_tune_and_no_aliasing() {
         let mut s = KvSynth::new(SR);
@@ -1846,7 +1950,7 @@ mod tests {
 
     #[test]
     fn every_wave_and_filter_is_finite() {
-        let waves = [Wave::Saw, Wave::SuperSaw, Wave::Pulse, Wave::Triangle, Wave::Sine];
+        let waves = [Wave::Saw, Wave::SuperSaw, Wave::Pulse, Wave::Triangle, Wave::Sine, Wave::ESaw, Wave::ESquare];
         let filters = [
             Filter::Lp12, Filter::Lp24, Filter::Ladder, Filter::BandPass, Filter::HighPass, Filter::Sem, Filter::Ir3109, Filter::Ms20,
             Filter::Cs80, Filter::Ssm, Filter::Cem, Filter::Diode, Filter::Arp, Filter::Digital,
