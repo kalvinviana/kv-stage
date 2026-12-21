@@ -88,6 +88,9 @@ jobs:
       - name: Conferir que a thread de áudio não aloca memória
         working-directory: tools/kv-nord
         run: cargo test --release --test sem_alocacao
+      - name: Matriz de filtros, envelopes, LFO e efeitos
+        working-directory: tools/kv-nord
+        run: cargo test --release --test matriz_audio
       - name: Testar o kv-biblioteca
         working-directory: tools/kv-biblioteca
         run: cargo test --release
