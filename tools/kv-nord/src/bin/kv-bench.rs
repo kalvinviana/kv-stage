@@ -4,6 +4,8 @@
 //! build\Testar-KV.ps1 (leva uns 30 minutos; KV_BENCH_SEG=n muda os segundos de cada medida).
 //! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
 //! KV_NUCLEOS_FIXOS=1 prende cada núcleo extra num núcleo físico diferente (só no Windows).
+//! Cada linha traz também o tempo por bloco (mediana, 99% dos blocos e o pior, em % da duração do
+//! bloco): o que estala é o bloco que passa de 100%, mesmo com a média baixa.
 use kv_nord::engine::*;
 use std::path::Path;
 use std::time::Instant;
@@ -16,12 +18,13 @@ fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloc
     if let Ok(f) = std::env::var("KV_BENCH_FILTRO") {
         if !label.contains(&f) { return; }
     }
-    let pct = medir(setup, notes, sr, bloco, 20);
-    println!("{label:55} {pct:5.1}% do tempo real (100% = o motor gastou o tempo todo)");
+    let (pct, mediana, p99, pior) = medir(setup, notes, sr, bloco, 20);
+    println!("{label:55} {pct:5.1}% do tempo real (100% = o motor gastou o tempo todo); por bloco: mediana {mediana:.1}%, 99% {p99:.1}%, pior {pior:.1}%");
 }
 // a medida, com qualquer taxa e tamanho de bloco (o PC toca a 48 kHz com blocos de 480);
-// devolve a % do tempo real. `seg_padrao` vale quando KV_BENCH_SEG não está definido.
-fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_padrao: usize) -> f64 {
+// devolve a % do tempo real e, por bloco, a mediana, os 99% e o pior (em % da duração do bloco).
+// `seg_padrao` vale quando KV_BENCH_SEG não está definido.
+fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_padrao: usize) -> (f64, f64, f64, f64) {
     let mut e = KvEngine::new(sr as f32);
     setup(&e);
     // acordes grandes segurados (notas espalhadas), como tocar com pedal
@@ -32,6 +35,8 @@ fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_p
     let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     // aquece (carrega coisas, wavetables etc.)
     for _ in 0..(200 * 256 / bloco).max(1) { e.render_add(&mut l, &mut r); }
+    // tempo de cada bloco (para o pior bloco e o percentil 99: é o bloco lento que estala)
+    let mut tempos: Vec<f64> = Vec::with_capacity(total / bloco + 1);
     let t = Instant::now();
     let mut c = 0;
     let mut k = 0;
@@ -41,18 +46,24 @@ fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_p
         if k < keys.len() && c >= k * 4 * sr { e.note_on(keys[k], 100); k += 1; }
         if !trocou && c >= total / 2 { trocou = true; for &n in &keys { e.note_off(n); } for &n in &keys { e.note_on(n, 110); } }
         l.fill(0.0); r.fill(0.0);
+        let tb = Instant::now();
         e.render_add(&mut l, &mut r);
+        tempos.push(tb.elapsed().as_secs_f64());
         c += bloco;
     }
     let el = t.elapsed().as_secs_f64();
-    100.0 * el / secs as f64
+    // por bloco, em % da duração do bloco: mediana, 99% dos blocos e o pior
+    let dur = bloco as f64 / sr as f64;
+    tempos.sort_by(|a, b| a.total_cmp(b));
+    let pc = |q: f64| 100.0 * tempos[((tempos.len() - 1) as f64 * q) as usize] / dur;
+    (100.0 * el / secs as f64, pc(0.5), pc(0.99), pc(1.0))
 }
 
 /// `kv-bench ficha`: custo de cada efeito (sozinho, na cadeia do synth e no master) e de cada voz.
 /// Cada medida é feita 3 vezes e fica a menor (a que sofreu menos com o resto do computador).
 fn ficha() {
     let on = |e: &KvEngine, n: &str, v: f32| e.set_param(idx(n), v);
-    let m3 = |setup: &dyn Fn(&KvEngine), notas: usize| (0..3).map(|_| medir(setup, notas, 48_000, 480, 5)).fold(f64::MAX, f64::min);
+    let m3 = |setup: &dyn Fn(&KvEngine), notas: usize| (0..3).map(|_| medir(setup, notas, 48_000, 480, 5).0).fold(f64::MAX, f64::min);
     // base: só o synth analógico, 8 notas, sem nenhum efeito, sem CALOR, sem sobreamostragem
     let base = |e: &KvEngine| {
         on(e, "PianoOn", 0.0); on(e, "OrganOn", 0.0); on(e, "SynthOn", 1.0);
@@ -67,8 +78,8 @@ fn ficha() {
     let linha = |nome: String, setup: &dyn Fn(&KvEngine)| {
         let (mut mb, mut mv) = (f64::MAX, f64::MAX);
         for _ in 0..4 {
-            mb = mb.min(medir(&base, 8, 48_000, 480, 4));
-            mv = mv.min(medir(&|e: &KvEngine| { base(e); setup(e); }, 8, 48_000, 480, 4));
+            mb = mb.min(medir(&base, 8, 48_000, 480, 4).0);
+            mv = mv.min(medir(&|e: &KvEngine| { base(e); setup(e); }, 8, 48_000, 480, 4).0);
         }
         println!("{nome:55} {mv:5.2}%   custo {:+5.2}", mv - mb);
     };
