@@ -137,6 +137,7 @@ fn main() {
         ("master: CALOR 1", vec![("MasterWarmth", 1.0)]),
         ("AMP do synth (válvula, drive 1)", vec![("SynthAmpOn", 1.0), ("SynthAmpType", 2.0), ("SynthDrive", 1.0)]),
         ("AMP do synth (SMALL, drive 0,5)", vec![("SynthAmpOn", 1.0), ("SynthAmpType", 0.0), ("SynthDrive", 0.5)]),
+        ("AMP do synth (PEDAL OD, drive 1)", vec![("SynthAmpOn", 1.0), ("SynthAmpType", 6.0), ("SynthDrive", 1.0)]),
         ("AMP rig: pré válvula 12AX7 + britânico", vec![("SynthRigOn", 1.0), ("SynthRigPreType", 5.0), ("SynthRigAmpType", 2.0), ("SynthRigPreDrive", 1.0), ("SynthRigAmpGain", 1.0)]),
         ("AMP rig: pré transistor", vec![("SynthRigOn", 1.0), ("SynthRigPreType", 6.0), ("SynthRigPreDrive", 1.0)]),
         ("FITA (drive +12 dB)", vec![("TapeOn", 1.0), ("TapeDrive", 12.0)]),

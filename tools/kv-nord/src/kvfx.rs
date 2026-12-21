@@ -52,6 +52,8 @@ pub enum Amp {
     Rotary,
     LowPass,
     HighPass,
+    /// pedal de overdrive (estilo Tube Screamer), sempre a 4x
+    Pedal,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -699,6 +701,86 @@ impl Effect2 {
 
 // ---------------------------------------------------------------- AMP / EQ
 
+/// Pedal de overdrive no estilo do Tube Screamer (TS808): o som limpo passa inteiro e soma o
+/// caminho de corte (passa-altas de 720 Hz, ganho do DRIVE, passa-baixas do capacitor de 51 pF
+/// na realimentação e o par de diodos). Por isso os graves continuam limpos e o meio "estufa".
+/// Depois vem o TONE (passa-baixas) e o nível. O corte roda a 4x (sem serrilhado).
+#[derive(Clone, Copy, Default)]
+struct Pedal {
+    up: crate::oversample::Up4x2,
+    down: crate::oversample::Down4x2,
+    /// [canal]: passa-altas do caminho de corte (estado do passa-baixas complementar),
+    /// passa-baixas da realimentação e do TONE
+    hp: [f32; 2],
+    fb: [f32; 2],
+    tone: [f32; 2],
+    a_hp: f32,
+    a_fb: f32,
+    a_tone: f32,
+    gain: f32,
+    level: f32,
+    /// ADAA de 1ª ordem: entrada anterior do diodo e a integral nela
+    z1: [f64; 2],
+    f1: [f64; 2],
+}
+#[inline]
+fn asinh64(z: f64) -> f64 {
+    let a = z.abs();
+    (a + (a * a + 1.0).sqrt()).ln().copysign(z)
+}
+/// integral de asinh: z·asinh(z) - √(z²+1) + 1 (zero em 0, para o estado começar em zero)
+#[inline]
+fn asinh_int(z: f64) -> f64 {
+    z * asinh64(z) - (z * z + 1.0).sqrt() + 1.0
+}
+/// joelho dos diodos (escala do sinal interno)
+const PEDAL_KNEE: f32 = 0.3;
+/// desvio dos diodos (pares leves, como diodos que não casam perfeito)
+const PEDAL_BIAS: f32 = 0.06;
+impl Pedal {
+    fn configure(&mut self, drive: f32, sr: f32) {
+        let sr4 = sr * 4.0;
+        let pole4 = |hz: f32| (-TAU * hz / sr4).exp();
+        // potenciômetro de 500k com curva log; 51k fixo e 4,7k ao terra
+        let rd = 51e3 + 500e3 * drive * drive;
+        self.gain = 1.0 + rd / 4.7e3;
+        self.a_hp = pole4(720.0);
+        self.a_fb = pole4((1.0 / (TAU * rd * 51e-12)).min(sr4 * 0.45));
+        self.a_tone = pole4(3200.0);
+        // nível parecido com qualquer DRIVE
+        self.level = 0.6 * self.gain.powf(-0.24);
+    }
+    #[inline]
+    fn run(&mut self, x: [f32; 2]) -> [f32; 2] {
+        let u = self.up.run(x);
+        let ab = asinh64(f64::from(PEDAL_BIAS)) as f32;
+        let mut o = [[0.0f32; 2]; 4];
+        for (k, p) in u.iter().enumerate() {
+            for c in 0..2 {
+                let v = p[c];
+                self.hp[c] = flush(v + (self.hp[c] - v) * self.a_hp);
+                let h = (v - self.hp[c]) * self.gain;
+                self.fb[c] = flush(h + (self.fb[c] - h) * self.a_fb);
+                // diodos na realimentação do amp-op: a tensão cresce como o log da corrente
+                // (asinh), um corte mais macio que tanh. Com até 41 dB de ganho a curva ainda é
+                // íngreme no zero: a 4x serrilhava a -50 dB com notas agudas; com ADAA de 1ª ordem
+                // (média da curva entre duas amostras, pela integral, em f64) fica perto de -80 dB
+                let z = f64::from(self.fb[c] / PEDAL_KNEE + PEDAL_BIAS);
+                let fz = asinh_int(z);
+                let dz = z - self.z1[c];
+                let a = if dz.abs() > 1e-6 { (fz - self.f1[c]) / dz } else { asinh64(0.5 * (z + self.z1[c])) };
+                self.z1[c] = z;
+                self.f1[c] = fz;
+                let d = PEDAL_KNEE * (a as f32 - ab);
+                let y = v + d;
+                self.tone[c] = flush(y + (self.tone[c] - y) * self.a_tone);
+                o[k][c] = self.tone[c] * self.level;
+            }
+        }
+        self.down.run(o)
+    }
+}
+
 struct AmpEq {
     pre: [Biquad; 2],
     cab: [[Biquad; 3]; 2],
@@ -714,6 +796,7 @@ struct AmpEq {
     /// qualquer SOBREAMOSTRAGEM: custa pouco, uma por cadeia)
     /// (os dois canais juntos, 0.18.7)
     os: crate::oversample::Os4x2,
+    pedal: Pedal,
 }
 impl AmpEq {
     fn new() -> Self {
@@ -729,6 +812,7 @@ impl AmpEq {
             tb_asym: 0.0,
             filt_f: 20000.0,
             os: crate::oversample::Os4x2::default(),
+            pedal: Pedal::default(),
         }
     }
     fn configure(&mut self, t: Amp, drive: f32, bass: f32, mid: f32, mid_f: f32, treble: f32, sr: f32) {
@@ -757,6 +841,9 @@ impl AmpEq {
             Amp::HighPass => 20.0 * (400.0f32).powf(drive),
             _ => 20000.0,
         };
+        if t == Amp::Pedal {
+            self.pedal.configure(drive, sr);
+        }
     }
     #[inline]
     fn run(&mut self, t: Amp, x: [f32; 2], sr: f32) -> [f32; 2] {
@@ -773,6 +860,7 @@ impl AmpEq {
                 }
             }
             Amp::Off => {}
+            Amp::Pedal => out = self.pedal.run(out),
             _ => {
                 for c in 0..2 {
                     out[c] = self.pre[c].run(out[c]) * self.gain;
@@ -1861,4 +1949,104 @@ mod tests {
         assert!(mag(up) > mag(up + 15.0) * 4.0, "{} {}", mag(up), mag(up + 15.0));
     }
 
+}
+
+#[cfg(test)]
+mod pedal_tests {
+    use super::*;
+    const SR: f32 = 48_000.0;
+
+    fn run(drive: f32, hz: f32, amp: f32, n: usize) -> Vec<f32> {
+        let mut a = AmpEq::new();
+        a.configure(Amp::Pedal, drive, 0.0, 0.0, 1000.0, 0.0, SR);
+        (0..n)
+            .map(|i| {
+                // fase em f64: em f32 o próprio seno de teste já teria ruído a -80 dB
+                let x = amp * (std::f64::consts::TAU * f64::from(hz) * i as f64 / f64::from(SR)).sin() as f32;
+                a.run(Amp::Pedal, [x, x], SR)[0]
+            })
+            .collect()
+    }
+    fn rms(v: &[f32]) -> f32 {
+        (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt()
+    }
+    /// potência de cada raia (janela Blackman-Harris), de 0 a SR/2
+    fn spectrum(v: &[f32]) -> Vec<f64> {
+        let n = v.len();
+        (0..n / 2)
+            .map(|k| {
+                let (mut re, mut im) = (0.0f64, 0.0f64);
+                for (i, &x) in v.iter().enumerate() {
+                    let t = std::f64::consts::TAU * i as f64 / n as f64;
+                    let w = 0.35875 - 0.48829 * t.cos() + 0.14128 * (2.0 * t).cos() - 0.01168 * (3.0 * t).cos();
+                    let ph = t * k as f64;
+                    re += f64::from(x) * w * ph.cos();
+                    im -= f64::from(x) * w * ph.sin();
+                }
+                re * re + im * im
+            })
+            .collect()
+    }
+    /// energia fora dos harmônicos de `hz` abaixo de 16 kHz (serrilhado), em dB do total
+    fn alias_db(v: &[f32], hz: f32) -> f64 {
+        let p = spectrum(v);
+        let df = f64::from(SR) / v.len() as f64;
+        let tot: f64 = p.iter().sum();
+        let fora: f64 = p
+            .iter()
+            .enumerate()
+            .filter(|&(k, _)| {
+                let f = k as f64 * df;
+                let h = f / f64::from(hz);
+                k > 0 && f <= 16_000.0 && (h - h.round()).abs() * f64::from(hz) > 6.0 * df
+            })
+            .map(|(_, &x)| x)
+            .sum();
+        10.0 * (fora.max(1e-30) / tot).log10()
+    }
+    /// energia dos harmônicos 2..10 de `hz`, em dB do fundamental
+    fn thd_db(v: &[f32], hz: f32) -> f64 {
+        let p = spectrum(v);
+        let df = f64::from(SR) / v.len() as f64;
+        let raia = |h: f64| {
+            let k = (h * f64::from(hz) / df).round() as usize;
+            p[k.saturating_sub(4)..=(k + 4).min(p.len() - 1)].iter().sum::<f64>()
+        };
+        10.0 * ((2..=10).map(|h| raia(h as f64)).sum::<f64>() / raia(1.0)).log10()
+    }
+
+    #[test]
+    fn pedal_mantem_o_volume_e_satura_mais_com_drive() {
+        let mut thd_antes = f64::NEG_INFINITY;
+        for d in [0.0, 0.5, 1.0] {
+            let v = run(d, 220.0, 0.3, 24_000);
+            let g = 20.0 * (rms(&v[4800..]) / (0.3 / 2f32.sqrt())).log10();
+            assert!(g.abs() < 3.0, "DRIVE {d}: volume mudou {g:.1} dB");
+            let thd = thd_db(&v[v.len() - 4096..], 220.0);
+            assert!(thd > thd_antes + 2.0, "DRIVE {d}: distorção {thd:.1} dB não subiu");
+            thd_antes = thd;
+        }
+    }
+
+    #[test]
+    fn pedal_sem_serrilhado_nas_notas_agudas() {
+        for hz in [1000.0, 2500.0, 3700.0] {
+            let v = run(1.0, hz, 0.5, 8192 + 2048);
+            let a = alias_db(&v[2048..], hz);
+            assert!(a < -70.0, "{hz} Hz: serrilhado {a:.1} dB");
+            assert!(v.iter().all(|x| x.is_finite() && x.abs() < 2.0));
+        }
+    }
+
+    #[test]
+    fn pedal_tem_o_meio_estufado() {
+        // sinal fraco (sem cortar): o caminho do DRIVE passa por um passa-altas de 720 Hz e soma
+        // ao limpo, então o meio sobe bem mais que o grave (o "meio estufado" do pedal)
+        let ganho = |hz: f32| {
+            let v = run(0.5, hz, 0.002, 48_000);
+            20.0 * (rms(&v[24_000..]) / (0.002 / 2f32.sqrt())).log10()
+        };
+        let (grave, medio) = (ganho(60.0), ganho(1000.0));
+        assert!(medio > grave + 10.0, "grave {grave:.1} dB, médio {medio:.1} dB");
+    }
 }

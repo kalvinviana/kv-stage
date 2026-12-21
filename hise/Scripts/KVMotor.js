@@ -277,7 +277,7 @@ const var LISTS = {
 	vibType: ["V1", "V2", "V3", "C1", "C2", "C3"],
 	mod1: ["TREM", "PAN", "RING", "WAH", "A-WAH", "PUMP", "SUITCASE"],
 	mod2: ["CHORUS", "FLANGER", "PHASER", "VIBE", "SPIN", "ENSEMBLE", "DETUNE"],
-	amp: ["SMALL", "JC", "TWIN", "ROTARY", "LP FILT", "HP FILT"],
+	amp: ["SMALL", "JC", "TWIN", "ROTARY", "LP FILT", "HP FILT", "PEDAL OD"],
 	comp: ["SLOW", "FAST"],
 	onoff: ["OFF", "ON"],
 	arpPattern: ["– –", "ACENTO", "CONTRA", "GALOPE", "TRESILLO", "CLAVE", "OITAVAS", "SALTO", "PULSO"],
