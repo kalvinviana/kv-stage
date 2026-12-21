@@ -5,7 +5,7 @@
 | **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
 | **Repositório** | `kalvinviana/kv-stage` |
 | **Data** | 21/12/2026 (horário de Brasília), atualizado a cada entrega |
-| **Versão no main** | 0.27.0 (PR #79, commit 0a8055e, build 194) |
+| **Versão no main** | 0.28.0 (PR #81, commit 76100d9); a última publicada é a 0.27.0 (build 194) |
 | **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
 | **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
 
@@ -13,7 +13,7 @@
 
 ## 1. Resumo executivo
 
-Desde a auditoria v2.0 (16/12/2026), o KV Stage passou da versão 0.13.0 para a 0.27.0 (21/12), com as entregas listadas na seção 4. Os problemas reais que a auditoria, as medições e os testes no PC acharam no motor de som estão corrigidos:
+Desde a auditoria v2.0 (16/12/2026), o KV Stage passou da versão 0.13.0 para a 0.28.0 (21/12), com as entregas listadas na seção 4. Os problemas reais que a auditoria, as medições e os testes no PC acharam no motor de som estão corrigidos:
 
 1. **Lentidão no silêncio (denormais):** com a FITA ou o TRAFO ligados, o motor ficava até 17 vezes mais lento depois de soltar as notas. Corrigido na 0.14.0: de cerca de 183 para 12 µs por bloco.
 2. **Pico sem proteção:** um acorde forte com piano, synth e órgão chegava a +5 dBFS e a placa cortava seco. Corrigido na 0.14.0: a saída nunca passa de 0 dBFS.
@@ -102,6 +102,7 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 | 0.21.1 | 21/12 | #80 | b3e1ba3 | 189 | `kv-golden` com roteiros e piano de amostras; análise dos pianos |
 | 0.22.0 a 0.26.0 | 21/12 | #74 a #78 | 0a8055e | 194 | WAVETABLE sem degrau de brilho, FM 4 op com ajustes por operador, PHASE DIST, ENSEMBLE e DCO, ANALOG com menos serrilhado (entraram no main junto com a PR #79) |
 | 0.27.0 | 21/12 | #79 | 0a8055e | 194 | Tela Boutique igual ao esboço 3 (6.12) |
+| 0.28.0 | 21/12 | #81 | 76100d9 | — | Ano / modelo dos Rhodes, Wurlitzer e Clavinet (3 parâmetros novos; recompilar o nó) |
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 

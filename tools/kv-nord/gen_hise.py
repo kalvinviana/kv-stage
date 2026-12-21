@@ -3,7 +3,7 @@ Uso: cargo run --release --bin kv-params > params.json && python3 gen_hise.py pa
 import json, sys, re, os
 params = json.load(open(sys.argv[1]))
 hise = sys.argv[2]
-STEP_RE = re.compile(r'(On|Type|Mode|Model|Fast|Third|Soft|Shape|Dest|Waveform|Wavetable|Unison|Octave|Range|PingPong|Color|Drawbar\d)$')
+STEP_RE = re.compile(r'(On|Type|Mode|Model|Fast|Third|Soft|Shape|Dest|Waveform|Wavetable|Unison|Octave|Range|PingPong|Color|Drawbar\d|Variant)$')
 def step(p):
     return 1.0 if STEP_RE.search(p['name']) and float(p['min']).is_integer() and float(p['max']).is_integer() else 0.0
 N = len(params)

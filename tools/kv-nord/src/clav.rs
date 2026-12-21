@@ -10,6 +10,37 @@ use std::f32::consts::TAU;
 
 const MAX_VOICES: usize = 24;
 
+/// Variante (modelo) do Clavinet, por cima do D6. `CLAV_NEUTRA` = o D6 de antes, bit a bit.
+#[derive(Clone, Copy, Debug)]
+pub struct ClavVar {
+    pub nome: &'static str,
+    /// somado ao filtro do laço (mais = mais escuro)
+    pub escuro: f32,
+    /// multiplicam a posição dos dois captadores, a sustentação, o ruído, a saturação e o nível
+    pub cap_a: f32,
+    pub cap_b: f32,
+    pub sustenta: f32,
+    pub ruido: f32,
+    pub sat: f32,
+    pub nivel: f32,
+    /// amplificador e alto-falante embutidos (Clavinet I): passa-altas/baixas em Hz (0 = sem)
+    pub falante_hp: f32,
+    pub falante_lp: f32,
+}
+
+pub const CLAV_NEUTRA: ClavVar = ClavVar { nome: "D6", escuro: 0.0, cap_a: 1.0, cap_b: 1.0, sustenta: 1.0, ruido: 1.0, sat: 1.0, nivel: 1.0, falante_hp: 0.0, falante_lp: 0.0 };
+
+/// ClavVariant: D6 (padrão), C (captadores com dois ímãs, timbre mais cheio), E7 (blindado e
+/// com filtro de ruído: mais limpo e um pouco mais claro), Duo (a parte Clavinet do Duo, base
+/// E7, mais escura) e Clavinet I/II (amplificador e alto-falante embutidos, mais sustentação).
+pub const CLAV_VARIANTES: [ClavVar; 5] = [
+    CLAV_NEUTRA,
+    ClavVar { nome: "C", escuro: 0.04, cap_a: 1.25, cap_b: 1.2, nivel: 1.1, ..CLAV_NEUTRA },
+    ClavVar { nome: "E7", escuro: -0.02, ruido: 0.5, sat: 0.8, ..CLAV_NEUTRA },
+    ClavVar { nome: "DUO", escuro: 0.03, ruido: 0.5, sat: 0.8, cap_b: 1.1, ..CLAV_NEUTRA },
+    ClavVar { nome: "I / II", escuro: 0.02, sustenta: 1.2, sat: 1.6, falante_hp: 120.0, falante_lp: 5000.0, ..CLAV_NEUTRA },
+];
+
 #[derive(Clone, Default)]
 struct Voice {
     active: bool,
@@ -76,6 +107,12 @@ pub struct KvClav {
     tone_f: [[f32; 5]; 4],
     tone_z: [[f32; 2]; 4],
     hp: [f32; 2],
+    /// modelo (variante) e o alto-falante dele: coeficientes e estados de 1 polo
+    pub var: ClavVar,
+    fal_hp_a: f32,
+    fal_lp_a: f32,
+    fal_hp: [f32; 2],
+    fal_lp: f32,
 }
 
 impl KvClav {
@@ -98,7 +135,20 @@ impl KvClav {
             tone_f: Self::tone_filters(sample_rate),
             tone_z: [[0.0; 2]; 4],
             hp: [0.0; 2],
+            var: CLAV_NEUTRA,
+            fal_hp_a: 0.0,
+            fal_lp_a: 0.0,
+            fal_hp: [0.0; 2],
+            fal_lp: 0.0,
         }
+    }
+
+    /// Troca o modelo: vale para as notas novas; o alto-falante na hora.
+    pub fn set_variant(&mut self, v: ClavVar) {
+        self.var = v;
+        let coef = |f: f32| if f > 0.0 { (-TAU * f / self.sr).exp() } else { 0.0 };
+        self.fal_hp_a = coef(v.falante_hp);
+        self.fal_lp_a = coef(v.falante_lp);
     }
 
     /// Os 4 filtros das chaves de tom (circuitos RC do D6, em biquads):
@@ -135,7 +185,8 @@ impl KvClav {
         let t = (kf - 24.0) / 84.0;
         let f0 = 440.0 * 2f32.powf((kf - 69.0) / 12.0);
         // filtro do laço: brilho cai do grave ao agudo; mais forte = mais brilho na excitação
-        let lp_a = (0.07 + 0.3 * t - 0.1 * self.brightness).clamp(0.01, 0.8);
+        let cv = self.var;
+        let lp_a = (0.07 + 0.3 * t - 0.1 * self.brightness + cv.escuro).clamp(0.01, 0.8);
         // MUTE: a régua de feltro encurta o som e tira o brilho
         let mute = self.mute.clamp(0.0, 1.0);
         let lp_a = (lp_a + 0.45 * mute).min(0.92);
@@ -144,7 +195,7 @@ impl KvClav {
         let fl = total.floor().max(4.0);
         let (len, d) = if total - fl >= 0.5 { (fl as usize, total - fl) } else { (fl as usize - 1, total - fl + 1.0) };
         let frac_ap = (1.0 - d) / (1.0 + d);
-        let t60 = (6.0 * (0.9f32 / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute);
+        let t60 = (6.0 * (0.9f32 / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute) * cv.sustenta;
         let g = 10f32.powf(-3.0 / (t60 * f0));
         let td = 0.05 * 3f32.powf((self.damper - 0.5) * 2.0);
         let g_damped = 10f32.powf(-3.0 / (td * f0));
@@ -172,10 +223,10 @@ impl KvClav {
         // um pouco de ruído (ataque "duro" do Clavinet)
         let mut rng = self.seed();
         for b in buf.iter_mut().take(len) {
-            *b += noise(&mut rng) * 0.05 * v * (0.5 + self.brightness);
+            *b += noise(&mut rng) * 0.05 * v * (0.5 + self.brightness) * cv.ruido;
         }
-        let (pa, pb) = ((len as f32 * 0.07) as usize, (len as f32 * 0.16) as usize);
-        let nl = self.noise_level;
+        let (pa, pb) = ((len as f32 * (0.07 * cv.cap_a)) as usize, (len as f32 * (0.16 * cv.cap_b)) as usize);
+        let nl = self.noise_level * cv.ruido;
         let vc = &mut self.voices[idx];
         *vc = Voice {
             active: true,
@@ -251,7 +302,7 @@ impl KvClav {
 
     pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(right.len());
-        if !self.voices.iter().any(|v| v.active) && self.hp[1].abs() < 1e-9 {
+        if !self.voices.iter().any(|v| v.active) && self.hp[1].abs() < 1e-9 && self.fal_hp[1].abs() < 1e-9 && self.fal_lp.abs() < 1e-9 {
             return;
         }
         let mut done = 0;
@@ -270,7 +321,7 @@ impl KvClav {
     fn render_chunk(&mut self, out: &mut [f32]) {
         let n = out.len();
         let pickup = self.pickup;
-        let drive = 1.0 + 6.0 * self.drive;
+        let drive = 1.0 + 6.0 * self.drive * self.var.sat;
         for v in self.voices.iter_mut().filter(|v| v.active) {
             let len = v.len;
             let blen = v.blen;
@@ -333,7 +384,19 @@ impl KvClav {
                 z[1] = c[2] * y - c[4] * v;
                 y = v * if k == 0 { 1.6 } else { 1.0 };
             }
-            *o = y;
+            if self.fal_hp_a > 0.0 {
+                let h = y - self.fal_hp[0] + self.fal_hp_a * self.fal_hp[1];
+                self.fal_hp = [y, if h.abs() < 1e-20 { 0.0 } else { h }];
+                y = h;
+            }
+            if self.fal_lp_a > 0.0 {
+                self.fal_lp = y + (self.fal_lp - y) * self.fal_lp_a;
+                if self.fal_lp.abs() < 1e-20 {
+                    self.fal_lp = 0.0;
+                }
+                y = self.fal_lp;
+            }
+            *o = y * self.var.nivel;
         }
     }
 }
@@ -409,6 +472,25 @@ mod tests {
             lv.push(rms(&x));
         }
         assert!((lv[0] - lv[3]).abs() > 1e-4);
+    }
+
+    #[test]
+    fn modelos_mudam_o_som() {
+        let toca = |v: ClavVar| {
+            let mut c = KvClav::new(SR);
+            c.set_variant(v);
+            for k in [40u8, 52, 64] {
+                c.note_on(k, 120);
+            }
+            render(&mut c, 12_000)
+        };
+        let base = toca(CLAV_NEUTRA);
+        for v in &CLAV_VARIANTES[1..] {
+            let x = toca(*v);
+            assert!(x.iter().all(|s| s.is_finite()), "{}", v.nome);
+            let d = x.iter().zip(&base).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+            assert!(d > 1e-3, "{} igual ao D6", v.nome);
+        }
     }
 
     #[test]
