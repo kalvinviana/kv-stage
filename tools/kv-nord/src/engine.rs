@@ -15,9 +15,9 @@ use crate::vocoder::Vocoder;
 use crate::warmth::Warmth;
 use crate::synth::{self as ksyn, KvSynth};
 use crate::organ::{KvOrgan, OrganModel as OrganModel2, Scanner};
-use crate::clav::KvClav;
+use crate::clav::{KvClav, CLAV_VARIANTES};
 use crate::cp::{CpModel, KvCp};
-use crate::ep::{EpModel, KvEp};
+use crate::ep::{EpModel, KvEp, EP_NEUTRA, RHODES_VARIANTES, WURLI_VARIANTES};
 use std::sync::Mutex;
 use crate::kvfx::{Amp, Color, KvFx, Mod1, Mod2, Reverb};
 use std::path::Path;
@@ -456,7 +456,12 @@ pub const SYN3_N: usize = SYN3_PARAMS.len();
 /// ANTI-SERRILHADO do FM 4 op (desde a 0.26.0), um por camada (Fm4AntiAlias, SynBFm4AntiAlias...):
 /// 0 = desligado, como antes; 1 = teto no índice nas notas agudas
 pub const X_FM4_AA: usize = X_SYN3_BASE + 4 * SYN3_N;
-pub const NUM_PARAMS: usize = X_FM4_AA + 4;
+/// ANO / MODELO dos pianos elétricos (desde a 0.28.0): Rhodes (Sparkletop a Mk 8 e Piano Bass),
+/// Wurlitzer (112 a 206/214) e Clavinet (D6, C, E7, Duo, I/II). 0 = o som de antes.
+pub const X_RHODES_VAR: usize = X_FM4_AA + 4;
+pub const X_WURLI_VAR: usize = X_RHODES_VAR + 1;
+pub const X_CLAV_VAR: usize = X_RHODES_VAR + 2;
+pub const NUM_PARAMS: usize = X_RHODES_VAR + 3;
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
 /// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
@@ -815,6 +820,15 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_OVERSAMPLE {
             return Some(("OversampleMode".into(), 0.0, 2.0, OVERSAMPLE_DEFAULT));
+        }
+        if i == X_RHODES_VAR {
+            return Some(("RhodesVariant".into(), 0.0, (RHODES_VARIANTES.len() - 1) as f32, 0.0));
+        }
+        if i == X_WURLI_VAR {
+            return Some(("WurliVariant".into(), 0.0, (WURLI_VARIANTES.len() - 1) as f32, 0.0));
+        }
+        if i == X_CLAV_VAR {
+            return Some(("ClavVariant".into(), 0.0, (CLAV_VARIANTES.len() - 1) as f32, 0.0));
         }
         if i >= X_FM4_AA {
             return Some((format!("{}Fm4AntiAlias", ["", "SynB", "SynC", "SynD"][i - X_FM4_AA]), 0.0, 1.0, 0.0));
@@ -1774,7 +1788,11 @@ impl KvEngine {
     }
 
     fn apply_other(&mut self, i: usize, v: f32) {
-        if (X_FM4_AA..NUM_PARAMS).contains(&i) {
+        if (X_RHODES_VAR..NUM_PARAMS).contains(&i) {
+            self.apply_ep_variant();
+            return;
+        }
+        if (X_FM4_AA..X_RHODES_VAR).contains(&i) {
             let l = i - X_FM4_AA;
             let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
             s.fm4.anti_alias = v >= 0.5;
@@ -2359,7 +2377,7 @@ impl KvEngine {
                     3 => EpModel::Wurlitzer,
                     _ => EpModel::RhodesMk1,
                 });
-                self.apply_ep_voicing();
+                self.apply_ep_variant();
             }
             P_PNO_DYNCOMP => self.piano.dyn_comp = idx.clamp(0, 3) as u8,
             P_PNO_TOUCH => self.piano.touch = idx.clamp(0, 2) as u8,
@@ -2587,6 +2605,20 @@ impl KvEngine {
         self.sec[s].keys_down = 0;
     }
 
+    /// ANO / MODELO: a variante da família do modelo de piano escolhido (Rhodes, Wurlitzer,
+    /// Clavinet). Também desloca a cor e o rosnado das gravações de piano elétrico.
+    fn apply_ep_variant(&mut self) {
+        let pick = |i: usize, n: usize| (self.shared.get(i).round().max(0.0) as usize).min(n - 1);
+        let v = match self.piano_model {
+            3 => WURLI_VARIANTES[pick(X_WURLI_VAR, WURLI_VARIANTES.len())],
+            1 | 2 => RHODES_VARIANTES[pick(X_RHODES_VAR, RHODES_VARIANTES.len())],
+            _ => EP_NEUTRA,
+        };
+        self.ep.set_variant(v);
+        self.clav.set_variant(CLAV_VARIANTES[pick(X_CLAV_VAR, CLAV_VARIANTES.len())]);
+        self.apply_ep_voicing();
+    }
+
     /// TIMBRE no piano elétrico: dureza do martelo e o quanto o captador "rosna".
     fn apply_ep_voicing(&mut self) {
         // TIMBRE desloca os ajustes finos (EDITAR) da dureza do martelo e do rosnado
@@ -2601,8 +2633,8 @@ impl KvEngine {
         self.ep.hardness = (self.shared.get(E_EP_HARD) + dh).clamp(0.0, 1.0);
         self.ep.bark = (self.shared.get(E_EP_BARK) + db).clamp(0.0, 1.0);
         // gravações: MARTELO vira COR do timbre e ROSNADO a saturação do captador
-        self.ep_tone.color = self.ep.hardness;
-        self.ep_tone.bark = self.ep.bark;
+        self.ep_tone.color = (self.ep.hardness + self.ep.var.dureza).clamp(0.0, 1.0);
+        self.ep_tone.bark = (self.ep.bark + self.ep.var.rosnado).clamp(0.0, 1.0);
         self.ep_tone.update();
         // Clavinet: as chaves (captadores, tom, mute) ficam na página EDITAR;
         // MARTELO = brilho da ponta, ROSNADO = saturação, TIMBRE soma brilho
@@ -3865,7 +3897,8 @@ pub(crate) mod tests {
         assert_eq!(idx("OversampleMode"), X_SYN3_BASE - 1);
         assert_eq!(idx("Fm4Op1Level"), X_SYN3_BASE);
         assert_eq!(idx("SynDFm4Feedback"), X_FM4_AA - 1);
-        assert_eq!(idx("SynDFm4AntiAlias"), NUM_PARAMS - 1);
+        assert_eq!(idx("SynDFm4AntiAlias"), X_RHODES_VAR - 1);
+        assert_eq!(idx("ClavVariant"), NUM_PARAMS - 1);
         assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
         assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }

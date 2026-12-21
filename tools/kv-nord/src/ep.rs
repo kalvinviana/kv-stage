@@ -24,6 +24,105 @@ pub enum EpModel {
 
 const NMODES: usize = 4;
 
+/// Variante (ano/modelo) de uma família: diferenças reais entre os modelos, aplicadas por cima do
+/// modelo físico. Os valores neutros (`EP_NEUTRA`) dão exatamente o som de antes, bit a bit.
+#[derive(Clone, Copy, Debug)]
+pub struct EpVar {
+    pub nome: &'static str,
+    /// somados à dureza do martelo e ao rosnado (0..1)
+    pub dureza: f32,
+    pub rosnado: f32,
+    /// multiplicam: nível do sino, tempo do sino, sustentação (e só nos agudos), batimento da
+    /// barra de tom, força na haste, contato do martelo, ruído mecânico, corte do captador
+    pub sino: f32,
+    pub sino_t60: f32,
+    pub sustenta: f32,
+    pub sustenta_agudo: f32,
+    pub batimento: f32,
+    pub forca: f32,
+    pub contato: f32,
+    pub ruido: f32,
+    pub captador: f32,
+    /// somados: razão do sino (inarmônico) e a parte "em sino" do fluxo do captador
+    pub sino_razao: f32,
+    pub fluxo_sino: f32,
+    /// multiplica a variação entre teclas (afinação e voicing mais certos nos modernos)
+    pub variacao: f32,
+    /// pré do Wurlitzer: ganho da saturação, harmônicos pares (válvula) e o corte de graves
+    pub pre_ganho: f32,
+    pub pre_par: f32,
+    pub pre_hp: f32,
+    /// alto-falante/gabinete: passa-altas e passa-baixas (Hz, 0 = sem) e nível
+    pub falante_hp: f32,
+    pub falante_lp: f32,
+    pub nivel: f32,
+    /// faixa do teclado (o Piano Bass só tem os graves)
+    pub tecla_min: u8,
+    pub tecla_max: u8,
+}
+
+pub const EP_NEUTRA: EpVar = EpVar {
+    nome: "PADRAO",
+    dureza: 0.0,
+    rosnado: 0.0,
+    sino: 1.0,
+    sino_t60: 1.0,
+    sustenta: 1.0,
+    sustenta_agudo: 1.0,
+    batimento: 1.0,
+    forca: 1.0,
+    contato: 1.0,
+    ruido: 1.0,
+    captador: 1.0,
+    sino_razao: 0.0,
+    fluxo_sino: 0.0,
+    variacao: 1.0,
+    pre_ganho: 1.0,
+    pre_par: 0.0,
+    pre_hp: 0.995,
+    falante_hp: 0.0,
+    falante_lp: 0.0,
+    nivel: 1.0,
+    tecla_min: 0,
+    tecla_max: 127,
+};
+
+const fn ep(nome: &'static str) -> EpVar {
+    EpVar { nome, ..EP_NEUTRA }
+}
+
+/// RhodesVariant (vale no Rhodes Mk1 e no Suitcase). Fontes em docs/pianos-variantes.md:
+/// feltro até 1970 (ataque escuro), neoprene a partir de 1971 (graves fundos, agudos claros, o
+/// "latido" do Mk I), martelo afunilado em 1976, Mk II mais sino e menos latido (sem as presilhas
+/// dos agudos: menos sustentação no topo), Mk V mais claro, Mk 7/8 com afinação e voicing certos.
+pub const RHODES_VARIANTES: [EpVar; 9] = [
+    EP_NEUTRA,
+    EpVar { dureza: -0.3, rosnado: -0.15, sino: 0.55, sino_t60: 0.8, contato: 1.5, sustenta: 0.9, captador: 0.85, ..ep("SPARKLETOP 69-70") },
+    EpVar { dureza: 0.05, rosnado: 0.15, sino: 1.05, fluxo_sino: 0.05, forca: 1.08, ..ep("MK I 71-75") },
+    EpVar { dureza: 0.12, rosnado: 0.1, sino: 1.15, contato: 0.85, ..ep("MK I 76-79") },
+    EpVar { dureza: 0.1, rosnado: -0.12, sino: 1.3, sino_t60: 1.15, sustenta_agudo: 0.75, fluxo_sino: -0.04, ..ep("MK II 79-83") },
+    EpVar { dureza: 0.15, rosnado: 0.0, sino: 1.25, captador: 1.15, ruido: 0.8, variacao: 0.8, ..ep("MK V 84") },
+    EpVar { dureza: 0.08, rosnado: 0.05, sino: 1.15, captador: 1.2, ruido: 0.6, variacao: 0.5, batimento: 0.8, ..ep("MK 7") },
+    EpVar { dureza: 0.1, rosnado: 0.1, sino: 1.2, captador: 1.25, ruido: 0.5, variacao: 0.4, forca: 1.1, batimento: 0.8, ..ep("MK 8") },
+    EpVar { dureza: 0.1, rosnado: 0.25, sino: 0.7, sustenta: 1.2, forca: 1.15, tecla_min: 28, tecla_max: 59, ..ep("PIANO BASS") },
+];
+
+/// WurliVariant. Mesma palheta e captador eletrostático em todos; mudam o pré (válvula até o
+/// 112/145, transistor do 120/140 em diante), o alto-falante e a palheta. O 200 é mais escuro e
+/// "sujo" (alto-falantes alnico, pré ruidoso); o 200A (o padrão) mais claro; os de escola têm
+/// alto-falante pequeno.
+pub const WURLI_VARIANTES: [EpVar; 9] = [
+    EP_NEUTRA,
+    EpVar { dureza: -0.1, rosnado: 0.05, captador: 0.8, sustenta: 1.2, pre_ganho: 1.6, pre_par: 0.4, pre_hp: 0.997, falante_lp: 3200.0, ..ep("112 / 112A") },
+    EpVar { dureza: -0.05, rosnado: -0.1, captador: 0.85, sustenta: 1.1, pre_ganho: 1.1, pre_hp: 0.996, falante_lp: 4000.0, ..ep("120") },
+    EpVar { rosnado: 0.2, captador: 0.9, pre_ganho: 1.4, sino: 1.05, falante_lp: 5000.0, ..ep("140 / 140A") },
+    EpVar { dureza: 0.1, rosnado: 0.25, captador: 0.95, pre_ganho: 1.5, sino: 1.1, falante_lp: 5500.0, ..ep("140B") },
+    EpVar { rosnado: 0.15, captador: 0.82, pre_ganho: 1.6, falante_lp: 3000.0, ruido: 1.3, ..ep("200") },
+    EpVar { dureza: 0.15, captador: 1.3, sino: 1.25, ..ep("200A TARDIO") },
+    EpVar { captador: 1.05, falante_lp: 5000.0, falante_hp: 90.0, ..ep("270") },
+    EpVar { rosnado: -0.1, captador: 0.95, falante_hp: 300.0, falante_lp: 3000.0, nivel: 1.3, ..ep("206 / 214 ESCOLA") },
+];
+
 #[derive(Clone, Copy, Default)]
 struct Res {
     a1: f32,
@@ -136,6 +235,13 @@ pub struct KvEp {
     eq: [[f32; 5]; 2],
     eq_z: [[f32; 2]; 2],
     eq_on: bool,
+    /// variante (ano/modelo) da família tocando
+    pub var: EpVar,
+    /// alto-falante da variante: passa-altas e passa-baixas de 1 polo (coeficientes e estados)
+    fal_hp_a: f32,
+    fal_lp_a: f32,
+    fal_hp: [f32; 2],
+    fal_lp: f32,
 }
 
 impl KvEp {
@@ -165,6 +271,11 @@ impl KvEp {
             eq: [[1.0, 0.0, 0.0, 0.0, 0.0]; 2],
             eq_z: [[0.0; 2]; 2],
             eq_on: false,
+            var: EP_NEUTRA,
+            fal_hp_a: 0.0,
+            fal_lp_a: 0.0,
+            fal_hp: [0.0; 2],
+            fal_lp: 0.0,
         };
         e.set_model(EpModel::RhodesMk1);
         e
@@ -178,12 +289,21 @@ impl KvEp {
             EpModel::RhodesSuitcase => (6800.0, 0.9),
             EpModel::Wurlitzer => (6000.0, 0.8),
         };
-        let w = TAU * fc / self.sr;
+        let w = TAU * (fc * self.var.captador) / self.sr;
         let al = w.sin() / (2.0 * q);
         let c = w.cos();
         let a0 = 1.0 + al;
         self.pk_a = [-2.0 * c / a0, (1.0 - al) / a0];
         self.pk_b = (1.0 - c) / 2.0 / a0;
+    }
+
+    /// Troca a variante (ano/modelo). Vale para as notas novas; o captador e o alto-falante na hora.
+    pub fn set_variant(&mut self, v: EpVar) {
+        self.var = v;
+        self.set_model(self.model);
+        let coef = |f: f32| if f > 0.0 { (-TAU * f / self.sr).exp() } else { 0.0 };
+        self.fal_hp_a = coef(v.falante_hp);
+        self.fal_lp_a = coef(v.falante_lp);
     }
 
     /// Graves (200 Hz) e agudos (3 kHz) em dB.
@@ -222,39 +342,45 @@ impl KvEp {
             return self.note_off(key);
         }
         let sr = self.sr;
+        let vr = self.var;
+        if key < vr.tecla_min || key > vr.tecla_max {
+            return;
+        }
         let k = key.clamp(21, 108);
         let kf = f32::from(k);
-        let var = 2.0 * self.variation;
+        let var = 2.0 * self.variation * vr.variacao;
         let f0 = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0009 * var * key_rand(k, 1));
         let t = (kf - 21.0) / 87.0; // 0 grave .. 1 agudo
         let v = f32::from(velocity.clamp(1, 127)) / 127.0;
         let suitcase = self.model == EpModel::RhodesSuitcase;
         // modos: [haste fundamental, barra de tom, "sino" da haste, 3º modo]
-        let bell_ratio = 6.3 + 0.9 * t + 0.25 * var * key_rand(k, 2);
+        let bell_ratio = 6.3 + 0.9 * t + 0.25 * var * key_rand(k, 2) + vr.sino_razao;
         let beat = 2.0 * self.beat;
         let freqs = [f0, f0 * (1.0 + 0.0011 * beat * (0.6 + 0.4 * var * key_rand(k, 3))), f0 * bell_ratio, f0 * 17.4];
         let wurli = self.model == EpModel::Wurlitzer;
         let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0);
         // haste do Rhodes sustenta muito (medido nas gravações: o grave quase não cai em 2–3 s);
         // o brilho é que morre depressa, porque vem da saturação do captador
+        let sus = sus * vr.sustenta * (1.0 + (vr.sustenta_agudo - 1.0) * t);
         let fund_t60 = 30.0 * (6.0f32 / 30.0).powf(t.powf(1.5)) * sus;
-        let mut t60 = [fund_t60, fund_t60 * 1.25, (0.55 - 0.4 * t).max(0.08), 0.06];
-        let hard = (self.hardness + if suitcase { 0.2 } else { 0.0 }).min(1.0);
+        let mut t60 = [fund_t60, fund_t60 * 1.25, (0.55 - 0.4 * t).max(0.08) * vr.sino_t60, 0.06];
+        let hard = ((self.hardness + vr.dureza).clamp(0.0, 1.0) + if suitcase { 0.2 } else { 0.0 }).min(1.0);
+        let bark = (self.bark + vr.rosnado).clamp(0.0, 1.0);
         let mut gain = [
             1.0,
-            0.55 * (0.4 + 1.2 * self.beat),
-            (0.22 + 0.25 * hard) * (1.0 - 0.45 * t) * 2.0 * self.bell,
+            0.55 * (0.4 + 1.2 * self.beat) * vr.batimento,
+            (0.22 + 0.25 * hard) * (1.0 - 0.45 * t) * 2.0 * self.bell * vr.sino,
             0.05 + 0.08 * hard,
         ];
         let mut freqs = freqs;
         if wurli {
             // palheta (viga engastada): 2º modo ~6,3x com a solda de afinação, 3º ~17,5x;
             // decai mais depressa que o Rhodes e não tem barra de tom
-            let r2 = 6.27 + 0.5 * t + 0.2 * var * key_rand(k, 5);
+            let r2 = 6.27 + 0.5 * t + 0.2 * var * key_rand(k, 5) + vr.sino_razao;
             freqs = [f0, f0 * (1.0 + 0.0004 * beat), f0 * r2, f0 * 17.55];
             let ft = 5.5 * (0.7f32 / 5.5).powf(t.powf(0.9)) * sus;
-            t60 = [ft, ft * 0.7, (0.3 - 0.2 * t).max(0.06), 0.04];
-            gain = [1.0, 0.12 * self.beat * 2.0, (0.12 + 0.2 * hard) * 2.0 * self.bell, 0.03 + 0.05 * hard];
+            t60 = [ft, ft * 0.7, (0.3 - 0.2 * t).max(0.06) * vr.sino_t60, 0.04];
+            gain = [1.0, 0.12 * self.beat * 2.0 * vr.batimento, (0.12 + 0.2 * hard) * 2.0 * self.bell * vr.sino, 0.03 + 0.05 * hard];
         }
         let seed = self.seed();
         let vc = &mut self.voices[key as usize];
@@ -274,27 +400,27 @@ impl KvEp {
             vc.modes[i].tune(freqs[i], t60[i], sr);
         }
         // martelo: contato mais curto tocando forte e nos agudos (mais brilho)
-        let contact_ms = (2.2 - 1.3 * v - 0.6 * hard) * (0.55 + 0.45 * (1.0 - t));
+        let contact_ms = (2.2 - 1.3 * v - 0.6 * hard) * (0.55 + 0.45 * (1.0 - t)) * vr.contato;
         vc.pulse_len = (contact_ms.max(0.25) * sr / 1000.0).max(2.0);
         vc.pulse_pos = 0.0;
         // amplitude da haste: fraco quase senoidal, forte entra na curva do captador
         // (ajustado contra gravações de Rhodes Mk1 e Suitcase: harmônicos por tecla e força)
         let (ds, kt) = if suitcase { (1.0, 0.7) } else { (0.6, 1.0) };
-        let disp = (0.03 + ds * v.powf(1.5)) * (1.0 - kt * t);
+        let disp = (0.03 + ds * v.powf(1.5)) * (1.0 - kt * t) * vr.forca;
         vc.pulse_amp = disp;
         // captador: deslocamento da haste (voicing) e distância; os médios "rosnam" mais
         let mid = 1.0 - ((t - 0.42) * 2.0).powi(2).min(1.0);
-        vc.off = 0.12 * self.bark * (0.6 + 0.4 * mid) + 0.03 * var * key_rand(k, 4);
-        vc.h = 0.3 - 0.12 * self.bark * mid;
+        vc.off = 0.12 * bark * (0.6 + 0.4 * mid) + 0.03 * var * key_rand(k, 4);
+        vc.h = 0.3 - 0.12 * bark * mid;
         // o fluxo também tem uma parte "em sino" (máximo com a haste no centro do polo):
         // é ela que dá o 2º harmônico forte e o rosnado do Rhodes
-        vc.bell_mix = if suitcase { 0.35 } else { 0.2 };
+        vc.bell_mix = (if suitcase { 0.35 } else { 0.2 }) + vr.fluxo_sino;
         // captador mais perto: mais sinal e mais saturação
         vc.drive = 0.6 + 0.8 * self.pickup;
         vc.wurli = wurli;
         if wurli {
             // capacitor variável: saída ~ x/(1 - k·x), assimétrica; forte = "rosnado" do Wurli
-            vc.h = 0.3 + 0.5 * self.bark * (0.7 + 0.3 * mid);
+            vc.h = 0.3 + 0.5 * bark * (0.7 + 0.3 * mid);
             vc.off = 0.0;
         }
         if !was_active {
@@ -317,7 +443,7 @@ impl KvEp {
         vc.quiet = 0;
         vc.rng = seed;
         // batida do martelo (ruído mecânico curto)
-        vc.noise = 0.015 * v * v * 2.0 * self.noise_level;
+        vc.noise = 0.015 * v * v * 2.0 * self.noise_level * vr.ruido;
         vc.noise_mul = (-1.0 / (0.004 * sr)).exp();
     }
 
@@ -457,10 +583,16 @@ impl KvEp {
                 self.pre_lo[0] = if y.abs() < 1e-20 { 0.0 } else { y };
                 let mut o = y;
                 if self.model == EpModel::Wurlitzer {
-                    // pré transistorizado do 200A: corta graves, satura de leve
-                    let hp = o - self.dc[0] + 0.995 * self.dc[1];
+                    // pré transistorizado do 200A: corta graves, satura de leve (as válvulas dos
+                    // primeiros modelos somam harmônicos pares; o corte de graves tira o DC)
+                    let vr = &self.var;
+                    if vr.pre_par != 0.0 {
+                        o += vr.pre_par * o * o * 8.0;
+                    }
+                    let hp = o - self.dc[0] + vr.pre_hp * self.dc[1];
                     self.dc = [o, if hp.abs() < 1e-20 { 0.0 } else { hp }];
-                    o = (hp * 1.4).ftanh() / 1.4;
+                    let g = 1.4 * vr.pre_ganho;
+                    o = (hp * g).ftanh() / g;
                 }
                 if suitcase {
                     // EQ do Suitcase (graves e agudos um pouco realçados) e válvula leve
@@ -471,6 +603,19 @@ impl KvEp {
                     // +2,5 dB: soa com o mesmo volume do Mk1 ao trocar de modelo (comparado de ouvido)
                     o = (o * 1.6).ftanh() / 1.6 * 1.4;
                 }
+                if self.fal_hp_a > 0.0 {
+                    let y = o - self.fal_hp[0] + self.fal_hp_a * self.fal_hp[1];
+                    self.fal_hp = [o, if y.abs() < 1e-20 { 0.0 } else { y }];
+                    o = y;
+                }
+                if self.fal_lp_a > 0.0 {
+                    self.fal_lp = o + (self.fal_lp - o) * self.fal_lp_a;
+                    if self.fal_lp.abs() < 1e-20 {
+                        self.fal_lp = 0.0;
+                    }
+                    o = self.fal_lp;
+                }
+                o *= self.var.nivel;
                 if self.eq_on {
                     for b in 0..2 {
                         let c = self.eq[b];
@@ -492,7 +637,7 @@ impl KvEp {
     /// do Suitcase, EQ do EDITAR): parar com um deles ainda andando congelava o estado num ponto
     /// que dependia do tamanho do bloco, e a nota seguinte começava com um resto diferente.
     fn lp_quiet(&self) -> bool {
-        self.pk_x.iter().chain(&self.pre_lo).chain(&self.dc).chain(&self.pre_lo_s).chain(&self.pre_hi_s).chain(self.eq_z.iter().flatten()).all(|v| v.abs() < 1e-9)
+        self.pk_x.iter().chain(&self.pre_lo).chain(&self.dc).chain(&self.pre_lo_s).chain(&self.pre_hi_s).chain(self.eq_z.iter().flatten()).chain(&self.fal_hp).chain([&self.fal_lp]).all(|v| v.abs() < 1e-9)
     }
 }
 
@@ -602,6 +747,36 @@ mod tests {
         e.controller(64, 0);
         render(&mut e, 48_000);
         assert_eq!(e.active_voices(), 0);
+    }
+
+    #[test]
+    fn variantes_mudam_o_som_e_ficam_finitas() {
+        let toca = |m: EpModel, v: EpVar| {
+            let mut e = KvEp::new(SR);
+            e.set_model(m);
+            e.set_variant(v);
+            for k in [40u8, 52, 60, 67, 76] {
+                e.note_on(k, 110);
+            }
+            render(&mut e, 24_000)
+        };
+        for (m, tabela) in [(EpModel::RhodesMk1, &RHODES_VARIANTES[..]), (EpModel::RhodesSuitcase, &RHODES_VARIANTES[..]), (EpModel::Wurlitzer, &WURLI_VARIANTES[..])] {
+            let base = toca(m, EP_NEUTRA);
+            for v in &tabela[1..] {
+                let x = toca(m, *v);
+                assert!(x.iter().all(|s| s.is_finite()), "{m:?} {}", v.nome);
+                assert!(x.iter().fold(0f32, |a, s| a.max(s.abs())) < 3.0, "{m:?} {}", v.nome);
+                let d = x.iter().zip(&base).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
+                assert!(d > 1e-3, "{m:?} {} igual ao padrão", v.nome);
+            }
+        }
+        // o Piano Bass só tem os graves
+        let mut e = KvEp::new(SR);
+        e.set_variant(RHODES_VARIANTES[8]);
+        e.note_on(72, 100);
+        assert_eq!(e.active_voices(), 0);
+        e.note_on(40, 100);
+        assert_eq!(e.active_voices(), 1);
     }
 
     #[test]

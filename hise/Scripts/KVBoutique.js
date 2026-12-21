@@ -263,6 +263,9 @@ const var BQL = {
 	vocsrc: ["VOGAIS", "MIC"],
 	micin: ["1+2", "SO 1", "SO 2"],
 	clavp: ["AD", "AC", "BC", "BD"],
+	rhvar: ["PADRAO", "SPARKLETOP 69-70", "MK I 71-75", "MK I 76-79", "MK II 79-83", "MK V 84", "MK 7", "MK 8", "PIANO BASS"],
+	wuvar: ["PADRAO (200A)", "112 / 112A", "120", "140 / 140A", "140B", "200", "200A TARDIO", "270", "206 / 214 ESCOLA"],
+	clvar: ["D6", "C", "E7", "DUO", "I / II"],
 	arpsync: ["LIVRE", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"],
 	arpm: ["OFF", "UP", "DOWN", "UP/DN", "RND", "POLY", "GATE"],
 	tape: ["15 IPS", "30 IPS"],
@@ -1519,7 +1522,7 @@ inline function bqPagePiano(g)
 	local ep = [["EpHardness", "DUREZA", "pct"], ["EpBark", "LATIDO", "pct"], ["EpPickup", "CAPTADOR", "pct"], ["EpBell", "SINO", "pct"],
 		["EpSustain", "SUSTAIN", "pct"], ["EpBeat", "BATIMENTO", "pct"], ["EpDamper", "ABAFADOR", "pct"], ["EpNoise", "RUIDO", "pct"],
 		["EpBass", "GRAVES", "dbr"], ["EpTreble", "AGUDOS", "dbr"], ["EpVariation", "VARIACAO", "pct"]];
-	local clav = [["ClavPickup", "CAPTADORES", "L:clavp"], ["ClavBrilliant", "BRILLIANT", "b"], ["ClavTreble", "TREBLE", "b"], ["ClavMedium", "MEDIUM", "b"],
+	local clav = [["ClavVariant", "MODELO", "L:clvar"], ["ClavPickup", "CAPTADORES", "L:clavp"], ["ClavBrilliant", "BRILLIANT", "b"], ["ClavTreble", "TREBLE", "b"], ["ClavMedium", "MEDIUM", "b"],
 		["ClavSoft", "SOFT", "b"], ["ClavMute", "MUTE", "b"]];
 	local all = [sec, sol, cal];
 	bqHeader(g, ["A", "B", "C"], LAYER.pno, "pno", "",
@@ -1552,6 +1555,9 @@ inline function bqPagePiano(g)
 	}
 	else
 	{
+		// ANO / MODELO da família (o CP-70/80 já são dois modelos na lista)
+		if (m == 1 || m == 2) ep.insert(0, ["RhodesVariant", "ANO / MODELO", "L:rhvar"]);
+		if (m == 3) ep.insert(0, ["WurliVariant", "MODELO", "L:wuvar"]);
 		r = bqBlock(g, x0, y, "PIANO ELETRICO", ep, 6, {});
 		rx = x0 + r[0] + 10;
 		bw = bqBlock(g, rx, y, "SOLTURA", sol, 0, {})[1];
