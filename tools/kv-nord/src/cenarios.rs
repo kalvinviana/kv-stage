@@ -148,5 +148,10 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     for w in 0..5 { add(&mut v, format!("syn_pd_w{w}_dcw1"), only("Synth"), &[("OscMode", 4.0), ("Waveform", w as f32), ("OscCtrl", 1.0)]); }
     for w in [0, 4] { add(&mut v, format!("syn_pd_w{w}_envdcw"), only("Synth"), &[("OscMode", 4.0), ("Waveform", w as f32), ("OscCtrl", 0.2), ("EnvOscCtrl", 0.8), ("FEnvOn", 1.0), ("FEnvDecay", 0.6), ("FEnvSustain", 0.2)]); }
     for o in [1.0, 2.0] { add(&mut v, format!("syn_pd_reso_os{o}"), only("Synth"), &[("OscMode", 4.0), ("Waveform", 4.0), ("OscCtrl", 0.9), ("OversampleMode", o)]); }
+    // acrescentados em 21/12/2026 (DCO e ENSEMBLE): as 5 formas do DCO com o pulso largo e estreito
+    // (OSC CTRL = PWM) e com o LFO no PWM; as 5 do ENSEMBLE com o ensemble no máximo
+    for w in 0..5 { for c in [0.0, 1.0] { add(&mut v, format!("syn_dco_w{w}_c{c}"), only("Synth"), &[("OscMode", 10.0), ("Waveform", w as f32), ("OscCtrl", c)]); } }
+    add(&mut v, "syn_dco_pwm_lfo".into(), only("Synth"), &[("OscMode", 10.0), ("Waveform", 1.0), ("OscCtrl", 0.5), ("LfoDest", 2.0), ("LfoAmount", 0.6), ("LfoRate", 0.8)]);
+    for w in 0..5 { add(&mut v, format!("syn_ens_w{w}"), only("Synth"), &[("OscMode", 15.0), ("Waveform", w as f32), ("OscCtrl", 1.0)]); }
     v
 }

@@ -2,6 +2,24 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.25.0 (21/12/2026): ENSEMBLE mais escuro e DCO com menos serrilhado
+- Pedido do Kalvin (melhorias dos motores). **Muda o som do ENSEMBLE (mais escuro) e um pouco o do DCO**: ouvir no PC antes de juntar.
+- **ENSEMBLE:** as máquinas de cordas (Solina, ARP Omni...) passavam o som pelo ensemble de chips BBD, e os filtros desses chips tiravam o topo. Agora o motor tem esse filtro (dois polos em 9 kHz): -12 dB em 16 kHz, uns -4 dB em 7 kHz, volume -0,24 dB. As bordas das serras e do pulso passaram para o polyBLEP de 4 pontos.
+- **DCO:** serra, pulso e sub com o polyBLEP de 4 pontos (B-spline cúbica, duas amostras de cada lado da borda) no lugar do de 2 pontos. O topo escurece pouco: -2,75 dB só na banda de 16 kHz, volume igual.
+- `kv-aliasing` (serrilhado, SOBREAMOSTRAGEM desligada, mais negativo = melhor):
+
+  | | antes | agora |
+  |---|---|---|
+  | DCO, nota 93 | -52 dB | -64 dB |
+  | DCO, nota 100 | -47 dB | -60 dB |
+  | DCO serra+pulso, nota 93 | -28 dB | -37 dB |
+  | DCO com DRIVE, nota 93 | -30 dB | -33 dB |
+  | ENSEMBLE, nota 93 | -49 dB | -80 dB |
+  | ENSEMBLE com DRIVE, nota 93 | -33 dB | -51 dB |
+
+- CPU: DCO igual; ENSEMBLE uns 0,3 ponto a mais com 12 vozes (o filtro).
+- Testes: `blep4_e_continuo`; `kv-golden`: 16 cenários novos (as 5 formas do DCO com o pulso largo e estreito e com o LFO no PWM, as 5 do ENSEMBLE com o ensemble no máximo). Das assinaturas antigas só mudaram `syn_motor10` (DCO) e `syn_motor15` (ENSEMBLE) e as variações deles.
+
 ## 0.24.0 (21/12/2026): PHASE DIST sem serrilhado nas notas agudas
 - Pedido do Kalvin (melhorias dos motores). **Muda o som do PHASE DIST só nas notas agudas com o DCW (OSC CTRL) alto e na forma ressonante**: ouvir no PC antes de juntar. Os cenários antigos do `kv-golden` não mudaram (nenhum chegava a esses extremos).
 - O DCW deixa a subida de cada ciclo mais curta. Com ele no máximo, a partir de umas notas médias a subida ficava menor que uma amostra e virava um degrau: no pulso, o som era quase todo serrilhado. Agora a subida nunca fica mais curta que 4 amostras (com a SOBREAMOSTRAGEM ligada isso vale na taxa interna, então ela fica mais curta e mais brilhante).

@@ -98,6 +98,55 @@ fn blep(t: f32, dt: f32) -> f32 {
     }
 }
 
+/// Corte do filtro dos chips BBD no ENSEMBLE.
+const BBD_HZ: f32 = 9000.0;
+
+/// polyBLEP de 4 pontos (B-spline cúbica, duas amostras de cada lado da borda): serrilha bem
+/// menos que o de 2 pontos. Mesma convenção do `blep`. Só vale com 2·dt < 0,5; acima disso (notas
+/// muito agudas) usa o de 2 pontos.
+#[inline]
+fn blep4(t: f32, dt: f32) -> f32 {
+    if dt >= 0.25 {
+        return blep(t, dt);
+    }
+    let r = if t < 2.0 * dt {
+        let x = t / dt;
+        if x < 1.0 {
+            -(1.0 / 24.0 + (-4.0 * x + 2.0 * x * x * x - 0.75 * x * x * x * x + 2.75) / 6.0)
+        } else {
+            let u = 2.0 - x;
+            -(u * u * u * u) / 24.0
+        }
+    } else if t > 1.0 - 2.0 * dt {
+        let x = (t - 1.0) / dt;
+        if x > -1.0 {
+            1.0 / 24.0 + (4.0 * x - 2.0 * x * x * x - 0.75 * x * x * x * x + 2.75) / 6.0
+        } else {
+            let u = x + 2.0;
+            u * u * u * u / 24.0
+        }
+    } else {
+        return 0.0;
+    };
+    2.0 * r
+}
+
+#[inline]
+fn saw_blep4(ph: f32, dt: f32) -> f32 {
+    2.0 * ph - 1.0 - blep4(ph, dt)
+}
+
+#[inline]
+fn pulse_blep4(ph: f32, dt: f32, pw: f32) -> f32 {
+    let mut y = if ph < pw { 1.0 } else { -1.0 };
+    y += blep4(ph, dt);
+    let mut t2 = ph - pw;
+    if t2 < 0.0 {
+        t2 += 1.0;
+    }
+    y - blep4(t2, dt)
+}
+
 #[inline]
 fn saw_blep(ph: f32, dt: f32) -> f32 {
     2.0 * ph - 1.0 - blep(ph, dt)
@@ -629,6 +678,10 @@ pub struct ExtVoice {
     pub fm4: Fm4Op,
     /// quantas vezes a taxa de saída o motor está rodando (1, 2 ou 4: SOBREAMOSTRAGEM)
     pub os_fator: f32,
+    /// ENSEMBLE: os dois polos do filtro dos chips BBD
+    bbd: [f32; 2],
+    /// coeficiente do filtro BBD e a taxa para a qual ele foi calculado
+    bbd_a: (f32, f32),
     /// fases extras dos motores vintage (ensemble: 3 cópias x 2 pés; LA: parciais do ataque)
     vph: [f32; 6],
     /// LFOs internos (ensemble, vetor)
@@ -695,6 +748,8 @@ impl Default for ExtVoice {
             op_fb: [0.0; 2],
             fm4: Fm4Op::default(),
             os_fator: 1.0,
+            bbd: [0.0; 2],
+            bbd_a: (0.0, 0.0),
             vph: [0.0; 6],
             vlfo: [0.0; 2],
             vbp: [0.0; 2],
@@ -841,6 +896,7 @@ impl ExtVoice {
         self.t = 0.0;
         self.held = true;
         self.fb = 0.0;
+        self.bbd = [0.0; 2];
         match eng {
             Engine::Additive => {
                 for k in 0..32 {
@@ -1288,11 +1344,12 @@ impl ExtVoice {
     fn dco(&mut self, sub: u8, dt: f32, ctrl: f32) -> f32 {
         let ph = self.ph;
         let pw = 0.5 - 0.45 * ctrl.clamp(0.0, 1.0);
-        let saw = saw_blep(ph, dt);
-        let pul = pulse_blep(ph, dt, pw);
+        // bordas com o polyBLEP de 4 pontos (desde a 0.25.0)
+        let saw = saw_blep4(ph, dt);
+        let pul = pulse_blep4(ph, dt, pw);
         // sub: fase de meia velocidade
         let sp = self.ph2;
-        let subo = pulse_blep(sp, dt * 0.5, 0.5);
+        let subo = pulse_blep4(sp, dt * 0.5, 0.5);
         let y = match sub {
             0 => saw + 0.6 * subo,
             1 => pul + 0.6 * subo,
@@ -1442,7 +1499,7 @@ impl ExtVoice {
                 let k = c * 2 + j;
                 let d = (dt * r * m).min(0.45);
                 let ph = self.vph[k];
-                let w = if sub == 4 && j == 1 { pulse_blep(ph, d, 0.25) } else { saw_blep(ph, d) };
+                let w = if sub == 4 && j == 1 { pulse_blep4(ph, d, 0.25) } else { saw_blep4(ph, d) };
                 y += w * lv;
                 let mut p = ph + d;
                 if p >= 1.0 {
@@ -1451,7 +1508,16 @@ impl ExtVoice {
                 self.vph[k] = p;
             }
         }
-        y * 0.3
+        // o filtro dos chips BBD (dois polos em ~9 kHz): as máquinas de cordas passavam o som
+        // pelo ensemble de BBD, e os filtros dele tiravam o topo; é o que as deixa "escuras"
+        // (desde a 0.25.0)
+        if self.bbd_a.1 != sr {
+            self.bbd_a = (1.0 - (-TAU * BBD_HZ / sr).exp(), sr);
+        }
+        let a = self.bbd_a.0;
+        self.bbd[0] += a * (y - self.bbd[0]);
+        self.bbd[1] += a * (self.bbd[0] - self.bbd[1]);
+        self.bbd[1] * 0.3
     }
 
     /// Chave dos coeficientes dos modos novos: muda quando nota, OSC CTRL, taxa, tipo ou tabela mudam.
@@ -1999,6 +2065,26 @@ mod testes_phase_dist {
             let salto = y.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
             let pico = y.iter().fold(0f32, |m, x| m.max(x.abs()));
             assert!(salto < 0.75 * 2.0 * pico, "forma {sub}: salto {salto:.2} de uma amostra para a outra (pico {pico:.2})");
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes_blep4 {
+    use super::*;
+
+    /// O polyBLEP de 4 pontos é contínuo nas emendas (x = -2, -1, 0, 1, 2) e vale ±1 na borda.
+    #[test]
+    fn blep4_e_continuo() {
+        let dt = 0.01;
+        for &t in &[0.0f32, 1.0 * dt, 2.0 * dt, 1.0 - dt, 1.0 - 2.0 * dt] {
+            let (a, b) = (blep4(t - 1e-6, dt), blep4(t + 1e-6, dt));
+            let (a, b) = if t == 0.0 { (blep4(1.0 - 1e-6, dt), b) } else { (a, b) };
+            if t == 0.0 {
+                assert!((a - 1.0).abs() < 1e-3 && (b + 1.0).abs() < 1e-3, "borda: {a} {b}");
+            } else {
+                assert!((a - b).abs() < 1e-3, "emenda em {t}: {a} {b}");
+            }
         }
     }
 }
