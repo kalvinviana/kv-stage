@@ -94,7 +94,7 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         v.extend(x.iter().map(|(k, v)| (k.to_string(), *v)));
         v
     };
-    for m in 0..16 {
+    for m in 0..20 {
         casos.push((format!("motor_{m}"), synth(&[("OscMode", m as f32), ("OscCtrl", 0.5)])));
         casos.push((format!("motor_{m}_eco"), synth(&[("OscMode", m as f32), ("OscCtrl", 0.5), ("OversampleMode", 1.0)])));
         casos.push((format!("motor_{m}_max"), synth(&[("OscMode", m as f32), ("OscCtrl", 0.5), ("OversampleMode", 2.0)])));

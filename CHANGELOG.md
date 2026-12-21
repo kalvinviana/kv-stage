@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.20.0 (21/12/2026): quatro motores novos no synth
+- Pedido do Kalvin (lista "O que falta", modos novos por último): FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO entram no seletor de motor (OSC MODE 16 a 19), em todas as camadas.
+  - FORMANTES: uma excitação (serra, pulso glotal, sopro, sussurro ou coro) passa por 3 formantes de vogal (a tabela do vocoder). OSC CTRL vai de A a E, I, O e U; a tabela escolhe o tamanho da voz (de baixo a criança).
+  - BANCO DE FILTROS: 12 ressonadores (harmônico, metal, vidro, sino ou aleatório) tocados por serra e ruído. OSC CTRL = duração e brilho das ressonâncias; a tabela muda o aleatório.
+  - ACOPLADOS: 3 osciladores que modulam a fase um do outro, com teto para não virar ruído; a tabela escolhe as razões e a forma escolhe a onda. Roda a 2x/4x com a SOBREAMOSTRAGEM ligada.
+  - RUÍDO: branco, rosa, marrom, azul e afinado na nota (OSC CTRL = cor ou ressonância).
+- Os sons que já existiam não mudam (kv-golden: os 246 cenários iguais bit a bit; 8 cenários novos para os motores novos). CPU com 12 vozes: 5 a 9% de um núcleo na nuvem, como os outros motores.
+- A faixa do OSC MODE foi de 0-15 para 0-19: **recompilar o nó do HISE** (o `kv_engine.h` mudou). Os programas antigos abrem iguais.
+
 ## 0.19.0 (20/12/2026): marcas de alteração (*)
 - Pedido do Kalvin: copiar o conceito das páginas 7 a 9 do manual do OD Stage (seção de programa); ele escolheu começar pelas marcas ("Começa pelas marcas").
 - Depois de abrir ou gravar um programa, o KV Stage compara o que está tocando com o programa como foi aberto e marca o que mudou com um asterisco:

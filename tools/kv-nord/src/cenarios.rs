@@ -102,5 +102,9 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         for t in [0, 3] { fx(&mut v, &format!("rev_{t}"), &[("ReverbOn", 1.0), ("ReverbType", t as f32), ("ReverbColor", 2.0), ("ReverbMix", 0.6)]); }
         fx(&mut v, "rig", &[("RigOn", 1.0), ("RigPreType", 2.0), ("RigAmpType", 3.0), ("RigMicType", 1.0), ("RigMicPos", 0.6), ("RigPreDrive", 0.6), ("RigAmpGain", 0.6)]);
     }
+    // modos novos (dez/2026): formantes, banco de filtros, acoplados e ruído, cada um em 2 formas
+    for m in [16, 17, 18, 19] {
+        for w in [0, 3] { add(&mut v, format!("syn_novo{m}_w{w}"), only("Synth"), &[("OscMode", m as f32), ("Waveform", w as f32), ("Wavetable", 3.0), ("OscCtrl", 0.5)]); }
+    }
     v
 }

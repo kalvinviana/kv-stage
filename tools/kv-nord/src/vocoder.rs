@@ -11,14 +11,14 @@ const F_LO: f32 = 120.0;
 const F_HI: f32 = 7500.0;
 
 /// Formantes (Hz) e larguras (Hz) de A, E, I, O, U (voz média) e o peso de cada formante.
-const VOWELS: [[(f32, f32); 3]; 5] = [
+pub(crate) const VOWELS: [[(f32, f32); 3]; 5] = [
     [(800.0, 80.0), (1150.0, 90.0), (2900.0, 120.0)],
     [(400.0, 70.0), (1600.0, 80.0), (2700.0, 100.0)],
     [(270.0, 60.0), (2300.0, 100.0), (3000.0, 120.0)],
     [(450.0, 70.0), (800.0, 80.0), (2830.0, 100.0)],
     [(325.0, 50.0), (700.0, 60.0), (2530.0, 170.0)],
 ];
-const FORMANT_GAIN: [f32; 3] = [1.0, 0.5, 0.25];
+pub(crate) const FORMANT_GAIN: [f32; 3] = [1.0, 0.5, 0.25];
 
 pub struct Vocoder {
     sr: f32,
