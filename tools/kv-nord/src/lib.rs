@@ -18,6 +18,8 @@ pub mod nordfile;
 pub mod oversample;
 pub mod cenarios;
 pub mod nordlib;
+#[cfg(test)]
+mod fuzz_leitores;
 pub mod fontes;
 pub mod irconv;
 pub mod organ;

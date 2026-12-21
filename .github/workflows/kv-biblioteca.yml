@@ -68,6 +68,16 @@ jobs:
           ./target-avx2/release/kv-golden.exe hashes | tr -d '\r' > target/golden-ref-avx2.txt
           echo "$(wc -l < target/golden-ref.txt) cenários"
           diff target/golden-ref.txt target/golden-ref-avx2.txt && echo "dll AVX2: mesmo som bit a bit"
+      - name: O que mudou no som desde o último build publicado (só informa, não para o build)
+        working-directory: tools/kv-nord
+        shell: bash
+        continue-on-error: true
+        run: |
+          if git fetch -q --depth=1 origin builds && git show FETCH_HEAD:kv-nord/golden-ref.txt | tr -d '\r' > target/golden-anterior.txt; then
+            python som_mudou.py target/golden-anterior.txt target/golden-ref.txt "$GITHUB_STEP_SUMMARY"
+          else
+            echo "sem build publicado para comparar"
+          fi
       - name: Mesmo som com qualquer tamanho de bloco (blocos de 32 a 512 contra o de 256)
         working-directory: tools/kv-nord
         shell: bash

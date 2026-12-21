@@ -1,0 +1,80 @@
+# Ficha de CPU: cada efeito e cada voz (item 6.8)
+
+Medido na nuvem em 21/12/2026 (versão 0.19.1, dll comum, um núcleo: `KV_NUCLEOS=1`) com
+`kv-bench ficha`. Os números são % do tempo real de um núcleo, a 48 kHz com blocos de 480 (como o PC
+toca). No PC eles ficam uns 1,2 vez maiores; para medir lá, rode no PowerShell (leva uns 30 minutos,
+com o navegador fechado):
+
+```powershell
+C:\KV\ferramentas\kv-bench.exe ficha
+```
+
+## Como ler
+
+- **Efeito**: o synth analógico com 8 notas e mais nada (sem efeitos, sem CALOR, sem sobreamostragem)
+  é a base (uns 3,6%). Cada efeito é ligado sozinho na cadeia do synth (ou no master) e medido
+  alternando com a base, 4 vezes cada, ficando a menor de cada lado. O custo é a diferença.
+- **A medida na nuvem varia uns ±0,4 ponto** de uma rodada para outra (três efeitos deram custo
+  negativo, o que só pode ser ruído). Então a ficha serve para separar o que é leve (perto de 0) do
+  que pesa (perto de 1 ponto ou mais), não para comparar dois efeitos leves entre si.
+- **Voz**: o mesmo motor com 1 e com 12 notas; o custo por voz é a diferença dividida por 11.
+
+## Efeitos (custo de cada um ligado sozinho, uma cadeia)
+
+| Efeito | Custo | | Efeito | Custo |
+|---|---|---|---|---|
+| MOD1 Tremolo, AutoPan, Pump, Suitcase | 0,05 a 0,15 | | AMP (os 6 tipos) | 0,3 a 0,8 |
+| MOD1 Wah / AutoWah | 0,2 / 0,4 | | COMPRESSOR | 0,1 |
+| MOD1 RingMod | 0,8 | | DELAY (normal ou ping-pong) | 0,1 a 0,2 |
+| MOD2 Chorus, Flanger, Phaser, Spin | 0,15 a 0,45 | | REVERB (os 6 tipos) | 0,6 a 0,85 |
+| MOD2 Vibe, Detune | ruído (perto de 0) | | RIG (pré, amp e microfone) | 0,9 |
+| MOD2 Ensemble | 1,1 | | RIG com IR de gabinete de fábrica | ruído (perto de 0) |
+| CALOR (os 3 tipos) | 0,2 a 0,6 | | VOCODER 20 bandas | 1,1 |
+| CALOR do master | 0,6 | | FITA do master | 0,5 |
+| REVERB Hall do master | 0,4 | | | |
+| SOBREAMOSTRAGEM ECONÔMICA (8 notas) | 0,8 | | SOBREAMOSTRAGEM MÁXIMA (8 notas) | 2,1 |
+
+Primeira rodada do mesmo dia, sem alternar com a base: os mesmos efeitos ficaram entre -0,8 e +1,1,
+por isso a ficha passou a medir em pares.
+
+Resumo: nenhum efeito sozinho passa de uns 1,1 ponto de um núcleo. Os que mais pesam são o MOD2
+Ensemble, o VOCODER, o RIG, os REVERB e os AMP (uns 0,5 a 1 ponto cada); MOD1, DELAY e COMPRESSOR
+são quase de graça. O CALOR e a FITA já
+tinham sido medidos no 6.7 (fechado: deixar os dois mais leves ganharia no máximo meio ponto); esta
+medida, mais ruidosa, dá a mesma ordem.
+
+## Vozes (custo de cada nota a mais, sem efeitos)
+
+| Instrumento | Por voz | | Instrumento | Por voz |
+|---|---|---|---|---|
+| synth ANALOG | 0,34 | | synth iPD | 0,31 |
+| synth ANALOG, unison máximo | 0,35 | | synth ENSEMBLE | 0,49 |
+| synth ANALOG, SOBREAMOSTRAGEM MÁXIMA | 0,46 | | piano Rhodes Mk1 (modelado) | 0,06 |
+| synth WAVETABLE | 0,34 | | piano Rhodes Suitcase | 0,04 |
+| synth FM 2 op | 0,33 | | piano Wurlitzer | 0,03 |
+| synth FM-X | 0,34 | | piano Clavinet | 0,03 |
+| synth PHASE DIST | 0,31 | | piano CP-70 | 0,08 |
+| synth ADITIVO | 0,62 | | piano CP-80 | 0,12 |
+| synth GRANULAR | 0,38 | | órgão B3 (com Leslie) | 0,05 |
+| synth FÍSICO | 0,34 | | órgão Vox | 0,07 |
+| synth FM 4 op | 0,58 | | órgão Farfisa | 0,06 |
+| synth RING/AM | 0,35 | | órgão Pipe 1 | 0,22 |
+| synth DCO | 0,33 | | órgão Pipe 2 | 0,07 |
+| synth PPG | 0,35 | | | |
+| synth VETOR | 0,48 | | | |
+| synth LA | 0,26 | | | |
+
+Resumo: uma nota do synth custa de 0,3 a 0,6 ponto, umas 5 a 10 vezes uma nota de piano modelado
+ou de órgão. Por isso o pior caso do PC é o synth com as 4 camadas (A a D), cada uma com até 12 notas
+e unison: as notas do synth são quase todo o trabalho (o estudo da 0.18.6 já tinha medido uns 70%).
+O "unison máximo" deu quase o mesmo custo por voz que sem unison; o motivo ainda não foi estudado.
+
+## Para repetir
+
+```
+cd tools/kv-nord
+cargo build --release --bin kv-bench
+KV_NUCLEOS=1 ./target/release/kv-bench ficha
+```
+
+`KV_BENCH_SEG=n` muda os segundos de cada medida (padrão: 4 nos efeitos, 5 nas vozes).
