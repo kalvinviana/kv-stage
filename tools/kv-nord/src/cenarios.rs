@@ -118,5 +118,375 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     // ressíntese: os 4 sons de fábrica com 32 parciais, o ao vivo (16) e o congelado
     for t in 0..4 { add(&mut v, format!("syn_ressintese_t{t}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", 0.0), ("Wavetable", t as f32)]); }
     for w in [1, 4] { add(&mut v, format!("syn_ressintese_w{w}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", w as f32), ("Wavetable", 0.0), ("OscCtrl", 0.3)]); }
+    // acrescentados em 21/12/2026: roteiros (pedal, nota repetida, força, pontas do teclado,
+    // staccato, trilo, acordes) e o piano de amostras com o banco de teste. Ver `ROTEIROS`.
+    let rot = |r: usize| (ROTEIRO, r as f32);
+    // piano de amostras (PianoModel 0) com o banco de teste, em todos os roteiros
+    let amostras = || { let mut b = only("Piano"); b.push(("PianoModel".into(), 0.0)); b.push((BANCO.into(), 1.0)); b };
+    for (r, nome) in ROTEIROS.iter().enumerate() { add(&mut v, format!("pno_amostras_{nome}"), amostras(), &[rot(r)]); }
+    // botões e EDITAR do piano de amostras, um de cada vez (pedal: os que dependem do pedal)
+    for t in [0, 2, 3, 4] { add(&mut v, format!("pno_amostras_timbre{t}"), amostras(), &[("PianoTimbre", t as f32), rot(3)]); }
+    for d in 1..4 { add(&mut v, format!("pno_amostras_dyncomp{d}"), amostras(), &[("PianoDynComp", d as f32), rot(3)]); }
+    for t in [0, 2] { add(&mut v, format!("pno_amostras_toque{t}"), amostras(), &[("PianoTouch", t as f32), rot(3)]); }
+    for u in 1..4 { add(&mut v, format!("pno_amostras_unison{u}"), amostras(), &[("PianoUnison", u as f32)]); }
+    let pedal: &[(&str, &[f32])] = &[
+        ("PianoStrRes", &[0.0]), ("PianoSoftRel", &[1.0]), ("PianoPedalNoise", &[0.0, 1.0]), ("PianoResonance", &[0.0, 1.0]),
+        ("PianoRelease", &[0.0, 1.0]), ("PianoReleaseNoise", &[0.0, 1.0]), ("PianoSustain", &[0.2]), ("PianoWidth", &[0.0]),
+        ("PianoSoundboard", &[0.0, 1.0]),
+    ];
+    for (k, xs) in pedal { for x in *xs { add(&mut v, format!("pno_amostras_{}{x}", k[5..].to_lowercase()), amostras(), &[(k, *x), rot(1)]); } }
+    for c in 0..3 { add(&mut v, format!("pno_amostras_calor{c}"), amostras(), &[("PianoWarmth", 0.9), ("PianoWarmthChar", c as f32), rot(7)]); }
+    add(&mut v, "pno_amostras_divisao".into(), amostras(), &[("PianoKeyLow", 48.0), ("PianoKeyHigh", 72.0), ("PianoOctave", 1.0), ("PianoGain", 1.3), ("PianoPan", -0.5)]);
+    // modelos de piano (Rhodes Mk1, Suitcase, Wurlitzer, Clavinet, CP-70, CP-80) em cada roteiro novo
+    for m in 1..7 { for r in 1..ROTEIROS.len() { add(&mut v, format!("pno_m{m}_{}", ROTEIROS[r]), only("Piano"), &[("PianoModel", m as f32), rot(r)]); } }
+    // EDITAR do Rhodes/Wurlitzer um botão de cada vez (até aqui só todos no máximo ou no mínimo)
+    let ep = ["EpHardness", "EpBark", "EpPickup", "EpBell", "EpSustain", "EpBeat", "EpDamper", "EpNoise", "EpVariation"];
+    for m in 1..4 { for k in ep { for x in [0.0f32, 1.0] {
+        add(&mut v, format!("pno_m{m}_{}{x}", k[2..].to_lowercase()), only("Piano"), &[("PianoModel", m as f32), (k, x), rot(if k == "EpDamper" { 5 } else { 3 })]);
+    }}}
+    for m in 1..4 { for (b, t) in [(12.0f32, -12.0f32), (-12.0, 12.0)] { add(&mut v, format!("pno_m{m}_eq{b}_{t}"), only("Piano"), &[("PianoModel", m as f32), ("EpBass", b), ("EpTreble", t)]); } }
+    // a camada B do piano (o mesmo banco), com o efeito próprio da camada
+    add(&mut v, "pno_amostras_camadaB".into(), amostras(), &[("PianoLayerBOn", 1.0), ("PianoLayerBGain", 0.8), ("PianoBMod1On", 1.0), ("PianoBMod1Type", 2.0), rot(1)]);
+    // o resto da cadeia do piano que nenhum cenário mexia (kv-golden cobertura Piano)
+    add(&mut v, "pno_amostras_cadeia".into(), amostras(), &[("PianoCompOn", 1.0), ("PianoCompFast", 1.0), ("PianoAmpOn", 1.0), ("PianoAmpType", 1.0), ("PianoMid", 6.0), ("PianoMidFreq", 3000.0), ("PianoBassMono", 0.0), ("PianoMod1On", 1.0), ("PianoModTrig", 1.0), rot(2)]);
+    add(&mut v, "pno_amostras_rig_mix".into(), amostras(), &[("PianoRigOn", 1.0), ("PianoRigPreType", 1.0), ("PianoRigAmpType", 1.0), ("PianoRigPreTone", 0.5), ("PianoRigPreMix", 0.5), ("PianoRigAmpMix", 0.5), ("PianoRigMicMix", 0.5), ("PianoRigLevel", -6.0), rot(7)]);
+    add(&mut v, "pno_amostras_camadas".into(), amostras(), &[("PianoLayerAOn", 1.0), ("PianoLayerAGain", 0.7), ("PianoLayerBOn", 1.0), ("PianoLayerCOn", 1.0), ("PianoLayerCGain", 1.2), ("PianoFxLayers", 1.0), rot(5)]);
+    add(&mut v, "pno_amostras_camadaB_fx".into(), amostras(), &[("PianoLayerBOn", 1.0), ("PianoBMod1On", 1.0), ("PianoBMod1Rate", 3.0), ("PianoBMod1Amount", 0.6), ("PianoBMod2On", 1.0), ("PianoBMod2Type", 3.0), ("PianoBAmpOn", 1.0), ("PianoBAmpType", 4.0), ("PianoBDrive", 0.5), ("PianoBBass", 3.0), ("PianoBMid", -3.0), ("PianoBTreble", 3.0), ("PianoBMidFreq", 2000.0), ("PianoBCompOn", 1.0), ("PianoBCompFast", 1.0), ("PianoBDelayOn", 1.0), ("PianoBDelayTime", 200.0), ("PianoBDelayFeedback", 0.5), ("PianoBDelayMix", 0.4), ("PianoBDelayPingPong", 1.0), ("PianoBReverbOn", 1.0), ("PianoBReverbType", 3.0), ("PianoBReverbMix", 0.4), ("PianoBReverbColor", 2.0), ("PianoBModTrig", 1.0), rot(1)]);
+    // synth e órgão nos roteiros que podem mudar o som deles (pedal, trilo, acordes)
+    for r in [1usize, 2, 6, 7] { add(&mut v, format!("syn_{}", ROTEIROS[r]), only("Synth"), &[rot(r)]); }
+    for r in [1usize, 7] { add(&mut v, format!("syn_fmx_{}", ROTEIROS[r]), only("Synth"), &[("OscMode", 3.0), rot(r)]); }
+    for r in [2usize, 6, 7] { add(&mut v, format!("org_{}", ROTEIROS[r]), only("Organ"), &[rot(r)]); }
     v
+}
+
+// ---------------------------------------------------------------------------------------------
+// Roteiros e banco de teste (21/12/2026)
+//
+// Até a 0.21.0 todo cenário tocava o mesmo roteiro (nove notas em arpejo, soltas aos 2 s). Isso
+// não passa pelo pedal, pelo meio pedal, pela nota repetida, pela curva de força, pelas pontas do
+// teclado nem pelo roubo de vozes, que são justamente o que muda quando se mexe no timbre de um
+// piano. E o piano de amostras (PianoModel 0) ficava mudo, porque não havia arquivo para abrir.
+//
+// Dois pseudoparâmetros resolvem isso sem mudar os cenários antigos:
+// - "Roteiro" (0..ROTEIROS.len()-1) escolhe o que é tocado. 0 é o arpejo de sempre, igual bit a bit.
+// - "BancoTeste" (1) abre no piano um banco de amostras gerado pelo próprio kv-golden (`banco_teste`):
+//   15 notas, 3 camadas de força, amostras com pedal e de soltura, laço no fim, 32 kHz.
+// Eles não existem na tabela de parâmetros do motor: `preparar` os separa dos parâmetros reais.
+// ---------------------------------------------------------------------------------------------
+
+use crate::engine::{param_info, KvEngine, NUM_PARAMS};
+use std::path::PathBuf;
+
+/// Pseudoparâmetro: qual roteiro tocar (índice em `ROTEIROS`).
+pub const ROTEIRO: &str = "Roteiro";
+/// Pseudoparâmetro: 1 abre no piano o banco de amostras de teste.
+pub const BANCO: &str = "BancoTeste";
+
+/// Nomes dos roteiros, na ordem do valor de "Roteiro". Só acrescentar no fim.
+pub const ROTEIROS: [&str; 8] = ["arpejo", "pedal", "repetida", "dinamica", "extremos", "staccato", "trilo", "acordes"];
+
+/// Um acontecimento do roteiro.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Evento {
+    /// tecla, força (1..127)
+    On(u8, u8),
+    Off(u8),
+    /// controlador, valor
+    Cc(u8, u8),
+}
+
+/// Índice do parâmetro pelo nome (os pseudoparâmetros não estão na tabela).
+pub fn idx(name: &str) -> Option<usize> {
+    (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false))
+}
+
+/// Separa os pseudoparâmetros: (roteiro, banco de teste?, parâmetros do motor).
+pub fn separar(params: &[(String, f32)]) -> (usize, bool, Vec<(String, f32)>) {
+    let mut rot = 0usize;
+    let mut banco = false;
+    let mut resto = Vec::with_capacity(params.len());
+    for (k, x) in params {
+        match k.as_str() {
+            ROTEIRO => rot = (x.max(0.0) as usize).min(ROTEIROS.len() - 1),
+            BANCO => banco = *x >= 0.5,
+            _ => resto.push((k.clone(), *x)),
+        }
+    }
+    (rot, banco, resto)
+}
+
+/// Aplica os parâmetros do cenário no motor e, se pedir, abre o banco de teste no piano
+/// (espera ficar pronto, até 30 s). Devolve o roteiro. Fora da thread de áudio.
+pub fn preparar(e: &KvEngine, params: &[(String, f32)]) -> usize {
+    let (rot, banco, resto) = separar(params);
+    for (k, x) in &resto {
+        let i = idx(k).unwrap_or_else(|| panic!("parâmetro desconhecido no cenário: {k}"));
+        e.set_param(i, *x);
+    }
+    if banco {
+        // o mesmo banco no piano e na camada B do piano
+        let sfz = banco_teste();
+        e.load_piano(&sfz);
+        e.load_piano(std::path::Path::new(&format!("PB|{}", sfz.display())));
+        let t0 = std::time::Instant::now();
+        while e.piano_status() != crate::piano::STATUS_READY || e.piano_b_status() != crate::piano::STATUS_READY {
+            assert!(e.piano_status() != crate::piano::STATUS_ERROR && e.piano_b_status() != crate::piano::STATUS_ERROR, "o banco de teste não abriu");
+            assert!(t0.elapsed().as_secs() < 30, "o banco de teste demorou demais para abrir");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+    rot
+}
+
+/// Acontecimentos do roteiro `rot` em (amostra, evento), em ordem de tempo, para 3 s de áudio.
+/// Todos soltam as teclas e o pedal antes de 2,7 s (o fim mostra a soltura e a cauda).
+pub fn eventos(rot: usize, sr: usize) -> Vec<(usize, Evento)> {
+    let s = |seg: f64| (seg * sr as f64).round() as usize;
+    let mut v: Vec<(usize, Evento)> = Vec::new();
+    match rot {
+        // 1. pedal: acorde preso pelo pedal depois de soltar as teclas, notas novas por cima, meio
+        //    pedal, pedal solto, e uma nota grave com o pedal pisado de novo (ressonância das cordas)
+        1 => {
+            v.push((0, Evento::Cc(64, 127)));
+            for (i, k) in [48u8, 55, 60, 64].iter().enumerate() { v.push((s(0.03 * i as f64), Evento::On(*k, 80))); }
+            for k in [48u8, 55, 60, 64] { v.push((s(0.5), Evento::Off(k))); }
+            v.push((s(0.8), Evento::On(67, 90)));
+            v.push((s(0.85), Evento::On(72, 70)));
+            v.push((s(1.0), Evento::Off(67)));
+            v.push((s(1.0), Evento::Off(72)));
+            v.push((s(1.2), Evento::Cc(64, 60)));
+            v.push((s(1.6), Evento::Cc(64, 0)));
+            v.push((s(1.9), Evento::Cc(64, 127)));
+            v.push((s(2.0), Evento::On(36, 110)));
+            v.push((s(2.3), Evento::Off(36)));
+            v.push((s(2.6), Evento::Cc(64, 0)));
+        }
+        // 2. nota repetida: a mesma tecla batida de novo enquanto ainda soa (estado preservado),
+        //    staccato curto e uma repetição rápida no agudo
+        2 => {
+            for (t, vel) in [(0.0, 100u8), (0.2, 40), (0.4, 90), (0.55, 60), (0.7, 127)] { v.push((s(t), Evento::On(60, vel))); }
+            v.push((s(0.9), Evento::Off(60)));
+            v.push((s(1.2), Evento::On(60, 70)));
+            v.push((s(1.25), Evento::Off(60)));
+            for (i, vel) in [90u8, 80, 100, 70].iter().enumerate() { v.push((s(1.5 + 0.12 * i as f64), Evento::On(72, *vel))); }
+            v.push((s(2.0), Evento::Off(72)));
+        }
+        // 3. curva de força: a mesma tecla de 1 a 127 (troca de camada, brilho e volume)
+        3 => {
+            for (i, vel) in [1u8, 10, 20, 32, 45, 58, 70, 82, 95, 108, 118, 127].iter().enumerate() {
+                let t = 0.22 * i as f64;
+                v.push((s(t), Evento::On(60, *vel)));
+                v.push((s(t + 0.2), Evento::Off(60)));
+            }
+        }
+        // 4. pontas do teclado e a divisa dos abafadores (89 em diante não tem abafador no piano)
+        4 => {
+            for (t, k, vel) in [(0.0, 21u8, 127u8), (0.1, 108, 127), (0.2, 89, 100), (0.25, 88, 100), (0.3, 23, 90), (0.35, 106, 90)] { v.push((s(t), Evento::On(k, vel))); }
+            for k in [21u8, 108, 89, 88, 23, 106] { v.push((s(0.6), Evento::Off(k))); }
+            v.push((s(1.0), Evento::On(21, 30)));
+            v.push((s(1.05), Evento::On(108, 30)));
+            v.push((s(1.8), Evento::Off(21)));
+            v.push((s(1.8), Evento::Off(108)));
+        }
+        // 5. staccato e acorde longo: abafador no meio do ataque, acorde pianíssimo e um acorde
+        //    forte segurado (cauda e batimento)
+        5 => {
+            let ac = [48u8, 55, 60, 64, 67];
+            for k in ac { v.push((0, Evento::On(k, 127))); v.push((s(0.08), Evento::Off(k))); }
+            for k in ac { v.push((s(0.6), Evento::On(k, 20))); v.push((s(0.7), Evento::Off(k))); }
+            for k in ac { v.push((s(1.2), Evento::On(k, 100))); v.push((s(2.6), Evento::Off(k))); }
+        }
+        // 6. trilo rápido no agudo sobre um baixo segurado
+        6 => {
+            v.push((0, Evento::On(36, 90)));
+            let mut t = 0.0;
+            let mut i = 0;
+            while t < 1.5 {
+                let k = if i % 2 == 0 { 72u8 } else { 74 };
+                v.push((s(t), Evento::On(k, if i % 2 == 0 { 70 } else { 85 })));
+                v.push((s(t + 0.05), Evento::Off(k)));
+                t += 0.06;
+                i += 1;
+            }
+            v.push((s(2.0), Evento::Off(36)));
+        }
+        // 7. acordes cheios com pedal: muitas vozes ao mesmo tempo (roubo de vozes, soma, pico)
+        7 => {
+            v.push((0, Evento::Cc(64, 127)));
+            let acordes: [[u8; 10]; 4] = [
+                [36, 43, 48, 52, 55, 60, 64, 67, 72, 76],
+                [38, 45, 50, 53, 57, 62, 65, 69, 74, 77],
+                [40, 47, 52, 56, 59, 64, 68, 71, 76, 80],
+                [33, 40, 45, 48, 52, 57, 60, 64, 69, 72],
+            ];
+            for (j, ac) in acordes.iter().enumerate() {
+                let t = 0.4 * j as f64;
+                for (i, k) in ac.iter().enumerate() { v.push((s(t), Evento::On(*k, 60 + (i as u8 * 6) % 60))); }
+                for k in ac { v.push((s(t + 0.3), Evento::Off(*k))); }
+            }
+            v.push((s(2.0), Evento::Cc(64, 0)));
+        }
+        // 0. o arpejo de sempre (igual bit a bit ao kv-golden até a 0.21.0)
+        _ => {
+            let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84];
+            for (b, &k) in keys.iter().enumerate() { v.push((b * 4096, Evento::On(k, 60 + b as u8 * 7))); }
+            for &k in &keys { v.push((sr * 2, Evento::Off(k))); }
+        }
+    }
+    v.sort_by_key(|e| e.0);
+    v
+}
+
+/// Manda um acontecimento para o motor.
+pub fn tocar(e: &mut KvEngine, ev: Evento) {
+    match ev {
+        Evento::On(k, vel) => e.note_on(k, vel),
+        Evento::Off(k) => e.note_off(k),
+        Evento::Cc(n, x) => e.controller(n, x),
+    }
+}
+
+// ---------------- banco de amostras de teste ----------------
+
+/// seno e cosseno só com soma e multiplicação (série de Taylor em f64): o banco sai igual, bit a
+/// bit, no Windows e no Linux (as funções `sin`/`exp` do sistema podem diferir no último bit)
+fn sin_cos(x: f64) -> (f64, f64) {
+    let (mut s, mut c) = (0.0, 0.0);
+    let (mut ts, mut tc) = (x, 1.0);
+    for n in 0..30 {
+        s += ts;
+        c += tc;
+        let a = (2 * n + 2) as f64;
+        ts *= -x * x / (a * (a + 1.0));
+        tc *= -x * x / ((a - 1.0) * a);
+    }
+    (s, c)
+}
+
+/// exp(-x) para x pequeno (decaimento por amostra), pela fração de Padé (2,2): só soma, multiplicação e divisão
+fn exp_neg(x: f64) -> f64 {
+    let (a, b) = (1.0 - x / 2.0 + x * x / 12.0, 1.0 + x / 2.0 + x * x / 12.0);
+    a / b
+}
+
+/// Uma amostra sintética de piano (estéreo): parciais com inarmonicidade, duas cordas
+/// levemente desafinadas (batimento), queda mais rápida nos parciais altos e uma batida curta de
+/// martelo. `brilho` 0..1, `queda` em segundos (tempo de -60 dB da fundamental).
+fn nota_teste(nota: u8, sr: f64, segundos: f64, brilho: f64, queda: f64, soltura: bool) -> [Vec<f32>; 2] {
+    let n = (segundos * sr) as usize;
+    let mut f0 = 440.0f64;
+    let semis = i32::from(nota) - 69;
+    for _ in 0..semis.unsigned_abs() {
+        f0 = if semis > 0 { f0 * 1.059_463_094_359_295_3 } else { f0 / 1.059_463_094_359_295_3 };
+    }
+    let t = (f64::from(nota) - 21.0) / 87.0;
+    let b_inh = 0.00008 + 0.0012 * t * t;
+    let mut l = vec![0f32; n];
+    let mut r = vec![0f32; n];
+    let mut k = 1usize;
+    while k <= 40 {
+        let kf = k as f64;
+        let fk = kf * f0 * (1.0 + b_inh * kf * kf).sqrt();
+        if fk > 0.42 * sr {
+            break;
+        }
+        let amp = if soltura { 0.3 / kf } else { brilho.powf_det(k - 1) / kf };
+        // T60 por parcial: os altos morrem antes
+        let t60 = if soltura { 0.06 } else { queda / (1.0 + 0.35 * (kf - 1.0)) };
+        let dec = exp_neg(6.907_755_278_982_137 / (t60 * sr));
+        for (corda, det) in [(0usize, 1.0f64), (1, 1.0 + 0.0004 * (1.0 + t))] {
+            let (s, c) = sin_cos(std::f64::consts::TAU * fk * det / sr);
+            let (mut zr, mut zi) = (1.0f64, 0.0f64);
+            let mut g = amp * 0.25;
+            // cada corda mais de um lado: dá largura estéreo
+            let (gl, gr) = if corda == 0 { (0.65, 0.35) } else { (0.35, 0.65) };
+            for i in 0..n {
+                let y = (zi * g) as f32;
+                l[i] += y * gl;
+                r[i] += y * gr;
+                let nr = zr * c - zi * s;
+                zi = zr * s + zi * c;
+                zr = nr;
+                g *= dec;
+            }
+        }
+        k += 1;
+    }
+    // batida do martelo: ruído (xorshift) passa-baixa, uns 15 ms
+    let mut rng: u32 = 0x1234_5678 ^ u32::from(nota).wrapping_mul(2_654_435_761);
+    let (mut lp, mut env) = (0f64, 0.04 * brilho);
+    let dec = exp_neg(1.0 / (0.005 * sr));
+    for i in 0..n.min((0.05 * sr) as usize) {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        let w = f64::from(rng) / f64::from(u32::MAX) * 2.0 - 1.0;
+        lp += (w - lp) * 0.3;
+        let y = (lp * env) as f32;
+        l[i] += y;
+        r[i] += y * 0.8;
+        env *= dec;
+    }
+    [l, r]
+}
+
+trait PowDet {
+    fn powf_det(self, n: usize) -> f64;
+}
+impl PowDet for f64 {
+    /// potência inteira por multiplicação (determinística)
+    fn powf_det(self, n: usize) -> f64 {
+        let mut x = 1.0;
+        for _ in 0..n {
+            x *= self;
+        }
+        x
+    }
+}
+
+/// Gera (uma vez por processo) o banco de teste numa pasta temporária e devolve o .sfz.
+/// 15 notas (24 a 108, de 6 em 6), camadas de força 1-40, 41-85 e 86-127, duas camadas com o
+/// pedal pisado (locc64=64) e uma de soltura; 32 kHz (a reamostragem para 48 kHz não é inteira).
+pub fn banco_teste() -> PathBuf {
+    static FEITO: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    FEITO
+        .get_or_init(|| {
+            let dir = std::env::temp_dir().join("kv-golden-banco-1");
+            std::fs::create_dir_all(&dir).expect("pasta do banco de teste");
+            let sr = 32_000u32;
+            let mut sfz = String::from("// banco de teste do kv-golden (gerado; não editar)\n");
+            let grava = |nome: &str, ch: &[Vec<f32>; 2], lp: Option<(u32, u32)>| {
+                // grava com outro nome e renomeia: dois processos ao mesmo tempo não se atrapalham
+                let tmp = dir.join(format!("{nome}.{}.tmp", std::process::id()));
+                crate::wav::write_pcm(&tmp, sr, 16, &[&ch[0], &ch[1]], lp).expect("grava amostra de teste");
+                std::fs::rename(&tmp, dir.join(nome)).expect("renomeia amostra de teste");
+            };
+            for (i, nota) in (24u8..=108).step_by(6).enumerate() {
+                let lo = if i == 0 { 21 } else { nota - 3 };
+                let hi = if nota >= 108 { 108 } else { nota + 2 };
+                let t = f64::from(nota - 24) / 84.0;
+                let queda = 9.0 - 7.5 * t;
+                let seg = 1.2;
+                let laco = ((0.8 * f64::from(sr)) as u32, (seg * f64::from(sr)) as u32 - 2);
+                for (cam, (lovel, hivel, brilho)) in [(1u8, 40u8, 0.35), (41, 85, 0.55), (86, 127, 0.75)].iter().enumerate() {
+                    let nome = format!("n{nota}_v{cam}.wav");
+                    grava(&nome, &nota_teste(nota, f64::from(sr), seg, *brilho, queda, false), None);
+                    sfz += &format!("<region> sample={nome} lokey={lo} hikey={hi} pitch_keycenter={nota} lovel={lovel} hivel={hivel} loop_mode=loop_continuous loop_start={} loop_end={}\n", laco.0, laco.1);
+                }
+                for (cam, (lovel, hivel, brilho)) in [(1u8, 70u8, 0.45), (71, 127, 0.7)].iter().enumerate() {
+                    let nome = format!("n{nota}_p{cam}.wav");
+                    grava(&nome, &nota_teste(nota, f64::from(sr), seg, *brilho, queda * 1.3, false), None);
+                    sfz += &format!("<region> sample={nome} lokey={lo} hikey={hi} pitch_keycenter={nota} lovel={lovel} hivel={hivel} locc64=64 hicc64=127 loop_mode=loop_continuous loop_start={} loop_end={}\n", laco.0, laco.1);
+                }
+                let nome = format!("n{nota}_r.wav");
+                grava(&nome, &nota_teste(nota, f64::from(sr), 0.25, 0.5, 0.1, true), None);
+                sfz += &format!("<region> sample={nome} lokey={lo} hikey={hi} pitch_keycenter={nota} trigger=release\n");
+            }
+            let tmp = dir.join(format!("teste.sfz.{}.tmp", std::process::id()));
+            std::fs::write(&tmp, sfz).expect("grava o sfz de teste");
+            let sfz = dir.join("teste.sfz");
+            std::fs::rename(&tmp, &sfz).expect("renomeia o sfz de teste");
+            sfz
+        })
+        .clone()
 }
