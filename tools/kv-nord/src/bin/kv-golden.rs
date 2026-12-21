@@ -13,11 +13,20 @@
 //! diferença amostra a amostra, a mesma depois de alinhar o atraso (até ±2048 amostras), volume
 //! (RMS), maior diferença de banda e alertas (silêncio inesperado, NaN, pico acima de 0 dBFS).
 //! `kv-golden verificar <pasta>`: só os alertas, numa renderização (sai com erro se houver).
+//! `kv-golden medidas <pasta> [pasta_b] [saida.md]`: números de timbre por cenário (pico, RMS,
+//! brilho = centroide espectral, ataque, cauda dos últimos 0,3 s, largura estéreo); com duas
+//! pastas, a diferença de B para A nos cenários que mudaram.
+//! `kv-golden cobertura [filtro]`: parâmetros do motor que nenhum cenário mexe.
+//! Roteiros (dez/2026): o pseudoparâmetro "Roteiro" de cada cenário escolhe o que se toca (arpejo,
+//! pedal, nota repetida, curva de força, pontas do teclado, staccato, trilo, acordes; ver
+//! `cenarios::ROTEIROS`) e "BancoTeste" abre no piano um banco de amostras gerado (piano de
+//! amostras testável sem os arquivos da Nord). KV_GOLDEN_ROTEIRO=n|nome toca qualquer cenário com
+//! outro roteiro (ex.: KV_GOLDEN_ROTEIRO=pedal kv-golden render pasta pno_m1).
 use kv_nord::engine::*;
 use std::io::Write;
 fn idx(name: &str) -> usize { (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}")) }
 
-use kv_nord::cenarios::scenarios;
+use kv_nord::cenarios::{eventos, preparar, scenarios, tocar, ROTEIROS};
 
 fn render(params: &[(String, f32)]) -> Vec<f32> {
     // KV_GOLDEN_OS=1|2: renderiza tudo com a SOBREAMOSTRAGEM ligada (para A/B com a desligada)
@@ -30,17 +39,15 @@ fn render(params: &[(String, f32)]) -> Vec<f32> {
 fn render_cfg(params: &[(String, f32)], sr: usize, bloco: usize, os: Option<f32>) -> Vec<f32> {
     let mut e = KvEngine::new(sr as f32);
     if let Some(v) = os { e.set_param(idx("OversampleMode"), v); }
-    for (k, x) in params { e.set_param(idx(k), *x); }
+    let rot = roteiro_de(&e, params);
     let total = sr * 3;
     let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     let mut out = Vec::with_capacity(total * 2 + bloco * 2);
-    let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84];
-    let mut c = 0;
-    let mut b = 0;
-    let mut soltou = false;
+    // os acontecimentos entram no começo do bloco em que caem (como sempre foi no kv-golden)
+    let ev = eventos(rot, sr);
+    let (mut c, mut j) = (0usize, 0usize);
     while c < total {
-        if b < keys.len() && c >= b * 4096 { e.note_on(keys[b], 60 + (b as u8 * 7)); b += 1; }
-        if !soltou && c >= sr * 2 { for &k in &keys { e.note_off(k); } soltou = true; }
+        while j < ev.len() && ev[j].0 <= c { tocar(&mut e, ev[j].1); j += 1; }
         l.fill(0.0); r.fill(0.0);
         e.render_add(&mut l, &mut r);
         for i in 0..bloco { out.push(l[i]); out.push(r[i]); }
@@ -49,24 +56,31 @@ fn render_cfg(params: &[(String, f32)], sr: usize, bloco: usize, os: Option<f32>
     out
 }
 
+/// Aplica os parâmetros do cenário (e abre o banco de teste, se pedir) e devolve o roteiro.
+/// KV_GOLDEN_ROTEIRO=n (ou o nome, ex.: pedal) toca qualquer cenário com outro roteiro.
+fn roteiro_de(e: &KvEngine, params: &[(String, f32)]) -> usize {
+    let rot = preparar(e, params);
+    match std::env::var("KV_GOLDEN_ROTEIRO") {
+        Ok(v) => v.parse::<usize>().ok().or_else(|| ROTEIROS.iter().position(|n| *n == v)).unwrap_or_else(|| panic!("roteiro desconhecido: {v} (use 0..{} ou {:?})", ROTEIROS.len() - 1, ROTEIROS)).min(ROTEIROS.len() - 1),
+        Err(_) => rot,
+    }
+}
+
 /// Mesmo roteiro do `render_cfg`, mas com as notas na amostra exata: o bloco é cortado onde
 /// cai cada nota, como o HISE faz com o MIDI. Assim o tamanho do bloco não muda o roteiro, e o
 /// `blocos` pode comparar o som de um bloco com o de outro.
 fn render_exato(params: &[(String, f32)], bloco: usize) -> Vec<f32> {
     let sr = 48_000usize;
     let mut e = KvEngine::new(sr as f32);
-    for (k, x) in params { e.set_param(idx(k), *x); }
+    let rot = roteiro_de(&e, params);
     let total = sr * 3;
-    let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84];
-    // (amostra, nota, velocidade); velocidade 0 = soltar
-    let mut ev: Vec<(usize, u8, u8)> = keys.iter().enumerate().map(|(b, &k)| (b * 4096, k, 60 + b as u8 * 7)).collect();
-    for &k in &keys { ev.push((sr * 2, k, 0)); }
+    let ev = eventos(rot, sr);
     let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     let mut out = Vec::with_capacity(total * 2);
     let (mut c, mut j) = (0usize, 0usize);
     while c < total {
         while j < ev.len() && ev[j].0 <= c {
-            if ev[j].2 > 0 { e.note_on(ev[j].1, ev[j].2) } else { e.note_off(ev[j].1) }
+            tocar(&mut e, ev[j].1);
             j += 1;
         }
         let mut m = bloco.min(total - c);
@@ -181,18 +195,27 @@ fn main() {
                     });
                 }
             });
-            let (mut iguais, mut quase, mut falhas) = (0, 0, 0);
+            // Roteiros novos (pedal, staccato...) com o CALOR ligado: o CALOR do piano e o do
+            // master levam um resto de -180 dB, que depende do bloco em que uma corda simpática ou
+            // a voz do Rhodes param de ser calculadas, até uns -83 dB do sinal no ataque seguinte
+            // (medido em 21/12/2026: com os dois CALOR desligados fica abaixo de -90 dB). Até isso ser
+            // resolvido (docs/piano-analise.md), esses cenários têm o limite LIMITE_ROTEIRO_DB e
+            // aparecem à parte no resumo.
+            const LIMITE_ROTEIRO_DB: f64 = -80.0;
+            let (mut iguais, mut quase, mut falhas, mut tolerados) = (0, 0, 0, 0);
             let mut pior = (f64::NEG_INFINITY, String::new());
-            for ((name, _), r) in lista.iter().zip(&res) {
+            for ((name, p), r) in lista.iter().zip(&res) {
+                let roteiro_novo = kv_nord::cenarios::separar(p).0 != 0;
                 for (db, bloco) in r.lock().unwrap().iter().zip(BLOCOS) {
                     if *db == f64::NEG_INFINITY { iguais += 1; continue; }
                     if *db > pior.0 { pior = (*db, format!("{name}, bloco {bloco}")); }
                     if *db <= LIMITE_DB { quase += 1; continue; }
+                    if roteiro_novo && *db <= LIMITE_ROTEIRO_DB { tolerados += 1; continue; }
                     falhas += 1;
                     println!("FALHOU {name:32} bloco {bloco:3}: diferença de {db:.1} dB do sinal");
                 }
             }
-            println!("{} comparações com o bloco 256: {iguais} iguais bit a bit, {quase} só com arredondamento (abaixo de {LIMITE_DB} dB do sinal), {falhas} acima", iguais + quase + falhas);
+            println!("{} comparações com o bloco 256: {iguais} iguais bit a bit, {quase} só com arredondamento (abaixo de {LIMITE_DB} dB do sinal), {tolerados} entre {LIMITE_DB} e {LIMITE_ROTEIRO_DB} dB nos roteiros novos (CALOR), {falhas} acima", iguais + quase + tolerados + falhas);
             if pior.0 > f64::NEG_INFINITY { println!("maior diferença: {:.1} dB do sinal ({})", pior.0, pior.1); }
             if falhas > 0 { std::process::exit(1); }
         }
@@ -242,7 +265,36 @@ fn main() {
             println!("{} cenários, {n_alertas} alertas", names.len());
             if n_alertas > 0 { std::process::exit(1); }
         }
-        _ => {}
+        "medidas" => {
+            // números de timbre de cada cenário (e a diferença, com duas pastas): para ouvir com
+            // os olhos o que uma mudança de som fez (mais brilho? cauda mais curta? mais largo?)
+            let txt = medidas(&a[2], a.get(3).filter(|x| !x.ends_with(".md")).map(|x| x.as_str()));
+            match a.iter().skip(3).find(|x| x.ends_with(".md")) {
+                Some(f) => { std::fs::write(f, &txt).unwrap(); println!("medidas em {f}"); }
+                None => print!("{txt}"),
+            }
+        }
+        "cobertura" => {
+            // quais parâmetros do motor nenhum cenário mexe (o kv-golden não veria mudança neles)
+            let lista = scenarios();
+            let usados: std::collections::HashSet<String> = lista.iter().flat_map(|(_, p)| p.iter().map(|(k, _)| k.clone())).collect();
+            let mut faltam: Vec<String> = Vec::new();
+            let mut total = 0;
+            for i in 0..NUM_PARAMS {
+                let Some((nome, ..)) = param_info(i) else { continue };
+                if nome.contains("Reserved") { continue; }
+                total += 1;
+                if !usados.contains(&nome) { faltam.push(nome); }
+            }
+            println!("{} cenários; {} de {total} parâmetros mexidos por algum cenário; {} nunca:", lista.len(), total - faltam.len(), faltam.len());
+            let filt = a.get(2).cloned().unwrap_or_default();
+            for n in faltam.iter().filter(|n| n.contains(&filt)) { println!("  {n}"); }
+            println!("roteiros: {}", ROTEIROS.iter().enumerate().map(|(i, n)| format!("{i} {n}")).collect::<Vec<_>>().join(", "));
+        }
+        _ => {
+            eprintln!("uso: kv-golden render|compare|hashes|blocos|spectrum|relatorio|verificar|medidas|cobertura (ver o começo de kv-golden.rs)");
+            std::process::exit(2);
+        }
     }
 }
 
@@ -387,4 +439,73 @@ fn bands(x: &[f32]) -> (Vec<(f64, f64)>, f64) {
     }
     let tot = l.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / l.len().max(1) as f64;
     (out, 10.0 * tot.max(1e-30).log10())
+}
+
+/// Números de timbre de uma renderização (estéreo intercalado, 3 s a 48 kHz).
+struct Medida {
+    pico: f64,
+    rms: f64,
+    /// centroide espectral (Hz): sobe quando o som fica mais brilhante
+    brilho: f64,
+    /// ms do começo do som até o envelope chegar a 90% do máximo do primeiro meio segundo
+    ataque: f64,
+    /// dBFS dos últimos 0,3 s (soltura e cauda)
+    cauda: f64,
+    /// lados/meio em dB (mais alto = mais largo; -inf = mono)
+    largura: f64,
+}
+
+fn medir(x: &[f32]) -> Medida {
+    let sr = 48_000usize;
+    let pico = 20.0 * (x.iter().fold(0f32, |m, s| m.max(s.abs())) as f64).max(1e-15).log10();
+    let rms = rms_dbfs(x);
+    let (b, _) = bands(x);
+    let (mut se, mut sc) = (0f64, 0f64);
+    for (db, c) in &b { let e = 10f64.powf(db / 10.0); se += e; sc += e * c; }
+    let brilho = if se > 1e-20 { sc / se } else { 0.0 };
+    // envelope do meio em janelas de 1 ms
+    let n = x.len() / 2;
+    let env: Vec<f64> = (0..n / 48).map(|w| {
+        let mut s = 0f64;
+        for i in w * 48..(w + 1) * 48 { let m = 0.5 * (x[2 * i] as f64 + x[2 * i + 1] as f64); s += m * m; }
+        (s / 48.0).sqrt()
+    }).collect();
+    let ini = env.iter().position(|e| *e > 1e-4).unwrap_or(0);
+    let fim = (ini + 500).min(env.len());
+    let mx = env[ini..fim].iter().cloned().fold(0f64, f64::max);
+    let ataque = env[ini..fim].iter().position(|e| *e >= 0.9 * mx).unwrap_or(0) as f64;
+    let cauda = rms_dbfs(&x[n.saturating_sub(sr * 3 / 10) * 2..]);
+    let (mut em, mut es) = (0f64, 0f64);
+    for i in 0..n { let (l, r) = (x[2 * i] as f64, x[2 * i + 1] as f64); em += (l + r).powi(2); es += (l - r).powi(2); }
+    let largura = if es == 0.0 { f64::NEG_INFINITY } else { 10.0 * (es / em.max(1e-30)).log10() };
+    Medida { pico, rms, brilho, ataque, cauda, largura }
+}
+
+fn medidas(da: &str, db: Option<&str>) -> String {
+    use std::fmt::Write as _;
+    let mut names: Vec<_> = std::fs::read_dir(da).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    let mut t = String::new();
+    match db {
+        None => {
+            let _ = writeln!(t, "# kv-golden medidas: {da}\n\n| cenário | pico dBFS | RMS dBFS | brilho Hz | ataque ms | cauda dBFS | largura dB |\n|---|---|---|---|---|---|---|");
+            for n in &names {
+                let m = medir(&ler(&format!("{da}/{n}")));
+                let _ = writeln!(t, "| {} | {:.1} | {:.1} | {:.0} | {:.0} | {:.1} | {:.1} |", n.trim_end_matches(".f32"), m.pico, m.rms, m.brilho, m.ataque, m.cauda, m.largura);
+            }
+        }
+        Some(db) => {
+            let _ = writeln!(t, "# kv-golden medidas: {da} contra {db} (B - A)\n\nSó os cenários que mudaram.\n\n| cenário | pico dB | RMS dB | brilho Hz | ataque ms | cauda dB | largura dB |\n|---|---|---|---|---|---|---|");
+            let mut iguais = 0;
+            for n in &names {
+                if std::fs::metadata(format!("{db}/{n}")).is_err() { continue; }
+                let (x, y) = (ler(&format!("{da}/{n}")), ler(&format!("{db}/{n}")));
+                if x == y { iguais += 1; continue; }
+                let (p, q) = (medir(&x), medir(&y));
+                let _ = writeln!(t, "| {} | {:+.1} | {:+.1} | {:+.0} ({:.0} → {:.0}) | {:+.0} | {:+.1} | {:+.1} |", n.trim_end_matches(".f32"), q.pico - p.pico, q.rms - p.rms, q.brilho - p.brilho, p.brilho, q.brilho, q.ataque - p.ataque, q.cauda - p.cauda, q.largura - p.largura);
+            }
+            let _ = writeln!(t, "\n{iguais} cenários iguais bit a bit (fora da tabela).");
+        }
+    }
+    t
 }
