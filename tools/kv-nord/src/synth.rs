@@ -408,6 +408,8 @@ pub struct KvSynth {
     pub engine: Engine,
     /// tabela do WAVETABLE (0..63)
     pub table: usize,
+    /// ajustes por operador do FM 4 op desta camada
+    pub fm4: crate::synth_engines::Fm4Op,
     clock: u64,
     rng: u32,
     pub wave: Wave,
@@ -559,6 +561,7 @@ impl KvSynth {
             ext: (0..MAX_VOICES).map(|_| ExtVoice::default()).collect(),
             engine: Engine::Analog,
             table: 0,
+            fm4: crate::synth_engines::Fm4Op::default(),
             clock: 0,
             rng: 0x5EED_1234,
             wave: Wave::Saw,
@@ -1309,6 +1312,9 @@ impl KvSynth {
                 let ex = &mut self.ext[vi];
                 ex.set_held(v.gate);
                 ex.wt_half = self.oversample >= 1;
+                if self.engine == Engine::Fm4 {
+                    ex.fm4 = self.fm4;
+                }
                 let env = fe.max(amp * 0.5);
                 let y = if self.oversample >= 2 && self.engine.aliases() {
                     // motores que serrilham (FM, distorção de fase, polyBLEP):

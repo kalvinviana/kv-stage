@@ -191,7 +191,7 @@ mod tests {
     /// fora da faixa nova seria cortado).
     #[test]
     fn faixas_e_padroes_antigos_valem() {
-        for (ver, txt) in [("0.19.0", include_str!("../compat/tabela-0.19.0.txt"))] {
+        for (ver, txt) in [("0.19.0", include_str!("../compat/tabela-0.19.0.txt")), ("0.23.0", include_str!("../compat/tabela-0.23.0.txt"))] {
             let old: Vec<&str> = txt.lines().collect();
             assert!(old.len() <= NUM_PARAMS, "{ver}: a tabela encolheu");
             for (i, l) in old.iter().enumerate() {

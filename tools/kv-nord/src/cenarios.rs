@@ -126,5 +126,21 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
             add(&mut v, format!("syn_{nome}_vib_t{t}"), only("Synth"), &[("OscMode", m as f32), ("Wavetable", t as f32), ("OscCtrl", 0.5), ("VibMode", 1.0), ("VibDepth", 100.0), ("VibRate", 6.0)]);
         }
     }
+    // acrescentados em 21/12/2026 (FM 4 op por operador): níveis, razões próprias, envelopes por
+    // operador e realimentação fixa, nos algoritmos 1 (cadeia) e 5 (dois pares); e na camada B
+    for a in [0, 4] {
+        let base = [("OscMode", 8.0), ("Wavetable", a as f32), ("OscCtrl", 0.6)];
+        let mut x = |nome: &str, extra: &[(&str, f32)]| {
+            let mut e: Vec<(&str, f32)> = base.to_vec();
+            e.extend_from_slice(extra);
+            add(&mut v, format!("syn_fm4op_{nome}_a{a}"), only("Synth"), &e);
+        };
+        x("niveis", &[("Fm4Op1Level", 0.8), ("Fm4Op2Level", 0.5), ("Fm4Op3Level", 0.3), ("Fm4Op4Level", 0.7)]);
+        x("razoes", &[("Fm4Op1Ratio", 1.0), ("Fm4Op2Ratio", 3.5), ("Fm4Op3Ratio", 0.5), ("Fm4Op4Ratio", 7.0)]);
+        x("envelopes", &[("Fm4Op2Attack", 0.05), ("Fm4Op2Decay", 0.4), ("Fm4Op2Sustain", 0.2), ("Fm4Op4Decay", 0.15), ("Fm4Op3Attack", 0.3)]);
+        x("fb_fixa", &[("Fm4Feedback", 1.0)]);
+        x("fb_quase_zero", &[("Fm4Feedback", 0.01)]);
+    }
+    add(&mut v, "syn_fm4op_camadaB".into(), only("Synth"), &[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", 8.0), ("SynBWavetable", 0.0), ("SynBOscCtrl", 0.6), ("SynBFm4Op2Ratio", 2.0), ("SynBFm4Op2Decay", 0.3)]);
     v
 }

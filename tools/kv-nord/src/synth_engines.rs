@@ -610,6 +610,8 @@ pub struct ExtVoice {
     t: f32,
     op_ph: [f32; 4],
     op_fb: [f32; 2],
+    /// ajustes por operador do FM 4 op (o synth copia os da camada antes de cada amostra)
+    pub fm4: Fm4Op,
     /// fases extras dos motores vintage (ensemble: 3 cópias x 2 pés; LA: parciais do ataque)
     vph: [f32; 6],
     /// LFOs internos (ensemble, vetor)
@@ -674,6 +676,7 @@ impl Default for ExtVoice {
             t: 0.0,
             op_ph: [0.0; 4],
             op_fb: [0.0; 2],
+            fm4: Fm4Op::default(),
             vph: [0.0; 6],
             vlfo: [0.0; 2],
             vbp: [0.0; 2],
@@ -701,6 +704,51 @@ impl Default for ExtVoice {
 /// Teto da realimentação do operador 4 do FM 4 op, em unidades de `pm` (x0,25 ciclo): 0,9 =
 /// 0,225 ciclo = 1,41 rad. Acima de ~1,5 rad a realimentação vira ruído.
 const FM4_FB_MAX: f32 = 0.9;
+
+/// Ajustes por operador do FM 4 op (como no TX81Z), um por camada do synth. Os padrões dão o som
+/// de antes, bit a bit: nível 1, razão 0 (= a da forma), sem envelope próprio e realimentação
+/// automática (0 = OSC CTRL x índice, como sempre).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fm4Op {
+    /// nível de cada operador (0..1): na portadora é o volume, no modulador é quanto ele modula
+    pub level: [f32; 4],
+    /// razão de frequência de cada operador; 0 = a da forma (RATIO4)
+    pub ratio: [f32; 4],
+    /// envelope próprio de cada operador: ataque (s), decaimento (s; 0 = não decai) e o nível
+    /// em que o decaimento para (0..1). A soltura segue o envelope do synth.
+    pub attack: [f32; 4],
+    pub decay: [f32; 4],
+    pub sustain: [f32; 4],
+    /// realimentação do OP4: 0 = automática (como antes); acima de 0 = fixa (1 = o teto)
+    pub feedback: f32,
+}
+
+impl Default for Fm4Op {
+    fn default() -> Self {
+        Self { level: [1.0; 4], ratio: [0.0; 4], attack: [0.0; 4], decay: [0.0; 4], sustain: [0.0; 4], feedback: 0.0 }
+    }
+}
+
+impl Fm4Op {
+    /// Envelope próprio do operador `k` no tempo `t` desde a nota (1 quando não tem).
+    #[inline]
+    fn env(&self, k: usize, t: f32) -> f32 {
+        let (a, d) = (self.attack[k], self.decay[k]);
+        if a <= 0.0 && d <= 0.0 {
+            return 1.0;
+        }
+        let mut g = 1.0;
+        if a > 0.0 {
+            g = (t / a).min(1.0);
+        }
+        if d > 0.0 {
+            let td = (t - a.max(0.0)).max(0.0);
+            let s = self.sustain[k];
+            g *= s + (1.0 - s) * (-td / d).exp();
+        }
+        g
+    }
+}
 
 /// Escala de teclado do índice do FM 2 e 4 op (como o "level scaling" do DX/TX): até o dó 5 (523 Hz)
 /// fica igual; acima, os moduladores abrem menos (meia oitava de índice por oitava), senão as
@@ -1101,6 +1149,7 @@ impl ExtVoice {
                 let (mods, outs) = ALG4[table % 8];
                 let waves = WAVESET[(table / 8) % 8];
                 let ratios = RATIO4[(sub as usize).min(4)];
+                let op = self.fm4;
                 let idx = ctrl * 5.0 * (0.35 + 0.65 * env) * fm_key_scale(f);
                 let mut o = [0f32; 4];
                 // de cima para baixo (op4 primeiro: ele só modula, com realimentação)
@@ -1115,15 +1164,19 @@ impl ExtVoice {
                         // realimentação: a mesma de antes (OSC CTRL x índice), mas com teto de
                         // ~1,4 rad. Sem o teto ela passava de 4 rad com OSC CTRL alto e virava
                         // ruído caótico, que nenhuma sobreamostragem limpa.
-                        pm += 0.5 * (self.op_fb[0] + self.op_fb[1]) * (ctrl * idx).min(FM4_FB_MAX);
+                        let fb = if op.feedback > 0.0 { op.feedback.min(1.0) * FM4_FB_MAX } else { (ctrl * idx).min(FM4_FB_MAX) };
+                        pm += 0.5 * (self.op_fb[0] + self.op_fb[1]) * fb;
                     }
                     let p = (self.op_ph[k] + pm * 0.25).rem_euclid(1.0);
                     let w = tx_wave(waves[k], p);
                     o[k] = w * if outs & (1 << k) != 0 { 1.0 } else { idx };
+                    // nível e envelope do operador (padrão 1 e 1: o mesmo número de antes)
+                    o[k] = o[k] * op.level[k] * op.env(k, self.t);
                     if k == 3 {
                         self.op_fb = [self.op_fb[1], w];
                     }
-                    self.op_ph[k] = (self.op_ph[k] + (dt * ratios[k]).min(0.45)).fract();
+                    let r = if op.ratio[k] > 0.0 { op.ratio[k] } else { ratios[k] };
+                    self.op_ph[k] = (self.op_ph[k] + (dt * r).min(0.45)).fract();
                 }
                 let n = outs.count_ones() as f32;
                 (0..4).filter(|k| outs & (1 << k) != 0).map(|k| o[k]).sum::<f32>() / n.sqrt()
@@ -1849,5 +1902,53 @@ mod testes_wavetable {
             let (seco, gradual) = (maior_degrau_t(false, t, pos), maior_degrau_t(true, t, pos));
             assert!(gradual < 0.3 * seco, "tabela {t}: troca seca {:.1}%, gradual {:.1}%", 100.0 * seco, 100.0 * gradual);
         }
+    }
+}
+
+#[cfg(test)]
+mod testes_fm4 {
+    use super::*;
+    const SR: f32 = 48_000.0;
+
+    fn tocar(fm4: Fm4Op, table: usize, ctrl: f32, n: usize) -> Vec<f32> {
+        let mut v = ExtVoice::default();
+        v.start(Engine::Fm4, 0, 220.0, 1.0, SR, 1);
+        v.fm4 = fm4;
+        (0..n).map(|_| v.tick(Engine::Fm4, 0, table, 220.0, ctrl, 1.0, SR)).collect()
+    }
+
+    /// Moduladores com nível 0 = sem modulação: o mesmo som, bit a bit, do OSC CTRL em 0.
+    #[test]
+    fn nivel_zero_nos_moduladores_tira_a_modulacao() {
+        let mut f = Fm4Op::default();
+        f.level = [1.0, 0.0, 0.0, 0.0];
+        assert_eq!(tocar(f, 0, 0.6, 4800), tocar(Fm4Op::default(), 0, 0.0, 4800));
+    }
+
+    /// Razão própria: no algoritmo 8 (os 4 saem, sem modulação), só o OP1 com razão 2 = uma oitava acima.
+    #[test]
+    fn razao_propria_muda_a_frequencia() {
+        let mut f = Fm4Op::default();
+        f.level = [1.0, 0.0, 0.0, 0.0];
+        f.ratio[0] = 2.0;
+        let y = tocar(f, 7, 0.0, 48_000);
+        let subidas = y.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+        assert!((438..=442).contains(&subidas), "{subidas} ciclos em 1 s");
+    }
+
+    /// Envelope próprio: decaimento de 0,1 s até 0 apaga o operador em menos de 1 s.
+    #[test]
+    fn envelope_proprio_decai() {
+        let mut f = Fm4Op::default();
+        f.decay = [0.1; 4];
+        let y = tocar(f, 7, 0.0, 48_000);
+        let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+        assert!(rms(&y[..2400]) > 0.3);
+        assert!(rms(&y[43_200..]) < 1e-3 * rms(&y[..2400]));
+        // e o ataque sobe devagar
+        let mut g = Fm4Op::default();
+        g.attack = [0.5; 4];
+        let z = tocar(g, 7, 0.0, 48_000);
+        assert!(rms(&z[..2400]) < 0.2 * rms(&z[36_000..38_400]));
     }
 }

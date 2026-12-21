@@ -2,6 +2,16 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.23.0 (21/12/2026): FM 4 op com ajustes por operador
+- Pedido do Kalvin (melhorias dos motores). Como no TX81Z, cada um dos 4 operadores do FM 4 op agora tem ajuste próprio, em cada camada do synth (A sem prefixo, B/C/D com SynB/SynC/SynD):
+  - `Fm4Op1Level` a `Fm4Op4Level` (0 a 1): na portadora é o volume; no modulador, quanto ele modula;
+  - `Fm4Op1Ratio` a `Fm4Op4Ratio` (0 a 32): a razão de frequência; 0 = a da forma, como antes;
+  - `Fm4Op1Attack`, `...Decay` e `...Sustain`: envelope próprio do operador (ataque e decaimento em segundos, e o nível em que o decaimento para); decaimento 0 = sem envelope próprio, como antes. A soltura segue o envelope do synth;
+  - `Fm4Feedback` (0 a 1): realimentação do OP4 fixa; 0 = automática (OSC CTRL x índice), como antes. Para quase nenhuma, use 0,01.
+- **Os sons de antes não mudam:** com os padrões, as 602 assinaturas do `kv-golden` são as mesmas, bit a bit. São 84 parâmetros novos no fim da tabela (agora 885); tabela congelada em `compat/tabela-0.23.0.txt`. **Precisa recompilar o nó do HISE** (o `kv_engine.h` mudou).
+- Ainda não há botões para eles: entram na tela Boutique (página FM 4 OP do esboço 3). Até lá, dá para mexer pelo HISE.
+- Testes novos (`testes_fm4`): moduladores com nível 0 dão o mesmo som, bit a bit, do OSC CTRL em 0; razão 2 toca uma oitava acima; o envelope próprio decai e sobe. `kv-golden`: 11 cenários novos (níveis, razões, envelopes e realimentação nos algoritmos 1 e 5, e na camada B); `blocos` sem nada acima de -90 dB. CPU igual dentro da variação da medida.
+
 ## 0.22.0 (21/12/2026): WAVETABLE sem degrau de brilho no glide e no vibrato
 - Pedido do Kalvin (melhorias dos motores, começando pelo Wavetable). **Muda um pouco o som** do WAVETABLE, do PPG e do VETOR (os três leem as mesmas tabelas): ouvir no PC antes de juntar.
 - Cada tabela tem versões com menos harmônicos para as notas agudas (mips). Até aqui a troca de uma para a outra era seca: num glide ou num vibrato largo, quando a nota passava do ponto, os harmônicos de cima sumiam de uma vez e o brilho dava um degrau. Agora, no último quarto de oitava antes do ponto, o motor mistura as duas versões e a troca fica gradual. Só tira harmônicos (não serrilha mais), e fora dessa faixa o som é o mesmo de antes, bit a bit.
