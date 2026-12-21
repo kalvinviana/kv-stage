@@ -178,7 +178,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 6.9 | Versão gravada dentro do preset | Nada | **Feita** na 0.18.8 (cada programa guarda a versão que o gravou; aviso ao abrir um programa de versão mais nova); falta o teste no PC |
 | 6.10 | Registrar as decisões e o atraso de cada seção em `docs/decisoes.md` | Decisões da seção 9 | Espera decisões |
 | 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | Espera material |
-| 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | Espera decisão |
+| 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | **Primeira etapa feita** (0.27.0, decisão do Kalvin: "só tela, tudo que já existe"); falta conferir no PC |
 | 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | Espera arquivos |
 | 6.14 | Direção e oitavas do arpejo e afinação fina do `.ns4p` | 2 ou 3 arquivos `.ns4p` | Espera arquivos |
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | Espera testes |

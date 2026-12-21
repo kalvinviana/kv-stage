@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.26.0** (21/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.27.0** (21/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -50,7 +50,7 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 - [ ] Fechar no X do `.exe` (espera a sessão do Claude no PC, a partir de 21/12/2026)
 - [ ] ASIO quando o navegador está usando a UR22: na 0.18.2 o KV tenta o ASIO de novo e, se não abrir, toca pelo Windows Audio na UR22 e avisa (SETTINGS > TENTAR ASIO volta); falta conferir no PC com o `.exe` novo
 - [ ] Gerar o `.exe` no HISE com a `kv_nord.dll` mais recente
-- [ ] Tela Boutique (edição completa): em esboço, ver abaixo
+- [x] Tela Boutique (edição completa), primeira etapa: páginas FM 4 OP, WAVETABLE, MODULACAO, EFEITOS e ORGAO com o que o motor já tem (0.27.0); falta conferir no PC
 
 A lista completa do que falta, com quem faz e como testar, está na seção 8 do
 [relatório da auditoria](docs/relatorio-auditoria.md).

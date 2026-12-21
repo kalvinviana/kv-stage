@@ -2,6 +2,19 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.27.0 (21/12/2026): tela Boutique, primeira etapa
+- Pedido do Kalvin ("Só tela, tudo que já existe"). Só o script do HISE muda; o motor é o mesmo da 0.26.0 (a dll só muda de número), e o som também. **Precisa gerar o `.exe` no HISE e conferir no PC** (daqui não dá para abrir o HISE).
+- As telas do esboço 3 viraram páginas do EDITAR, montadas pelo mesmo sistema das outras (blocos de knobs, valem para a camada escolhida no SELECT):
+  - botão **BOUTIQUE** no alto da página do synth, que abre as abas **FM 4 OP**, **WAVETABLE**, **MODULACAO** e **EFEITOS** (no rodapé; VOLTAR volta para a página do synth);
+  - **FM 4 OP:** bloco GERAL (motor, algoritmo/formas, razões, quanto modula, realimentação do OP4, ANTI-SERRILHADO) e um bloco por operador (nível, razão, ataque, decaimento, parada);
+  - **WAVETABLE:** tabela, posição, envelope na posição, o LFO e o envelope que movem a posição;
+  - **MODULACAO:** LFO, vibrato, envelope no oscilador e glide;
+  - **EFEITOS:** MOD 1, MOD 2, AMP/EQ, compressor, delay e reverb da cadeia do synth, com todos os ajustes;
+  - botão **BOUTIQUE: ABAS / PERCUSSAO** na página do órgão: modelo, as 9 abas/drawbars, vibrato/chorus e percussão.
+- O que o motor ainda não faz aparece num bloco cinza "EM DESENVOLVIMENTO" e não responde: mudo/solo/detune por operador, editor de formas, LFO 2/ENV 3/matriz, cadeia série/paralelo/envio, nomes das abas por modelo, freio da Leslie. Se a dll instalada for mais velha que a 0.23.0, os ajustes do FM 4 op por operador também aparecem em cinza ("precisa da kv_nord.dll nova").
+- Ao fechar ou VOLTAR, o painel do synth e o do órgão mostram o que mudou. RESTAURAR ORIGINAL numa página da Boutique não mexe no motor, no modelo, na tabela, na forma nem no destino do LFO.
+- A tela 1 do esboço (modo final do synth) é a página do synth que já existia.
+
 ## 0.26.0 (21/12/2026): refino dos motores, ANALOG com menos serrilhado e mais cenários no kv-golden
 - Pedido do Kalvin ("todos refinamento, se der coloca mais parâmetros do kv-golden"). **Muda um pouco o som do ANALOG** (o motor padrão do synth) e de tudo que usa o oscilador dele: ouvir no PC antes de juntar.
 - **ANALOG e OSC 2:** as bordas da serra, do pulso, da super-serra, do triângulo e do OSC 2 passaram para o polyBLEP de 4 pontos (o mesmo do DCO na 0.25.0). Serrilhado na nota 93 (1760 Hz), SOBREAMOSTRAGEM desligada: serra -27 → -34 dB, pulso -28 → -35 dB, SYNC -22 → -29 dB, o motor no geral -28 → -37 dB. O topo escurece uns 2,5 dB só na banda de 16 kHz (pior caso 3,4 dB); volume e CPU iguais.
