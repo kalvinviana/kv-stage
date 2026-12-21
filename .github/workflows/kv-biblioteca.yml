@@ -72,6 +72,10 @@ jobs:
         working-directory: tools/kv-nord
         shell: bash
         run: ./target/release/kv-golden.exe blocos
+      - name: Nenhum cenário mudo, com NaN ou passando de 0 dBFS (kv-golden verificar)
+        working-directory: tools/kv-nord
+        shell: bash
+        run: ./target/release/kv-golden.exe render target/golden-ci && ./target/release/kv-golden.exe verificar target/golden-ci
       - name: Testar o motor KV
         working-directory: tools/kv-nord
         run: cargo test --release --lib

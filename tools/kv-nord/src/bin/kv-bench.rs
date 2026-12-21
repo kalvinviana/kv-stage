@@ -1,6 +1,8 @@
 //! Mede o custo de CPU do motor no pior caso (tudo ligado). Uso: kv-bench [npno_ep]
 //! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
 //! KV_NUCLEOS_FIXOS=1 prende cada núcleo extra num núcleo físico diferente (só no Windows).
+//! Cada linha traz também o tempo por bloco (mediana, 99% dos blocos e o pior, em % da duração do
+//! bloco): o que estala é o bloco que passa de 100%, mesmo com a média baixa.
 use kv_nord::engine::*;
 use std::path::Path;
 use std::time::Instant;
@@ -24,6 +26,8 @@ fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloc
     let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     // aquece (carrega coisas, wavetables etc.)
     for _ in 0..(200 * 256 / bloco).max(1) { e.render_add(&mut l, &mut r); }
+    // tempo de cada bloco (para o pior bloco e o percentil 99: é o bloco lento que estala)
+    let mut tempos: Vec<f64> = Vec::with_capacity(total / bloco + 1);
     let t = Instant::now();
     let mut c = 0;
     let mut k = 0;
@@ -33,11 +37,23 @@ fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloc
         if k < keys.len() && c >= k * 4 * sr { e.note_on(keys[k], 100); k += 1; }
         if !trocou && c >= total / 2 { trocou = true; for &n in &keys { e.note_off(n); } for &n in &keys { e.note_on(n, 110); } }
         l.fill(0.0); r.fill(0.0);
+        let tb = Instant::now();
         e.render_add(&mut l, &mut r);
+        tempos.push(tb.elapsed().as_secs_f64());
         c += bloco;
     }
     let el = t.elapsed().as_secs_f64();
-    println!("{label:55} {:5.1}% do tempo real (100% = o motor gastou o tempo todo)", 100.0 * el / secs as f64);
+    // por bloco, em % da duração do bloco: mediana, 99% dos blocos e o pior
+    let dur = bloco as f64 / sr as f64;
+    tempos.sort_by(|a, b| a.total_cmp(b));
+    let pc = |q: f64| 100.0 * tempos[((tempos.len() - 1) as f64 * q) as usize] / dur;
+    println!(
+        "{label:55} {:5.1}% do tempo real (100% = o motor gastou o tempo todo); por bloco: mediana {:.1}%, 99% {:.1}%, pior {:.1}%",
+        100.0 * el / secs as f64,
+        pc(0.5),
+        pc(0.99),
+        pc(1.0)
+    );
 }
 fn main() {
     let ep = std::env::args().nth(1);
