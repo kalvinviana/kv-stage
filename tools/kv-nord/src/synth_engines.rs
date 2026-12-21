@@ -69,6 +69,21 @@ impl Engine {
     }
 }
 
+/// polyBLAMP: a correção de uma quina (mudança de inclinação) na fase 0, em unidades de "uma
+/// inclinação de 1 por ciclo"; multiplique pela mudança de inclinação e por `dt`.
+#[inline]
+fn blamp(t: f32, dt: f32) -> f32 {
+    if t < dt {
+        let x = t / dt - 1.0;
+        -x * x * x / 3.0
+    } else if t > 1.0 - dt {
+        let x = (t - 1.0) / dt + 1.0;
+        x * x * x / 3.0
+    } else {
+        0.0
+    }
+}
+
 /// polyBLEP (borda de serra/pulso sem serrilhado)
 #[inline]
 fn blep(t: f32, dt: f32) -> f32 {
@@ -612,6 +627,8 @@ pub struct ExtVoice {
     op_fb: [f32; 2],
     /// ajustes por operador do FM 4 op (o synth copia os da camada antes de cada amostra)
     pub fm4: Fm4Op,
+    /// quantas vezes a taxa de saída o motor está rodando (1, 2 ou 4: SOBREAMOSTRAGEM)
+    pub os_fator: f32,
     /// fases extras dos motores vintage (ensemble: 3 cópias x 2 pés; LA: parciais do ataque)
     vph: [f32; 6],
     /// LFOs internos (ensemble, vetor)
@@ -677,6 +694,7 @@ impl Default for ExtVoice {
             op_ph: [0.0; 4],
             op_fb: [0.0; 2],
             fm4: Fm4Op::default(),
+            os_fator: 1.0,
             vph: [0.0; 6],
             vlfo: [0.0; 2],
             vbp: [0.0; 2],
@@ -1007,7 +1025,12 @@ impl ExtVoice {
                 y
             }
             Engine::PhaseDist => {
-                let d = 0.5 - 0.49 * ctrl.clamp(0.0, 1.0);
+                // o DCW deixa a subida da onda mais curta; abaixo de umas 4 amostras ela vira um
+                // degrau e serrilha tudo (no pulso com DCW no máximo, a partir do C5 o som era quase
+                // só serrilhado). Desde a 0.24.0 a subida nunca fica mais curta que 4 amostras (na taxa interna: com a
+                // SOBREAMOSTRAGEM ligada isso dá 1 ou 2 amostras de saída): muda só
+                // as notas agudas com o DCW alto (dez/2026)
+                let d = (0.5 - 0.49 * ctrl.clamp(0.0, 1.0)).max((4.0 * dt).min(0.5));
                 let p = self.ph;
                 let y = match sub {
                     // serra
@@ -1032,10 +1055,15 @@ impl ExtVoice {
                         let ph = if p < 0.5 { (p * 2.0).powf(1.0 + 3.0 * ctrl) * 0.5 } else { 0.5 + ((p - 0.5) * 2.0) * 0.5 };
                         -(2.0 * TAU * ph).cos()
                     }
-                    // ressonante (CZ "reso"): seno rápido dentro de uma janela
+                    // ressonante (CZ "reso"): seno rápido dentro de uma janela. A "ressonância" (k vezes
+                    // a nota) para abaixo de 0,4 da taxa: acima disso ela dobrava no Nyquist e, nas
+                    // notas agudas, o som era quase todo serrilhado (desde a 0.24.0)
                     _ => {
-                        let k = 1.0 + 14.0 * ctrl;
-                        (1.0 - p) * (TAU * p * k).sin() * 1.3
+                        let k = (1.0 + 14.0 * ctrl).min((0.4 / (dt * self.os_fator)).max(1.0));
+                        // a janela faz uma quina quando o ciclo recomeça: a inclinação vai de
+                        // -sen(2πk) para 2πk. O polyBLAMP arredonda essa quina nas amostras em volta
+                        let quina = TAU * k + (TAU * k).sin();
+                        ((1.0 - p) * (TAU * p * k).sin() + quina * dt * blamp(p, dt)) * 1.3
                     }
                 };
                 self.ph = (self.ph + dt).fract();
@@ -1950,5 +1978,27 @@ mod testes_fm4 {
         g.attack = [0.5; 4];
         let z = tocar(g, 7, 0.0, 48_000);
         assert!(rms(&z[..2400]) < 0.2 * rms(&z[36_000..38_400]));
+    }
+}
+
+#[cfg(test)]
+mod testes_phase_dist {
+    use super::*;
+
+    /// Com o DCW no máximo, numa nota aguda, nenhuma forma pode virar um degrau de uma amostra para
+    /// a outra (antes, o pulso ia de -1 a 1 em menos de uma amostra e serrilhava quase tudo).
+    #[test]
+    fn dcw_maximo_nao_vira_degrau() {
+        let sr = 48_000.0;
+        // (a ressonante, forma 4, tem de propósito um seno rápido: o limite dela é a ressonância
+        // abaixo de 0,4 da taxa, conferido pelo kv-aliasing)
+        for sub in 0..4u8 {
+            let mut v = ExtVoice::default();
+            v.start(Engine::PhaseDist, sub, 2000.0, 1.0, sr, 1);
+            let y: Vec<f32> = (0..4800).map(|_| v.tick(Engine::PhaseDist, sub, 0, 2000.0, 1.0, 1.0, sr)).collect();
+            let salto = y.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
+            let pico = y.iter().fold(0f32, |m, x| m.max(x.abs()));
+            assert!(salto < 0.75 * 2.0 * pico, "forma {sub}: salto {salto:.2} de uma amostra para a outra (pico {pico:.2})");
+        }
     }
 }

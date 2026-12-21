@@ -1316,6 +1316,7 @@ impl KvSynth {
                     ex.fm4 = self.fm4;
                 }
                 let env = fe.max(amp * 0.5);
+                ex.os_fator = if !self.engine.aliases() { 1.0 } else if self.oversample >= 2 { 4.0 } else if self.oversample == 1 { 2.0 } else { 1.0 };
                 let y = if self.oversample >= 2 && self.engine.aliases() {
                     // motores que serrilham (FM, distorção de fase, polyBLEP):
                     // quatro passos a 4x e decimação

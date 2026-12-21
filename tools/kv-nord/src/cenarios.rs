@@ -142,5 +142,11 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         x("fb_quase_zero", &[("Fm4Feedback", 0.01)]);
     }
     add(&mut v, "syn_fm4op_camadaB".into(), only("Synth"), &[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", 8.0), ("SynBWavetable", 0.0), ("SynBOscCtrl", 0.6), ("SynBFm4Op2Ratio", 2.0), ("SynBFm4Op2Decay", 0.3)]);
+    // acrescentados em 21/12/2026 (PHASE DIST): as 5 formas com o DCW no máximo (a subida mais curta
+    // e a ressonância mais alta, que serrilhavam nas notas agudas), o DCW pelo envelope
+    // (EnvOscCtrl) e a ressonante com a SOBREAMOSTRAGEM
+    for w in 0..5 { add(&mut v, format!("syn_pd_w{w}_dcw1"), only("Synth"), &[("OscMode", 4.0), ("Waveform", w as f32), ("OscCtrl", 1.0)]); }
+    for w in [0, 4] { add(&mut v, format!("syn_pd_w{w}_envdcw"), only("Synth"), &[("OscMode", 4.0), ("Waveform", w as f32), ("OscCtrl", 0.2), ("EnvOscCtrl", 0.8), ("FEnvOn", 1.0), ("FEnvDecay", 0.6), ("FEnvSustain", 0.2)]); }
+    for o in [1.0, 2.0] { add(&mut v, format!("syn_pd_reso_os{o}"), only("Synth"), &[("OscMode", 4.0), ("Waveform", 4.0), ("OscCtrl", 0.9), ("OversampleMode", o)]); }
     v
 }

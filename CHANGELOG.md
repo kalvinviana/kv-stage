@@ -2,6 +2,23 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.24.0 (21/12/2026): PHASE DIST sem serrilhado nas notas agudas
+- Pedido do Kalvin (melhorias dos motores). **Muda o som do PHASE DIST só nas notas agudas com o DCW (OSC CTRL) alto e na forma ressonante**: ouvir no PC antes de juntar. Os cenários antigos do `kv-golden` não mudaram (nenhum chegava a esses extremos).
+- O DCW deixa a subida de cada ciclo mais curta. Com ele no máximo, a partir de umas notas médias a subida ficava menor que uma amostra e virava um degrau: no pulso, o som era quase todo serrilhado. Agora a subida nunca fica mais curta que 4 amostras (com a SOBREAMOSTRAGEM ligada isso vale na taxa interna, então ela fica mais curta e mais brilhante).
+- Forma ressonante: a "ressonância" (até 15 vezes a nota) agora para abaixo de 0,4 da taxa de saída, e a quina da janela quando o ciclo recomeça é arredondada (polyBLAMP).
+- `kv-aliasing` (serrilhado em dB abaixo do som, SOBREAMOSTRAGEM desligada; mais negativo = melhor):
+
+  | Forma, DCW no máximo | nota 84 (C6) antes → agora | nota 100 antes → agora |
+  |---|---|---|
+  | serra | -20 → -59 | -15 → -56 |
+  | quadrada | -18 → -32 | -15 → -32 |
+  | pulso | -1 → -27 | -1 → -27 |
+  | ressonante | -23 → -25 | -0,1 → -23 (ECONÔMICA: -11 → -38) |
+
+  O brilho cai pouco (THD da serra na nota 84: -6,1 → -6,8 dB). CPU igual.
+- O "envelope no DCW" do plano já existia: o `EnvOscCtrl` (envelope do filtro movendo o OSC CTRL). Agora há cenários dele no `kv-golden`.
+- Testes: `dcw_maximo_nao_vira_degrau` (nenhuma forma salta de uma amostra para a outra); `kv-aliasing` com as 5 formas e o DCW no máximo; `kv-golden`: 9 cenários novos (as 5 formas com DCW 1, o DCW pelo envelope e a ressonante com a SOBREAMOSTRAGEM).
+
 ## 0.23.0 (21/12/2026): FM 4 op com ajustes por operador
 - Pedido do Kalvin (melhorias dos motores). Como no TX81Z, cada um dos 4 operadores do FM 4 op agora tem ajuste próprio, em cada camada do synth (A sem prefixo, B/C/D com SynB/SynC/SynD):
   - `Fm4Op1Level` a `Fm4Op4Level` (0 a 1): na portadora é o volume; no modulador, quanto ele modula;
