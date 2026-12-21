@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.22.0 (21/12/2026): WAVETABLE sem degrau de brilho no glide e no vibrato
+- Pedido do Kalvin (melhorias dos motores, começando pelo Wavetable). **Muda um pouco o som** do WAVETABLE, do PPG e do VETOR (os três leem as mesmas tabelas): ouvir no PC antes de juntar.
+- Cada tabela tem versões com menos harmônicos para as notas agudas (mips). Até aqui a troca de uma para a outra era seca: num glide ou num vibrato largo, quando a nota passava do ponto, os harmônicos de cima sumiam de uma vez e o brilho dava um degrau. Agora, no último quarto de oitava antes do ponto, o motor mistura as duas versões e a troca fica gradual. Só tira harmônicos (não serrilha mais), e fora dessa faixa o som é o mesmo de antes, bit a bit.
+- Medido (teste novo `glide_nao_da_degrau_de_brilho`, um glide de 1,5 oitava medindo o brilho a cada 50 ms): o maior salto caiu de 22% para 3% (tabela 0), de 271% para 18% (tabela 44) e de 56% para 4% (tabela 56).
+- Com nota parada: diferença de no máximo 0,67 dB numa banda de 16 kHz (PPG), volume igual. CPU igual (WAVETABLE com 12 vozes: 11,3% contra 11,4%). Serrilhado (`kv-aliasing`, ECONÔMICA): WAVETABLE de -88 para -96 dB, PPG com DRIVE de -33 para -36 dB.
+- Testado e descartado: interpolação cúbica entre as amostras da tabela. Não mudou nada mensurável (a tabela tem 1024 pontos) e gastava CPU.
+- `kv-golden`: 18 cenários novos (glide e vibrato de um semitom no WAVETABLE, PPG e VETOR, nas tabelas 0, 44 e 56). Das assinaturas antigas, só mudaram as do WAVETABLE, PPG e VETOR (`syn_mode1`, `syn_motor11`, `syn_motor12` e as variações deles).
+
 ## 0.21.0 (21/12/2026): RESSÍNTESE
 - Pedido do Kalvin (lista "O que falta", item 64, e "faz tudo que não precisa do PC"): motor novo RESSÍNTESE no seletor de motor (OSC MODE 20), em todas as camadas.
 - Os parciais vêm de gravações reais, medidos fora do programa pelo `tools/kv-nord/ressintese.py`: frequência de cada um dos 32 primeiros parciais (com a inarmonicidade das cordas), nível ao longo do tempo (64 pontos, de 4 em 4 ms no ataque até 10 s) e a queda depois disso. O motor toca esses parciais como senoides na altura da nota, usando a gravação mais perto da nota.

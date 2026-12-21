@@ -142,6 +142,9 @@ const N: usize = 1024;
 /// ficava com até a metade da banda a menos (no A5, 15 harmônicos = até 13 kHz só)
 const MIPS: usize = 16;
 
+/// Faixa da troca gradual de mip: um quarto de oitava (2^0,25).
+const MIP_FADE: f32 = 1.189_207_1;
+
 /// Harmônicos guardados no mip `m`.
 #[inline]
 fn mip_harmonics(m: usize) -> usize {
@@ -394,6 +397,28 @@ impl Wavetables {
         }
     }
 
+    /// O `sample` como era antes da troca gradual de mip (só para o teste comparar).
+    #[cfg(test)]
+    fn sample_sem_fade(&self, t: usize, pos: f32, phase: f32, dt: f32) -> f32 {
+        let maxh = (0.45 / dt.max(1e-6)).max(1.0);
+        let mut m = 0;
+        while m + 2 < MIPS && mip_harmonics(m) as f32 > maxh {
+            m += 2;
+        }
+        let p = pos.clamp(0.0, 1.0) * (FRAMES - 1) as f32;
+        let f0 = (p as usize).min(FRAMES - 2);
+        let fr = p - f0 as f32;
+        let ph = phase * N as f32;
+        let i = ph as usize % N;
+        let j = (i + 1) % N;
+        let a = ph - ph.floor();
+        let rd = |f: usize| {
+            let o = Self::idx(t, f, m);
+            self.data[o + i] * (1.0 - a) + self.data[o + j] * a
+        };
+        rd(f0) * (1.0 - fr) + rd(f0 + 1) * fr
+    }
+
     #[inline]
     pub fn sample(&self, t: usize, pos: f32, phase: f32, dt: f32, half: bool) -> f32 {
         let t = t.min(self.count - 1);
@@ -416,11 +441,23 @@ impl Wavetables {
         let i = ph as usize % N;
         let j = (i + 1) % N;
         let a = ph - ph.floor();
-        let rd = |f: usize| {
+        let rd = |f: usize, m: usize| {
             let o = Self::idx(t, f, m);
             self.data[o + i] * (1.0 - a) + self.data[o + j] * a
         };
-        rd(f0) * (1.0 - fr) + rd(f0 + 1) * fr
+        let y = rd(f0, m) * (1.0 - fr) + rd(f0 + 1, m) * fr;
+        // troca gradual de mip (dez/2026): no último quarto de oitava antes de este mip deixar de
+        // caber, mistura o seguinte (com menos harmônicos), em vez de cortar os harmônicos de uma
+        // vez no meio de um vibrato ou glide (o brilho dava um degrau). Fora dessa faixa o som é o
+        // mesmo de antes, bit a bit; dentro dela só tira harmônicos, então não serrilha mais.
+        let hm = mip_harmonics(m) as f32;
+        if m + step < MIPS && maxh < hm * MIP_FADE {
+            let w = (MIP_FADE - maxh / hm) / (MIP_FADE - 1.0);
+            let w = w * w * (3.0 - 2.0 * w);
+            let y2 = rd(f0, m + step) * (1.0 - fr) + rd(f0 + 1, m + step) * fr;
+            return y + (y2 - y) * w;
+        }
+        y
     }
 }
 
@@ -1760,5 +1797,57 @@ mod timing {
         let t = std::time::Instant::now();
         super::GrainSources::get();
         eprintln!("granular: {:?}", t.elapsed());
+    }
+}
+
+#[cfg(test)]
+mod testes_wavetable {
+    use super::*;
+
+    /// Um glide lento de uma oitava e meia, medindo a cada 50 ms o "brilho" (energia da diferença
+    /// entre amostras sobre a energia do som, dividido pela frequência ao quadrado): com a troca de
+    /// mip seca, ele dava um degrau quando o mip trocava; com a troca gradual, anda liso.
+    fn maior_degrau_t(fade: bool, t: usize, pos: f32) -> f32 {
+        let w = Wavetables::get();
+        let sr = 48_000.0f32;
+        let n = 480_000usize;
+        let (mut ph, mut prev) = (0f32, 0f32);
+        let (mut d2, mut e2) = (0f64, 0f64);
+        let mut brilho = Vec::new();
+        for k in 0..n {
+            let f = 300.0 * 2f32.powf(1.5 * k as f32 / n as f32);
+            let dt = f / sr;
+            let y = if fade { w.sample(t, pos, ph, dt, false) } else { w.sample_sem_fade(t, pos, ph, dt) };
+            ph = (ph + dt).fract();
+            d2 += f64::from((y - prev) * (y - prev));
+            e2 += f64::from(y * y);
+            prev = y;
+            if k % 2400 == 2399 {
+                brilho.push(d2 / e2 / f64::from(f * f));
+                d2 = 0.0;
+                e2 = 0.0;
+            }
+        }
+        // degrau = quanto o brilho muda de uma janela para a seguinte, além da tendência (média
+        // das duas vizinhas)
+        brilho.windows(3).map(|p| ((p[1] / ((p[0] * p[2]).sqrt())).ln().abs()) as f32).fold(0f32, f32::max)
+    }
+
+    /// `cargo test --release --lib varredura -- --ignored --nocapture`: o salto em cada tabela
+    #[test]
+    #[ignore]
+    fn varredura() {
+        for t in (0..64).step_by(4) { for pos in [0.0, 0.5, 1.0] {
+            println!("t{t} p{pos}: seco {:.2}% gradual {:.2}%", 100.0 * maior_degrau_t(false, t, pos), 100.0 * maior_degrau_t(true, t, pos));
+        }}
+    }
+
+    #[test]
+    fn glide_nao_da_degrau_de_brilho() {
+        // tabelas em que a troca seca dava os maiores saltos (medido em 21/12/2026: 22%, 271%, 56%)
+        for (t, pos) in [(0, 0.0), (44, 1.0), (56, 0.0)] {
+            let (seco, gradual) = (maior_degrau_t(false, t, pos), maior_degrau_t(true, t, pos));
+            assert!(gradual < 0.3 * seco, "tabela {t}: troca seca {:.1}%, gradual {:.1}%", 100.0 * seco, 100.0 * gradual);
+        }
     }
 }

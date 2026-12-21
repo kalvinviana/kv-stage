@@ -118,5 +118,13 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     // ressíntese: os 4 sons de fábrica com 32 parciais, o ao vivo (16) e o congelado
     for t in 0..4 { add(&mut v, format!("syn_ressintese_t{t}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", 0.0), ("Wavetable", t as f32)]); }
     for w in [1, 4] { add(&mut v, format!("syn_ressintese_w{w}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", w as f32), ("Wavetable", 0.0), ("OscCtrl", 0.3)]); }
+    // acrescentados em 21/12/2026 (melhorias do Wavetable): glide e vibrato largo nos motores que
+    // leem as wavetables (WAVETABLE, PPG e VETOR), nas tabelas em que a troca de mip dava degrau
+    for (m, nome) in [(1, "wt"), (11, "ppg"), (12, "vetor")] {
+        for t in [0, 44, 56] {
+            add(&mut v, format!("syn_{nome}_glide_t{t}"), only("Synth"), &[("OscMode", m as f32), ("Wavetable", t as f32), ("OscCtrl", 1.0), ("Glide", 0.6)]);
+            add(&mut v, format!("syn_{nome}_vib_t{t}"), only("Synth"), &[("OscMode", m as f32), ("Wavetable", t as f32), ("OscCtrl", 0.5), ("VibMode", 1.0), ("VibDepth", 100.0), ("VibRate", 6.0)]);
+        }
+    }
     v
 }
