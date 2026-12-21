@@ -8,6 +8,7 @@ on:
       - "hise/DspNetworks/**"
       - "hise/Scripts/**"
       - "tools/hise-check/**"
+      - "tools/licencas/**"
       - "build/*.ps1"
       - ".github/workflows/kv-biblioteca.yml"
   # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada)
@@ -18,6 +19,7 @@ on:
       - "hise/DspNetworks/**"
       - "hise/Scripts/**"
       - "tools/hise-check/**"
+      - "tools/licencas/**"
       - "build/*.ps1"
       - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
@@ -33,6 +35,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - name: Checar os scripts do HISE (nomes repetidos, chaves, KVP)
         run: python tools/hise-check/check_scripts.py hise
       - name: Conferir os scripts .ps1 de build (erros de digitação no PowerShell)
@@ -52,6 +56,11 @@ jobs:
       - name: Compilar KV Nord
         working-directory: tools/kv-nord
         run: cargo build --release
+      - name: Clippy (erros prováveis e código suspeito; estilo só avisa)
+        working-directory: tools/kv-nord
+        run: cargo clippy --release --all-targets -- -A clippy::all -D clippy::correctness -D clippy::suspicious
+      - name: Licenças das dependências (só permissivas)
+        run: python tools/licencas/check_licencas.py tools/kv-nord tools/kv-biblioteca
       - name: Conferir o kv-cpu (o atualizador usa para escolher a dll AVX2)
         working-directory: tools/kv-nord
         shell: bash
