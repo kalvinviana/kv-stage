@@ -102,5 +102,12 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         for t in [0, 3] { fx(&mut v, &format!("rev_{t}"), &[("ReverbOn", 1.0), ("ReverbType", t as f32), ("ReverbColor", 2.0), ("ReverbMix", 0.6)]); }
         fx(&mut v, "rig", &[("RigOn", 1.0), ("RigPreType", 2.0), ("RigAmpType", 3.0), ("RigMicType", 1.0), ("RigMicPos", 0.6), ("RigPreDrive", 0.6), ("RigAmpGain", 0.6)]);
     }
+    // acrescentados em 21/12/2026: um cenário por algoritmo do FM (plano mestre, seção 9: "golden
+    // por algoritmo"), para mexer no FM sem mudar o som sem querer. FM-X (8 op, DX7): os 40
+    // algoritmos (FmAlgorithm 1-40; 0 = o do patch, que já é o syn_mode3). FM 4 op: os 8
+    // algoritmos (Wavetable % 8) e os 7 conjuntos de formas de onda (Wavetable / 8).
+    for a in 1..41 { add(&mut v, format!("syn_fmx_alg{a}"), only("Synth"), &[("OscMode", 3.0), ("FmAlgorithm", a as f32), ("OscCtrl", 0.5)]); }
+    for a in 0..8 { add(&mut v, format!("syn_fm4_alg{a}"), only("Synth"), &[("OscMode", 8.0), ("Wavetable", a as f32), ("OscCtrl", 0.6)]); }
+    for w in 1..8 { add(&mut v, format!("syn_fm4_ondas{w}"), only("Synth"), &[("OscMode", 8.0), ("Wavetable", (w * 8 + 2) as f32), ("OscCtrl", 0.6)]); }
     v
 }
