@@ -215,7 +215,7 @@ desenhadas pelo próprio script num simulador, e o esboço que serviu de modelo 
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
 | `layout/` | Layout oficial do painel, imagens e esboço da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
-| `docs/` | Anotações: arquitetura do áudio, motores, pianos, decisões, limites conhecidos, formato dos arquivos Nord, sobreamostragem, CPU, testes, créditos das gravações, auditoria e plano mestre |
+| `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real e o quadro do plano mestre |
 | `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
 | `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31). O projeto que vai para o PC é o de `hise/` |
