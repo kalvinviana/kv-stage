@@ -895,6 +895,8 @@ pub struct KvPiano {
     keys_held: [bool; 128],
     noise: PedalNoise,
     res: Vec<Resonator>,
+    /// amostras seguidas de saída em silêncio (abaixo de 1e-9)
+    mudo: u32,
 }
 
 // ---------------- ruído do pedal ----------------
@@ -928,6 +930,10 @@ impl PedalNoise {
         self.t_ph = 0.0;
         self.t_inc = tf / sr;
         self.bp_g = (std::f32::consts::PI * bp / sr).tan();
+        // o filtro começa parado: o resto da vez anterior ficava congelado num ponto que
+        // dependia do tamanho do bloco
+        self.ic1 = 0.0;
+        self.ic2 = 0.0;
         if self.rng == 0 {
             self.rng = 0x9E37_79B9;
         }
@@ -974,11 +980,18 @@ struct Resonator {
     lp: f32,
     level: f32,
     pan: (f32, f32),
+    /// parada (estado zerado) desde o último bloco calculado
+    parada: bool,
 }
 
 const RES_LP: f32 = 0.3;
 const RES_IN: f32 = 0.0016;
 const RES_OUT: f32 = 1.0;
+/// nível abaixo do qual uma corda sem entrada para de ser calculada (e é zerada). Era 1e-7: com
+/// 88 cordas o resto somado chegava a ~-100 dBFS e mudava com o tamanho do bloco
+const RES_PARADA: f32 = 1e-9;
+/// passo máximo da entrada da corda por amostra (rampa de 0 a 1 em 256 amostras, ~5 ms)
+const RES_PASSO: f32 = 1.0 / 256.0;
 
 fn make_resonators(sr: f32) -> Vec<Resonator> {
     (21u8..=108)
@@ -999,6 +1012,7 @@ fn make_resonators(sr: f32) -> Vec<Resonator> {
                 gin: 0.0,
                 lp: 0.0,
                 level: 0.0,
+                parada: true,
                 pan: (a.cos() * std::f32::consts::SQRT_2, a.sin() * std::f32::consts::SQRT_2),
             }
         })
@@ -1074,6 +1088,7 @@ impl KvPiano {
             keys_held: [false; 128],
             noise: PedalNoise::default(),
             res: make_resonators(sample_rate),
+            mudo: u32::MAX,
         };
         p.set_timbre(1);
         p
@@ -1355,17 +1370,21 @@ impl KvPiano {
                 }
                 if self.pedal_down && !down {
                     // solta o pedal: abafa as notas que ele segurava (soltura mais discreta)
-                    let mut keys = Vec::new();
+                    // lista fixa (no máximo uma entrada por tecla), na ordem em que as vozes
+                    // aparecem: um Vec aqui alocava na thread de áudio a cada vez que o pedal subia
+                    let mut keys = [(0u8, 0f32, 0f32); 128];
+                    let mut nk = 0;
                     for i in 0..self.voices.len() {
                         let v = self.voices[i];
                         if v.active && v.sustained {
-                            if !keys.iter().any(|k: &(u8, f32, f32)| k.0 == v.key) {
-                                keys.push((v.key, v.loudness, v.note_amp));
+                            if !keys[..nk].iter().any(|k| k.0 == v.key) && nk < keys.len() {
+                                keys[nk] = (v.key, v.loudness, v.note_amp);
+                                nk += 1;
                             }
                             self.release_voice(i);
                         }
                     }
-                    for (k, l, a) in keys {
+                    for &(k, l, a) in &keys[..nk] {
                         self.release_sound(k, l, a * 0.6);
                     }
                 }
@@ -1386,7 +1405,10 @@ impl KvPiano {
     pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
         self.poll();
         let n = left.len().min(right.len());
-        if self.banks.iter().all(|b| b.is_none()) && !self.noise.active() {
+        // sem piano aberto, só o ruído do pedal passa pela cadeia (cordas, tampo, unison); ela só
+        // para depois de meio segundo em silêncio, contado amostra a amostra: parar no bloco em
+        // que o ruído acabava cortava a cauda do tampo num ponto que dependia do tamanho do bloco
+        if self.banks.iter().all(|b| b.is_none()) && !self.noise.active() && self.mudo >= self.sr as u32 / 2 {
             return;
         }
         let mut bus_l = [0f32; 512];
@@ -1398,7 +1420,12 @@ impl KvPiano {
             bus_r[..m].fill(0.0);
             self.render_voices(&mut bus_l[..m], &mut bus_r[..m]);
             if self.noise.active() {
+                // para na amostra em que acaba (não no fim do bloco): o filtro do ruído guarda o
+                // estado até o próximo pedal, e ele não pode depender do tamanho do bloco
                 for i in 0..m {
+                    if !self.noise.active() {
+                        break;
+                    }
                     let v = self.noise.next();
                     bus_l[i] += v;
                     bus_r[i] += v * 0.9;
@@ -1414,6 +1441,7 @@ impl KvPiano {
             for i in 0..m {
                 left[done + i] += bus_l[i];
                 right[done + i] += bus_r[i];
+                self.mudo = if bus_l[i].abs() < 1e-9 && bus_r[i].abs() < 1e-9 { self.mudo.saturating_add(1) } else { 0 };
             }
             done += m;
         }
@@ -1515,26 +1543,34 @@ impl KvPiano {
             } else {
                 lift
             };
-            if s.gin == 0.0 && target == 0.0 && s.level < 1e-7 {
+            if (s.gin == 0.0 && target == 0.0 || !any_in && s.gin == target) && s.level < RES_PARADA {
+                // corda parada: zera o resto (abaixo de -180 dB) para ela voltar sempre do mesmo
+                // estado, qualquer que tenha sido o bloco em que parou
+                if !s.parada {
+                    s.buf.fill(0.0);
+                    s.lp = 0.0;
+                    s.parada = true;
+                }
                 continue;
             }
-            if !any_in && s.level < 1e-7 && s.gin == target {
-                continue;
-            }
+            s.parada = false;
             let g = if open { s.g_open } else { s.g_closed };
-            let step = (target - s.gin) / n as f32;
+            // a entrada vai até o alvo a um passo fixo por amostra (de 0 a 1 em RES_RAMPA
+            // amostras): antes a rampa durava um bloco, e o som mudava com o tamanho do bloco
             let len = s.buf.len();
             let mut peak = 0f32;
+            // atraso fracionário: parte inteira e fração fixas da corda (antes a fração saía de
+            // w + len - atraso em f32, e o arredondamento mudava com a posição de escrita, que
+            // por sua vez dependia de quantos blocos a corda tinha ficado parada)
+            let di = s.len as usize;
+            let fr = s.len - di as f32;
             for i in 0..n {
-                s.gin += step;
-                // leitura com atraso fracionário (linear)
-                let pos = s.w as f32 + len as f32 - s.len;
-                // pos > 0 (o atraso é menor que o buffer): o cast é o floor; "if" no lugar do %
-                let ia = pos as usize;
-                let fr = pos - ia as f32;
-                let ia = if ia >= len { ia - len } else { ia };
-                let ib = if ia + 1 == len { 0 } else { ia + 1 };
-                let rd = s.buf[ia] * (1.0 - fr) + s.buf[ib] * fr;
+                s.gin += (target - s.gin).clamp(-RES_PASSO, RES_PASSO);
+                // leitura com atraso fracionário (linear): entre w - di - 1 e w - di
+                // (di < len: o "if" faz o papel do %)
+                let ib = if s.w >= di { s.w - di } else { s.w + len - di };
+                let ia = if ib == 0 { len - 1 } else { ib - 1 };
+                let rd = s.buf[ia] * fr + s.buf[ib] * (1.0 - fr);
                 s.lp = rd + (s.lp - rd) * RES_LP;
                 let y = s.lp;
                 let v = s.gin * mono[i] + g * y;
@@ -1545,7 +1581,6 @@ impl KvPiano {
                 r[i] += o * s.pan.1;
                 peak = peak.max(y.abs());
             }
-            s.gin = target;
             s.level = peak;
         }
     }

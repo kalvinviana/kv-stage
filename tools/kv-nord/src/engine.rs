@@ -1655,6 +1655,11 @@ impl KvEngine {
         self.piano.status()
     }
 
+    /// Estado do piano da camada B (aberto com "PB|caminho"): como `piano_status`.
+    pub fn piano_b_status(&self) -> i32 {
+        self.piano_b.status()
+    }
+
     pub fn set_param(&self, i: usize, v: f32) {
         self.shared.set(i, v);
     }

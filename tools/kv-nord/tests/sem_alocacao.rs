@@ -51,9 +51,8 @@ fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
     kv_nord::pool::set_job_hook(|on| NO_AUDIO.with(|c| c.set(on)));
     let sr = 48_000usize;
     let e = KvEngine::new(sr as f32);
-    for (k, x) in params {
-        e.set_param(idx(k), *x);
-    }
+    // parâmetros do cenário (e o banco de teste no piano, se o cenário pede)
+    let rot = kv_nord::cenarios::preparar(&e, params);
     let mut e = e;
     let (mut l, mut r) = (vec![0f32; 256], vec![0f32; 256]);
     // um bloco antes, fora da conta: as wavetables/granular começam a ser geradas fora do áudio
@@ -61,6 +60,32 @@ fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
     std::thread::sleep(std::time::Duration::from_millis(30));
     let antes = ALOCACOES.load(Ordering::Relaxed);
     let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84, 91, 96];
+    // cenários com roteiro próprio (pedal, nota repetida, acordes...): tocam o roteiro, com os
+    // acontecimentos no começo do bloco em que caem, e as mesmas trocas de parâmetro no bloco 120
+    if rot != 0 {
+        let ev = kv_nord::cenarios::eventos(rot, sr);
+        let mut j = 0;
+        for b in 0..(sr * 3 / 256) {
+            // as notas e o pedal chegam na thread de áudio (no HISE, dentro do callback): contam
+            NO_AUDIO.with(|c| c.set(true));
+            while j < ev.len() && ev[j].0 <= b * 256 {
+                kv_nord::cenarios::tocar(&mut e, ev[j].1);
+                j += 1;
+            }
+            NO_AUDIO.with(|c| c.set(false));
+            if b == 120 {
+                for (k, x) in mexer {
+                    e.set_param(idx(k), *x);
+                }
+            }
+            l.fill(0.0);
+            r.fill(0.0);
+            NO_AUDIO.with(|c| c.set(true));
+            e.render_add(&mut l, &mut r);
+            NO_AUDIO.with(|c| c.set(false));
+        }
+        return ALOCACOES.load(Ordering::Relaxed) - antes;
+    }
     for b in 0..(sr / 256) {
         if b % 8 == 0 && b / 8 < keys.len() {
             e.note_on(keys[b / 8], 50 + (b as u8 % 70));

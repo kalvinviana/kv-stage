@@ -16,7 +16,10 @@ struct Voice {
     key: u8,
     held: bool,
     sustained: bool,
+    /// corda (guia de onda): reservada uma vez com o tamanho da nota mais grave; a nota usa só
+    /// as `blen` primeiras posições (antes cada nota criava um vetor novo na thread de áudio)
     buf: Vec<f32>,
+    blen: usize,
     w: usize,
     len: usize,
     frac_ap: f32,
@@ -79,7 +82,8 @@ impl KvClav {
     pub fn new(sample_rate: f32) -> Self {
         Self {
             sr: sample_rate,
-            voices: (0..MAX_VOICES).map(|_| Voice::default()).collect(),
+            // a nota mais grave (tecla 24, 32,7 Hz) é a corda mais longa
+            voices: (0..MAX_VOICES).map(|_| Voice { buf: vec![0.0; (sample_rate / 32.0) as usize + 8], ..Default::default() }).collect(),
             pedal: false,
             clock: 0,
             rng: 0xC1A7_0001,
@@ -153,7 +157,12 @@ impl KvClav {
             .unwrap_or_else(|| self.voices.iter().enumerate().min_by_key(|(_, x)| x.age).map(|(i, _)| i).unwrap_or(0));
         self.clock += 1;
         // excitação: a ponta bate e prende a corda: pulso curto e brilhante, mais forte = mais curto
-        let mut buf = vec![0f32; len + 2];
+        let mut buf = std::mem::take(&mut self.voices[idx].buf);
+        if buf.len() < len + 2 {
+            // só se a taxa mudar ou a reserva for pequena (não acontece na thread de áudio)
+            buf.resize(len + 2, 0.0);
+        }
+        buf[..len + 2].fill(0.0);
         let width = ((1.0 - 0.6 * v) * 0.18 + 0.02) * len as f32;
         let pos = 0.12 * len as f32;
         for (i, b) in buf.iter_mut().enumerate().take(len) {
@@ -174,6 +183,7 @@ impl KvClav {
             held: true,
             sustained: false,
             buf,
+            blen: len + 2,
             w: 0,
             len,
             frac_ap,
@@ -263,7 +273,7 @@ impl KvClav {
         let drive = 1.0 + 6.0 * self.drive;
         for v in self.voices.iter_mut().filter(|v| v.active) {
             let len = v.len;
-            let blen = v.buf.len();
+            let blen = v.blen;
             for o_i in out.iter_mut().take(n) {
                 // laço: leitura no fim da corda, passa-baixas, passa-tudo (afinação fina), ganho
                 let r = (v.w + blen - len) % blen;

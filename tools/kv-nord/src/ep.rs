@@ -488,8 +488,11 @@ impl KvEp {
         }
     }
 
+    /// Os filtros depois das hastes estão parados? Conta todos os estados (pré do Wurlitzer, EQ
+    /// do Suitcase, EQ do EDITAR): parar com um deles ainda andando congelava o estado num ponto
+    /// que dependia do tamanho do bloco, e a nota seguinte começava com um resto diferente.
     fn lp_quiet(&self) -> bool {
-        self.pk_x.iter().chain(&self.pre_lo).all(|v| v.abs() < 1e-9)
+        self.pk_x.iter().chain(&self.pre_lo).chain(&self.dc).chain(&self.pre_lo_s).chain(&self.pre_hi_s).chain(self.eq_z.iter().flatten()).all(|v| v.abs() < 1e-9)
     }
 }
 
