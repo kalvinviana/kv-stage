@@ -15,12 +15,20 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 - **Interface:** scripts do HISE (`hise/Scripts/KVMotor.js` e outros). O projeto de verdade fica no PC,
   em `C:\KV\KVStage`; o repositório guarda uma cópia.
 - **Som:** motor próprio em Rust (`tools/kv-nord`), que vira a `kv_nord.dll` usada pelo HISE.
-  Faz piano, pianos elétricos (incluindo CP-70 e CP-80), clavinet, órgão (B3, Vox, Farfisa e dois de
-  tubos, com Leslie), synth com 16 motores (analógico, wavetable, FM de 2, 4 e 8 operadores e outros),
-  efeitos, IRs, vocoder e leitura dos programas e amostras do Nord.
+  Faz piano, pianos elétricos (Rhodes, Suitcase, Wurlitzer, CP-70 e CP-80), Clavinet, órgão (B3, Vox,
+  Farfisa e dois de tubos, com Leslie), synth, efeitos, IRs, vocoder e leitura dos programas e amostras
+  do Nord. Rhodes, Wurlitzer e Clavinet têm escolha de ano / modelo
+  ([`docs/pianos-variantes.md`](docs/pianos-variantes.md)).
+- **Synth, 21 motores:** ANALOG, WAVETABLE, FM 2 OP, FM-X (8 operadores, abre patches de DX7), PHASE DIST,
+  ADITIVO, GRANULAR, FÍSICO, FM 4 OP, RING/AM, DCO, PPG, VETOR, LA, iPD, ENSEMBLE, FORMANTES, BANCO DE
+  FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)). Os 16 primeiros
+  estão explicados em [`docs/motores.md`](docs/motores.md).
+- **Telas:** STAGE (o painel de tocar), EDITAR (ajustes finos de cada seção) e BOUTIQUE (todos os ajustes
+  do motor, em 7 abas; abre pelo botão ABRIR BOUTIQUE no rodapé do EDITAR).
 - **Parâmetros:** 892, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
   painel do palco, só na edição fina ou escondido). A tabela só cresce no fim, para os presets antigos
-  abrirem igual (um teste confere).
+  abrirem igual (um teste confere; regras em
+  [`docs/compatibilidade-presets.md`](docs/compatibilidade-presets.md)).
 - **Pasta do KV:** `C:\KV`. Para usar outra, defina a variável de ambiente `KV_ROOT` (motor, módulo do
   HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança
@@ -29,35 +37,50 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 
 ## Estado atual
 
-- [x] HISE 4.1.0 compilado no PC (`build/Compilar-HISE.bat`)
-- [x] Piano com amostras e efeitos em tempo real
-- [x] Leitura direta da pasta NORD (programas, backups, amostras), sem converter
-- [x] Synth com os clássicos dos anos 70 a 90, arpejador e MORPH, em 4 colunas (SYN A a D)
-- [x] Órgão com cinco modelos e Leslie
-- [x] Painel, programas com STORE / SAVE PROG / LOAD, listas com busca e favoritos
-- [x] Marcas de alteração (*) no nome do programa, nas seções e na camada escolhida (0.19.0)
-- [x] Versão e build do motor na tela SETTINGS, dizendo qual dos dois está velho quando não batem (0.19.1)
-- [x] Arquivos Nord estragados não derrubam o KV; o `kv-nord-info` confere o CRC dos backups (0.19.1)
-- [x] Som com o ASIO da UR22 (conferido no PC em 17/12/2026)
-- [x] Motor sem lentidão no silêncio e com proteção de pico no master (0.14.0)
-- [x] Válvula do AMP sem chiado nos agudos com qualquer SOBREAMOSTRAGEM (0.17.0)
-- [x] Seções e camadas alinhadas no tempo quando alguma passa pela sobreamostragem ou pelo AMP (0.17.1)
-- [x] Trocar a SOBREAMOSTRAGEM tocando sem estalo (0.17.2)
-- [x] Motor dividido entre os núcleos do processador: tudo ligado na MAX sem chiado por falta de tempo (0.18.0)
-- [x] Ferramentas para medir no PC e atualizador `build/Atualizar-KV.ps1` (0.15.0)
-- [x] Otimizador do Windows para tocar `build/Otimizar-Windows.ps1`, com `-Desfazer`
-- [x] Um comando para testar o PC `build/Testar-KV.ps1`, com relatório em `C:\KV\testes\relatorio.txt`
-- [ ] Fechar no X do `.exe` (espera a sessão do Claude no PC, a partir de 21/12/2026)
-- [ ] ASIO quando o navegador está usando a UR22: na 0.18.2 o KV tenta o ASIO de novo e, se não abrir, toca pelo Windows Audio na UR22 e avisa (SETTINGS > TENTAR ASIO volta); falta conferir no PC com o `.exe` novo
-- [ ] Gerar o `.exe` no HISE com a `kv_nord.dll` mais recente
-- [x] Tela Boutique (edição completa) igual ao esboço 3, com o que o motor já tem e o resto em cinza (0.27.0, `hise/Scripts/KVBoutique.js`); falta conferir no PC
+Pronto:
 
-A lista completa do que falta, com quem faz e como testar, está na seção 8 do
-[relatório da auditoria](docs/relatorio-auditoria.md).
+- [x] Piano, pianos elétricos, Clavinet, órgão e synth em 4 colunas (SYN A a D), com efeitos em tempo real
+- [x] Leitura direta da pasta NORD (programas, backups, amostras), sem converter
+- [x] Programas com STORE / SAVE PROG / LOAD, listas com busca e favoritos, marcas de alteração (*)
+- [x] Cada programa guarda a versão que o gravou e avisa se for mais nova que a instalada (0.18.8)
+- [x] Arpejador e MORPH (roda, aftertouch e pedal)
+- [x] Som com o ASIO da UR22, proteção de pico no master e motor dividido entre os núcleos do processador
+- [x] SOBREAMOSTRAGEM (desligada, econômica e máxima), que troca tocando sem estalo
+- [x] Scripts para atualizar, testar e preparar o PC (`build/`)
+
+Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
+
+- [ ] Ano / modelo dos Rhodes, Wurlitzer e Clavinet (0.28.0)
+- [ ] Tela Boutique (0.27.0); o que o motor ainda não faz aparece em cinza, "EM DESENVOLVIMENTO"
+- [ ] Refino de som do ANALOG, DCO, ENSEMBLE, PHASE DIST, WAVETABLE, PPG e VETOR, e ajustes por operador
+  do FM 4 OP (0.22.0 a 0.26.0)
+- [ ] Motores FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE (0.20.0 e 0.21.0)
+- [ ] ASIO quando o navegador está usando a UR22 (0.18.2)
+
+Em aberto:
+
+- [ ] O X do `.exe` não fecha o programa (por enquanto, feche pelo Gerenciador de Tarefas)
+
+As pendências da auditoria estão na seção 8 do [relatório da auditoria](docs/relatorio-auditoria.md) e o
+que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](docs/limites-conhecidos.md).
 
 ## Atualizar o PC
 
-Depois de cada mudança juntada no main, feche o HISE e rode no PowerShell:
+O KV Stage tem três peças, e as três precisam ser da mesma versão:
+
+| Peça | O que é | Como atualiza |
+|---|---|---|
+| `kv_nord.dll` e scripts | o motor e as telas | `Atualizar-KV.ps1` (passo 1) |
+| Nó do HISE | a ligação entre o HISE e o motor | compilar no HISE (passo 2) |
+| `KVStage.exe` | o programa de tocar | exportar no HISE (passo 3) |
+
+**Se a tabela de parâmetros cresceu e o nó ou o `.exe` continuam antigos, o KV Stage fica sem som.** O
+[CHANGELOG](CHANGELOG.md) diz "recompilar o nó do HISE" nas versões em que isso é preciso. Na dúvida,
+faça os três passos.
+
+### 1. Motor e scripts
+
+Feche o HISE e o KV Stage e rode no PowerShell:
 
 ```powershell
 cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-KV.ps1 }
@@ -65,8 +88,32 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 
 O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
-copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Depois, abra o
-HISE e confira a versão no SETTINGS.
+copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Ele não compila o
+nó nem gera o `.exe`.
+
+### 2. Nó do HISE
+
+O atualizador também não copia o código do nó (`kv_engine.h`): só avisa quando ele é diferente. Copie com:
+
+```powershell
+Copy-Item C:\KV\kv-stage\hise\DspNetworks\ThirdParty\*.h C:\KV\KVStage\DspNetworks\ThirdParty\
+```
+
+Depois, no HISE, abra o projeto `C:\KV\KVStage` e use **Export > Compile DSP networks as dll**. Quando
+terminar, salve, **feche e abra o HISE de novo**: sem isso, o passo 3 para com "Missing parameter".
+
+A mensagem "nao precisa recompilar o no" do atualizador só compara o arquivo de código. Se você copiou
+o `kv_engine.h` e ainda não compilou, ela aparece do mesmo jeito, e o nó continua velho.
+
+### 3. Programa (`.exe`)
+
+No HISE, use **Export > Export as Standalone Application** (64 bit). O programa sai em
+`C:\KV\KVStage\Binaries\Compiled\App\KVStage.exe`. Mudança nos scripts também só chega ao `.exe` assim.
+
+### 4. Conferir
+
+Abra o `KVStage.exe`, toque uma nota e veja a versão no SETTINGS. Quando o programa e o motor não batem,
+ele diz qual dos dois está velho.
 
 ## Testar o PC
 
@@ -139,6 +186,7 @@ cargo test --release --lib
 cargo run --release --bin kv-golden -- render antes     # antes da mudança
 cargo run --release --bin kv-golden -- render depois    # depois
 cargo run --release --bin kv-golden -- compare antes depois
+cargo run --release --bin kv-golden -- blocos           # mesmo som com qualquer tamanho de bloco
 ```
 
 `kv-aliasing` mede o serrilhado e `kv-bench` o uso de CPU (`kv-bench ficha`: o custo de cada efeito e de
@@ -147,11 +195,11 @@ ramo `builds` (o atualizador baixa para `C:\KV\ferramentas`), junto com o `kv-en
 CPU do motor sem o HISE e grava 4 sons para ouvir. O programa também escreve um `diag.txt` com a versão do
 motor, a taxa, o tamanho do bloco, o tempo que o motor leva em cada bloco de áudio e quantos núcleos ele usa.
 
-## Tela Boutique (esboço)
+## Tela Boutique
 
-A tela Boutique mostra todos os ajustes do motor, organizados por seção. O esboço 3 está em
-`layout/boutique-esboco-3/`: seis telas, o parecer sobre a revisão do esboço 2 e o código Python que
-desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
+O código está em `hise/Scripts/KVBoutique.js`. As imagens de cada aba estão em `layout/boutique-tela/`,
+desenhadas pelo próprio script num simulador, e o esboço que serviu de modelo em
+`layout/boutique-esboco-3/`. Cada pasta tem um `LEIA-ME.txt` (na primeira, dentro de `codigo/`).
 
 ## Pastas
 
@@ -161,15 +209,16 @@ desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
+| `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
-| `layout/` | Layout oficial do painel e os esboços da tela Boutique |
+| `layout/` | Layout oficial do painel, imagens e esboço da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
-| `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real e o quadro do plano mestre |
+| `docs/` | Anotações: arquitetura do áudio, motores, pianos, decisões, limites conhecidos, formato dos arquivos Nord, sobreamostragem, CPU, testes, créditos das gravações, auditoria e plano mestre |
 | `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
-| `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
+| `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31). O projeto que vai para o PC é o de `hise/` |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua
 biblioteca Nord e não vão para o GitHub.

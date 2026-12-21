@@ -7,6 +7,7 @@ Integra o pacote **KV Unified V4** (motor Rust unificado FM + tiers + macros mul
 - [ ] Branch criada a partir da `main` atual
 - [ ] Commits com mensagem descritiva (`feat`, `fix`, `docs` ou `chore`)
 - [ ] Sem `Samples/`, `target/`, binarios, `.log` ou credenciais/tokens no diff
+- [ ] `README.md` atualizado junto com a mudança (versão, estado atual, passos do PC, pastas), ou nada nele mudou
 - [ ] Motor Rust compila (`cargo build --release`, se aplicavel)
 - [ ] HISE compila e abre sem erro de script (se aplicavel)
 - [ ] Testado localmente (descrever o que foi verificado)
