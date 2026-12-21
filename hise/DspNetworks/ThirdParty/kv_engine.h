@@ -1044,7 +1044,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("RotaryOn", { 0.0, 1.0, 1.0 }); registerCallback<31>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("RotaryFast", { 0.0, 1.0, 1.0 }); registerCallback<32>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("RotaryDrive", { 0.0, 1.0, 0.0 }); registerCallback<33>(p); p.setDefaultValue(0.2); data.add(std::move(p)); }
-		{ parameter::data p("OscMode", { 0.0, 19.0, 1.0 }); registerCallback<34>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("OscMode", { 0.0, 20.0, 1.0 }); registerCallback<34>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Waveform", { 0.0, 4.0, 1.0 }); registerCallback<35>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Wavetable", { 0.0, 127.0, 1.0 }); registerCallback<36>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<37>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -1332,7 +1332,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("OrganLayerAGain", { 0.0, 1.5, 0.0 }); registerCallback<319>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganLayerBGain", { 0.0, 1.5, 0.0 }); registerCallback<320>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
 		{ parameter::data p("OrganLayerCGain", { 0.0, 1.5, 0.0 }); registerCallback<321>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("SynBOscMode", { 0.0, 19.0, 1.0 }); registerCallback<322>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBOscMode", { 0.0, 20.0, 1.0 }); registerCallback<322>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBWaveform", { 0.0, 4.0, 1.0 }); registerCallback<323>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBWavetable", { 0.0, 127.0, 1.0 }); registerCallback<324>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBOscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<325>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -1365,7 +1365,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("SynBFmBright", { -24.0, 24.0, 0.0 }); registerCallback<352>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBFmGrain", { 0.0, 1.0, 0.0 }); registerCallback<353>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynBFmAlgorithm", { 0.0, 40.0, 0.0 }); registerCallback<354>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("SynCOscMode", { 0.0, 19.0, 1.0 }); registerCallback<355>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCOscMode", { 0.0, 20.0, 1.0 }); registerCallback<355>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCWaveform", { 0.0, 4.0, 1.0 }); registerCallback<356>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCWavetable", { 0.0, 127.0, 1.0 }); registerCallback<357>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynCOscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<358>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
@@ -1422,7 +1422,7 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("Reserved407", { 0.0, 1.0, 0.0 }); registerCallback<409>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved408", { 0.0, 1.0, 0.0 }); registerCallback<410>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved409", { 0.0, 1.0, 0.0 }); registerCallback<411>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("SynDOscMode", { 0.0, 19.0, 1.0 }); registerCallback<412>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDOscMode", { 0.0, 20.0, 1.0 }); registerCallback<412>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynDWaveform", { 0.0, 4.0, 1.0 }); registerCallback<413>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynDWavetable", { 0.0, 127.0, 1.0 }); registerCallback<414>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynDOscCtrl", { 0.0, 1.0, 0.0 }); registerCallback<415>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }

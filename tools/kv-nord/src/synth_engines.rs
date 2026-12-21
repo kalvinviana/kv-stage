@@ -54,6 +54,11 @@ pub enum Engine {
     /// RUÍDO como oscilador: branco, rosa, marrom, azul e ruído afinado na nota (OSC CTRL = cor
     /// ou ressonância)
     Noise,
+    /// RESSÍNTESE: parciais medidos de gravações (banco do `ressintese.py`), tocados como
+    /// senoides na altura da nota. Tabela = som; forma = 32 parciais (estúdio), 16 (ao vivo),
+    /// 8, harmônico (razões inteiras) ou congelado; OSC CTRL = tempo mais lento (até 4x) ou,
+    /// no congelado, o ponto do som que fica parado
+    Resynth,
 }
 
 impl Engine {
@@ -590,6 +595,17 @@ pub struct ExtVoice {
     /// coeficientes dos modos da marimba, recalculados só quando nota ou taxa mudam
     mar_key: (u32, u32),
     mar_c: [[f32; 3]; 4],
+    /// RESSÍNTESE: zona tocando (e o som/forma que a escolheram), giro de cada parcial por
+    /// amostra (cos, sen) e a frequência dele, amplitude atual e passo por amostra, posição no
+    /// tempo do som (s) e amostras até o próximo ponto da rampa
+    rs_zone: Option<crate::ressintese::Zone>,
+    rs_key: (usize, u8),
+    rs_rot: [[f32; 2]; 32],
+    rs_f: f32,
+    rs_amp: [f32; 32],
+    rs_inc: [f32; 32],
+    rs_pos: f32,
+    rs_cnt: u32,
 }
 
 impl Default for ExtVoice {
@@ -633,6 +649,14 @@ impl Default for ExtVoice {
             ns: [[0.0; 2]; 12],
             mar_key: (0, 0),
             mar_c: [[0.0; 3]; 4],
+            rs_zone: None,
+            rs_key: (usize::MAX, 0),
+            rs_rot: [[1.0, 0.0]; 32],
+            rs_f: 0.0,
+            rs_amp: [0.0; 32],
+            rs_inc: [0.0; 32],
+            rs_pos: 0.0,
+            rs_cnt: 0,
         }
     }
 }
@@ -763,6 +787,18 @@ impl ExtVoice {
                 self.vph = [0.0, 0.33, 0.67, 0.0, 0.0, 0.0];
                 self.excite = vel;
             }
+            Engine::Resynth => {
+                // todos os parciais começam em fase de seno no zero: entrada sem estalo
+                self.re = [1.0; 32];
+                self.im = [0.0; 32];
+                self.rs_zone = None;
+                self.rs_f = 0.0;
+                self.rs_amp = [0.0; 32];
+                self.rs_inc = [0.0; 32];
+                self.rs_pos = 0.0;
+                self.rs_cnt = 0;
+                let _ = vel;
+            }
             Engine::Granular => {
                 self.grains = [Grain::default(); 12];
                 self.gclock = 1.0;
@@ -791,6 +827,71 @@ impl ExtVoice {
 
     pub fn release(&mut self) {
         self.held = false;
+    }
+
+    /// RESSÍNTESE: uma amostra. A amplitude de cada parcial anda em rampas de 16 amostras até o
+    /// nível medido na gravação naquele ponto do tempo; o giro só é recalculado quando a altura
+    /// anda mais de 0,05% (vibrato e glide em degraus de menos de 1 cent).
+    fn resynth(&mut self, sub: u8, table: usize, f: f32, ctrl: f32, sr: f32) -> f32 {
+        use crate::ressintese::{Zone, NP};
+        const BLOCO: u32 = 16;
+        let key = (table, sub);
+        if self.rs_zone.is_none() || self.rs_key != key {
+            self.rs_key = key;
+            self.rs_zone = Some(Zone::nearest(table, f));
+            self.rs_f = 0.0;
+        }
+        let Some(z) = self.rs_zone else { return 0.0 };
+        let n = match sub {
+            1 => 16,
+            2 => 8,
+            _ => NP,
+        };
+        if (f - self.rs_f).abs() > self.rs_f * 5e-4 {
+            self.rs_f = f;
+            for k in 0..n {
+                let r = if sub == 3 { (k + 1) as f32 } else { z.ratio(k) };
+                let w = TAU * f * r / sr;
+                self.rs_rot[k] = if f * r < sr * 0.45 { [w.cos(), w.sin()] } else { [1.0, 0.0] };
+            }
+        }
+        if self.rs_cnt == 0 {
+            self.rs_cnt = BLOCO;
+            // tempo do som no fim deste bloco: mais lento com OSC CTRL; no congelado, parado
+            let t = if sub == 4 {
+                0.02 + 1.5 * ctrl
+            } else {
+                self.rs_pos += BLOCO as f32 / (sr * (1.0 + 3.0 * ctrl));
+                self.rs_pos
+            };
+            for k in 0..n {
+                let r = if sub == 3 { (k + 1) as f32 } else { z.ratio(k) };
+                let alvo = if f * r < sr * 0.45 {
+                    // 10^(dB/20) = 2^(dB·log2(10)/20)
+                    crate::fastmath::exp2(z.db_at(t, k).max(-120.0) * (std::f32::consts::LOG2_10 / 20.0))
+                } else {
+                    0.0
+                };
+                self.rs_inc[k] = (alvo - self.rs_amp[k]) / BLOCO as f32;
+            }
+            // giro em f32 perde módulo devagar: corrige a cada bloco
+            for k in 0..n {
+                let m = (self.re[k] * self.re[k] + self.im[k] * self.im[k]).sqrt().max(1e-9);
+                self.re[k] /= m;
+                self.im[k] /= m;
+            }
+        }
+        self.rs_cnt -= 1;
+        let mut y = 0.0;
+        for k in 0..n {
+            let [c, s] = self.rs_rot[k];
+            let (a, b) = (self.re[k], self.im[k]);
+            self.re[k] = a * c - b * s;
+            self.im[k] = a * s + b * c;
+            self.rs_amp[k] += self.rs_inc[k];
+            y += self.im[k] * self.rs_amp[k];
+        }
+        y * 0.7
     }
 
     pub fn set_held(&mut self, h: bool) {
@@ -1061,6 +1162,7 @@ impl ExtVoice {
             Engine::FilterBank => self.filter_bank(sub, table, f, dt, ctrl, sr),
             Engine::Coupled => self.coupled(sub, table, dt, ctrl),
             Engine::Noise => self.noise(sub, f, ctrl, sr),
+            Engine::Resynth => self.resynth(sub, table, f, ctrl, sr),
         }
     }
 
@@ -1554,10 +1656,47 @@ mod tests {
     }
 
     #[test]
+    fn resynthesis_follows_the_measured_partials() {
+        use crate::ressintese::Zone;
+        let f = 261.63;
+        for sub in [0u8, 1] {
+            let mut v = ExtVoice::default();
+            v.start(Engine::Resynth, sub, f, 0.8, SR, 1);
+            let x: Vec<f32> = (0..(SR as usize)).map(|_| v.tick(Engine::Resynth, sub, 0, f, 0.0, 1.0, SR)).collect();
+            let z = Zone::nearest(0, f);
+            // janela de 100 ms em torno de 0,5 s: cada parcial forte no nível medido (±2 dB)
+            let seg = &x[(0.45 * SR) as usize..(0.55 * SR) as usize];
+            let n = if sub == 1 { 16 } else { 32 };
+            for k in 0..6 {
+                let alvo = z.db_at(0.5, k);
+                if alvo < -40.0 {
+                    continue;
+                }
+                let medido = 20.0 * (2.0 * mag(seg, f * z.ratio(k)) / 0.7).log10();
+                assert!((medido - alvo).abs() < 2.0, "forma {sub} parcial {}: {medido:.1} dB, gravação {alvo:.1} dB", k + 1);
+            }
+            // AO VIVO: parcial 20 não toca; ESTÚDIO toca se a gravação tiver
+            let p20 = mag(seg, f * z.ratio(19));
+            if n == 16 {
+                assert!(p20 < 1e-4, "{p20}");
+            }
+            assert!(x.iter().all(|y| y.is_finite() && y.abs() < 2.0));
+        }
+        // CONGELADO: o nível fica parado
+        let mut v = ExtVoice::default();
+        v.start(Engine::Resynth, 4, f, 0.8, SR, 1);
+        let x: Vec<f32> = (0..(2 * SR as usize)).map(|_| v.tick(Engine::Resynth, 4, 0, f, 0.3, 1.0, SR)).collect();
+        let a = mag(&x[(0.5 * SR) as usize..(0.6 * SR) as usize], f);
+        let b = mag(&x[(1.8 * SR) as usize..(1.9 * SR) as usize], f);
+        assert!((a / b - 1.0).abs() < 0.02, "{a} {b}");
+    }
+
+    #[test]
     fn every_engine_plays_in_tune_and_finite() {
         let engines = [
             Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm, Engine::Dco,
             Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant, Engine::FilterBank, Engine::Coupled, Engine::Noise,
+            Engine::Resynth,
         ];
         for e in engines {
             for sub in 0..5u8 {

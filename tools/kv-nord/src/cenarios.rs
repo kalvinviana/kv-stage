@@ -113,5 +113,8 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     for m in [16, 17, 18, 19] {
         for w in [0, 3] { add(&mut v, format!("syn_novo{m}_w{w}"), only("Synth"), &[("OscMode", m as f32), ("Waveform", w as f32), ("Wavetable", 3.0), ("OscCtrl", 0.5)]); }
     }
+    // ressíntese: os 4 sons de fábrica com 32 parciais, o ao vivo (16) e o congelado
+    for t in 0..4 { add(&mut v, format!("syn_ressintese_t{t}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", 0.0), ("Wavetable", t as f32)]); }
+    for w in [1, 4] { add(&mut v, format!("syn_ressintese_w{w}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", w as f32), ("Wavetable", 0.0), ("OscCtrl", 0.3)]); }
     v
 }

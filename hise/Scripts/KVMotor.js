@@ -245,7 +245,7 @@ inline function fxKey(k)
 // e: p = parâmetro (ou função de efeito com fx=true), list = opções, ou min/max/curve/fmt
 const var LISTS = {
 	osc: ["ANALOG", "WAVETBL", "FM 2OP", "FM-X 8OP", "PHASE DIST", "ADITIVO", "GRANULAR", "FISICO", "FM 4OP", "RING/AM",
-		"DCO", "PPG WAVE", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILT", "ACOPLADOS", "RUIDO"],
+		"DCO", "PPG WAVE", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILT", "ACOPLADOS", "RUIDO", "RESSINTESE"],
 	// motores dos clássicos: o seletor de forma de onda escolhe a variação
 	sub10: ["Serra+Sub", "Pulso+Sub", "Serra+Pulso", "Tudo", "Sub"],
 	sub11: ["Fixo", "Env sobe", "Env desce", "Env leve", "Suave"],
@@ -258,6 +258,9 @@ const var LISTS = {
 	sub17: ["Harmonico", "Metal", "Vidro", "Sino", "Aleatorio"],
 	sub18: ["Seno", "Triang.", "Seno+2", "Saturado", "Dobrado"],
 	sub19: ["Branco", "Rosa", "Marrom", "Azul", "Afinado"],
+	sub20: ["32 parc", "16 parc", "8 parc", "Harmon", "Congel"],
+	// sons do banco de fábrica da RESSÍNTESE (src/ressintese_data.bin, mesma ordem)
+	rsSons: ["GRAND", "CP-80", "WURLI", "PIANET"],
 	sub8: ["1:1:1:1", "1:2:3:4", "Sino", "Sub", "Metal"],
 	sub9: ["Ring", "AM", "Ring serra", "Metal", "Sino"],
 	// o que o seletor de forma de onda escolhe em cada motor
@@ -488,6 +491,7 @@ inline function showDisp(id)
 				else if (om == 11 || om == 12) c.set("text", LISTS["sub" + om][wv] + " " + fmtNum(Math.round(kvGet("Wavetable")) % 64 + 1, 0));
 				else if (om == 14) c.set("text", LISTS.sub14[wv] + " R" + fmtNum(Math.round(kvGet("Wavetable")) % 8 + 1, 0));
 				else if (om >= 16 && om <= 18) c.set("text", LISTS["sub" + om][wv] + " " + fmtNum(Math.round(kvGet("Wavetable")) % 8 + 1, 0));
+				else if (om == 20) c.set("text", LISTS.rsSons[Math.round(kvGet("Wavetable")) % LISTS.rsSons.length] + " " + LISTS.sub20[wv]);
 				else c.set("text", LISTS["sub" + om][wv]);
 			}
 		}
@@ -549,10 +553,11 @@ inline function stepDisp(id, dir)
 				kvSet("Waveform", Math.floor(cc / 64));
 				kvSet("Wavetable", cc % 64);
 			}
-			else if (kvGet("OscMode") == 11 || kvGet("OscMode") == 12 || kvGet("OscMode") == 14)
+			else if (kvGet("OscMode") == 11 || kvGet("OscMode") == 12 || kvGet("OscMode") == 14 || kvGet("OscMode") == 20)
 			{
-				// PPG / VETOR: variação (5) x tabela (64); iPD: variação (5) x razões (8)
-				local nt = kvGet("OscMode") == 14 ? 8 : 64;
+				// PPG / VETOR: variação (5) x tabela (64); iPD: variação (5) x razões (8);
+				// RESSÍNTESE: parciais (5) x som (4)
+				local nt = kvGet("OscMode") == 14 ? 8 : (kvGet("OscMode") == 20 ? LISTS.rsSons.length : 64);
 				local cc = Math.round(kvGet("Waveform")) * nt + (Math.round(kvGet("Wavetable")) % nt);
 				cc = (cc + dir + 5 * nt) % (5 * nt);
 				kvSet("Waveform", Math.floor(cc / nt));
