@@ -293,5 +293,9 @@ open(os.path.join(hise, 'DspNetworks/ThirdParty/kv_engine.h'), 'w', newline='\r\
 js = "// GERADO por tools/kv-nord/gen_hise.py: índice de cada parâmetro no módulo kv_engine\n// (0 = CarregarPiano, 1 = CarregarFM; os do motor começam em 2).\nconst var KVP = {\n"
 js += ",\n".join(f'    {p["name"]}: {i+OFF}' for i, p in enumerate(params)) + "\n};\n"
 js += "const var KVP_OFFSET = 2;\nconst var KVP_RANGE = [\n    [0, 1000, 0],\n    [0, 1000, 0],\n" + ",\n".join(f'    [{p["min"]}, {p["max"]}, {p["def"]}]' for p in params) + "\n];\n"
+# tier de cada parâmetro (Boutique: bolinhas e painel TIER): 0 macro do Stage, 1 painel do Stage,
+# 2 só na Boutique, 3 escondido; na mesma ordem do KVP_RANGE (índice = KVP[nome])
+TIER_N = {"stage_macro": 0, "stage_visible": 1, "advanced_only": 2, "hidden": 3}
+js += "const var KVP_TIER = [3, 3, " + ", ".join(str(TIER_N.get(p.get("tier", "advanced_only"), 2)) for p in params) + "];\n"
 open(os.path.join(hise, 'Scripts/KVParams.js'), 'w', newline='\r\n').write(js)
 print("ok", N)

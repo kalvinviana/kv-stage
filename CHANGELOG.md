@@ -2,6 +2,87 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.27.0 (21/12/2026): tela Boutique igual ao esboço 3
+- Pedido do Kalvin: "eu quero igual ao esboço que nós fizemos, com todos os motores, com todas as edições". A primeira tentativa (páginas no estilo do EDITAR) foi trocada pela tela do esboço 3. Só o script do HISE muda; o motor e o som são os da 0.26.0. **Precisa gerar o `.exe` no HISE e conferir no PC** (daqui não dá para abrir o HISE).
+- **Novo `hise/Scripts/KVBoutique.js`**: um painel do tamanho da janela, desenhado como o esboço 3 (1920 x 1080 posto em escala na janela de 1540 x 1236, com a altura esticada para não sobrar faixa preta). Abre pelo botão **ABRIR BOUTIQUE** no rodapé de qualquer página do EDITAR, na aba daquela página; **VOLTAR AO STAGE** fecha.
+- Moldura do esboço: faixa vermelha com o programa (< > troca), CPU e versão; abas **PIANO, ORGAO, SYNTH · SOM, SYNTH · MOVIMENTO, SYNTH · SAIDA, EFEITOS, AMP · MASTER · MIDI**; **DESFAZER / REFAZER**, **A / B** (compara duas versões do som), **COPIAR / COLAR** (os ajustes da página, para outra camada ou cadeia), **BUSCAR** ajuste, **EDITAR TIER**; lista da esquerda (motores, modelos, cadeias); painel **TIER / EXPOSICAO NO STAGE** com o ajuste escolhido, os macros do Stage da página e a contagem por tier; legenda e **MODO DEV** (mostra as marcas do esboço no lugar do cinza).
+- Knob: arrastar para cima/baixo (com Shift, fino), duplo clique volta ao padrão. Seletor: metade esquerda volta, direita avança. Tudo vale para a camada escolhida (A, B, C, D no alto).
+- **SYNTH · SOM** muda com o motor escolhido na lista: ANALOG igual à tela 1 (oscilador, OSC 2/sub/ruído, filtro, roteamento em cinza, envelopes, qualidade, voz e unison, ANEL num bloco que abre); **WAVETBL / PPG / VETOR** igual à tela 3; **FM 4 OP** igual à tela 2 com os 8 algoritmos clicáveis, jogo de formas e o ajuste por operador do motor 0.23.0 (nível, razão, ataque, decaimento, sustain, FB no OP4) e o envelope de cada operador; **FM-X** com voz DX7, algoritmo, brilho e grão; os outros motores com forma, variação e OSC CTRL do motor.
+- **SYNTH · MOVIMENTO:** LFO 1, vibrato, arpejo, acento e o MORPH 3 x 6 inteiro (roda, aftertouch e pedal). **SYNTH · SAIDA:** seção, camadas A-D, calor e vocoder. **EFEITOS:** as 9 cadeias, a tira com ON/OFF de cada efeito, o efeito escolhido aberto, o delay/reverb e a lista de IRs da pasta. **ORGAO:** igual à tela 6 (abas do FARFISA; drawbars arrastáveis nos outros; percussão, roda de tons e calor no B3). **PIANO:** acústico, piano elétrico ou Clavinet D6, com todos os ajustes. **AMP · MASTER · MIDI:** pré, gabinete e microfone de cada seção; master, fita e trafo; canais MIDI e ACEITA.
+- Visores calculados dos ajustes (forma de onda, curva do filtro, envelopes, espectro, tabela, LFO, toque, teclado, EQ, harmônicos dos drawbars). Os que precisam do som do motor (nível ao vivo, modulação agora) ficam em cinza.
+- O que o motor ainda não faz aparece em **cinza "EM DESENVOLVIMENTO"** e não responde: roteamento dos filtros, editor de formas, detune/release/teclado/força e mudo/solo por operador, LFO 2/ENV 3/matriz, série/paralelo/envio e mix/saída por efeito, mais ajustes do reverb e do delay, freio da Leslie, microfones do piano, limitador, MIDI learn.
+- `gen_hise.py` grava `KVP_TIER` (tier de cada parâmetro) no `KVParams.js`. `layout/boutique-0.27.0/` (a tentativa anterior) saiu; as prévias novas estão em `layout/boutique-tela/`, desenhadas pelo próprio script num simulador (`layout/boutique-tela/codigo/sim.js`).
+
+## 0.26.0 (21/12/2026): refino dos motores, ANALOG com menos serrilhado e mais cenários no kv-golden
+- Pedido do Kalvin ("todos refinamento, se der coloca mais parâmetros do kv-golden"). **Muda um pouco o som do ANALOG** (o motor padrão do synth) e de tudo que usa o oscilador dele: ouvir no PC antes de juntar.
+- **ANALOG e OSC 2:** as bordas da serra, do pulso, da super-serra, do triângulo e do OSC 2 passaram para o polyBLEP de 4 pontos (o mesmo do DCO na 0.25.0). Serrilhado na nota 93 (1760 Hz), SOBREAMOSTRAGEM desligada: serra -27 → -34 dB, pulso -28 → -35 dB, SYNC -22 → -29 dB, o motor no geral -28 → -37 dB. O topo escurece uns 2,5 dB só na banda de 16 kHz (pior caso 3,4 dB); volume e CPU iguais.
+- Tentado e desfeito: correção do salto do SYNC quando o mestre reinicia o escravo. Piorou nas razões não inteiras (a borda do escravo confunde o reinício com uma volta dele); fazer direito pede reescrever o oscilador do SYNC.
+- **FM 4 op: ANTI-SERRILHADO opcional** (`Fm4AntiAlias`, um por camada, desligado por padrão: o som de antes não muda). Nos algoritmos em cascata com OSC CTRL alto, a banda das laterais passa da metade da taxa mesmo nas notas médias: com OSC CTRL 0,6 no algoritmo 1, o som era mais serrilhado que nota já no C4 (-7 dB), e nem a SOBREAMOSTRAGEM MÁXIMA resolvia (-22 dB). Ligado, ele limita o índice pela banda calculada em cascata pelo algoritmo (Carson, calibrado por medida). É uma troca, por isso é opção:
+
+  | Algoritmo 1, OSC CTRL 0,6 | serrilhado desligado → ANTI | com ECONÔMICA | harmônicos (THD) |
+  |---|---|---|---|
+  | C4 | -7 → -21 dB | -18 → -43 dB | +8,7 → +5,4 dB |
+  | C5 | -2 → -48 dB | -8 → -59 dB | +8,4 → -6,6 dB |
+  | C6 | -3 → -86 dB | -7 → -91 dB | +6,9 → -15 dB |
+
+  Nas notas agudas o som fica bem mais escuro com ele ligado. Testado e descartado: o teto sempre ligado (Carson puro tirava o brilho até do C4).
+- **`kv-golden`: 134 cenários novos** (agora 508 cenários, 772 assinaturas): as 5 formas de cada motor que ainda não tinha cenário por forma (ADITIVO, GRANULAR, FÍSICO, RING/AM, PPG, VETOR, LA, iPD, FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO), com OSC CTRL baixo e alto; o SYNC com razões inteiras e não inteiras; as 5 formas do OSC 2; e o FM 4 op com o ANTI-SERRILHADO. `kv-golden blocos` com todos: nenhuma diferença acima de -90 dB.
+- Das assinaturas antigas mudaram 129: as do ANALOG (`syn_w*`, `syn_motor0`, `syn_misc*`...) e as de efeitos, rig, calor e `tudo`, que usam o ANALOG como fonte.
+- 4 parâmetros novos no fim da tabela (889 no total); tabela congelada em `compat/tabela-0.26.0.txt`. **Recompilar o nó do HISE.**
+- Teste `sobreamostragem_tira_serrilhado_do_agudo` ajustado: a desligada melhorou com o polyBLEP de 4 pontos, então a diferença para a MÁXIMA caiu de uns 23 para 20 dB; agora ele confere também que a MÁXIMA fica abaixo de -38 dB.
+
+## 0.25.0 (21/12/2026): ENSEMBLE mais escuro e DCO com menos serrilhado
+- Pedido do Kalvin (melhorias dos motores). **Muda o som do ENSEMBLE (mais escuro) e um pouco o do DCO**: ouvir no PC antes de juntar.
+- **ENSEMBLE:** as máquinas de cordas (Solina, ARP Omni...) passavam o som pelo ensemble de chips BBD, e os filtros desses chips tiravam o topo. Agora o motor tem esse filtro (dois polos em 9 kHz): -12 dB em 16 kHz, uns -4 dB em 7 kHz, volume -0,24 dB. As bordas das serras e do pulso passaram para o polyBLEP de 4 pontos.
+- **DCO:** serra, pulso e sub com o polyBLEP de 4 pontos (B-spline cúbica, duas amostras de cada lado da borda) no lugar do de 2 pontos. O topo escurece pouco: -2,75 dB só na banda de 16 kHz, volume igual.
+- `kv-aliasing` (serrilhado, SOBREAMOSTRAGEM desligada, mais negativo = melhor):
+
+  | | antes | agora |
+  |---|---|---|
+  | DCO, nota 93 | -52 dB | -64 dB |
+  | DCO, nota 100 | -47 dB | -60 dB |
+  | DCO serra+pulso, nota 93 | -28 dB | -37 dB |
+  | DCO com DRIVE, nota 93 | -30 dB | -33 dB |
+  | ENSEMBLE, nota 93 | -49 dB | -80 dB |
+  | ENSEMBLE com DRIVE, nota 93 | -33 dB | -51 dB |
+
+- CPU: DCO igual; ENSEMBLE uns 0,3 ponto a mais com 12 vozes (o filtro).
+- Testes: `blep4_e_continuo`; `kv-golden`: 16 cenários novos (as 5 formas do DCO com o pulso largo e estreito e com o LFO no PWM, as 5 do ENSEMBLE com o ensemble no máximo). Das assinaturas antigas só mudaram `syn_motor10` (DCO) e `syn_motor15` (ENSEMBLE) e as variações deles.
+
+## 0.24.0 (21/12/2026): PHASE DIST sem serrilhado nas notas agudas
+- Pedido do Kalvin (melhorias dos motores). **Muda o som do PHASE DIST só nas notas agudas com o DCW (OSC CTRL) alto e na forma ressonante**: ouvir no PC antes de juntar. Os cenários antigos do `kv-golden` não mudaram (nenhum chegava a esses extremos).
+- O DCW deixa a subida de cada ciclo mais curta. Com ele no máximo, a partir de umas notas médias a subida ficava menor que uma amostra e virava um degrau: no pulso, o som era quase todo serrilhado. Agora a subida nunca fica mais curta que 4 amostras (com a SOBREAMOSTRAGEM ligada isso vale na taxa interna, então ela fica mais curta e mais brilhante).
+- Forma ressonante: a "ressonância" (até 15 vezes a nota) agora para abaixo de 0,4 da taxa de saída, e a quina da janela quando o ciclo recomeça é arredondada (polyBLAMP).
+- `kv-aliasing` (serrilhado em dB abaixo do som, SOBREAMOSTRAGEM desligada; mais negativo = melhor):
+
+  | Forma, DCW no máximo | nota 84 (C6) antes → agora | nota 100 antes → agora |
+  |---|---|---|
+  | serra | -20 → -59 | -15 → -56 |
+  | quadrada | -18 → -32 | -15 → -32 |
+  | pulso | -1 → -27 | -1 → -27 |
+  | ressonante | -23 → -25 | -0,1 → -23 (ECONÔMICA: -11 → -38) |
+
+  O brilho cai pouco (THD da serra na nota 84: -6,1 → -6,8 dB). CPU igual.
+- O "envelope no DCW" do plano já existia: o `EnvOscCtrl` (envelope do filtro movendo o OSC CTRL). Agora há cenários dele no `kv-golden`.
+- Testes: `dcw_maximo_nao_vira_degrau` (nenhuma forma salta de uma amostra para a outra); `kv-aliasing` com as 5 formas e o DCW no máximo; `kv-golden`: 9 cenários novos (as 5 formas com DCW 1, o DCW pelo envelope e a ressonante com a SOBREAMOSTRAGEM).
+
+## 0.23.0 (21/12/2026): FM 4 op com ajustes por operador
+- Pedido do Kalvin (melhorias dos motores). Como no TX81Z, cada um dos 4 operadores do FM 4 op agora tem ajuste próprio, em cada camada do synth (A sem prefixo, B/C/D com SynB/SynC/SynD):
+  - `Fm4Op1Level` a `Fm4Op4Level` (0 a 1): na portadora é o volume; no modulador, quanto ele modula;
+  - `Fm4Op1Ratio` a `Fm4Op4Ratio` (0 a 32): a razão de frequência; 0 = a da forma, como antes;
+  - `Fm4Op1Attack`, `...Decay` e `...Sustain`: envelope próprio do operador (ataque e decaimento em segundos, e o nível em que o decaimento para); decaimento 0 = sem envelope próprio, como antes. A soltura segue o envelope do synth;
+  - `Fm4Feedback` (0 a 1): realimentação do OP4 fixa; 0 = automática (OSC CTRL x índice), como antes. Para quase nenhuma, use 0,01.
+- **Os sons de antes não mudam:** com os padrões, as 602 assinaturas do `kv-golden` são as mesmas, bit a bit. São 84 parâmetros novos no fim da tabela (agora 885); tabela congelada em `compat/tabela-0.23.0.txt`. **Precisa recompilar o nó do HISE** (o `kv_engine.h` mudou).
+- Ainda não há botões para eles: entram na tela Boutique (página FM 4 OP do esboço 3). Até lá, dá para mexer pelo HISE.
+- Testes novos (`testes_fm4`): moduladores com nível 0 dão o mesmo som, bit a bit, do OSC CTRL em 0; razão 2 toca uma oitava acima; o envelope próprio decai e sobe. `kv-golden`: 11 cenários novos (níveis, razões, envelopes e realimentação nos algoritmos 1 e 5, e na camada B); `blocos` sem nada acima de -90 dB. CPU igual dentro da variação da medida.
+
+## 0.22.0 (21/12/2026): WAVETABLE sem degrau de brilho no glide e no vibrato
+- Pedido do Kalvin (melhorias dos motores, começando pelo Wavetable). **Muda um pouco o som** do WAVETABLE, do PPG e do VETOR (os três leem as mesmas tabelas): ouvir no PC antes de juntar.
+- Cada tabela tem versões com menos harmônicos para as notas agudas (mips). Até aqui a troca de uma para a outra era seca: num glide ou num vibrato largo, quando a nota passava do ponto, os harmônicos de cima sumiam de uma vez e o brilho dava um degrau. Agora, no último quarto de oitava antes do ponto, o motor mistura as duas versões e a troca fica gradual. Só tira harmônicos (não serrilha mais), e fora dessa faixa o som é o mesmo de antes, bit a bit.
+- Medido (teste novo `glide_nao_da_degrau_de_brilho`, um glide de 1,5 oitava medindo o brilho a cada 50 ms): o maior salto caiu de 22% para 3% (tabela 0), de 271% para 18% (tabela 44) e de 56% para 4% (tabela 56).
+- Com nota parada: diferença de no máximo 0,67 dB numa banda de 16 kHz (PPG), volume igual. CPU igual (WAVETABLE com 12 vozes: 11,3% contra 11,4%). Serrilhado (`kv-aliasing`, ECONÔMICA): WAVETABLE de -88 para -96 dB, PPG com DRIVE de -33 para -36 dB.
+- Testado e descartado: interpolação cúbica entre as amostras da tabela. Não mudou nada mensurável (a tabela tem 1024 pontos) e gastava CPU.
+- `kv-golden`: 18 cenários novos (glide e vibrato de um semitom no WAVETABLE, PPG e VETOR, nas tabelas 0, 44 e 56). Das assinaturas antigas, só mudaram as do WAVETABLE, PPG e VETOR (`syn_mode1`, `syn_motor11`, `syn_motor12` e as variações deles).
 ## 0.21.1 (21/12/2026): kv-golden com roteiros e piano de amostras; análise dos pianos
 - Pedido do Kalvin: estudar o que dá para melhorar nos pianos (amostras, híbrido, modelagem; Rhodes, Wurlitzer, CP, acústico), com o estudo "Plano de aperfeiçoamento do motor de piano" e projetos abertos, e pôr mais testes no `kv-golden`. A análise está em [`docs/piano-analise.md`](docs/piano-analise.md): o que o motor já faz, o que vale do estudo, o que existe fora (licença de cada um), viabilidade item por item e a ordem proposta.
 - **kv-golden com roteiros.** Até aqui todo cenário tocava o mesmo arpejo. Agora há 8 roteiros: arpejo (o de sempre), pedal (com meio pedal), nota repetida, curva de força, pontas do teclado, staccato, trilo e acordes com pedal. `KV_GOLDEN_ROTEIRO=pedal` toca qualquer cenário com outro roteiro.

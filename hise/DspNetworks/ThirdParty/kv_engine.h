@@ -8,7 +8,7 @@
 // - Parâmetro 1 "CarregarFM": o script grava a lista de bancos .syx do DX7 (um caminho por linha)
 //   em C:\KV\KVStage\kvnord\fm.txt e muda este parâmetro; os nomes das vozes saem em
 //   C:\KV\KVStage\kvnord\fm-nomes.txt.
-// - Parâmetros 2..802: os parâmetros do motor, com o valor real (Hz, ms, dB...).
+// - Parâmetros 2..890: os parâmetros do motor, com o valor real (Hz, ms, dB...).
 // ============================================================================
 #pragma once
 
@@ -53,7 +53,7 @@ struct KvEngineApi
 	bool ok() const
 	{
 		return create && destroy && setParam && loadPiano && noteOn && noteOff && controller && bend && render
-			&& count && loadFm && count() == 801;
+			&& count && loadFm && count() == 889;
 	}
 
 	static KvEngineApi& get()
@@ -115,11 +115,11 @@ template <int NV> struct kv_engine : public data::base
 	static constexpr int NumAudioFiles = 0;
 	static constexpr int NumFilters = 0;
 	static constexpr int NumDisplayBuffers = 0;
-	static constexpr int NumEngineParams = 801;
+	static constexpr int NumEngineParams = 889;
 
 	kv_engine()
 	{
-		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 16.0f, 0.0f, 0.3f, 0.3f, 1.0f, 12.0f, 0.0f, 1.0f, 2.0f, 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 120.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 21.0f, 108.0f, 21.0f, 108.0f, 21.0f, 108.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f };
+		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 16.0f, 0.0f, 0.3f, 0.3f, 1.0f, 12.0f, 0.0f, 1.0f, 2.0f, 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 120.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 21.0f, 108.0f, 21.0f, 108.0f, 21.0f, 108.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 		for (int i = 0; i < NumEngineParams; i++)
 			values[i] = d[i];
 	}
@@ -1006,6 +1006,94 @@ template <int NV> struct kv_engine : public data::base
 		if constexpr (P == 800) set(798, v);
 		if constexpr (P == 801) set(799, v);
 		if constexpr (P == 802) set(800, v);
+		if constexpr (P == 803) set(801, v);
+		if constexpr (P == 804) set(802, v);
+		if constexpr (P == 805) set(803, v);
+		if constexpr (P == 806) set(804, v);
+		if constexpr (P == 807) set(805, v);
+		if constexpr (P == 808) set(806, v);
+		if constexpr (P == 809) set(807, v);
+		if constexpr (P == 810) set(808, v);
+		if constexpr (P == 811) set(809, v);
+		if constexpr (P == 812) set(810, v);
+		if constexpr (P == 813) set(811, v);
+		if constexpr (P == 814) set(812, v);
+		if constexpr (P == 815) set(813, v);
+		if constexpr (P == 816) set(814, v);
+		if constexpr (P == 817) set(815, v);
+		if constexpr (P == 818) set(816, v);
+		if constexpr (P == 819) set(817, v);
+		if constexpr (P == 820) set(818, v);
+		if constexpr (P == 821) set(819, v);
+		if constexpr (P == 822) set(820, v);
+		if constexpr (P == 823) set(821, v);
+		if constexpr (P == 824) set(822, v);
+		if constexpr (P == 825) set(823, v);
+		if constexpr (P == 826) set(824, v);
+		if constexpr (P == 827) set(825, v);
+		if constexpr (P == 828) set(826, v);
+		if constexpr (P == 829) set(827, v);
+		if constexpr (P == 830) set(828, v);
+		if constexpr (P == 831) set(829, v);
+		if constexpr (P == 832) set(830, v);
+		if constexpr (P == 833) set(831, v);
+		if constexpr (P == 834) set(832, v);
+		if constexpr (P == 835) set(833, v);
+		if constexpr (P == 836) set(834, v);
+		if constexpr (P == 837) set(835, v);
+		if constexpr (P == 838) set(836, v);
+		if constexpr (P == 839) set(837, v);
+		if constexpr (P == 840) set(838, v);
+		if constexpr (P == 841) set(839, v);
+		if constexpr (P == 842) set(840, v);
+		if constexpr (P == 843) set(841, v);
+		if constexpr (P == 844) set(842, v);
+		if constexpr (P == 845) set(843, v);
+		if constexpr (P == 846) set(844, v);
+		if constexpr (P == 847) set(845, v);
+		if constexpr (P == 848) set(846, v);
+		if constexpr (P == 849) set(847, v);
+		if constexpr (P == 850) set(848, v);
+		if constexpr (P == 851) set(849, v);
+		if constexpr (P == 852) set(850, v);
+		if constexpr (P == 853) set(851, v);
+		if constexpr (P == 854) set(852, v);
+		if constexpr (P == 855) set(853, v);
+		if constexpr (P == 856) set(854, v);
+		if constexpr (P == 857) set(855, v);
+		if constexpr (P == 858) set(856, v);
+		if constexpr (P == 859) set(857, v);
+		if constexpr (P == 860) set(858, v);
+		if constexpr (P == 861) set(859, v);
+		if constexpr (P == 862) set(860, v);
+		if constexpr (P == 863) set(861, v);
+		if constexpr (P == 864) set(862, v);
+		if constexpr (P == 865) set(863, v);
+		if constexpr (P == 866) set(864, v);
+		if constexpr (P == 867) set(865, v);
+		if constexpr (P == 868) set(866, v);
+		if constexpr (P == 869) set(867, v);
+		if constexpr (P == 870) set(868, v);
+		if constexpr (P == 871) set(869, v);
+		if constexpr (P == 872) set(870, v);
+		if constexpr (P == 873) set(871, v);
+		if constexpr (P == 874) set(872, v);
+		if constexpr (P == 875) set(873, v);
+		if constexpr (P == 876) set(874, v);
+		if constexpr (P == 877) set(875, v);
+		if constexpr (P == 878) set(876, v);
+		if constexpr (P == 879) set(877, v);
+		if constexpr (P == 880) set(878, v);
+		if constexpr (P == 881) set(879, v);
+		if constexpr (P == 882) set(880, v);
+		if constexpr (P == 883) set(881, v);
+		if constexpr (P == 884) set(882, v);
+		if constexpr (P == 885) set(883, v);
+		if constexpr (P == 886) set(884, v);
+		if constexpr (P == 887) set(885, v);
+		if constexpr (P == 888) set(886, v);
+		if constexpr (P == 889) set(887, v);
+		if constexpr (P == 890) set(888, v);
 	}
 
 	void createParameters(ParameterDataList& data)
@@ -1813,6 +1901,94 @@ template <int NV> struct kv_engine : public data::base
 		{ parameter::data p("PianoBodyIR", { 0.0, 1000.0, 0.0 }); registerCallback<800>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoBodyMix", { 0.0, 1.0, 0.0 }); registerCallback<801>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
 		{ parameter::data p("OversampleMode", { 0.0, 2.0, 1.0 }); registerCallback<802>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op1Level", { 0.0, 1.0, 0.0 }); registerCallback<803>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op2Level", { 0.0, 1.0, 0.0 }); registerCallback<804>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op3Level", { 0.0, 1.0, 0.0 }); registerCallback<805>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op4Level", { 0.0, 1.0, 0.0 }); registerCallback<806>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op1Ratio", { 0.0, 32.0, 0.0 }); registerCallback<807>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op2Ratio", { 0.0, 32.0, 0.0 }); registerCallback<808>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op3Ratio", { 0.0, 32.0, 0.0 }); registerCallback<809>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op4Ratio", { 0.0, 32.0, 0.0 }); registerCallback<810>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op1Attack", { 0.0, 10.0, 0.0 }); registerCallback<811>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op2Attack", { 0.0, 10.0, 0.0 }); registerCallback<812>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op3Attack", { 0.0, 10.0, 0.0 }); registerCallback<813>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op4Attack", { 0.0, 10.0, 0.0 }); registerCallback<814>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op1Decay", { 0.0, 20.0, 0.0 }); registerCallback<815>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op2Decay", { 0.0, 20.0, 0.0 }); registerCallback<816>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op3Decay", { 0.0, 20.0, 0.0 }); registerCallback<817>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op4Decay", { 0.0, 20.0, 0.0 }); registerCallback<818>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op1Sustain", { 0.0, 1.0, 0.0 }); registerCallback<819>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op2Sustain", { 0.0, 1.0, 0.0 }); registerCallback<820>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op3Sustain", { 0.0, 1.0, 0.0 }); registerCallback<821>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Op4Sustain", { 0.0, 1.0, 0.0 }); registerCallback<822>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4Feedback", { 0.0, 1.0, 0.0 }); registerCallback<823>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op1Level", { 0.0, 1.0, 0.0 }); registerCallback<824>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op2Level", { 0.0, 1.0, 0.0 }); registerCallback<825>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op3Level", { 0.0, 1.0, 0.0 }); registerCallback<826>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op4Level", { 0.0, 1.0, 0.0 }); registerCallback<827>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op1Ratio", { 0.0, 32.0, 0.0 }); registerCallback<828>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op2Ratio", { 0.0, 32.0, 0.0 }); registerCallback<829>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op3Ratio", { 0.0, 32.0, 0.0 }); registerCallback<830>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op4Ratio", { 0.0, 32.0, 0.0 }); registerCallback<831>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op1Attack", { 0.0, 10.0, 0.0 }); registerCallback<832>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op2Attack", { 0.0, 10.0, 0.0 }); registerCallback<833>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op3Attack", { 0.0, 10.0, 0.0 }); registerCallback<834>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op4Attack", { 0.0, 10.0, 0.0 }); registerCallback<835>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op1Decay", { 0.0, 20.0, 0.0 }); registerCallback<836>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op2Decay", { 0.0, 20.0, 0.0 }); registerCallback<837>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op3Decay", { 0.0, 20.0, 0.0 }); registerCallback<838>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op4Decay", { 0.0, 20.0, 0.0 }); registerCallback<839>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op1Sustain", { 0.0, 1.0, 0.0 }); registerCallback<840>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op2Sustain", { 0.0, 1.0, 0.0 }); registerCallback<841>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op3Sustain", { 0.0, 1.0, 0.0 }); registerCallback<842>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Op4Sustain", { 0.0, 1.0, 0.0 }); registerCallback<843>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4Feedback", { 0.0, 1.0, 0.0 }); registerCallback<844>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op1Level", { 0.0, 1.0, 0.0 }); registerCallback<845>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op2Level", { 0.0, 1.0, 0.0 }); registerCallback<846>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op3Level", { 0.0, 1.0, 0.0 }); registerCallback<847>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op4Level", { 0.0, 1.0, 0.0 }); registerCallback<848>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op1Ratio", { 0.0, 32.0, 0.0 }); registerCallback<849>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op2Ratio", { 0.0, 32.0, 0.0 }); registerCallback<850>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op3Ratio", { 0.0, 32.0, 0.0 }); registerCallback<851>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op4Ratio", { 0.0, 32.0, 0.0 }); registerCallback<852>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op1Attack", { 0.0, 10.0, 0.0 }); registerCallback<853>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op2Attack", { 0.0, 10.0, 0.0 }); registerCallback<854>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op3Attack", { 0.0, 10.0, 0.0 }); registerCallback<855>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op4Attack", { 0.0, 10.0, 0.0 }); registerCallback<856>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op1Decay", { 0.0, 20.0, 0.0 }); registerCallback<857>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op2Decay", { 0.0, 20.0, 0.0 }); registerCallback<858>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op3Decay", { 0.0, 20.0, 0.0 }); registerCallback<859>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op4Decay", { 0.0, 20.0, 0.0 }); registerCallback<860>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op1Sustain", { 0.0, 1.0, 0.0 }); registerCallback<861>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op2Sustain", { 0.0, 1.0, 0.0 }); registerCallback<862>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op3Sustain", { 0.0, 1.0, 0.0 }); registerCallback<863>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Op4Sustain", { 0.0, 1.0, 0.0 }); registerCallback<864>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4Feedback", { 0.0, 1.0, 0.0 }); registerCallback<865>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op1Level", { 0.0, 1.0, 0.0 }); registerCallback<866>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op2Level", { 0.0, 1.0, 0.0 }); registerCallback<867>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op3Level", { 0.0, 1.0, 0.0 }); registerCallback<868>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op4Level", { 0.0, 1.0, 0.0 }); registerCallback<869>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op1Ratio", { 0.0, 32.0, 0.0 }); registerCallback<870>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op2Ratio", { 0.0, 32.0, 0.0 }); registerCallback<871>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op3Ratio", { 0.0, 32.0, 0.0 }); registerCallback<872>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op4Ratio", { 0.0, 32.0, 0.0 }); registerCallback<873>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op1Attack", { 0.0, 10.0, 0.0 }); registerCallback<874>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op2Attack", { 0.0, 10.0, 0.0 }); registerCallback<875>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op3Attack", { 0.0, 10.0, 0.0 }); registerCallback<876>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op4Attack", { 0.0, 10.0, 0.0 }); registerCallback<877>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op1Decay", { 0.0, 20.0, 0.0 }); registerCallback<878>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op2Decay", { 0.0, 20.0, 0.0 }); registerCallback<879>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op3Decay", { 0.0, 20.0, 0.0 }); registerCallback<880>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op4Decay", { 0.0, 20.0, 0.0 }); registerCallback<881>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op1Sustain", { 0.0, 1.0, 0.0 }); registerCallback<882>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op2Sustain", { 0.0, 1.0, 0.0 }); registerCallback<883>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op3Sustain", { 0.0, 1.0, 0.0 }); registerCallback<884>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Op4Sustain", { 0.0, 1.0, 0.0 }); registerCallback<885>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4Feedback", { 0.0, 1.0, 0.0 }); registerCallback<886>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Fm4AntiAlias", { 0.0, 1.0, 0.0 }); registerCallback<887>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynBFm4AntiAlias", { 0.0, 1.0, 0.0 }); registerCallback<888>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynCFm4AntiAlias", { 0.0, 1.0, 0.0 }); registerCallback<889>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynDFm4AntiAlias", { 0.0, 1.0, 0.0 }); registerCallback<890>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 	}
 
 private:

@@ -424,7 +424,39 @@ pub const X_BODY_MIX: usize = X_BODY_IR + 1;
 pub const X_OVERSAMPLE: usize = X_BODY_MIX + 1;
 /// padrão da SOBREAMOSTRAGEM (0 = como antes)
 pub const OVERSAMPLE_DEFAULT: f32 = 0.0;
-pub const NUM_PARAMS: usize = X_OVERSAMPLE + 1;
+/// FM 4 op por operador (dez/2026), um bloco por camada do synth (A sem prefixo, B/C/D com
+/// SynB/SynC/SynD): nível, razão (0 = a da forma), envelope próprio (ataque, decaimento e o nível
+/// em que ele para; decaimento 0 = sem envelope) e realimentação do OP4 (0 = automática).
+/// Os padrões dão o som de antes, bit a bit.
+pub const X_SYN3_BASE: usize = X_OVERSAMPLE + 1;
+pub const SYN3_PARAMS: [ParamInfo; 21] = [
+    p("Fm4Op1Level", 0.0, 1.0, 1.0),
+    p("Fm4Op2Level", 0.0, 1.0, 1.0),
+    p("Fm4Op3Level", 0.0, 1.0, 1.0),
+    p("Fm4Op4Level", 0.0, 1.0, 1.0),
+    p("Fm4Op1Ratio", 0.0, 32.0, 0.0),
+    p("Fm4Op2Ratio", 0.0, 32.0, 0.0),
+    p("Fm4Op3Ratio", 0.0, 32.0, 0.0),
+    p("Fm4Op4Ratio", 0.0, 32.0, 0.0),
+    p("Fm4Op1Attack", 0.0, 10.0, 0.0),
+    p("Fm4Op2Attack", 0.0, 10.0, 0.0),
+    p("Fm4Op3Attack", 0.0, 10.0, 0.0),
+    p("Fm4Op4Attack", 0.0, 10.0, 0.0),
+    p("Fm4Op1Decay", 0.0, 20.0, 0.0),
+    p("Fm4Op2Decay", 0.0, 20.0, 0.0),
+    p("Fm4Op3Decay", 0.0, 20.0, 0.0),
+    p("Fm4Op4Decay", 0.0, 20.0, 0.0),
+    p("Fm4Op1Sustain", 0.0, 1.0, 0.0),
+    p("Fm4Op2Sustain", 0.0, 1.0, 0.0),
+    p("Fm4Op3Sustain", 0.0, 1.0, 0.0),
+    p("Fm4Op4Sustain", 0.0, 1.0, 0.0),
+    p("Fm4Feedback", 0.0, 1.0, 0.0),
+];
+pub const SYN3_N: usize = SYN3_PARAMS.len();
+/// ANTI-SERRILHADO do FM 4 op (desde a 0.26.0), um por camada (Fm4AntiAlias, SynBFm4AntiAlias...):
+/// 0 = desligado, como antes; 1 = teto no índice nas notas agudas
+pub const X_FM4_AA: usize = X_SYN3_BASE + 4 * SYN3_N;
+pub const NUM_PARAMS: usize = X_FM4_AA + 4;
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
 /// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
@@ -783,6 +815,14 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_OVERSAMPLE {
             return Some(("OversampleMode".into(), 0.0, 2.0, OVERSAMPLE_DEFAULT));
+        }
+        if i >= X_FM4_AA {
+            return Some((format!("{}Fm4AntiAlias", ["", "SynB", "SynC", "SynD"][i - X_FM4_AA]), 0.0, 1.0, 0.0));
+        }
+        if i >= X_SYN3_BASE {
+            let (l, k) = ((i - X_SYN3_BASE) / SYN3_N, (i - X_SYN3_BASE) % SYN3_N);
+            let q = &SYN3_PARAMS[k];
+            return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
         }
         if i >= X_SYN2_BASE {
             let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
@@ -1734,6 +1774,25 @@ impl KvEngine {
     }
 
     fn apply_other(&mut self, i: usize, v: f32) {
+        if (X_FM4_AA..NUM_PARAMS).contains(&i) {
+            let l = i - X_FM4_AA;
+            let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+            s.fm4.anti_alias = v >= 0.5;
+            return;
+        }
+        if (X_SYN3_BASE..X_FM4_AA).contains(&i) {
+            let (l, k) = ((i - X_SYN3_BASE) / SYN3_N, (i - X_SYN3_BASE) % SYN3_N);
+            let f = &mut if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] }.fm4;
+            match k {
+                0..=3 => f.level[k] = v.clamp(0.0, 1.0),
+                4..=7 => f.ratio[k - 4] = v.clamp(0.0, 32.0),
+                8..=11 => f.attack[k - 8] = v.clamp(0.0, 10.0),
+                12..=15 => f.decay[k - 12] = v.clamp(0.0, 20.0),
+                16..=19 => f.sustain[k - 16] = v.clamp(0.0, 1.0),
+                _ => f.feedback = v.clamp(0.0, 1.0),
+            }
+            return;
+        }
         if (X_SYN2_BASE..X_BODY_IR).contains(&i) {
             let (l, k) = ((i - X_SYN2_BASE) / SYN2_N, (i - X_SYN2_BASE) % SYN2_N);
             if l == 0 {
@@ -3803,7 +3862,10 @@ pub(crate) mod tests {
         assert_eq!(idx("LeslieIR"), X_LES_IR);
         assert_eq!(idx("SynDMorphPedalVol"), X_BODY_IR - 1);
         assert_eq!(idx("PianoBodyMix"), X_BODY_MIX);
-        assert_eq!(idx("OversampleMode"), NUM_PARAMS - 1);
+        assert_eq!(idx("OversampleMode"), X_SYN3_BASE - 1);
+        assert_eq!(idx("Fm4Op1Level"), X_SYN3_BASE);
+        assert_eq!(idx("SynDFm4Feedback"), X_FM4_AA - 1);
+        assert_eq!(idx("SynDFm4AntiAlias"), NUM_PARAMS - 1);
         assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
         assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }

@@ -61,7 +61,7 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 |---|---|---|
 | Um motor só para STAGE e BOUTIQUE | FEITO (motor) / PC (telas) | o motor já é um só (`kv_nord.dll`); os dois modos de tela são trabalho no HISE |
 | Botão EDIT / ADVANCED alternando os modos | PC | tela nova no HISE |
-| Desenho da tela BOUTIQUE | FEITO (esboço) | esboço 3 em `layout/boutique-esboco-3/` (PR #32); falta montar no HISE |
+| Desenho da tela BOUTIQUE | FEITO (esboço) / FEITO 0.27.0 no HISE | esboço 3 em `layout/boutique-esboco-3/`; na 0.27.0 virou `hise/Scripts/KVBoutique.js`, igual ao esboço (7 abas; o que o motor ainda não faz em cinza); falta conferir no PC |
 | Tabela de parâmetros única | FEITO | `engine.rs`; `params.json`, `kv_engine.h` e `KVParams.js` são gerados dela |
 | Metadado "tier" em cada parâmetro | FEITO 0.13.0 | `src/param_meta.rs`; sai também no `params.json` |
 | Marcar os tiers | FEITO 0.13.0 (primeira marcação) | macros = os 6 destinos do MORPH por camada do synth (OSC CTRL, corte, ressonância, envelope do filtro, LFO, volume); painel = `stage_visible`; EDITAR = `advanced_only`; vagas reservadas = `hidden`. Conta: 24 macros, 415 de palco, 344 avançados, 18 escondidos. Para mudar um, é uma linha em `OVERRIDES` |

@@ -212,17 +212,11 @@ pub const MORPH_VOL: usize = 5;
 /// SINCRONIA do arpejador: passos por tempo (0 = LIVRE, pelo RATE); 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32
 const ARP_SYNC_STEPS: [f32; 7] = [0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
 
+/// Correção das bordas dos osciladores do ANALOG e do OSC 2: desde a 0.26.0 o polyBLEP de 4
+/// pontos (B-spline cúbica, `synth_engines::blep4`), que serrilha bem menos que o de 2 pontos.
 #[inline]
 fn blep(t: f32, dt: f32) -> f32 {
-    if t < dt {
-        let x = t / dt;
-        x + x - x * x - 1.0
-    } else if t > 1.0 - dt {
-        let x = (t - 1.0) / dt;
-        x * x + x + x + 1.0
-    } else {
-        0.0
-    }
+    crate::synth_engines::blep4(t, dt)
 }
 
 #[derive(Clone, Copy, Default)]
@@ -408,6 +402,8 @@ pub struct KvSynth {
     pub engine: Engine,
     /// tabela do WAVETABLE (0..63)
     pub table: usize,
+    /// ajustes por operador do FM 4 op desta camada
+    pub fm4: crate::synth_engines::Fm4Op,
     clock: u64,
     rng: u32,
     pub wave: Wave,
@@ -559,6 +555,7 @@ impl KvSynth {
             ext: (0..MAX_VOICES).map(|_| ExtVoice::default()).collect(),
             engine: Engine::Analog,
             table: 0,
+            fm4: crate::synth_engines::Fm4Op::default(),
             clock: 0,
             rng: 0x5EED_1234,
             wave: Wave::Saw,
@@ -1309,7 +1306,11 @@ impl KvSynth {
                 let ex = &mut self.ext[vi];
                 ex.set_held(v.gate);
                 ex.wt_half = self.oversample >= 1;
+                if self.engine == Engine::Fm4 {
+                    ex.fm4 = self.fm4;
+                }
                 let env = fe.max(amp * 0.5);
+                ex.os_fator = if !self.engine.aliases() { 1.0 } else if self.oversample >= 2 { 4.0 } else if self.oversample == 1 { 2.0 } else { 1.0 };
                 let y = if self.oversample >= 2 && self.engine.aliases() {
                     // motores que serrilham (FM, distorção de fase, polyBLEP):
                     // quatro passos a 4x e decimação
@@ -2379,7 +2380,9 @@ mod tests {
         let e = fora_dos_harmonicos(&nota_aguda(1, 1.0), f0);
         let m = fora_dos_harmonicos(&nota_aguda(2, 1.0), f0);
         assert!(e < d - 10.0, "econômica {e:.1} dB x desligada {d:.1} dB");
-        assert!(m < d - 20.0, "máxima {m:.1} dB x desligada {d:.1} dB");
+        // (desde a 0.26.0 a desligada também ficou melhor, com o polyBLEP de 4 pontos: a diferença
+        // caiu de uns 23 para uns 20 dB; o que importa é a máxima continuar abaixo de -38 dB)
+        assert!(m < d - 15.0 && m < -38.0, "máxima {m:.1} dB x desligada {d:.1} dB");
     }
 
     #[test]

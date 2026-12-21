@@ -118,6 +118,53 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     // ressíntese: os 4 sons de fábrica com 32 parciais, o ao vivo (16) e o congelado
     for t in 0..4 { add(&mut v, format!("syn_ressintese_t{t}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", 0.0), ("Wavetable", t as f32)]); }
     for w in [1, 4] { add(&mut v, format!("syn_ressintese_w{w}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", w as f32), ("Wavetable", 0.0), ("OscCtrl", 0.3)]); }
+    // acrescentados em 21/12/2026 (melhorias do Wavetable): glide e vibrato largo nos motores que
+    // leem as wavetables (WAVETABLE, PPG e VETOR), nas tabelas em que a troca de mip dava degrau
+    for (m, nome) in [(1, "wt"), (11, "ppg"), (12, "vetor")] {
+        for t in [0, 44, 56] {
+            add(&mut v, format!("syn_{nome}_glide_t{t}"), only("Synth"), &[("OscMode", m as f32), ("Wavetable", t as f32), ("OscCtrl", 1.0), ("Glide", 0.6)]);
+            add(&mut v, format!("syn_{nome}_vib_t{t}"), only("Synth"), &[("OscMode", m as f32), ("Wavetable", t as f32), ("OscCtrl", 0.5), ("VibMode", 1.0), ("VibDepth", 100.0), ("VibRate", 6.0)]);
+        }
+    }
+    // acrescentados em 21/12/2026 (FM 4 op por operador): níveis, razões próprias, envelopes por
+    // operador e realimentação fixa, nos algoritmos 1 (cadeia) e 5 (dois pares); e na camada B
+    for a in [0, 4] {
+        let base = [("OscMode", 8.0), ("Wavetable", a as f32), ("OscCtrl", 0.6)];
+        let mut x = |nome: &str, extra: &[(&str, f32)]| {
+            let mut e: Vec<(&str, f32)> = base.to_vec();
+            e.extend_from_slice(extra);
+            add(&mut v, format!("syn_fm4op_{nome}_a{a}"), only("Synth"), &e);
+        };
+        x("niveis", &[("Fm4Op1Level", 0.8), ("Fm4Op2Level", 0.5), ("Fm4Op3Level", 0.3), ("Fm4Op4Level", 0.7)]);
+        x("razoes", &[("Fm4Op1Ratio", 1.0), ("Fm4Op2Ratio", 3.5), ("Fm4Op3Ratio", 0.5), ("Fm4Op4Ratio", 7.0)]);
+        x("envelopes", &[("Fm4Op2Attack", 0.05), ("Fm4Op2Decay", 0.4), ("Fm4Op2Sustain", 0.2), ("Fm4Op4Decay", 0.15), ("Fm4Op3Attack", 0.3)]);
+        x("fb_fixa", &[("Fm4Feedback", 1.0)]);
+        x("fb_quase_zero", &[("Fm4Feedback", 0.01)]);
+    }
+    add(&mut v, "syn_fm4op_camadaB".into(), only("Synth"), &[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", 8.0), ("SynBWavetable", 0.0), ("SynBOscCtrl", 0.6), ("SynBFm4Op2Ratio", 2.0), ("SynBFm4Op2Decay", 0.3)]);
+    // acrescentados em 21/12/2026 (PHASE DIST): as 5 formas com o DCW no máximo (a subida mais curta
+    // e a ressonância mais alta, que serrilhavam nas notas agudas), o DCW pelo envelope
+    // (EnvOscCtrl) e a ressonante com a SOBREAMOSTRAGEM
+    for w in 0..5 { add(&mut v, format!("syn_pd_w{w}_dcw1"), only("Synth"), &[("OscMode", 4.0), ("Waveform", w as f32), ("OscCtrl", 1.0)]); }
+    for w in [0, 4] { add(&mut v, format!("syn_pd_w{w}_envdcw"), only("Synth"), &[("OscMode", 4.0), ("Waveform", w as f32), ("OscCtrl", 0.2), ("EnvOscCtrl", 0.8), ("FEnvOn", 1.0), ("FEnvDecay", 0.6), ("FEnvSustain", 0.2)]); }
+    for o in [1.0, 2.0] { add(&mut v, format!("syn_pd_reso_os{o}"), only("Synth"), &[("OscMode", 4.0), ("Waveform", 4.0), ("OscCtrl", 0.9), ("OversampleMode", o)]); }
+    // acrescentados em 21/12/2026 (DCO e ENSEMBLE): as 5 formas do DCO com o pulso largo e estreito
+    // (OSC CTRL = PWM) e com o LFO no PWM; as 5 do ENSEMBLE com o ensemble no máximo
+    for w in 0..5 { for c in [0.0, 1.0] { add(&mut v, format!("syn_dco_w{w}_c{c}"), only("Synth"), &[("OscMode", 10.0), ("Waveform", w as f32), ("OscCtrl", c)]); } }
+    add(&mut v, "syn_dco_pwm_lfo".into(), only("Synth"), &[("OscMode", 10.0), ("Waveform", 1.0), ("OscCtrl", 0.5), ("LfoDest", 2.0), ("LfoAmount", 0.6), ("LfoRate", 0.8)]);
+    for w in 0..5 { add(&mut v, format!("syn_ens_w{w}"), only("Synth"), &[("OscMode", 15.0), ("Waveform", w as f32), ("OscCtrl", 1.0)]); }
+    // acrescentados em 21/12/2026 (refino dos motores, pedido do Kalvin: "mais parâmetros no
+    // kv-golden"): cada forma (0-4) de cada motor que ainda não tinha cenário por forma, com o OSC
+    // CTRL baixo e alto; o ANALOG com SYNC em razões inteiras e não inteiras e o OSC 2; o FM 4 op
+    // com o ANTI-SERRILHADO
+    for (m, nome) in [(5, "aditivo"), (6, "granular"), (7, "fisico"), (9, "ringam"), (11, "ppg"), (12, "vetor"), (13, "la"), (14, "ipd"), (16, "formantes"), (17, "bancofiltros"), (18, "acoplados"), (19, "ruido")] {
+        for w in 0..5 { for c in [0.1, 0.9] {
+            add(&mut v, format!("syn_{nome}_w{w}_c{c}"), only("Synth"), &[("OscMode", m as f32), ("Waveform", w as f32), ("Wavetable", 9.0), ("OscCtrl", c)]);
+        }}
+    }
+    for c in [0.3, 0.5, 0.83] { add(&mut v, format!("syn_sync_c{c}"), only("Synth"), &[("Waveform", 0.0), ("OscCtrl", c)]); }
+    for w in 0..5 { add(&mut v, format!("syn_osc2_w{w}"), only("Synth"), &[("Waveform", 0.0), ("Osc2Level", 0.8), ("Osc2Waveform", w as f32), ("Osc2Pitch", 7.0), ("Osc2Detune", 8.0)]); }
+    for a in [0, 4, 7] { for c in [0.3, 0.6] { add(&mut v, format!("syn_fm4_aa_a{a}_c{c}"), only("Synth"), &[("OscMode", 8.0), ("Waveform", 1.0), ("Wavetable", a as f32), ("OscCtrl", c), ("Fm4AntiAlias", 1.0)]); } }
     // acrescentados em 21/12/2026: roteiros (pedal, nota repetida, força, pontas do teclado,
     // staccato, trilo, acordes) e o piano de amostras com o banco de teste. Ver `ROTEIROS`.
     let rot = |r: usize| (ROTEIRO, r as f32);

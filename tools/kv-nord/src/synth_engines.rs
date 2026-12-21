@@ -69,6 +69,21 @@ impl Engine {
     }
 }
 
+/// polyBLAMP: a correção de uma quina (mudança de inclinação) na fase 0, em unidades de "uma
+/// inclinação de 1 por ciclo"; multiplique pela mudança de inclinação e por `dt`.
+#[inline]
+fn blamp(t: f32, dt: f32) -> f32 {
+    if t < dt {
+        let x = t / dt - 1.0;
+        -x * x * x / 3.0
+    } else if t > 1.0 - dt {
+        let x = (t - 1.0) / dt + 1.0;
+        x * x * x / 3.0
+    } else {
+        0.0
+    }
+}
+
 /// polyBLEP (borda de serra/pulso sem serrilhado)
 #[inline]
 fn blep(t: f32, dt: f32) -> f32 {
@@ -81,6 +96,55 @@ fn blep(t: f32, dt: f32) -> f32 {
     } else {
         0.0
     }
+}
+
+/// Corte do filtro dos chips BBD no ENSEMBLE.
+const BBD_HZ: f32 = 9000.0;
+
+/// polyBLEP de 4 pontos (B-spline cúbica, duas amostras de cada lado da borda): serrilha bem
+/// menos que o de 2 pontos. Mesma convenção do `blep`. Só vale com 2·dt < 0,5; acima disso (notas
+/// muito agudas) usa o de 2 pontos.
+#[inline]
+pub(crate) fn blep4(t: f32, dt: f32) -> f32 {
+    if dt >= 0.25 {
+        return blep(t, dt);
+    }
+    let r = if t < 2.0 * dt {
+        let x = t / dt;
+        if x < 1.0 {
+            -(1.0 / 24.0 + (-4.0 * x + 2.0 * x * x * x - 0.75 * x * x * x * x + 2.75) / 6.0)
+        } else {
+            let u = 2.0 - x;
+            -(u * u * u * u) / 24.0
+        }
+    } else if t > 1.0 - 2.0 * dt {
+        let x = (t - 1.0) / dt;
+        if x > -1.0 {
+            1.0 / 24.0 + (4.0 * x - 2.0 * x * x * x - 0.75 * x * x * x * x + 2.75) / 6.0
+        } else {
+            let u = x + 2.0;
+            u * u * u * u / 24.0
+        }
+    } else {
+        return 0.0;
+    };
+    2.0 * r
+}
+
+#[inline]
+fn saw_blep4(ph: f32, dt: f32) -> f32 {
+    2.0 * ph - 1.0 - blep4(ph, dt)
+}
+
+#[inline]
+fn pulse_blep4(ph: f32, dt: f32, pw: f32) -> f32 {
+    let mut y = if ph < pw { 1.0 } else { -1.0 };
+    y += blep4(ph, dt);
+    let mut t2 = ph - pw;
+    if t2 < 0.0 {
+        t2 += 1.0;
+    }
+    y - blep4(t2, dt)
 }
 
 #[inline]
@@ -141,6 +205,9 @@ const N: usize = 1024;
 /// mips de meia oitava (511, 361, 255, 181, ... harmônicos): com mips de oitava inteira a nota
 /// ficava com até a metade da banda a menos (no A5, 15 harmônicos = até 13 kHz só)
 const MIPS: usize = 16;
+
+/// Faixa da troca gradual de mip: um quarto de oitava (2^0,25).
+const MIP_FADE: f32 = 1.189_207_1;
 
 /// Harmônicos guardados no mip `m`.
 #[inline]
@@ -394,6 +461,28 @@ impl Wavetables {
         }
     }
 
+    /// O `sample` como era antes da troca gradual de mip (só para o teste comparar).
+    #[cfg(test)]
+    fn sample_sem_fade(&self, t: usize, pos: f32, phase: f32, dt: f32) -> f32 {
+        let maxh = (0.45 / dt.max(1e-6)).max(1.0);
+        let mut m = 0;
+        while m + 2 < MIPS && mip_harmonics(m) as f32 > maxh {
+            m += 2;
+        }
+        let p = pos.clamp(0.0, 1.0) * (FRAMES - 1) as f32;
+        let f0 = (p as usize).min(FRAMES - 2);
+        let fr = p - f0 as f32;
+        let ph = phase * N as f32;
+        let i = ph as usize % N;
+        let j = (i + 1) % N;
+        let a = ph - ph.floor();
+        let rd = |f: usize| {
+            let o = Self::idx(t, f, m);
+            self.data[o + i] * (1.0 - a) + self.data[o + j] * a
+        };
+        rd(f0) * (1.0 - fr) + rd(f0 + 1) * fr
+    }
+
     #[inline]
     pub fn sample(&self, t: usize, pos: f32, phase: f32, dt: f32, half: bool) -> f32 {
         let t = t.min(self.count - 1);
@@ -416,11 +505,23 @@ impl Wavetables {
         let i = ph as usize % N;
         let j = (i + 1) % N;
         let a = ph - ph.floor();
-        let rd = |f: usize| {
+        let rd = |f: usize, m: usize| {
             let o = Self::idx(t, f, m);
             self.data[o + i] * (1.0 - a) + self.data[o + j] * a
         };
-        rd(f0) * (1.0 - fr) + rd(f0 + 1) * fr
+        let y = rd(f0, m) * (1.0 - fr) + rd(f0 + 1, m) * fr;
+        // troca gradual de mip (dez/2026): no último quarto de oitava antes de este mip deixar de
+        // caber, mistura o seguinte (com menos harmônicos), em vez de cortar os harmônicos de uma
+        // vez no meio de um vibrato ou glide (o brilho dava um degrau). Fora dessa faixa o som é o
+        // mesmo de antes, bit a bit; dentro dela só tira harmônicos, então não serrilha mais.
+        let hm = mip_harmonics(m) as f32;
+        if m + step < MIPS && maxh < hm * MIP_FADE {
+            let w = (MIP_FADE - maxh / hm) / (MIP_FADE - 1.0);
+            let w = w * w * (3.0 - 2.0 * w);
+            let y2 = rd(f0, m + step) * (1.0 - fr) + rd(f0 + 1, m + step) * fr;
+            return y + (y2 - y) * w;
+        }
+        y
     }
 }
 
@@ -573,6 +674,16 @@ pub struct ExtVoice {
     t: f32,
     op_ph: [f32; 4],
     op_fb: [f32; 2],
+    /// ajustes por operador do FM 4 op (o synth copia os da camada antes de cada amostra)
+    pub fm4: Fm4Op,
+    /// quantas vezes a taxa de saída o motor está rodando (1, 2 ou 4: SOBREAMOSTRAGEM)
+    pub os_fator: f32,
+    /// ENSEMBLE: os dois polos do filtro dos chips BBD
+    bbd: [f32; 2],
+    /// FM 4 op: o teto do β (rad) e a entrada que o gerou (dt, tabela, forma, razões, realimentação)
+    fm4_cap: (f32, [u32; 7], f32),
+    /// coeficiente do filtro BBD e a taxa para a qual ele foi calculado
+    bbd_a: (f32, f32),
     /// fases extras dos motores vintage (ensemble: 3 cópias x 2 pés; LA: parciais do ataque)
     vph: [f32; 6],
     /// LFOs internos (ensemble, vetor)
@@ -637,6 +748,11 @@ impl Default for ExtVoice {
             t: 0.0,
             op_ph: [0.0; 4],
             op_fb: [0.0; 2],
+            fm4: Fm4Op::default(),
+            os_fator: 1.0,
+            bbd: [0.0; 2],
+            fm4_cap: (0.0, [u32::MAX; 7], 0.0),
+            bbd_a: (0.0, 0.0),
             vph: [0.0; 6],
             vlfo: [0.0; 2],
             vbp: [0.0; 2],
@@ -664,6 +780,60 @@ impl Default for ExtVoice {
 /// Teto da realimentação do operador 4 do FM 4 op, em unidades de `pm` (x0,25 ciclo): 0,9 =
 /// 0,225 ciclo = 1,41 rad. Acima de ~1,5 rad a realimentação vira ruído.
 const FM4_FB_MAX: f32 = 0.9;
+/// β (rad) por unidade de índice do FM 4 op: a fase anda pm·0,25 ciclo (2π·0,25)
+const FM4_RAD: f32 = TAU * 0.25;
+/// Calibração do teto (medida com o kv-aliasing em 21/12/2026): a banda de cada operador cresce
+/// `FM4_CASCATA` x β x a banda dos moduladores (Carson puro, 1,0, tirava o brilho até no C4) e
+/// pode ir até `FM4_LIMITE` da taxa de saída.
+const FM4_CASCATA: f32 = 0.5;
+const FM4_LIMITE: f32 = 0.5;
+
+/// Ajustes por operador do FM 4 op (como no TX81Z), um por camada do synth. Os padrões dão o som
+/// de antes, bit a bit: nível 1, razão 0 (= a da forma), sem envelope próprio e realimentação
+/// automática (0 = OSC CTRL x índice, como sempre).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fm4Op {
+    /// nível de cada operador (0..1): na portadora é o volume, no modulador é quanto ele modula
+    pub level: [f32; 4],
+    /// razão de frequência de cada operador; 0 = a da forma (RATIO4)
+    pub ratio: [f32; 4],
+    /// envelope próprio de cada operador: ataque (s), decaimento (s; 0 = não decai) e o nível
+    /// em que o decaimento para (0..1). A soltura segue o envelope do synth.
+    pub attack: [f32; 4],
+    pub decay: [f32; 4],
+    pub sustain: [f32; 4],
+    /// realimentação do OP4: 0 = automática (como antes); acima de 0 = fixa (1 = o teto)
+    pub feedback: f32,
+    /// ANTI-SERRILHADO: teto no índice para o som não dobrar no Nyquist (tira brilho do agudo)
+    pub anti_alias: bool,
+}
+
+impl Default for Fm4Op {
+    fn default() -> Self {
+        Self { level: [1.0; 4], ratio: [0.0; 4], attack: [0.0; 4], decay: [0.0; 4], sustain: [0.0; 4], feedback: 0.0, anti_alias: false }
+    }
+}
+
+impl Fm4Op {
+    /// Envelope próprio do operador `k` no tempo `t` desde a nota (1 quando não tem).
+    #[inline]
+    fn env(&self, k: usize, t: f32) -> f32 {
+        let (a, d) = (self.attack[k], self.decay[k]);
+        if a <= 0.0 && d <= 0.0 {
+            return 1.0;
+        }
+        let mut g = 1.0;
+        if a > 0.0 {
+            g = (t / a).min(1.0);
+        }
+        if d > 0.0 {
+            let td = (t - a.max(0.0)).max(0.0);
+            let s = self.sustain[k];
+            g *= s + (1.0 - s) * (-td / d).exp();
+        }
+        g
+    }
+}
 
 /// Escala de teclado do índice do FM 2 e 4 op (como o "level scaling" do DX/TX): até o dó 5 (523 Hz)
 /// fica igual; acima, os moduladores abrem menos (meia oitava de índice por oitava), senão as
@@ -738,6 +908,7 @@ impl ExtVoice {
         self.t = 0.0;
         self.held = true;
         self.fb = 0.0;
+        self.bbd = [0.0; 2];
         match eng {
             Engine::Additive => {
                 for k in 0..32 {
@@ -922,7 +1093,12 @@ impl ExtVoice {
                 y
             }
             Engine::PhaseDist => {
-                let d = 0.5 - 0.49 * ctrl.clamp(0.0, 1.0);
+                // o DCW deixa a subida da onda mais curta; abaixo de umas 4 amostras ela vira um
+                // degrau e serrilha tudo (no pulso com DCW no máximo, a partir do C5 o som era quase
+                // só serrilhado). Desde a 0.24.0 a subida nunca fica mais curta que 4 amostras (na taxa interna: com a
+                // SOBREAMOSTRAGEM ligada isso dá 1 ou 2 amostras de saída): muda só
+                // as notas agudas com o DCW alto (dez/2026)
+                let d = (0.5 - 0.49 * ctrl.clamp(0.0, 1.0)).max((4.0 * dt).min(0.5));
                 let p = self.ph;
                 let y = match sub {
                     // serra
@@ -947,10 +1123,15 @@ impl ExtVoice {
                         let ph = if p < 0.5 { (p * 2.0).powf(1.0 + 3.0 * ctrl) * 0.5 } else { 0.5 + ((p - 0.5) * 2.0) * 0.5 };
                         -(2.0 * TAU * ph).cos()
                     }
-                    // ressonante (CZ "reso"): seno rápido dentro de uma janela
+                    // ressonante (CZ "reso"): seno rápido dentro de uma janela. A "ressonância" (k vezes
+                    // a nota) para abaixo de 0,4 da taxa: acima disso ela dobrava no Nyquist e, nas
+                    // notas agudas, o som era quase todo serrilhado (desde a 0.24.0)
                     _ => {
-                        let k = 1.0 + 14.0 * ctrl;
-                        (1.0 - p) * (TAU * p * k).sin() * 1.3
+                        let k = (1.0 + 14.0 * ctrl).min((0.4 / (dt * self.os_fator)).max(1.0));
+                        // a janela faz uma quina quando o ciclo recomeça: a inclinação vai de
+                        // -sen(2πk) para 2πk. O polyBLAMP arredonda essa quina nas amostras em volta
+                        let quina = TAU * k + (TAU * k).sin();
+                        ((1.0 - p) * (TAU * p * k).sin() + quina * dt * blamp(p, dt)) * 1.3
                     }
                 };
                 self.ph = (self.ph + dt).fract();
@@ -1064,7 +1245,12 @@ impl ExtVoice {
                 let (mods, outs) = ALG4[table % 8];
                 let waves = WAVESET[(table / 8) % 8];
                 let ratios = RATIO4[(sub as usize).min(4)];
+                let op = self.fm4;
                 let idx = ctrl * 5.0 * (0.35 + 0.65 * env) * fm_key_scale(f);
+                // ANTI-SERRILHADO (opção, desde a 0.26.0): teto do índice para a banda do som (regra
+                // de Carson, em cascata pelo algoritmo) caber abaixo do ponto em que dobraria. Tira
+                // brilho das notas agudas com OSC CTRL alto; desligado, o som é o de antes
+                let idx = if op.anti_alias { idx.min(self.fm4_beta_max(table, sub, dt, &ratios, &op) / FM4_RAD) } else { idx };
                 let mut o = [0f32; 4];
                 // de cima para baixo (op4 primeiro: ele só modula, com realimentação)
                 for k in (0..4).rev() {
@@ -1078,15 +1264,19 @@ impl ExtVoice {
                         // realimentação: a mesma de antes (OSC CTRL x índice), mas com teto de
                         // ~1,4 rad. Sem o teto ela passava de 4 rad com OSC CTRL alto e virava
                         // ruído caótico, que nenhuma sobreamostragem limpa.
-                        pm += 0.5 * (self.op_fb[0] + self.op_fb[1]) * (ctrl * idx).min(FM4_FB_MAX);
+                        let fb = if op.feedback > 0.0 { op.feedback.min(1.0) * FM4_FB_MAX } else { (ctrl * idx).min(FM4_FB_MAX) };
+                        pm += 0.5 * (self.op_fb[0] + self.op_fb[1]) * fb;
                     }
                     let p = (self.op_ph[k] + pm * 0.25).rem_euclid(1.0);
                     let w = tx_wave(waves[k], p);
                     o[k] = w * if outs & (1 << k) != 0 { 1.0 } else { idx };
+                    // nível e envelope do operador (padrão 1 e 1: o mesmo número de antes)
+                    o[k] = o[k] * op.level[k] * op.env(k, self.t);
                     if k == 3 {
                         self.op_fb = [self.op_fb[1], w];
                     }
-                    self.op_ph[k] = (self.op_ph[k] + (dt * ratios[k]).min(0.45)).fract();
+                    let r = if op.ratio[k] > 0.0 { op.ratio[k] } else { ratios[k] };
+                    self.op_ph[k] = (self.op_ph[k] + (dt * r).min(0.45)).fract();
                 }
                 let n = outs.count_ones() as f32;
                 (0..4).filter(|k| outs & (1 << k) != 0).map(|k| o[k]).sum::<f32>() / n.sqrt()
@@ -1166,15 +1356,64 @@ impl ExtVoice {
         }
     }
 
+    /// FM 4 op: o maior β (rad) com que a banda do som ainda não dobra. Banda de cada operador, em
+    /// múltiplos da nota: a razão dele mais (0,5·β + 1) x a banda dos que o modulam (Carson em
+    /// cascata, calibrado); a do OP4 conta a realimentação. O limite é metade da taxa de saída,
+    /// também com a SOBREAMOSTRAGEM (o filtro dela não corta o bastante para dar folga).
+    /// Guardado até a nota mudar mais de 0,5% ou o resto mudar.
+    fn fm4_beta_max(&mut self, table: usize, sub: u8, dt: f32, ratios: &[f32; 4], op: &Fm4Op) -> f32 {
+        let r: [f32; 4] = std::array::from_fn(|k| if op.ratio[k] > 0.0 { op.ratio[k] } else { ratios[k] });
+        let key = [table as u32, u32::from(sub), r[0].to_bits(), r[1].to_bits(), r[2].to_bits(), r[3].to_bits(), op.feedback.to_bits()];
+        let (dt0, k0, b0) = self.fm4_cap;
+        if k0 == key && (dt - dt0).abs() <= 0.005 * dt0 {
+            return b0;
+        }
+        let (mods, outs) = ALG4[table % 8];
+        let fb = if op.feedback > 0.0 { op.feedback.min(1.0) * FM4_FB_MAX } else { FM4_FB_MAX };
+        let limite = FM4_LIMITE / (dt * self.os_fator);
+        let banda = |beta: f32| {
+            let mut b = [0f32; 4];
+            for k in (0..4).rev() {
+                let mut m = 0.0;
+                for j in 0..4 {
+                    if mods[k] & (1 << j) != 0 {
+                        m += b[j];
+                    }
+                }
+                b[k] = r[k] + if m > 0.0 { (beta * FM4_CASCATA + 1.0) * m } else { 0.0 };
+                if k == 3 {
+                    b[k] += r[k] * FM4_RAD * fb;
+                }
+            }
+            (0..4).filter(|k| outs & (1 << k) != 0).map(|k| b[k]).fold(0f32, f32::max)
+        };
+        let teto = 5.0 * FM4_RAD; // o maior β que o OSC CTRL pede
+        let b = if banda(teto) <= limite {
+            teto
+        } else if banda(0.0) >= limite {
+            0.0
+        } else {
+            let (mut lo, mut hi) = (0.0, teto);
+            for _ in 0..14 {
+                let mid = 0.5 * (lo + hi);
+                if banda(mid) <= limite { lo = mid } else { hi = mid }
+            }
+            lo
+        };
+        self.fm4_cap = (dt, key, b);
+        b
+    }
+
     /// DCO: serra, pulso e sub (quadrada uma oitava abaixo) do mesmo contador, estável.
     fn dco(&mut self, sub: u8, dt: f32, ctrl: f32) -> f32 {
         let ph = self.ph;
         let pw = 0.5 - 0.45 * ctrl.clamp(0.0, 1.0);
-        let saw = saw_blep(ph, dt);
-        let pul = pulse_blep(ph, dt, pw);
+        // bordas com o polyBLEP de 4 pontos (desde a 0.25.0)
+        let saw = saw_blep4(ph, dt);
+        let pul = pulse_blep4(ph, dt, pw);
         // sub: fase de meia velocidade
         let sp = self.ph2;
-        let subo = pulse_blep(sp, dt * 0.5, 0.5);
+        let subo = pulse_blep4(sp, dt * 0.5, 0.5);
         let y = match sub {
             0 => saw + 0.6 * subo,
             1 => pul + 0.6 * subo,
@@ -1324,7 +1563,7 @@ impl ExtVoice {
                 let k = c * 2 + j;
                 let d = (dt * r * m).min(0.45);
                 let ph = self.vph[k];
-                let w = if sub == 4 && j == 1 { pulse_blep(ph, d, 0.25) } else { saw_blep(ph, d) };
+                let w = if sub == 4 && j == 1 { pulse_blep4(ph, d, 0.25) } else { saw_blep4(ph, d) };
                 y += w * lv;
                 let mut p = ph + d;
                 if p >= 1.0 {
@@ -1333,7 +1572,16 @@ impl ExtVoice {
                 self.vph[k] = p;
             }
         }
-        y * 0.3
+        // o filtro dos chips BBD (dois polos em ~9 kHz): as máquinas de cordas passavam o som
+        // pelo ensemble de BBD, e os filtros dele tiravam o topo; é o que as deixa "escuras"
+        // (desde a 0.25.0)
+        if self.bbd_a.1 != sr {
+            self.bbd_a = (1.0 - (-TAU * BBD_HZ / sr).exp(), sr);
+        }
+        let a = self.bbd_a.0;
+        self.bbd[0] += a * (y - self.bbd[0]);
+        self.bbd[1] += a * (self.bbd[0] - self.bbd[1]);
+        self.bbd[1] * 0.3
     }
 
     /// Chave dos coeficientes dos modos novos: muda quando nota, OSC CTRL, taxa, tipo ou tabela mudam.
@@ -1760,5 +2008,147 @@ mod timing {
         let t = std::time::Instant::now();
         super::GrainSources::get();
         eprintln!("granular: {:?}", t.elapsed());
+    }
+}
+
+#[cfg(test)]
+mod testes_wavetable {
+    use super::*;
+
+    /// Um glide lento de uma oitava e meia, medindo a cada 50 ms o "brilho" (energia da diferença
+    /// entre amostras sobre a energia do som, dividido pela frequência ao quadrado): com a troca de
+    /// mip seca, ele dava um degrau quando o mip trocava; com a troca gradual, anda liso.
+    fn maior_degrau_t(fade: bool, t: usize, pos: f32) -> f32 {
+        let w = Wavetables::get();
+        let sr = 48_000.0f32;
+        let n = 480_000usize;
+        let (mut ph, mut prev) = (0f32, 0f32);
+        let (mut d2, mut e2) = (0f64, 0f64);
+        let mut brilho = Vec::new();
+        for k in 0..n {
+            let f = 300.0 * 2f32.powf(1.5 * k as f32 / n as f32);
+            let dt = f / sr;
+            let y = if fade { w.sample(t, pos, ph, dt, false) } else { w.sample_sem_fade(t, pos, ph, dt) };
+            ph = (ph + dt).fract();
+            d2 += f64::from((y - prev) * (y - prev));
+            e2 += f64::from(y * y);
+            prev = y;
+            if k % 2400 == 2399 {
+                brilho.push(d2 / e2 / f64::from(f * f));
+                d2 = 0.0;
+                e2 = 0.0;
+            }
+        }
+        // degrau = quanto o brilho muda de uma janela para a seguinte, além da tendência (média
+        // das duas vizinhas)
+        brilho.windows(3).map(|p| ((p[1] / ((p[0] * p[2]).sqrt())).ln().abs()) as f32).fold(0f32, f32::max)
+    }
+
+    /// `cargo test --release --lib varredura -- --ignored --nocapture`: o salto em cada tabela
+    #[test]
+    #[ignore]
+    fn varredura() {
+        for t in (0..64).step_by(4) { for pos in [0.0, 0.5, 1.0] {
+            println!("t{t} p{pos}: seco {:.2}% gradual {:.2}%", 100.0 * maior_degrau_t(false, t, pos), 100.0 * maior_degrau_t(true, t, pos));
+        }}
+    }
+
+    #[test]
+    fn glide_nao_da_degrau_de_brilho() {
+        // tabelas em que a troca seca dava os maiores saltos (medido em 21/12/2026: 22%, 271%, 56%)
+        for (t, pos) in [(0, 0.0), (44, 1.0), (56, 0.0)] {
+            let (seco, gradual) = (maior_degrau_t(false, t, pos), maior_degrau_t(true, t, pos));
+            assert!(gradual < 0.3 * seco, "tabela {t}: troca seca {:.1}%, gradual {:.1}%", 100.0 * seco, 100.0 * gradual);
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes_fm4 {
+    use super::*;
+    const SR: f32 = 48_000.0;
+
+    fn tocar(fm4: Fm4Op, table: usize, ctrl: f32, n: usize) -> Vec<f32> {
+        let mut v = ExtVoice::default();
+        v.start(Engine::Fm4, 0, 220.0, 1.0, SR, 1);
+        v.fm4 = fm4;
+        (0..n).map(|_| v.tick(Engine::Fm4, 0, table, 220.0, ctrl, 1.0, SR)).collect()
+    }
+
+    /// Moduladores com nível 0 = sem modulação: o mesmo som, bit a bit, do OSC CTRL em 0.
+    #[test]
+    fn nivel_zero_nos_moduladores_tira_a_modulacao() {
+        let mut f = Fm4Op::default();
+        f.level = [1.0, 0.0, 0.0, 0.0];
+        assert_eq!(tocar(f, 0, 0.6, 4800), tocar(Fm4Op::default(), 0, 0.0, 4800));
+    }
+
+    /// Razão própria: no algoritmo 8 (os 4 saem, sem modulação), só o OP1 com razão 2 = uma oitava acima.
+    #[test]
+    fn razao_propria_muda_a_frequencia() {
+        let mut f = Fm4Op::default();
+        f.level = [1.0, 0.0, 0.0, 0.0];
+        f.ratio[0] = 2.0;
+        let y = tocar(f, 7, 0.0, 48_000);
+        let subidas = y.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+        assert!((438..=442).contains(&subidas), "{subidas} ciclos em 1 s");
+    }
+
+    /// Envelope próprio: decaimento de 0,1 s até 0 apaga o operador em menos de 1 s.
+    #[test]
+    fn envelope_proprio_decai() {
+        let mut f = Fm4Op::default();
+        f.decay = [0.1; 4];
+        let y = tocar(f, 7, 0.0, 48_000);
+        let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+        assert!(rms(&y[..2400]) > 0.3);
+        assert!(rms(&y[43_200..]) < 1e-3 * rms(&y[..2400]));
+        // e o ataque sobe devagar
+        let mut g = Fm4Op::default();
+        g.attack = [0.5; 4];
+        let z = tocar(g, 7, 0.0, 48_000);
+        assert!(rms(&z[..2400]) < 0.2 * rms(&z[36_000..38_400]));
+    }
+}
+
+#[cfg(test)]
+mod testes_phase_dist {
+    use super::*;
+
+    /// Com o DCW no máximo, numa nota aguda, nenhuma forma pode virar um degrau de uma amostra para
+    /// a outra (antes, o pulso ia de -1 a 1 em menos de uma amostra e serrilhava quase tudo).
+    #[test]
+    fn dcw_maximo_nao_vira_degrau() {
+        let sr = 48_000.0;
+        // (a ressonante, forma 4, tem de propósito um seno rápido: o limite dela é a ressonância
+        // abaixo de 0,4 da taxa, conferido pelo kv-aliasing)
+        for sub in 0..4u8 {
+            let mut v = ExtVoice::default();
+            v.start(Engine::PhaseDist, sub, 2000.0, 1.0, sr, 1);
+            let y: Vec<f32> = (0..4800).map(|_| v.tick(Engine::PhaseDist, sub, 0, 2000.0, 1.0, 1.0, sr)).collect();
+            let salto = y.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
+            let pico = y.iter().fold(0f32, |m, x| m.max(x.abs()));
+            assert!(salto < 0.75 * 2.0 * pico, "forma {sub}: salto {salto:.2} de uma amostra para a outra (pico {pico:.2})");
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes_blep4 {
+    use super::*;
+
+    /// O polyBLEP de 4 pontos é contínuo nas emendas (x = -2, -1, 0, 1, 2) e vale ±1 na borda.
+    #[test]
+    fn blep4_e_continuo() {
+        let dt = 0.01;
+        for &t in &[0.0f32, 1.0 * dt, 2.0 * dt, 1.0 - dt, 1.0 - 2.0 * dt] {
+            let (a, b) = (blep4(t - 1e-6, dt), blep4(t + 1e-6, dt));
+            let (a, b) = if t == 0.0 { (blep4(1.0 - 1e-6, dt), b) } else { (a, b) };
+            if t == 0.0 {
+                assert!((a - 1.0).abs() < 1e-3 && (b + 1.0).abs() < 1e-3, "borda: {a} {b}");
+            } else {
+                assert!((a - b).abs() < 1e-3, "emenda em {t}: {a} {b}");
+            }
+        }
     }
 }
