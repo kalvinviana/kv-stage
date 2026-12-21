@@ -602,7 +602,7 @@ const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
     p("Mod2Rate", 0.05, 12.0, 0.8),
     p("Mod2Amount", 0.0, 1.0, 0.35),
     p("AmpOn", 0.0, 1.0, 0.0),
-    p("AmpType", 0.0, 5.0, 0.0), // Small, JC, Twin, ToRotary, LP, HP
+    p("AmpType", 0.0, 6.0, 0.0), // Small, JC, Twin, ToRotary, LP, HP, pedal OD (Tube Screamer)
     p("Drive", 0.0, 1.0, 0.0),
     p("Bass", -15.0, 15.0, 0.0),
     p("Mid", -15.0, 15.0, 0.0),
@@ -2463,6 +2463,7 @@ impl KvEngine {
                         3 => Amp::Rotary,
                         4 => Amp::LowPass,
                         5 => Amp::HighPass,
+                        6 => Amp::Pedal,
                         _ => Amp::Small,
                     }
                 };
