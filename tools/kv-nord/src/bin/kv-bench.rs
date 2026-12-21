@@ -1,4 +1,7 @@
 //! Mede o custo de CPU do motor no pior caso (tudo ligado). Uso: kv-bench [npno_ep]
+//! `kv-bench ficha` mede, em vez disso, o custo de cada efeito e de cada voz (item 6.8): cada
+//! efeito sozinho contra o mesmo som sem ele, e cada motor com 1 e com 12 vozes. Não entra no
+//! build\Testar-KV.ps1 (leva uns 30 minutos; KV_BENCH_SEG=n muda os segundos de cada medida).
 //! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
 //! KV_NUCLEOS_FIXOS=1 prende cada núcleo extra num núcleo físico diferente (só no Windows).
 //! Cada linha traz também o tempo por bloco (mediana, 99% dos blocos e o pior, em % da duração do
@@ -10,18 +13,24 @@ fn idx(name: &str) -> usize {
     (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}"))
 }
 fn run(label: &str, setup: &dyn Fn(&KvEngine), notes: usize) { run_cfg(label, setup, notes, 48_000, 256) }
-// a mesma medida com outra taxa e outro tamanho de bloco (o PC toca a 48 kHz com blocos de 480)
 fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize) {
     // KV_BENCH_FILTRO=texto: só os cenários cujo nome tem o texto
     if let Ok(f) = std::env::var("KV_BENCH_FILTRO") {
         if !label.contains(&f) { return; }
     }
+    let (pct, mediana, p99, pior) = medir(setup, notes, sr, bloco, 20);
+    println!("{label:55} {pct:5.1}% do tempo real (100% = o motor gastou o tempo todo); por bloco: mediana {mediana:.1}%, 99% {p99:.1}%, pior {pior:.1}%");
+}
+// a medida, com qualquer taxa e tamanho de bloco (o PC toca a 48 kHz com blocos de 480);
+// devolve a % do tempo real e, por bloco, a mediana, os 99% e o pior (em % da duração do bloco).
+// `seg_padrao` vale quando KV_BENCH_SEG não está definido.
+fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_padrao: usize) -> (f64, f64, f64, f64) {
     let mut e = KvEngine::new(sr as f32);
     setup(&e);
     // acordes grandes segurados (notas espalhadas), como tocar com pedal
     let keys: Vec<u8> = (0..notes).map(|i| 36 + (i as u8 * 5) % 60).collect();
     // KV_BENCH_SEG=n: segundos de áudio por cenário (padrão 20; menos para medir com o callgrind)
-    let secs: usize = std::env::var("KV_BENCH_SEG").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
+    let secs: usize = std::env::var("KV_BENCH_SEG").ok().and_then(|v| v.parse().ok()).unwrap_or(seg_padrao);
     let total = secs * sr;
     let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     // aquece (carrega coisas, wavetables etc.)
@@ -47,15 +56,79 @@ fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloc
     let dur = bloco as f64 / sr as f64;
     tempos.sort_by(|a, b| a.total_cmp(b));
     let pc = |q: f64| 100.0 * tempos[((tempos.len() - 1) as f64 * q) as usize] / dur;
-    println!(
-        "{label:55} {:5.1}% do tempo real (100% = o motor gastou o tempo todo); por bloco: mediana {:.1}%, 99% {:.1}%, pior {:.1}%",
-        100.0 * el / secs as f64,
-        pc(0.5),
-        pc(0.99),
-        pc(1.0)
-    );
+    (100.0 * el / secs as f64, pc(0.5), pc(0.99), pc(1.0))
 }
+
+/// `kv-bench ficha`: custo de cada efeito (sozinho, na cadeia do synth e no master) e de cada voz.
+/// Cada medida é feita 3 vezes e fica a menor (a que sofreu menos com o resto do computador).
+fn ficha() {
+    let on = |e: &KvEngine, n: &str, v: f32| e.set_param(idx(n), v);
+    let m3 = |setup: &dyn Fn(&KvEngine), notas: usize| (0..3).map(|_| medir(setup, notas, 48_000, 480, 5).0).fold(f64::MAX, f64::min);
+    // base: só o synth analógico, 8 notas, sem nenhum efeito, sem CALOR, sem sobreamostragem
+    let base = |e: &KvEngine| {
+        on(e, "PianoOn", 0.0); on(e, "OrganOn", 0.0); on(e, "SynthOn", 1.0);
+        on(e, "SynthWarmth", 0.0); on(e, "MasterWarmth", 0.0); on(e, "OversampleMode", 0.0);
+    };
+    println!("FICHA DE CPU (48 kHz, bloco 480; custo = efeito - base, medidos alternando, a menor de 4 de cada)");
+    println!("os números da nuvem valem para comparar um efeito com outro; no PC eles ficam ~1,2x maiores");
+    let b = m3(&base, 8);
+    println!("{:55} {b:5.2}%", "BASE: synth analógico, 8 notas, sem efeitos");
+    // a base é medida de novo junto de cada efeito, alternando (base, efeito) 4 vezes: a nuvem
+    // muda de velocidade de um minuto para outro, e assim a diferença sai do mesmo momento
+    let linha = |nome: String, setup: &dyn Fn(&KvEngine)| {
+        let (mut mb, mut mv) = (f64::MAX, f64::MAX);
+        for _ in 0..4 {
+            mb = mb.min(medir(&base, 8, 48_000, 480, 4).0);
+            mv = mv.min(medir(&|e: &KvEngine| { base(e); setup(e); }, 8, 48_000, 480, 4).0);
+        }
+        println!("{nome:55} {mv:5.2}%   custo {:+5.2}", mv - mb);
+    };
+    let mods1 = ["Tremolo", "AutoPan", "RingMod", "Wah", "AutoWah", "Pump", "Suitcase"];
+    let mods2 = ["Chorus", "Flanger", "Phaser", "Vibe", "Spin", "Ensemble", "Detune"];
+    let amps = ["Small", "JC", "Twin", "ToRotary", "LP", "HP"];
+    let revs = ["Booth", "Room", "Stage", "Spring", "Hall", "Cathedral"];
+    let calor = ["normal", "char 1", "char 2"];
+    for (t, n) in mods1.iter().enumerate() { linha(format!("EFEITO synth MOD1 {n}"), &|e| { on(e, "SynthMod1On", 1.0); on(e, "SynthMod1Type", t as f32); }); }
+    for (t, n) in mods2.iter().enumerate() { linha(format!("EFEITO synth MOD2 {n}"), &|e| { on(e, "SynthMod2On", 1.0); on(e, "SynthMod2Type", t as f32); }); }
+    for (t, n) in amps.iter().enumerate() { linha(format!("EFEITO synth AMP {n}"), &|e| { on(e, "SynthAmpOn", 1.0); on(e, "SynthAmpType", t as f32); }); }
+    linha("EFEITO synth COMPRESSOR".into(), &|e| on(e, "SynthCompOn", 1.0));
+    linha("EFEITO synth DELAY".into(), &|e| on(e, "SynthDelayOn", 1.0));
+    linha("EFEITO synth DELAY ping-pong".into(), &|e| { on(e, "SynthDelayOn", 1.0); on(e, "SynthDelayPingPong", 1.0); });
+    for (t, n) in revs.iter().enumerate() { linha(format!("EFEITO synth REVERB {n}"), &|e| { on(e, "SynthReverbOn", 1.0); on(e, "SynthReverbType", t as f32); }); }
+    linha("EFEITO synth RIG (pré, amp, mic)".into(), &|e| { on(e, "SynthRigOn", 1.0); on(e, "SynthRigPreType", 5.0); on(e, "SynthRigAmpType", 2.0); on(e, "SynthRigMicType", 1.0); });
+    linha("EFEITO synth RIG com IR de gabinete (fábrica)".into(), &|e| { on(e, "SynthRigOn", 1.0); on(e, "SynthRigCabIR", 1.0); });
+    for (t, n) in calor.iter().enumerate() { linha(format!("EFEITO synth CALOR {n}"), &|e| { on(e, "SynthWarmth", 0.5); on(e, "SynthWarmthChar", t as f32); }); }
+    linha("EFEITO master CALOR".into(), &|e| on(e, "MasterWarmth", 0.25));
+    linha("EFEITO master FITA".into(), &|e| on(e, "TapeOn", 1.0));
+    linha("EFEITO master REVERB Hall".into(), &|e| { on(e, "MasterReverbOn", 1.0); on(e, "MasterReverbType", 4.0); });
+    linha("EFEITO VOCODER 20 bandas".into(), &|e| { on(e, "VocOn", 1.0); on(e, "VocBands", 20.0); });
+    linha("SOBREAMOSTRAGEM econômica (sem efeitos)".into(), &|e| on(e, "OversampleMode", 1.0));
+    linha("SOBREAMOSTRAGEM máxima (sem efeitos)".into(), &|e| on(e, "OversampleMode", 2.0));
+    println!();
+    println!("CUSTO POR VOZ (sem efeitos): (12 vozes - 1 voz) / 11");
+    let voz = |nome: String, setup: &dyn Fn(&KvEngine)| {
+        let s = |e: &KvEngine| { base(e); setup(e); };
+        let (um, doze) = (m3(&s, 1), m3(&s, 12));
+        println!("{nome:55} 1 voz {um:5.2}%  12 vozes {doze:5.2}%  por voz {:5.3}", (doze - um) / 11.0);
+    };
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE"].iter().enumerate() {
+        voz(format!("VOZ synth {m:2} {n}"), &|e| { on(e, "OscMode", m as f32); on(e, "OscCtrl", 0.5); });
+    }
+    voz("VOZ synth ANALOG, unison máximo".into(), &|e| on(e, "Unison", 3.0));
+    voz("VOZ synth ANALOG, máxima".into(), &|e| on(e, "OversampleMode", 2.0));
+    let so = |e: &KvEngine, p: bool, o: bool| { on(e, "SynthOn", 0.0); on(e, "PianoOn", p as u8 as f32); on(e, "OrganOn", o as u8 as f32); on(e, "PianoWarmth", 0.0); on(e, "OrganWarmth", 0.0); };
+    for (m, n) in [(1, "Rhodes Mk1"), (2, "Rhodes Suitcase"), (3, "Wurlitzer"), (4, "Clavinet"), (5, "CP-70"), (6, "CP-80")] {
+        voz(format!("VOZ piano {n} (modelado)"), &|e| { so(e, true, false); on(e, "PianoModel", m as f32); });
+    }
+    for (m, n) in ["B3", "Vox", "Farfisa", "Pipe 1", "Pipe 2"].iter().enumerate() {
+        voz(format!("VOZ órgão {n} (com Leslie)"), &|e| { so(e, false, true); on(e, "OrganModel", m as f32); });
+    }
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("ficha") {
+        return ficha();
+    }
     let ep = std::env::args().nth(1);
     let on = |e: &KvEngine, n: &str, v: f32| e.set_param(idx(n), v);
     let all_fx = |e: &KvEngine| {

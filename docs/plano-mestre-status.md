@@ -77,7 +77,7 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 | tools/render-samples (chama o `ns4` com caminho absoluto) | DECISÃO (apagar) | o script ainda está lá, mas não é mais usado: o motor toca os `.npno` direto do backup. Apagar espera o seu sim |
 | docs/ns4p-formato.md | FEITO (é do KV) | foi feito lendo os seus 384 programas, não o ND. Recomendo **manter**: ele já é a especificação neutra do `.ns4p` |
 | Tabelas Nord → KV | FEITO (do KV) | `synth_layer_kv`, `fx_block_kv` etc., escritas no KV a partir dos arquivos |
-| Especificação neutra em docs/format/ | DAQUI | dá para escrever a partir do código atual do KV (container ZIP, `.npno`, `.nsmp4`, `.ns4b`, `.ns3f`) |
+| Especificação neutra em docs/format/ | FEITO 0.19.1 | `docs/format/README.md`, escrita a partir do código do KV |
 | Parser modular em src/format/ | DAQUI (mover) | mover o código atual para módulos separados, sem mudar o que ele faz. Para conferir que não mudou nada, o ideal é rodar os dumps nos seus arquivos (PC) |
 | kv-nord-extract no lugar do ns4 | NÃO RECOMENDO | o KV não precisa mais extrair amostras: o motor lê os timbres direto do `.ns4b`. Só faz sentido se você quiser usar os Nord em outro programa |
 | Validação (dumps, hashes, golden) | PC | precisa dos seus arquivos Nord |
@@ -92,7 +92,7 @@ você ouvir no PC antes de juntar (o kv-golden vai acusar a diferença de propó
 |---|---|---|
 | Phase Dist: anti-alias, ressonante estável, envelope no DCW | DAQUI + OUVIR | a sobreamostragem (0.12.0) já reduz o serrilhado quando ligada |
 | Wavetable: interpolação cúbica | DAQUI + OUVIR | crossfade entre frames já existe |
-| FM4: nível por operador como macro, nomes DX, golden por algoritmo | DAQUI + OUVIR | o golden por algoritmo sozinho é DAQUI (não muda o som) |
+| FM4: nível por operador como macro, nomes DX, golden por algoritmo | DAQUI + OUVIR | o golden por algoritmo foi feito na 0.19.1 (FM-X e FM 4 op) |
 | Compensação de atraso entre seções com a sobreamostragem ligada | DAQUI + OUVIR | anotado como pendência no `P0-sobreamostragem.md`; com a sobreamostragem desligada (padrão) o som fica igual |
 | Velocity e key-scale por motor | DAQUI + OUVIR | |
 | Unison nos motores não-Analog | DAQUI + OUVIR | gasta mais CPU; medir no kv-bench |
@@ -129,9 +129,9 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 | Item | Situação |
 |---|---|
-| Teste de serrilhado por motor em nota aguda com drive | DAQUI (amplia o kv-aliasing) |
-| CPU por motor no kv-bench | DAQUI |
-| Documentar o que cada motor não tenta ser | DAQUI |
+| Teste de serrilhado por motor em nota aguda com drive | FEITO 0.19.1 (`kv-aliasing`, resultado em `docs/motores.md`) |
+| CPU por motor no kv-bench | FEITO (cenários MOTOR) / FEITO 0.19.1 (custo por voz no `kv-bench ficha`, `docs/cpu-ficha.md`) |
+| Documentar o que cada motor não tenta ser | FEITO 0.19.1 (`docs/motores.md`) |
 | Nomes dos sub-modos (sub0...) | PC (aparecem na tela) |
 | Dividir synth_engines.rs | NÃO RECOMENDO agora (o próprio documento diz "só no fim") |
 
@@ -139,7 +139,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 | Item | Situação |
 |---|---|
-| Medir CPU dos efeitos no kv-bench | FEITO em parte (o kv-bench já tem cenários com todos os efeitos) / DAQUI (detalhar) |
+| Medir CPU dos efeitos no kv-bench | FEITO 0.19.1 (`kv-bench ficha`: cada efeito sozinho, `docs/cpu-ficha.md`) |
 | Golden dos efeitos: bypass bit a bit | FEITO (cenários `fx_*`, `rig_*`, `master_chain`) |
 | Golden: mudança sem clique, troca de IR sem estalo | DAQUI |
 | Reverb IR de palco, chorus mais escuro, delay no tempo, latência total | DAQUI + OUVIR |
@@ -161,7 +161,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | kv-golden sempre verde | FEITO (rodado nesta versão: 159/159) |
 | Aliasing e CPU por motor | FEITO em parte (kv-aliasing, kv-bench) |
 | `guard::run` na fronteira com o HISE | FEITO (`lib.rs`) |
-| Fuzz | DAQUI (testes com arquivos cortados e corrompidos nos leitores Nord) |
+| Fuzz | FEITO 0.19.1 (`src/fuzz_leitores.rs`; achou e corrigiu um pedido de 8,7 GB num `.npno` estragado) |
 | Preset nunca quebra | FEITO 0.13.0 (teste da tabela congelada) |
 | Versão Rust e HISE iguais | FEITO (teste em `versao.rs`) |
 | Zero código ND | FEITO (código) / DECISÃO (textos e histórico, seção B) |
@@ -195,9 +195,9 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | 2.6 histórico do Git limpo (ramo órfão ou repositório novo) | DECISÃO | o histórico tem o `Cargo.toml` antigo que apontava para o fork, mas nenhum arquivo de código do ND. Só importa se o repositório for publicado |
 | Endereços do `.ns3f` conferidos com o ns3-program-viewer | DECISÃO | `nordlib.rs` diz "só consultado"; se for distribuir, vale ver a licença desse projeto |
 | 3 nova arquitetura kv-nord-format / kv-nord-extract | DAQUI (só mover) / NÃO RECOMENDO (extract) | separar os leitores atuais numa biblioteca própria dá para fazer daqui; o extract não é necessário (ver seção A.5) |
-| 3 sem panic, limites em todo campo, CRC32 do ZIP | DAQUI | os leitores já devolvem erro na maioria dos casos; falta um pente fino e o CRC |
+| 3 sem panic, limites em todo campo, CRC32 do ZIP | FEITO 0.19.1 | pente fino pelos testes com arquivos estragados; o CRC é conferido pelo `kv-nord-info` (abrir um timbre não confere, para não ficar mais lento) |
 | 4 validação: dumps JSON, SHA-256 das amostras, SampleMaps | PC | precisa dos seus arquivos Nord |
-| 4.8 testes com arquivos cortados e corrompidos (fuzz) | DAQUI | |
+| 4.8 testes com arquivos cortados e corrompidos (fuzz) | FEITO 0.19.1 | |
 | 5 detecção de versão, extração incremental, cache, CLI scan/dump/verify | DAQUI | o `kv-nord-info` já faz parte do "dump" |
 | 6.14 limpar histórico | DECISÃO | |
 | 7 licença depende só do HISE | DECISÃO | depende do ponto acima e da sala limpa |
