@@ -48,6 +48,10 @@ syn_w4_f3_u0_c0 c14bed85ca61cd9d
 syn_w4_f3_u3_c0.6 7f9102d985d5b297
 syn_w4_f4_u0_c0 668c5134fd52d1d9
 syn_w4_f4_u3_c0.6 e386a7f4bd1cec86
+syn_misc_w5_c0 18ad1800fa555985
+syn_misc_w5_c0.5 4ab79a882a4bb03d
+syn_misc_w6_c0 ef3c92ee02bfa37d
+syn_misc_w6_c0.5 5b15716fbb0848a9
 syn_mode1 5376e411508a3fdd
 syn_mode2 4a2e9005a5d9abc1
 syn_mode3 95523f3ef9ede051
@@ -101,6 +105,7 @@ fx_amp_2 6ec0ab6ce5ad0f81
 fx_amp_3 2f6893442d7d41b5
 fx_amp_4 542d0e31bfe90029
 fx_amp_5 c95465fe02bc9b89
+fx_amp_6 1b0c955dd528e0f9
 fx_comp_0 44de24fee56ee071
 fx_comp_1 7bebcdf705740b7d
 fx_delay_pp0 0fd0f902865fbc1d
