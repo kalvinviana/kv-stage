@@ -16,7 +16,9 @@
 //!
 //! **Presets**: os presets guardam os valores na ordem da tabela. Por isso a tabela só cresce no
 //! fim e nenhum parâmetro muda de lugar ou de nome. O teste `nomes_antigos_no_mesmo_lugar`
-//! confere isso contra a tabela congelada de cada versão (`compat/nomes-x.y.z.txt`).
+//! confere isso contra a tabela congelada de cada versão (`compat/nomes-x.y.z.txt`), e o
+//! `faixas_e_padroes_antigos_valem` confere também faixa e padrão (`compat/tabela-x.y.z.txt`).
+//! Política completa: `docs/compatibilidade-presets.md`.
 
 use crate::engine::{param_info, NUM_PARAMS, P_EDIT_BASE, P_FX_BASE};
 use std::sync::OnceLock;
@@ -180,6 +182,25 @@ mod tests {
             assert!(old.len() <= NUM_PARAMS, "{ver}: a tabela encolheu");
             for (i, n) in old.iter().enumerate() {
                 assert_eq!(param_info(i).unwrap().0, *n, "{ver}: o parâmetro {i} mudou de nome ou de lugar");
+            }
+        }
+    }
+
+    /// Tabela congelada com faixa e padrão (`nome|mín|máx|padrão`). O padrão não pode mudar: um
+    /// preset de antes do parâmetro existir abre com ele. A faixa só pode crescer (um valor gravado
+    /// fora da faixa nova seria cortado).
+    #[test]
+    fn faixas_e_padroes_antigos_valem() {
+        for (ver, txt) in [("0.19.0", include_str!("../compat/tabela-0.19.0.txt"))] {
+            let old: Vec<&str> = txt.lines().collect();
+            assert!(old.len() <= NUM_PARAMS, "{ver}: a tabela encolheu");
+            for (i, l) in old.iter().enumerate() {
+                let c: Vec<&str> = l.split('|').collect();
+                let num = |k: usize| c[k].parse::<f32>().unwrap();
+                let (n, lo, hi, def) = param_info(i).unwrap();
+                assert_eq!(n, c[0], "{ver}: o parâmetro {i} mudou de nome ou de lugar");
+                assert!(lo <= num(1) && hi >= num(2), "{ver}: a faixa de {n} encolheu ({lo}..{hi}, era {}..{})", c[1], c[2]);
+                assert_eq!(def, num(3), "{ver}: o padrão de {n} mudou (presets antigos abririam diferente)");
             }
         }
     }
