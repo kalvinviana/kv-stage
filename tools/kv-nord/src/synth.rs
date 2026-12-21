@@ -539,6 +539,9 @@ pub struct KvSynth {
     /// sobra da voz roubada, que cai a zero em ~3 ms em vez de sumir de uma vez (estalo)
     steal_tail: [f32; 2],
     steal_k: f32,
+    /// quantas vozes foram roubadas desde o começo (e quantas delas com a tecla ainda segura)
+    pub steals: u64,
+    pub steals_held: u64,
 }
 
 impl KvSynth {
@@ -649,6 +652,8 @@ impl KvSynth {
             arp_seq: Vec::with_capacity(128 * ARP_MAX_RANGE),
             steal_tail: [0.0; 2],
             steal_k: (-1.0 / (0.003 * sample_rate)).exp(),
+            steals: 0,
+            steals_held: 0,
         }
     }
 
@@ -728,23 +733,47 @@ impl KvSynth {
         440.0 * 2f32.powf((f32::from(n) - 69.0 + self.pitch_semis + self.fine_cents * 0.01) / 12.0)
     }
 
-    fn start_voice(&mut self, note: u8, vel: f32, glide_from: Option<f32>) -> usize {
-        // voz livre, senão a mais antiga (prefere as que já soltaram); POLIFONIA limita quantas
-        // tocam juntas (dosa a CPU): no limite, a mais antiga cede o lugar
-        let playing = self.voices.iter().filter(|v| v.active).count();
-        let mut idx = if playing >= self.max_voices.clamp(1, MAX_VOICES) { None } else { self.voices.iter().position(|v| !v.active) };
-        if idx.is_none() {
-            let mut best = (u64::MAX, 0usize);
-            for (i, v) in self.voices.iter().enumerate().filter(|(_, v)| v.active) {
-                let score = if v.gate { v.age + (1 << 40) } else { v.age };
-                if score < best.0 {
-                    best = (score, i);
-                }
+    /// Voz a roubar quando todas estão tocando (ver `start_voice`).
+    fn steal_pick(&self) -> usize {
+        let mut best: Option<(f32, u64, usize)> = None;
+        for (i, v) in self.voices.iter().enumerate().filter(|(_, v)| v.active && !v.gate) {
+            let k = (v.amp.v, v.age, i);
+            if best.map_or(true, |b| k.0 < b.0 || (k.0 == b.0 && k.1 < b.1)) {
+                best = Some(k);
             }
-            idx = Some(best.1);
         }
-        let i = idx.unwrap();
+        if let Some(b) = best {
+            return b.2;
+        }
+        let held = self.voices.iter().filter(|v| v.active && v.gate).count();
+        let bass = self.voices.iter().filter(|v| v.active && v.gate).map(|v| v.note).min().unwrap_or(0);
+        let mut best = (u64::MAX, 0usize);
+        for (i, v) in self.voices.iter().enumerate().filter(|(_, v)| v.active) {
+            if held >= 3 && v.note == bass {
+                continue;
+            }
+            if v.age < best.0 {
+                best = (v.age, i);
+            }
+        }
+        best.1
+    }
+
+    fn start_voice(&mut self, note: u8, vel: f32, glide_from: Option<f32>) -> usize {
+        // POLIFONIA limita quantas tocam juntas (dosa a CPU). Ordem: voz livre; senão a voz já
+        // solta mais baixa (a que menos se ouve sumir); senão a tecla segura mais antiga, menos a
+        // mais grave (o baixo do acorde) quando há 3 ou mais seguras.
+        let playing = self.voices.iter().filter(|v| v.active).count();
+        let idx = if playing >= self.max_voices.clamp(1, MAX_VOICES) { None } else { self.voices.iter().position(|v| !v.active) };
+        let i = match idx {
+            Some(i) => i,
+            None => self.steal_pick(),
+        };
         if self.voices[i].active {
+            self.steals += 1;
+            if self.voices[i].gate {
+                self.steals_held += 1;
+            }
             // voz roubada ainda soando: a saída dela não pode sumir de um quadro para o outro
             self.steal_tail[0] += self.voices[i].last[0];
             self.steal_tail[1] += self.voices[i].last[1];
@@ -1927,6 +1956,56 @@ mod tests {
         let normal = max_step(&a[2400..]);
         let at_steal = max_step(&[&a[4790..], &b[..200]].concat());
         assert!(at_steal < normal * 2.0, "roubo de voz: salto {at_steal} (normal {normal})");
+    }
+
+    /// notas que estão soando agora (vozes ativas)
+    fn sounding(s: &KvSynth) -> Vec<u8> {
+        let mut v: Vec<u8> = s.voices.iter().filter(|v| v.active).map(|v| v.note).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn voice_stealing_prefers_quiet_released_and_keeps_the_bass() {
+        let mut s = KvSynth::new(SR);
+        s.wave = Wave::Sine;
+        s.filter_on = false;
+        s.analog = 0.0;
+        s.release = 3.0;
+        s.max_voices = 4;
+        // 52 solta primeiro (fica mais baixa); 48, a mais antiga, solta depois
+        s.note_on(48, 127);
+        s.note_on(52, 127);
+        s.note_on(55, 127);
+        s.note_on(59, 127);
+        render(&mut s, 2400);
+        s.note_off(52);
+        render(&mut s, 4800);
+        s.note_off(48);
+        render(&mut s, 480);
+        assert_eq!(sounding(&s), vec![48, 52, 55, 59], "as soltas ainda soam");
+        s.note_on(62, 127);
+        assert_eq!(sounding(&s), vec![48, 55, 59, 62], "rouba a solta mais baixa, não a mais antiga");
+        assert_eq!(s.steals, 1);
+        assert_eq!(s.steals_held, 0);
+
+        // todas seguras: cede a mais antiga, menos o baixo
+        let mut s = KvSynth::new(SR);
+        s.max_voices = 3;
+        s.note_on(36, 127);
+        s.note_on(60, 127);
+        s.note_on(64, 127);
+        render(&mut s, 480);
+        s.note_on(67, 127);
+        assert_eq!(sounding(&s), vec![36, 64, 67], "o baixo fica");
+        assert_eq!(s.steals_held, 1);
+        // com duas seguras, a mais antiga cede (mesmo sendo a grave)
+        let mut s = KvSynth::new(SR);
+        s.max_voices = 2;
+        s.note_on(36, 127);
+        s.note_on(60, 127);
+        s.note_on(64, 127);
+        assert_eq!(sounding(&s), vec![60, 64]);
     }
 
     #[test]
