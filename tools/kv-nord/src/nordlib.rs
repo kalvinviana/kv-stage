@@ -33,6 +33,8 @@ pub struct ZipEntry {
     pub size: u64,
     /// posição do cabeçalho local
     pub local: u64,
+    /// CRC-32 que o diretório do ZIP diz que os dados têm (conferido só pelo `verify_zip`)
+    pub crc: u32,
 }
 
 fn le16(b: &[u8], i: usize) -> u16 {
@@ -82,6 +84,7 @@ pub fn zip_entries(path: &Path) -> Result<Vec<ZipEntry>, String> {
     let mut p = 0usize;
     while p + 46 <= d.len() && &d[p..p + 4] == b"PK\x01\x02" {
         let method = le16(&d, p + 10);
+        let crc = le32(&d, p + 16);
         let mut size = u64::from(le32(&d, p + 24));
         let n = le16(&d, p + 28) as usize;
         let x = le16(&d, p + 30) as usize;
@@ -114,7 +117,7 @@ pub fn zip_entries(path: &Path) -> Result<Vec<ZipEntry>, String> {
             q += 4 + sz;
         }
         if !name.ends_with('/') {
-            out.push(ZipEntry { name, method, size, local });
+            out.push(ZipEntry { name, method, size, local, crc });
         }
         p += 46 + n + x + c;
     }
@@ -144,6 +147,78 @@ pub fn read_entry(archive: &Path, e: &ZipEntry, max: Option<usize>) -> Result<Ve
     f.seek(SeekFrom::Start(at)).map_err(|x| x.to_string())?;
     f.read_exact(&mut buf).map_err(|x| x.to_string())?;
     Ok(buf)
+}
+
+/// CRC-32 (o do ZIP, polinômio 0xEDB88320), continuando de `crc` (comece com 0).
+pub fn crc32(crc: u32, dados: &[u8]) -> u32 {
+    const T: [u32; 256] = {
+        let mut t = [0u32; 256];
+        let mut i = 0;
+        while i < 256 {
+            let mut c = i as u32;
+            let mut k = 0;
+            while k < 8 {
+                c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+                k += 1;
+            }
+            t[i] = c;
+            i += 1;
+        }
+        t
+    };
+    let mut c = !crc;
+    for &b in dados {
+        c = T[((c ^ u32::from(b)) & 0xFF) as usize] ^ (c >> 8);
+    }
+    !c
+}
+
+/// Resultado do `verify_zip` para uma entrada.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Conferencia {
+    /// os dados batem com o CRC do diretório
+    Ok,
+    /// o diretório não traz CRC (zero) para dados que não são vazios: não dá para conferir
+    SemCrc,
+    /// os dados não batem com o CRC: o arquivo está corrompido
+    Errado { esperado: u32, achado: u32 },
+    /// não deu para ler (cortado, comprimido, cabeçalho estragado)
+    Ilegivel(String),
+}
+
+/// Confere o CRC-32 de cada entrada de um backup ou pacote (`kv-nord-info verificar`). Lê em
+/// pedaços de 1 MB, então serve para backups de vários GB. Só para conferir: abrir um timbre
+/// (`read_source`) não confere o CRC, para não deixar a abertura mais lenta.
+pub fn verify_zip(path: &Path) -> Result<Vec<(String, Conferencia)>, String> {
+    let entries = zip_entries(path)?;
+    let mut f = File::open(path).map_err(|e| e.to_string())?;
+    let mut out = Vec::with_capacity(entries.len());
+    let mut buf = vec![0u8; 1 << 20];
+    for e in entries {
+        let r = (|| -> Result<Conferencia, String> {
+            if e.method != 0 {
+                return Err(format!("comprimido (método {})", e.method));
+            }
+            let at = data_start(&mut f, &e)?;
+            f.seek(SeekFrom::Start(at)).map_err(|x| x.to_string())?;
+            let (mut falta, mut c) = (e.size, 0u32);
+            while falta > 0 {
+                let n = falta.min(buf.len() as u64) as usize;
+                f.read_exact(&mut buf[..n]).map_err(|_| "entrada cortada no fim do arquivo".to_string())?;
+                c = crc32(c, &buf[..n]);
+                falta -= n as u64;
+            }
+            Ok(if c == e.crc {
+                Conferencia::Ok
+            } else if e.crc == 0 {
+                Conferencia::SemCrc
+            } else {
+                Conferencia::Errado { esperado: e.crc, achado: c }
+            })
+        })();
+        out.push((e.name, r.unwrap_or_else(Conferencia::Ilegivel)));
+    }
+    Ok(out)
 }
 
 /// Separa "backup.ns4b::Piano/X.npno" em (backup, Some(entrada)).
@@ -1857,6 +1932,38 @@ pub(crate) mod tests {
         assert_eq!(match_key("Royal Grand 3D XL5.3"), match_key("Royal Grand 3D Med 6.0"));
         assert_eq!(match_key("Wurlitzer 1  6.3"), "wurlitzer 1");
         assert_ne!(match_key("EP1 Deep Timbre Lrg 6.1"), match_key("EP2 Ideal Timbre Lrg 6.1"));
+    }
+
+    #[test]
+    fn crc_do_zip_confere_e_acusa_arquivo_estragado() {
+        assert_eq!(crc32(0, b"123456789"), 0xCBF4_3926);
+        assert_eq!(crc32(crc32(0, b"1234"), b"56789"), 0xCBF4_3926);
+        let dados = vec![7u8; 3_000_000]; // mais de um pedaço de 1 MB
+        let mut z = stored_zip(&[("a.npno", b"abc"), ("b.npno", &dados), ("c.npno", b"sem")]);
+        // grava o CRC de a e b no diretório (o c fica sem CRC, como o stored_zip faz)
+        let cd = z.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+        z[cd + 16..cd + 20].copy_from_slice(&crc32(0, b"abc").to_le_bytes());
+        let cd2 = cd + 4 + z[cd + 4..].windows(4).position(|w| w == b"PK\x01\x02").unwrap();
+        z[cd2 + 16..cd2 + 20].copy_from_slice(&crc32(0, &dados).to_le_bytes());
+        let dir = std::env::temp_dir().join(format!("kv_crc_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let arq = dir.join("x.ns4b");
+        std::fs::write(&arq, &z).unwrap();
+        let r = verify_zip(&arq).unwrap();
+        assert_eq!(r[0].1, Conferencia::Ok);
+        assert_eq!(r[1].1, Conferencia::Ok);
+        assert_eq!(r[2].1, Conferencia::SemCrc);
+        // um byte trocado no meio do b
+        let meio = z.windows(4).position(|w| w == [7, 7, 7, 7]).unwrap() + 1_500_000;
+        z[meio] = 8;
+        std::fs::write(&arq, &z).unwrap();
+        let r = verify_zip(&arq).unwrap();
+        assert_eq!(r[0].1, Conferencia::Ok);
+        assert!(matches!(r[1].1, Conferencia::Errado { .. }), "{:?}", r[1]);
+        // cortado no meio do b
+        std::fs::write(&arq, &z[..meio]).unwrap();
+        assert!(verify_zip(&arq).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

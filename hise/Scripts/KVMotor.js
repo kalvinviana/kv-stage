@@ -3742,8 +3742,14 @@ inline function versaoLer()
 inline function versaoMotorTexto()
 {
 	if (KV_VER.motor == "") return "motor: sem informacao de build (kv_nord.dll anterior a 0.8.0)";
-	// a DLL de outra versão do programa: avisa para trocar
-	if (KV_VER.motor.indexOf("motor " + KV_VER.programa + " ") != 0) return KV_VER.motor + "   (outra versao: atualize a kv_nord.dll)";
+	// a DLL de outra versão do programa: diz qual dos dois está velho
+	if (KV_VER.motor.indexOf("motor " + KV_VER.programa + " ") != 0)
+	{
+		local partes = KV_VER.motor.split(" ");
+		local vm = partes.length > 1 ? partes[1] : "";
+		if (vm != "" && verMaisNova(vm, KV_VER.programa)) return KV_VER.motor + "   (o programa e o velho: gere o .exe de novo no HISE)";
+		return KV_VER.motor + "   (o motor e o velho: rode o build\\Atualizar-KV.ps1)";
+	}
 	return KV_VER.motor;
 }
 versaoLer();

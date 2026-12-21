@@ -9,6 +9,10 @@
 //! variações de um grupo deles com a SOBREAMOSTRAGEM, a 44,1 e 96 kHz e com blocos de 32 a 512.
 //! `kv-golden blocos [filtro]` confere que o som é o mesmo com qualquer tamanho de bloco
 //! (correção 6.5): cada cenário com blocos de 32 a 512 contra o de 256, com as notas na amostra exata.
+//! `kv-golden relatorio <a> <b> [saida.md]`: relatório de uma mudança de som, cenário por cenário:
+//! diferença amostra a amostra, a mesma depois de alinhar o atraso (até ±2048 amostras), volume
+//! (RMS), maior diferença de banda e alertas (silêncio inesperado, NaN, pico acima de 0 dBFS).
+//! `kv-golden verificar <pasta>`: só os alertas, numa renderização (sai com erro se houver).
 use kv_nord::engine::*;
 use std::io::Write;
 fn idx(name: &str) -> usize { (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}")) }
@@ -219,8 +223,140 @@ fn main() {
             }
             println!("pior banda: {:+.2} dB ({})", worst.0, worst.1);
         }
+        "relatorio" => {
+            let saida = a.get(4).cloned();
+            let txt = relatorio(&a[2], &a[3]);
+            match saida {
+                Some(f) => { std::fs::write(&f, &txt).unwrap(); println!("relatório em {f}"); }
+                None => print!("{txt}"),
+            }
+        }
+        "verificar" => {
+            let mut names: Vec<_> = std::fs::read_dir(&a[2]).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+            names.sort();
+            let mut n_alertas = 0;
+            for n in &names {
+                let x = ler(&format!("{}/{n}", a[2]));
+                for al in alertas(&x, None) { println!("{n:32} {al}"); n_alertas += 1; }
+            }
+            println!("{} cenários, {n_alertas} alertas", names.len());
+            if n_alertas > 0 { std::process::exit(1); }
+        }
         _ => {}
     }
+}
+
+fn ler(p: &str) -> Vec<f32> {
+    std::fs::read(p).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
+}
+
+fn rms_dbfs(x: &[f32]) -> f64 {
+    let s: f64 = x.iter().map(|v| (*v as f64).powi(2)).sum();
+    10.0 * (s / x.len().max(1) as f64).max(1e-30).log10()
+}
+
+/// Alertas de uma renderização (estéreo intercalado, 3 s a 48 kHz). Com `antes`, o silêncio só é
+/// alerta se antes não era silêncio (há cenários feitos para ficar mudos, como SOLO e camadas).
+fn alertas(x: &[f32], antes: Option<&[f32]>) -> Vec<String> {
+    let mut v = Vec::new();
+    if x.iter().any(|s| !s.is_finite()) { v.push("NaN/infinito".into()); return v; }
+    let pico = x.iter().fold(0f32, |m, s| m.max(s.abs()));
+    if pico > 1.0 { v.push(format!("pico {:+.1} dBFS (passa de 0 dBFS)", 20.0 * pico.log10())); }
+    let mudo = |y: &[f32]| rms_dbfs(&y[..y.len() * 2 / 3]) < -90.0;
+    if mudo(x) && antes.map_or(true, |a| !mudo(a)) { v.push(format!("silêncio inesperado ({:.1} dBFS enquanto as teclas estão seguras)", rms_dbfs(&x[..x.len() * 2 / 3]))); }
+    v
+}
+
+/// Diferença (dB do sinal) com `y` atrasado de `lag` amostras estéreo em relação a `x`.
+fn dif_db(x: &[f32], y: &[f32], lag: isize) -> f64 {
+    let (mut se, mut sd) = (0f64, 0f64);
+    let n = x.len().min(y.len()) as isize;
+    let mut i = 0isize;
+    while i < n {
+        let j = i + lag * 2;
+        if j >= 0 && j < n {
+            let (p, q) = (x[i as usize] as f64, y[j as usize] as f64);
+            se += p * p;
+            sd += (p - q) * (p - q);
+        }
+        i += 1;
+    }
+    if sd == 0.0 { f64::NEG_INFINITY } else { 10.0 * (sd / se.max(1e-30)).log10() }
+}
+
+/// Atraso (em amostras) que melhor alinha `y` com `x`: correlação do canal esquerdo em ±2048,
+/// num trecho do meio (sem o começo, onde o atraso corta o ataque).
+fn melhor_atraso(x: &[f32], y: &[f32]) -> isize {
+    let l = |v: &[f32]| -> Vec<f32> { v.iter().step_by(2).copied().collect() };
+    let (a, b) = (l(x), l(y));
+    let (ini, fim) = (8192usize, (a.len().min(b.len())).saturating_sub(4096));
+    if fim <= ini { return 0; }
+    let mut best = (f64::NEG_INFINITY, 0isize);
+    // grosso de 8 em 8, depois fino em volta
+    let corr = |lag: isize| -> f64 {
+        let mut c = 0f64;
+        for i in (ini..fim).step_by(4) {
+            let j = i as isize + lag;
+            if j >= 0 && (j as usize) < b.len() { c += a[i] as f64 * b[j as usize] as f64; }
+        }
+        c
+    };
+    for lag in (-2048isize..=2048).step_by(8) { let c = corr(lag); if c > best.0 { best = (c, lag); } }
+    let g = best.1;
+    for lag in (g - 8)..=(g + 8) { let c = corr(lag); if c > best.0 { best = (c, lag); } }
+    best.1
+}
+
+fn relatorio(da: &str, db: &str) -> String {
+    use std::fmt::Write as _;
+    let mut names: Vec<_> = std::fs::read_dir(da).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    let mut t = String::new();
+    let (mut iguais, mut mudaram, mut n_alertas) = (0, Vec::new(), 0);
+    let mut linhas = String::new();
+    for n in &names {
+        let x = ler(&format!("{da}/{n}"));
+        let Ok(_) = std::fs::metadata(format!("{db}/{n}")) else {
+            let _ = writeln!(linhas, "| {} | falta em B | | | | |", n.trim_end_matches(".f32"));
+            continue;
+        };
+        let y = ler(&format!("{db}/{n}"));
+        let al = alertas(&y, Some(&x));
+        n_alertas += al.len();
+        if x == y {
+            iguais += 1;
+            if !al.is_empty() { let _ = writeln!(linhas, "| {} | igual | | | | {} |", n.trim_end_matches(".f32"), al.join("; ")); }
+            continue;
+        }
+        let d0 = dif_db(&x, &y, 0);
+        let lag = melhor_atraso(&x, &y);
+        let d1 = if lag == 0 { d0 } else { dif_db(&x, &y, lag) };
+        let vol = rms_dbfs(&y) - rms_dbfs(&x);
+        let (bx, by) = (bands(&x).0, bands(&y).0);
+        let mut banda = (0f64, 0f64);
+        for (p, q) in bx.iter().zip(&by) {
+            if (p.0 > -70.0 || q.0 > -70.0) && (q.0 - p.0).abs() > banda.0.abs() { banda = (q.0 - p.0, p.1); }
+        }
+        mudaram.push((d1, n.clone()));
+        let _ = writeln!(
+            linhas,
+            "| {} | {d0:.1} | {} | {vol:+.2} | {:+.2} dB em {:.0} Hz | {} |",
+            n.trim_end_matches(".f32"),
+            if lag == 0 { "mesmo".to_string() } else { format!("{d1:.1} (atraso {lag})") },
+            banda.0,
+            banda.1,
+            al.join("; ")
+        );
+    }
+    let _ = writeln!(t, "# kv-golden: {da} contra {db}\n");
+    let _ = writeln!(t, "{} cenários: {iguais} iguais bit a bit, {} diferentes, {n_alertas} alertas.\n", names.len(), mudaram.len());
+    if !mudaram.is_empty() {
+        mudaram.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let _ = writeln!(t, "Maior diferença (depois de alinhar): {:.1} dB do sinal em {}. Abaixo de -80 dB não se ouve; -80 a -40 dB, ouvir; acima de -40 dB é outro som.\n", mudaram[0].0, mudaram[0].1.trim_end_matches(".f32"));
+        let _ = writeln!(t, "| cenário | diferença (dB do sinal) | alinhada | volume (dB) | maior banda | alertas |\n|---|---|---|---|---|---|");
+        t += &linhas;
+    }
+    t
 }
 
 /// Bandas de 1/3 de oitava ((dBFS, centro Hz)) do canal esquerdo + volume total (dBFS).
