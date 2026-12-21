@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.21.0 (21/12/2026): RESSÍNTESE
+- Pedido do Kalvin (lista "O que falta", item 64, e "faz tudo que não precisa do PC"): motor novo RESSÍNTESE no seletor de motor (OSC MODE 20), em todas as camadas.
+- Os parciais vêm de gravações reais, medidos fora do programa pelo `tools/kv-nord/ressintese.py`: frequência de cada um dos 32 primeiros parciais (com a inarmonicidade das cordas), nível ao longo do tempo (64 pontos, de 4 em 4 ms no ataque até 10 s) e a queda depois disso. O motor toca esses parciais como senoides na altura da nota, usando a gravação mais perto da nota.
+- Banco de fábrica: GRAND (Salamander Grand Piano), CP-80, WURLI (Wurlitzer EP200) e PIANET (Hohner Pianet T), 6 notas de cada. Gravações livres CC-BY 3.0, créditos em docs/creditos.md.
+- FORMA: 32 parciais (estúdio), 16 (ao vivo), 8, harmônico (razões inteiras, sem a inarmonicidade) e congelado (o som fica parado no ponto do OSC CTRL). OSC CTRL nas outras formas deixa o tempo do som até 4x mais lento.
+- CPU parecida com o ADITIVO (12 vozes: 8,8% contra 9,4%). kv-golden: os sons antigos não mudam; 6 cenários novos `syn_ressintese_*`.
+- O nó do HISE precisa ser recompilado (tabela de parâmetros: OscMode vai até 20).
+
 ## 0.20.0 (21/12/2026): quatro motores novos no synth
 - Pedido do Kalvin (lista "O que falta", modos novos por último): FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO entram no seletor de motor (OSC MODE 16 a 19), em todas as camadas.
   - FORMANTES: uma excitação (serra, pulso glotal, sopro, sussurro ou coro) passa por 3 formantes de vogal (a tabela do vocoder). OSC CTRL vai de A a E, I, O e U; a tabela escolhe o tamanho da voz (de baixo a criança).
