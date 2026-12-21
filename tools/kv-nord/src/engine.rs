@@ -3274,7 +3274,7 @@ impl KvEngine {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     const SR: f32 = 48_000.0;
@@ -3948,7 +3948,7 @@ mod tests {
     }
 
     /// `.nsmp4` mínimo: uma amostra mono (onda quadrada de 220 Hz), sem mapa de zonas.
-    fn tiny_nsmp() -> Vec<u8> {
+    pub(crate) fn tiny_nsmp() -> Vec<u8> {
         let rate = 44_100u16;
         let frames_per = 32usize;
         let mut data = Vec::new();
