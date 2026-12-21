@@ -70,9 +70,12 @@ pub fn default_workers() -> usize {
 }
 
 struct Shared {
-    /// geração do bloco (32 bits altos) e próximo trabalho a pegar (32 bits baixos)
+    /// geração do bloco (32 bits altos), quantos trabalhos o bloco tem (16 bits) e o próximo
+    /// trabalho a pegar (16 bits baixos), num número só: um núcleo atrasado do bloco anterior
+    /// nunca vê a geração velha junto com a quantidade do bloco novo (antes eram dois atômicos,
+    /// e um núcleo atrasado podia pegar um trabalho a mais, que rodava duas vezes ou depois de
+    /// o bloco ter terminado, com os dados do bloco anterior)
     slot: AtomicU64,
-    njobs: AtomicUsize,
     done: AtomicUsize,
     failed: AtomicBool,
     stop: AtomicBool,
@@ -96,12 +99,13 @@ impl Shared {
             if s >> 32 != gen {
                 return None;
             }
-            let i = (s & 0xffff_ffff) as usize;
-            if i >= self.njobs.load(Ordering::Acquire) {
+            let n = (s >> 16) & 0xffff;
+            let i = s & 0xffff;
+            if i >= n {
                 return None;
             }
             if self.slot.compare_exchange_weak(s, s + 1, Ordering::AcqRel, Ordering::Acquire).is_ok() {
-                return Some(i);
+                return Some(i as usize);
             }
         }
     }
@@ -139,7 +143,6 @@ impl Pool {
     pub fn new(workers: usize) -> Self {
         let shared = Arc::new(Shared {
             slot: AtomicU64::new(0),
-            njobs: AtomicUsize::new(0),
             done: AtomicUsize::new(0),
             failed: AtomicBool::new(false),
             stop: AtomicBool::new(false),
@@ -174,7 +177,8 @@ impl Pool {
         if n == 0 {
             return true;
         }
-        if self.threads.is_empty() || n == 1 {
+        // mais de 65535 trabalhos não cabem no `slot` (o motor usa no máximo uns 10 por bloco)
+        if self.threads.is_empty() || n == 1 || n > 0xffff {
             for i in 0..n {
                 f(ctx, i);
             }
@@ -185,11 +189,10 @@ impl Pool {
         sh.ctx.store(ctx as *const C as *mut (), Ordering::Relaxed);
         sh.func.store(f as usize, Ordering::Relaxed);
         sh.call.store(call_as::<C> as Call as usize, Ordering::Relaxed);
-        sh.njobs.store(n, Ordering::Relaxed);
         sh.done.store(0, Ordering::Relaxed);
         sh.failed.store(false, Ordering::Relaxed);
         let gen = ((sh.slot.load(Ordering::Relaxed) >> 32) + 1) & 0xffff_ffff;
-        sh.slot.store(gen << 32, Ordering::Release);
+        sh.slot.store(gen << 32 | (n as u64) << 16, Ordering::Release);
         for (t, _) in &self.threads {
             t.unpark();
         }
@@ -371,6 +374,29 @@ mod tests {
         }
         let total: u64 = c.0.iter().map(|x| unsafe { *x.get() }).sum();
         assert_eq!(total, (0..2000u64).map(|r| 2 + r % 5).sum::<u64>());
+    }
+
+    /// O caso do defeito achado em 21/12/2026: blocos com poucos e com muitos trabalhos, um atrás do
+    /// outro. Cada trabalho de cada bloco tem que rodar exatamente uma vez e antes de `run` voltar.
+    #[test]
+    fn bloco_pequeno_depois_grande_nao_repete_nem_atrasa() {
+        use std::sync::atomic::AtomicU64;
+        struct Contas([AtomicU64; 16]);
+        let p = Pool::new(3);
+        let c = Contas(std::array::from_fn(|_| AtomicU64::new(0)));
+        for round in 0..30_000u64 {
+            let n = if round % 2 == 0 { 2 } else { 16 };
+            for x in &c.0 {
+                x.store(0, Ordering::Relaxed);
+            }
+            assert!(p.run(n, &c, |c, i| {
+                c.0[i].fetch_add(1, Ordering::Relaxed);
+            }));
+            for (i, x) in c.0.iter().enumerate() {
+                let esperado = u64::from(i < n);
+                assert_eq!(x.load(Ordering::Relaxed), esperado, "bloco {round}, trabalho {i} de {n}");
+            }
+        }
     }
 
     #[test]

@@ -8,6 +8,7 @@
 //! Parte B (pianos elétricos, clavinet, CP, órgão: parciais não harmônicos): renderiza a nota
 //! na taxa pedida e a 4x a taxa e soma, banda a banda (até 20 kHz), o que a versão na taxa
 //! pedida tem A MAIS que a de 4x: é o que dobrou (estimativa).
+//! A parte B também passa cada motor do synth com o DRIVE no máximo (o pior caso de cada um).
 //! Resultados em dB abaixo do sinal: quanto mais negativo, melhor (-80 dB ou menos = inaudível).
 use kv_nord::engine::*;
 use std::f64::consts::PI;
@@ -137,6 +138,7 @@ fn main() {
         ("master: CALOR 1", vec![("MasterWarmth", 1.0)]),
         ("AMP do synth (válvula, drive 1)", vec![("SynthAmpOn", 1.0), ("SynthAmpType", 2.0), ("SynthDrive", 1.0)]),
         ("AMP do synth (SMALL, drive 0,5)", vec![("SynthAmpOn", 1.0), ("SynthAmpType", 0.0), ("SynthDrive", 0.5)]),
+        ("AMP do synth (PEDAL OD, drive 1)", vec![("SynthAmpOn", 1.0), ("SynthAmpType", 6.0), ("SynthDrive", 1.0)]),
         ("AMP rig: pré válvula 12AX7 + britânico", vec![("SynthRigOn", 1.0), ("SynthRigPreType", 5.0), ("SynthRigAmpType", 2.0), ("SynthRigPreDrive", 1.0), ("SynthRigAmpGain", 1.0)]),
         ("AMP rig: pré transistor", vec![("SynthRigOn", 1.0), ("SynthRigPreType", 6.0), ("SynthRigPreDrive", 1.0)]),
         ("FITA (drive +12 dB)", vec![("TapeOn", 1.0), ("TapeDrive", 12.0)]),
@@ -190,7 +192,7 @@ fn main() {
     };
     // FM e anel com razões que não são inteiras: a parte A não separa harmônico de serrilhado
     // ficha por motor: cada motor do synth com OSC CTRL 0,5
-    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE"].iter().enumerate() {
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE"].iter().enumerate() {
         bcases.push((Box::leak(format!("motor {m:2} {n} (ctrl 0,5)").into_boxed_str()), syn(&[("OscMode", m as f32), ("OscCtrl", 0.5)])));
     }
     bcases.push(("FM 2 op (razão 3,5, ctrl 0,6)", syn(&[("OscMode", 2.0), ("Waveform", 4.0), ("OscCtrl", 0.6)])));
@@ -202,6 +204,11 @@ fn main() {
     bcases.push(("synth: ANEL depois do filtro (2 kHz, env +1)", syn(&[("Waveform", 0.0), ("RingDepth", 1.0), ("RingSpeed", 2000.0), ("RingEnv", 1.0), ("FEnvOn", 1.0)])));
     bcases.push(("FM-X 8 op (KV Glass Bell)", syn(&[("OscMode", 3.0), ("FmPatch", 2.0)])));
     bcases.push(("FM-X 8 op (KV Wide Pad)", syn(&[("OscMode", 3.0), ("FmPatch", 4.0)])));
+    // acrescentado em 21/12/2026 (plano mestre, seção 9): cada motor de novo com o DRIVE no máximo
+    // (FilterDrive 1, o filtro ligado e aberto), o pior caso de serrilhado de cada um na nota aguda
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE"].iter().enumerate() {
+        bcases.push((Box::leak(format!("motor {m:2} {n} + DRIVE 1").into_boxed_str()), syn(&[("OscMode", m as f32), ("OscCtrl", 0.5), ("FilterOn", 1.0), ("Cutoff", 20_000.0), ("FilterDrive", 1.0)])));
+    }
     println!();
     println!("B) nota {note}, {sr} Hz contra {} Hz: energia a mais na taxa normal (estimativa do que dobrou)", sr * 4.0);
     println!("{:50} {:>10} {:>10}", "", "desligada", "econômica");

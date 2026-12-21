@@ -41,13 +41,31 @@ pub enum Engine {
     /// cordas e metais de divisão de oitava (Solina, ARP Omni, Polymoog, Crumar, Elka) com
     /// o ensemble (três cópias moduladas) já dentro do motor; OSC CTRL = ensemble
     Ensemble,
+    // ---- modos novos (dez/2026) ----
+    /// FORMANTES: excitação (serra, pulso glotal, sopro, sussurro, coro) por 3 formantes de
+    /// vogal (F1-F3, a tabela do vocoder); OSC CTRL = vogal A-E-I-O-U; tabela = tamanho da voz
+    Formant,
+    /// BANCO DE FILTROS: 12 ressonadores (harmônico, metal, vidro, sino, aleatório) excitados por
+    /// serra e ruído; OSC CTRL = brilho e duração das ressonâncias; tabela = variação
+    FilterBank,
+    /// ACOPLADOS: 3 osciladores que modulam a fase um do outro; OSC CTRL = intensidade do
+    /// acoplamento (com teto); tabela = razões; forma = onda
+    Coupled,
+    /// RUÍDO como oscilador: branco, rosa, marrom, azul e ruído afinado na nota (OSC CTRL = cor
+    /// ou ressonância)
+    Noise,
+    /// RESSÍNTESE: parciais medidos de gravações (banco do `ressintese.py`), tocados como
+    /// senoides na altura da nota. Tabela = som; forma = 32 parciais (estúdio), 16 (ao vivo),
+    /// 8, harmônico (razões inteiras) ou congelado; OSC CTRL = tempo mais lento (até 4x) ou,
+    /// no congelado, o ponto do som que fica parado
+    Resynth,
 }
 
 impl Engine {
     /// Motores cujo som serrilha nas notas agudas e que rodam a 4x com a SOBREAMOSTRAGEM ligada
     /// (FM e distorções de fase; os de serra/pulso polyBLEP, que deixam resto no agudo).
     pub fn aliases(self) -> bool {
-        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble)
+        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble | Engine::Coupled)
     }
 }
 
@@ -569,9 +587,25 @@ pub struct ExtVoice {
     /// mips de meia oitava nas wavetables (com a SOBREAMOSTRAGEM ligada: o circuito de saída
     /// roda a 2x/4x e aguenta o topo da banda; desligada fica como sempre, mips de oitava)
     pub wt_half: bool,
+    /// modos novos: coeficientes (recalculados só quando nota, OSC CTRL, tipo ou tabela mudam)
+    /// e estados dos ressonadores / formantes / filtros de ruído
+    nk: (u32, u32, u32, u8, u16),
+    nc: [[f32; 3]; 12],
+    ns: [[f32; 2]; 12],
     /// coeficientes dos modos da marimba, recalculados só quando nota ou taxa mudam
     mar_key: (u32, u32),
     mar_c: [[f32; 3]; 4],
+    /// RESSÍNTESE: zona tocando (e o som/forma que a escolheram), giro de cada parcial por
+    /// amostra (cos, sen) e a frequência dele, amplitude atual e passo por amostra, posição no
+    /// tempo do som (s) e amostras até o próximo ponto da rampa
+    rs_zone: Option<crate::ressintese::Zone>,
+    rs_key: (usize, u8),
+    rs_rot: [[f32; 2]; 32],
+    rs_f: f32,
+    rs_amp: [f32; 32],
+    rs_inc: [f32; 32],
+    rs_pos: f32,
+    rs_cnt: u32,
 }
 
 impl Default for ExtVoice {
@@ -610,8 +644,19 @@ impl Default for ExtVoice {
             os: crate::oversample::Down4::default(),
             os2: crate::oversample::Down2::default(),
             wt_half: false,
+            nk: (0, 0, 0, u8::MAX, 0),
+            nc: [[0.0; 3]; 12],
+            ns: [[0.0; 2]; 12],
             mar_key: (0, 0),
             mar_c: [[0.0; 3]; 4],
+            rs_zone: None,
+            rs_key: (usize::MAX, 0),
+            rs_rot: [[1.0, 0.0]; 32],
+            rs_f: 0.0,
+            rs_amp: [0.0; 32],
+            rs_inc: [0.0; 32],
+            rs_pos: 0.0,
+            rs_cnt: 0,
         }
     }
 }
@@ -732,6 +777,28 @@ impl ExtVoice {
                     self.modes = [[0.0; 4]; 4];
                 }
             }
+            Engine::Formant | Engine::FilterBank | Engine::Coupled | Engine::Noise => {
+                self.ns = [[0.0; 2]; 12];
+                self.nk = (0, 0, 0, u8::MAX, 0);
+                self.ph = 0.0;
+                self.ph2 = 0.0;
+                self.op_ph = [0.0, (self.rnd() * 0.5 + 0.5).fract(), (self.rnd() * 0.5 + 0.5).fract(), 0.0];
+                self.op_fb = [0.0; 2];
+                self.vph = [0.0, 0.33, 0.67, 0.0, 0.0, 0.0];
+                self.excite = vel;
+            }
+            Engine::Resynth => {
+                // todos os parciais começam em fase de seno no zero: entrada sem estalo
+                self.re = [1.0; 32];
+                self.im = [0.0; 32];
+                self.rs_zone = None;
+                self.rs_f = 0.0;
+                self.rs_amp = [0.0; 32];
+                self.rs_inc = [0.0; 32];
+                self.rs_pos = 0.0;
+                self.rs_cnt = 0;
+                let _ = vel;
+            }
             Engine::Granular => {
                 self.grains = [Grain::default(); 12];
                 self.gclock = 1.0;
@@ -760,6 +827,71 @@ impl ExtVoice {
 
     pub fn release(&mut self) {
         self.held = false;
+    }
+
+    /// RESSÍNTESE: uma amostra. A amplitude de cada parcial anda em rampas de 16 amostras até o
+    /// nível medido na gravação naquele ponto do tempo; o giro só é recalculado quando a altura
+    /// anda mais de 0,05% (vibrato e glide em degraus de menos de 1 cent).
+    fn resynth(&mut self, sub: u8, table: usize, f: f32, ctrl: f32, sr: f32) -> f32 {
+        use crate::ressintese::{Zone, NP};
+        const BLOCO: u32 = 16;
+        let key = (table, sub);
+        if self.rs_zone.is_none() || self.rs_key != key {
+            self.rs_key = key;
+            self.rs_zone = Some(Zone::nearest(table, f));
+            self.rs_f = 0.0;
+        }
+        let Some(z) = self.rs_zone else { return 0.0 };
+        let n = match sub {
+            1 => 16,
+            2 => 8,
+            _ => NP,
+        };
+        if (f - self.rs_f).abs() > self.rs_f * 5e-4 {
+            self.rs_f = f;
+            for k in 0..n {
+                let r = if sub == 3 { (k + 1) as f32 } else { z.ratio(k) };
+                let w = TAU * f * r / sr;
+                self.rs_rot[k] = if f * r < sr * 0.45 { [w.cos(), w.sin()] } else { [1.0, 0.0] };
+            }
+        }
+        if self.rs_cnt == 0 {
+            self.rs_cnt = BLOCO;
+            // tempo do som no fim deste bloco: mais lento com OSC CTRL; no congelado, parado
+            let t = if sub == 4 {
+                0.02 + 1.5 * ctrl
+            } else {
+                self.rs_pos += BLOCO as f32 / (sr * (1.0 + 3.0 * ctrl));
+                self.rs_pos
+            };
+            for k in 0..n {
+                let r = if sub == 3 { (k + 1) as f32 } else { z.ratio(k) };
+                let alvo = if f * r < sr * 0.45 {
+                    // 10^(dB/20) = 2^(dB·log2(10)/20)
+                    crate::fastmath::exp2(z.db_at(t, k).max(-120.0) * (std::f32::consts::LOG2_10 / 20.0))
+                } else {
+                    0.0
+                };
+                self.rs_inc[k] = (alvo - self.rs_amp[k]) / BLOCO as f32;
+            }
+            // giro em f32 perde módulo devagar: corrige a cada bloco
+            for k in 0..n {
+                let m = (self.re[k] * self.re[k] + self.im[k] * self.im[k]).sqrt().max(1e-9);
+                self.re[k] /= m;
+                self.im[k] /= m;
+            }
+        }
+        self.rs_cnt -= 1;
+        let mut y = 0.0;
+        for k in 0..n {
+            let [c, s] = self.rs_rot[k];
+            let (a, b) = (self.re[k], self.im[k]);
+            self.re[k] = a * c - b * s;
+            self.im[k] = a * s + b * c;
+            self.rs_amp[k] += self.rs_inc[k];
+            y += self.im[k] * self.rs_amp[k];
+        }
+        y * 0.7
     }
 
     pub fn set_held(&mut self, h: bool) {
@@ -1026,6 +1158,11 @@ impl ExtVoice {
                 y
             }
             Engine::Ensemble => self.ensemble(sub, dt, ctrl, sr),
+            Engine::Formant => self.formant(sub, table, f, dt, ctrl, sr),
+            Engine::FilterBank => self.filter_bank(sub, table, f, dt, ctrl, sr),
+            Engine::Coupled => self.coupled(sub, table, dt, ctrl),
+            Engine::Noise => self.noise(sub, f, ctrl, sr),
+            Engine::Resynth => self.resynth(sub, table, f, ctrl, sr),
         }
     }
 
@@ -1199,6 +1336,201 @@ impl ExtVoice {
         y * 0.3
     }
 
+    /// Chave dos coeficientes dos modos novos: muda quando nota, OSC CTRL, taxa, tipo ou tabela mudam.
+    #[inline]
+    fn new_key(&mut self, f: f32, ctrl: f32, sr: f32, sub: u8, table: usize) -> bool {
+        let k = (f.to_bits(), ctrl.to_bits(), sr.to_bits(), sub, table as u16);
+        if k == self.nk {
+            return false;
+        }
+        self.nk = k;
+        true
+    }
+
+    /// SVF (Simper) passa-banda com ganho de pico 1: coeficientes (g, k, ganho).
+    fn bp_coefs(fc: f32, bw: f32, sr: f32, gain: f32) -> [f32; 3] {
+        let fc = fc.clamp(20.0, sr * 0.45);
+        let g = crate::fastmath::tan_filter(PI * fc / sr);
+        let q = (fc / bw.max(0.5)).clamp(0.5, 500.0);
+        [g, 1.0 / q, gain]
+    }
+
+    /// Um passo do SVF passa-banda (estado s = [ic1eq, ic2eq]); devolve a banda normalizada.
+    #[inline]
+    fn bp_run(s: &mut [f32; 2], c: &[f32; 3], x: f32) -> f32 {
+        let (g, k) = (c[0], c[1]);
+        let a1 = 1.0 / (1.0 + g * (g + k));
+        let v1 = a1 * (s[0] + g * (x - s[1]));
+        let v2 = s[1] + g * v1;
+        s[0] = 2.0 * v1 - s[0];
+        s[1] = 2.0 * v2 - s[1];
+        v1 * k
+    }
+
+    /// FORMANTES: excitação + 3 formantes da vogal (tabela do vocoder).
+    fn formant(&mut self, sub: u8, table: usize, f: f32, dt: f32, ctrl: f32, sr: f32) -> f32 {
+        if self.new_key(f, ctrl, sr, sub, table) {
+            let pos = ctrl.clamp(0.0, 1.0) * 4.0;
+            let i = (pos as usize).min(3);
+            let fr = pos - i as f32;
+            // tamanho da voz: baixo (-0,35 oit.) .. criança (+0,45 oit.)
+            let shift = crate::fastmath::exp2(-0.35 + 0.8 * (table % 8) as f32 / 7.0);
+            for k in 0..3 {
+                let (a, b) = (crate::vocoder::VOWELS[i][k], crate::vocoder::VOWELS[i + 1][k]);
+                let fc = (a.0 + (b.0 - a.0) * fr) * shift;
+                let bw = (a.1 + (b.1 - a.1) * fr) * shift * 1.3;
+                self.nc[k] = Self::bp_coefs(fc, bw, sr, crate::vocoder::FORMANT_GAIN[k]);
+            }
+        }
+        let ph = self.ph;
+        let saw = saw_blep(ph, dt);
+        let x = match sub {
+            0 => saw,
+            // pulso glotal: pulso estreito (mais rico, mais "voz")
+            1 => pulse_blep(ph, dt, 0.12) * 0.8,
+            // sopro: serra com ruído
+            2 => saw * 0.7 + self.rnd() * 0.5,
+            // sussurro: só ruído
+            3 => self.rnd() * 1.2,
+            // coro: três serras levemente desafinadas
+            _ => {
+                let mut y = saw * 0.6;
+                for c in 0..2 {
+                    let d = dt * (1.0 + [0.006, -0.0045][c]);
+                    let p = self.vph[c];
+                    y += saw_blep(p, d) * 0.5;
+                    self.vph[c] = (p + d).fract();
+                }
+                y
+            }
+        };
+        self.ph = (ph + dt).fract();
+        let mut y = 0.0;
+        for k in 0..3 {
+            let c = self.nc[k];
+            y += Self::bp_run(&mut self.ns[k], &c, x) * c[2];
+        }
+        y * 1.6
+    }
+
+    /// BANCO DE FILTROS: 12 ressonadores de 2 polos excitados por serra e ruído.
+    fn filter_bank(&mut self, sub: u8, table: usize, f: f32, dt: f32, ctrl: f32, sr: f32) -> f32 {
+        const METAL: [f32; 12] = [1.0, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16, 3.50, 3.60, 4.06, 4.15, 4.60];
+        const GLASS: [f32; 12] = [1.0, 2.32, 4.25, 6.63, 9.38, 12.5, 2.01, 4.6, 7.0, 10.1, 13.4, 16.0];
+        const BELL: [f32; 12] = [0.5, 1.0, 1.19, 1.56, 2.0, 2.51, 2.66, 3.01, 4.1, 5.4, 6.8, 8.2];
+        if self.new_key(f, ctrl, sr, sub, table) {
+            let mut seed = 0x9E37_79B9u32 ^ (table as u32).wrapping_mul(2_654_435_761);
+            // OSC CTRL: duração das ressonâncias (Q) e brilho (quanto os altos pesam)
+            let q = 20.0 + 380.0 * ctrl.clamp(0.0, 1.0);
+            let tilt = 0.35 + 0.6 * ctrl.clamp(0.0, 1.0);
+            for k in 0..12 {
+                let r = match sub {
+                    0 => (k + 1) as f32,
+                    1 => METAL[k],
+                    2 => GLASS[k],
+                    3 => BELL[k],
+                    _ => {
+                        seed ^= seed << 13;
+                        seed ^= seed >> 17;
+                        seed ^= seed << 5;
+                        1.0 + 11.0 * (seed as f32 / u32::MAX as f32)
+                    }
+                };
+                let fk = f * r;
+                // parcial acima de ~18 kHz some (sem dobrar no Nyquist)
+                let g = hz_fade(fk) * tilt.powi(k as i32) * if fk < sr * 0.45 { 1.0 } else { 0.0 };
+                self.nc[k] = Self::bp_coefs(fk.min(sr * 0.45), fk / q, sr, g);
+            }
+        }
+        let ph = self.ph;
+        let x = saw_blep(ph, dt) * 0.5 + self.rnd() * 0.35;
+        self.ph = (ph + dt).fract();
+        let mut y = 0.0;
+        for k in 0..12 {
+            let c = self.nc[k];
+            if c[2] > 0.0 {
+                y += Self::bp_run(&mut self.ns[k], &c, x) * c[2];
+            }
+        }
+        y * 1.1
+    }
+
+    /// ACOPLADOS: 3 osciladores em anel de modulação de fase, com teto no acoplamento.
+    fn coupled(&mut self, sub: u8, table: usize, dt: f32, ctrl: f32) -> f32 {
+        const RATIOS: [[f32; 3]; 8] = [
+            [1.0, 1.0, 1.0],
+            [1.0, 2.0, 3.0],
+            [1.0, 1.5, 2.0],
+            [1.0, 0.5, 1.5],
+            [1.0, 1.007, 0.993],
+            [1.0, 3.0, 5.0],
+            [1.0, 1.414, 2.236],
+            [1.0, 2.01, 0.499],
+        ];
+        let r = RATIOS[table % 8];
+        // teto de ~1,2 rad no acoplamento: acima disso vira ruído caótico
+        let amt = ctrl.clamp(0.0, 1.0) * 0.19;
+        let w = |p: f32| -> f32 {
+            match sub {
+                0 => crate::fastmath::sin_turns(p),
+                1 => 1.0 - 4.0 * (p - 0.5).abs(),
+                2 => crate::fastmath::sin_turns(p) + 0.3 * crate::fastmath::sin_turns(2.0 * p),
+                3 => (crate::fastmath::sin_turns(p) * 2.5).ftanh(),
+                _ => crate::fastmath::sin_turns(p + 0.25 * crate::fastmath::sin_turns(p)),
+            }
+        };
+        let mut out = [0f32; 3];
+        for k in 0..3 {
+            // cada um é modulado pelo anterior (o 1º pelo 3º do passo anterior)
+            let m = if k == 0 { self.vph[5] } else { out[k - 1] };
+            let p = (self.op_ph[k] + amt * m).rem_euclid(1.0);
+            out[k] = w(p);
+            self.op_ph[k] = (self.op_ph[k] + (dt * r[k]).min(0.45)).fract();
+        }
+        self.vph[5] = out[2];
+        ((out[0] + 0.6 * out[1] + 0.4 * out[2]) * 0.55).ftanh()
+    }
+
+    /// RUÍDO: branco, rosa, marrom, azul e afinado na nota.
+    fn noise(&mut self, sub: u8, f: f32, ctrl: f32, sr: f32) -> f32 {
+        let w = self.rnd();
+        let c = ctrl.clamp(0.0, 1.0);
+        match sub {
+            0 => w * (0.6 + 0.4 * c),
+            // rosa (Paul Kellet, versão econômica)
+            1 => {
+                let s = &mut self.ns[0];
+                s[0] = 0.99765 * s[0] + w * 0.099_046;
+                s[1] = 0.963 * s[1] + w * 0.296_516_4;
+                let s2 = &mut self.ns[1];
+                s2[0] = 0.57 * s2[0] + w * 1.052_691_3;
+                (self.ns[0][0] + self.ns[0][1] + self.ns[1][0] + w * 0.1848) * 0.25
+            }
+            // marrom: integrado com vazamento
+            2 => {
+                let s = &mut self.ns[0];
+                s[0] = (s[0] * 0.997 + w * 0.06).clamp(-1.0, 1.0);
+                s[0] * 2.5
+            }
+            // azul: diferença (mais agudo)
+            3 => {
+                let s = &mut self.ns[0];
+                let y = w - s[0];
+                s[0] = w;
+                y * 0.5
+            }
+            // afinado: passa-banda na nota, OSC CTRL = ressonância
+            _ => {
+                if self.new_key(f, c, sr, sub, 0) {
+                    let q = 4.0 + 150.0 * c;
+                    self.nc[0] = Self::bp_coefs(f, f / q, sr, 1.0);
+                }
+                let k = self.nc[0];
+                Self::bp_run(&mut self.ns[0], &k, w) * (1.5 + 3.0 * c)
+            }
+        }
+    }
+
     /// Coeficientes dos modos da marimba (eram powf/exp/cos/sin por amostra e por modo).
     fn marimba_coefs(&mut self, f: f32, sr: f32) {
         for (k, r) in MARIMBA.iter().enumerate() {
@@ -1324,10 +1656,47 @@ mod tests {
     }
 
     #[test]
+    fn resynthesis_follows_the_measured_partials() {
+        use crate::ressintese::Zone;
+        let f = 261.63;
+        for sub in [0u8, 1] {
+            let mut v = ExtVoice::default();
+            v.start(Engine::Resynth, sub, f, 0.8, SR, 1);
+            let x: Vec<f32> = (0..(SR as usize)).map(|_| v.tick(Engine::Resynth, sub, 0, f, 0.0, 1.0, SR)).collect();
+            let z = Zone::nearest(0, f);
+            // janela de 100 ms em torno de 0,5 s: cada parcial forte no nível medido (±2 dB)
+            let seg = &x[(0.45 * SR) as usize..(0.55 * SR) as usize];
+            let n = if sub == 1 { 16 } else { 32 };
+            for k in 0..6 {
+                let alvo = z.db_at(0.5, k);
+                if alvo < -40.0 {
+                    continue;
+                }
+                let medido = 20.0 * (2.0 * mag(seg, f * z.ratio(k)) / 0.7).log10();
+                assert!((medido - alvo).abs() < 2.0, "forma {sub} parcial {}: {medido:.1} dB, gravação {alvo:.1} dB", k + 1);
+            }
+            // AO VIVO: parcial 20 não toca; ESTÚDIO toca se a gravação tiver
+            let p20 = mag(seg, f * z.ratio(19));
+            if n == 16 {
+                assert!(p20 < 1e-4, "{p20}");
+            }
+            assert!(x.iter().all(|y| y.is_finite() && y.abs() < 2.0));
+        }
+        // CONGELADO: o nível fica parado
+        let mut v = ExtVoice::default();
+        v.start(Engine::Resynth, 4, f, 0.8, SR, 1);
+        let x: Vec<f32> = (0..(2 * SR as usize)).map(|_| v.tick(Engine::Resynth, 4, 0, f, 0.3, 1.0, SR)).collect();
+        let a = mag(&x[(0.5 * SR) as usize..(0.6 * SR) as usize], f);
+        let b = mag(&x[(1.8 * SR) as usize..(1.9 * SR) as usize], f);
+        assert!((a / b - 1.0).abs() < 0.02, "{a} {b}");
+    }
+
+    #[test]
     fn every_engine_plays_in_tune_and_finite() {
         let engines = [
             Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm, Engine::Dco,
-            Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble,
+            Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant, Engine::FilterBank, Engine::Coupled, Engine::Noise,
+            Engine::Resynth,
         ];
         for e in engines {
             for sub in 0..5u8 {
@@ -1339,7 +1708,9 @@ mod tests {
                 let pk = x.iter().fold(0f32, |a, s| a.max(s.abs()));
                 assert!(pk > 0.01 && pk < 4.0, "{e:?} {sub}: {pk}");
                 // afinação: os que têm altura definida (sino/metal podem ter parciais fora)
-                if !(e == Engine::Additive && sub == 3) && e != Engine::Granular && e != Engine::RingAm && !(e == Engine::Fm4 && sub >= 2) {
+                // (formante com sussurro, banco de metal/vidro/sino/aleatório e o ruído não têm altura)
+                let sem_altura = (e == Engine::Formant && sub == 3) || (e == Engine::FilterBank && sub >= 1) || (e == Engine::Noise && sub < 4);
+                if !(e == Engine::Additive && sub == 3) && e != Engine::Granular && e != Engine::RingAm && !(e == Engine::Fm4 && sub >= 2) && !sem_altura {
                     let seg = &x[4800..];
                     let at = mag(seg, f) + mag(seg, 2.0 * f);
                     let off = mag(seg, f * 2f32.powf(0.5 / 12.0)) + mag(seg, 2.0 * f * 2f32.powf(0.5 / 12.0));

@@ -602,7 +602,7 @@ const FX_PARAMS: [ParamInfo; FX_STRIDE] = [
     p("Mod2Rate", 0.05, 12.0, 0.8),
     p("Mod2Amount", 0.0, 1.0, 0.35),
     p("AmpOn", 0.0, 1.0, 0.0),
-    p("AmpType", 0.0, 5.0, 0.0), // Small, JC, Twin, ToRotary, LP, HP
+    p("AmpType", 0.0, 6.0, 0.0), // Small, JC, Twin, ToRotary, LP, HP, pedal OD (Tube Screamer)
     p("Drive", 0.0, 1.0, 0.0),
     p("Bass", -15.0, 15.0, 0.0),
     p("Mid", -15.0, 15.0, 0.0),
@@ -658,7 +658,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("RotaryOn", 0.0, 1.0, 1.0),
     p("RotaryFast", 0.0, 1.0, 0.0),
     p("RotaryDrive", 0.0, 1.0, 0.2),
-    p("OscMode", 0.0, 15.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM, DCO, PPG, Vetor, LA, iPD, Ensemble
+    p("OscMode", 0.0, 20.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM, DCO, PPG, Vetor, LA, iPD, Ensemble, Formantes, Banco de filtros, Acoplados, Ruído, Ressíntese
     p("Waveform", 0.0, 6.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine, ESaw, ESquare (MISC)
     p("Wavetable", 0.0, 127.0, 0.0), // 1-64 do KV, 65+ do usuário (C:\\KV\\Biblioteca\\Wavetables)
     p("OscCtrl", 0.0, 1.0, 0.0),
@@ -2133,6 +2133,11 @@ impl KvEngine {
                     13 => ksyn::Engine::La,
                     14 => ksyn::Engine::Ipd,
                     15 => ksyn::Engine::Ensemble,
+                    16 => ksyn::Engine::Formant,
+                    17 => ksyn::Engine::FilterBank,
+                    18 => ksyn::Engine::Coupled,
+                    19 => ksyn::Engine::Noise,
+                    20 => ksyn::Engine::Resynth,
                     _ => ksyn::Engine::Analog,
                 };
                 if eng != self.va.engine {
@@ -2460,6 +2465,7 @@ impl KvEngine {
                         3 => Amp::Rotary,
                         4 => Amp::LowPass,
                         5 => Amp::HighPass,
+                        6 => Amp::Pedal,
                         _ => Amp::Small,
                     }
                 };
@@ -3276,7 +3282,7 @@ impl KvEngine {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     const SR: f32 = 48_000.0;
@@ -3950,7 +3956,7 @@ mod tests {
     }
 
     /// `.nsmp4` mínimo: uma amostra mono (onda quadrada de 220 Hz), sem mapa de zonas.
-    fn tiny_nsmp() -> Vec<u8> {
+    pub(crate) fn tiny_nsmp() -> Vec<u8> {
         let rate = 44_100u16;
         let frames_per = 32usize;
         let mut data = Vec::new();

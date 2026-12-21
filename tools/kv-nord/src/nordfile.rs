@@ -180,7 +180,10 @@ impl Npno {
             return Err("amostra cortada no fim do arquivo".into());
         }
         let mut hist = [s.init[0].map(i64::from), s.init[1].map(i64::from)];
-        let mut out: [Vec<i64>; 2] = [Vec::with_capacity(s.frames), Vec::with_capacity(if ch == 2 { s.frames } else { 0 })];
+        // o número de quadros vem do arquivo: num arquivo estragado ele pode pedir GB de memória
+        // e fechar o programa; reserva no máximo o que as páginas conseguem ter (1 bit por amostra)
+        let cap = s.frames.min(s.pages * (PAGE - 2) * 8);
+        let mut out: [Vec<i64>; 2] = [Vec::with_capacity(cap), Vec::with_capacity(if ch == 2 { cap } else { 0 })];
         let mut page_out: [Vec<i64>; 2] = [Vec::new(), Vec::new()];
         for p in 0..s.pages {
             let page = &b[s.offset + p * page_bytes..s.offset + (p + 1) * page_bytes];
@@ -428,11 +431,11 @@ pub fn describe(b: &[u8]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// Monta um .npno sintético com uma amostra (codificando com o mesmo preditor).
-    fn synth_npno(channels: usize, order: u8, nbits: u32, signal: &[Vec<i64>]) -> Vec<u8> {
+    pub(crate) fn synth_npno(channels: usize, order: u8, nbits: u32, signal: &[Vec<i64>]) -> Vec<u8> {
         let mut b = vec![0u8; STROKES_AT + STROKE_SIZE];
         b[0..4].copy_from_slice(b"CBIN");
         b[4..8].copy_from_slice(&1u32.to_le_bytes());

@@ -34,7 +34,7 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     };
     for t in 0..7 { fxbase(&mut v, format!("fx_mod1_{t}"), &[("SynthMod1On", 1.0), ("SynthMod1Type", t as f32), ("SynthMod1Rate", 5.0), ("SynthMod1Amount", 0.7)]); }
     for t in 0..7 { fxbase(&mut v, format!("fx_mod2_{t}"), &[("SynthMod2On", 1.0), ("SynthMod2Type", t as f32), ("SynthMod2Rate", 1.5), ("SynthMod2Amount", 0.7)]); }
-    for t in 0..6 { fxbase(&mut v, format!("fx_amp_{t}"), &[("SynthAmpOn", 1.0), ("SynthAmpType", t as f32), ("SynthDrive", 0.6), ("SynthBass", 4.0), ("SynthMid", -3.0), ("SynthTreble", 5.0)]); }
+    for t in 0..7 { fxbase(&mut v, format!("fx_amp_{t}"), &[("SynthAmpOn", 1.0), ("SynthAmpType", t as f32), ("SynthDrive", 0.6), ("SynthBass", 4.0), ("SynthMid", -3.0), ("SynthTreble", 5.0)]); }
     for f in [0.0, 1.0] { fxbase(&mut v, format!("fx_comp_{f}"), &[("SynthCompOn", 1.0), ("SynthCompAmount", 0.8), ("SynthCompFast", f)]); }
     for pp in [0.0, 1.0] { fxbase(&mut v, format!("fx_delay_pp{pp}"), &[("SynthDelayOn", 1.0), ("SynthDelayTime", 230.0), ("SynthDelayFeedback", 0.6), ("SynthDelayMix", 0.5), ("SynthDelayPingPong", pp)]); }
     for t in 0..6 { for c in 0..4 { fxbase(&mut v, format!("fx_rev_{t}_c{c}"), &[("SynthReverbOn", 1.0), ("SynthReverbType", t as f32), ("SynthReverbColor", c as f32), ("SynthReverbMix", 0.6)]); }}
@@ -104,5 +104,19 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         for t in [0, 3] { fx(&mut v, &format!("rev_{t}"), &[("ReverbOn", 1.0), ("ReverbType", t as f32), ("ReverbColor", 2.0), ("ReverbMix", 0.6)]); }
         fx(&mut v, "rig", &[("RigOn", 1.0), ("RigPreType", 2.0), ("RigAmpType", 3.0), ("RigMicType", 1.0), ("RigMicPos", 0.6), ("RigPreDrive", 0.6), ("RigAmpGain", 0.6)]);
     }
+    // acrescentados em 21/12/2026: um cenário por algoritmo do FM (plano mestre, seção 9: "golden
+    // por algoritmo"), para mexer no FM sem mudar o som sem querer. FM-X (8 op, DX7): os 40
+    // algoritmos (FmAlgorithm 1-40; 0 = o do patch, que já é o syn_mode3). FM 4 op: os 8
+    // algoritmos (Wavetable % 8) e os 7 conjuntos de formas de onda (Wavetable / 8).
+    for a in 1..41 { add(&mut v, format!("syn_fmx_alg{a}"), only("Synth"), &[("OscMode", 3.0), ("FmAlgorithm", a as f32), ("OscCtrl", 0.5)]); }
+    for a in 0..8 { add(&mut v, format!("syn_fm4_alg{a}"), only("Synth"), &[("OscMode", 8.0), ("Wavetable", a as f32), ("OscCtrl", 0.6)]); }
+    for w in 1..8 { add(&mut v, format!("syn_fm4_ondas{w}"), only("Synth"), &[("OscMode", 8.0), ("Wavetable", (w * 8 + 2) as f32), ("OscCtrl", 0.6)]); }
+    // modos novos (dez/2026): formantes, banco de filtros, acoplados e ruído, cada um em 2 formas
+    for m in [16, 17, 18, 19] {
+        for w in [0, 3] { add(&mut v, format!("syn_novo{m}_w{w}"), only("Synth"), &[("OscMode", m as f32), ("Waveform", w as f32), ("Wavetable", 3.0), ("OscCtrl", 0.5)]); }
+    }
+    // ressíntese: os 4 sons de fábrica com 32 parciais, o ao vivo (16) e o congelado
+    for t in 0..4 { add(&mut v, format!("syn_ressintese_t{t}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", 0.0), ("Wavetable", t as f32)]); }
+    for w in [1, 4] { add(&mut v, format!("syn_ressintese_w{w}"), only("Synth"), &[("OscMode", 20.0), ("Waveform", w as f32), ("Wavetable", 0.0), ("OscCtrl", 0.3)]); }
     v
 }

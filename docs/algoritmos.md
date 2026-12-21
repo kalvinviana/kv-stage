@@ -28,6 +28,13 @@ Serrilhado em dB, sobreamostragem DESLIGADA / ECONÔMICA, notas 57 (A3, 220 Hz),
 | 13 | LA | ataque curto + sustentação polyBLEP | 7,4% | -47 / -54 | -41 / -48 | -37 / -47 | ataque com ruído filtrado; MÁXIMA ajuda |
 | 14 | iPD | pares de senoides em fase/anel | 8,7% | -110 / -113 | -111 / -110 | -81 / -127 | ok |
 | 15 | ENSEMBLE | divisão de oitava + 3 cópias moduladas | 9,5% | -87 / -300 | -64 / -87 | -49 / -69 | ok com ECO |
+| 16 | FORMANTES | excitação + 3 formantes de vogal (SVF passa-banda) | 6,8%* | -300 / -117 | -82 / -82 | -77 / -77 | novo (0.20.0) |
+| 17 | BANCO DE FILTROS | 12 ressonadores, serra + ruído | 9,4%* | (não mede: ruído) | | | novo (0.20.0) |
+| 18 | ACOPLADOS | 3 osciladores em anel de modulação de fase, teto de 1,2 rad | 6,2%* | -112 / -126 | -125 / -115 | -121 / -117 | novo (0.20.0) |
+| 19 | RUÍDO | branco, rosa, marrom, azul, afinado | 4,8%* | (não mede: ruído) | | | novo (0.20.0) |
+| 20 | RESSÍNTESE | 32 parciais, 16 (ao vivo), 8, harmônico, congelado | 8,8%* (12 vozes; ADITIVO 9,4%) | (não serrilha: senoides abaixo de 0,45 da taxa) | | | novo (0.21.0), ver docs/ressintese.md |
+
+\* medido em 21/12 noutra máquina da nuvem (a 0.18 divide o motor entre os núcleos): comparar só entre si.
 
 "sem resto" = nada a mais que a versão a 192 kHz. "(não mede)" = o motor usa números aleatórios por nota e a comparação entre duas taxas mede a diferença do sorteio, não serrilhado.
 
