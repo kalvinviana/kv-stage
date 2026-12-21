@@ -192,6 +192,8 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 - **O X não fecha o programa** (4.2). A correção é no HISE compilado no PC e depende da sessão do Claude no PC, que volta em 21/12/2026. Contorno: fechar pelo Gerenciador de Tarefas.
 - **Texto do SETTINGS que confunde.** Corrigido na 0.19.1: o aviso diz se o velho é o programa (gerar o `.exe` no HISE) ou o motor (rodar o `Atualizar-KV.ps1`). Falta gerar o `.exe` para aparecer.
 
+- **Núcleos extras repetindo um trabalho** (achado em 21/12, corrigido na 0.19.1): um núcleo atrasado podia rodar uma parte do som duas vezes no mesmo bloco, ou depois do bloco. Falta só gerar o `.exe` com a dll nova; vale prestar atenção se algum estalo que aparecia de vez em quando sumiu.
+
 ### Riscos
 
 - Os números de CPU da nuvem não valem para o PC de palco (o notebook mediu cerca de 1,2 vez a nuvem). Toda decisão de CPU usa as medições do PC (Etapa 5).

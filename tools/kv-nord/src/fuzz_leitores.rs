@@ -64,17 +64,36 @@ fn estragados(bom: &[u8], semente: u64, n: usize) -> Vec<(String, Vec<u8>)> {
     out
 }
 
+thread_local! {
+    /// Ligado só na thread deste teste, enquanto ele passa os arquivos estragados.
+    static CALADO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Os pânicos esperados destes testes não escrevem nada; os de qualquer outro teste (que roda ao
+/// mesmo tempo, em outra thread) continuam aparecendo como sempre.
+fn calar_panicos_deste_teste() {
+    static UMA_VEZ: std::sync::Once = std::sync::Once::new();
+    UMA_VEZ.call_once(|| {
+        let padrao = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if !CALADO.with(|c| c.get()) {
+                padrao(info);
+            }
+        }));
+    });
+}
+
 /// Roda `ler` em cada versão estragada e devolve as que deram pânico.
 fn sem_panico(nome: &str, bom: &[u8], semente: u64, n: usize, ler: &dyn Fn(&[u8])) -> Vec<String> {
+    calar_panicos_deste_teste();
     let mut falhas = Vec::new();
-    let anterior = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    CALADO.with(|c| c.set(true));
     for (como, b) in estragados(bom, semente, n) {
         if catch_unwind(AssertUnwindSafe(|| ler(&b))).is_err() {
             falhas.push(format!("{nome}: pânico com o arquivo {como}"));
         }
     }
-    std::panic::set_hook(anterior);
+    CALADO.with(|c| c.set(false));
     falhas
 }
 
