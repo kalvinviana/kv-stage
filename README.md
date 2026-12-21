@@ -50,7 +50,7 @@ técnica (o que foi achado, medido, corrigido e o que falta) está no
 - [ ] Fechar no X do `.exe` (espera a sessão do Claude no PC, a partir de 21/12/2026)
 - [ ] ASIO quando o navegador está usando a UR22: na 0.18.2 o KV tenta o ASIO de novo e, se não abrir, toca pelo Windows Audio na UR22 e avisa (SETTINGS > TENTAR ASIO volta); falta conferir no PC com o `.exe` novo
 - [ ] Gerar o `.exe` no HISE com a `kv_nord.dll` mais recente
-- [x] Tela Boutique (edição completa), primeira etapa: páginas FM 4 OP, WAVETABLE, MODULACAO, EFEITOS e ORGAO com o que o motor já tem (0.27.0); falta conferir no PC
+- [x] Tela Boutique (edição completa) igual ao esboço 3, com o que o motor já tem e o resto em cinza (0.27.0, `hise/Scripts/KVBoutique.js`); falta conferir no PC
 
 A lista completa do que falta, com quem faz e como testar, está na seção 8 do
 [relatório da auditoria](docs/relatorio-auditoria.md).

@@ -1940,104 +1940,6 @@ const var EDIT_SUBS = {
 	"synthm": "Arpejo no TEMPO (LIVRE usa o RATE) e MORPH: quanto a roda, o aftertouch e o pedal movem cada ajuste.",
 	"master": "Saida geral do KV Stage: fita, transformador e calor, depois dos efeitos. QUALIDADE: menos serrilhado nas notas agudas (ECO gasta pouco, MAX gasta bastante CPU)."
 };
-// ---------- BOUTIQUE (esboço 3, 0.27.0): edição completa, só com o que o motor já tem ----------
-// Cada tela do esboço 3 vira uma página do EDITAR, montada pelo mesmo editLayout: FM 4 OP,
-// WAVETABLE, MODULACAO e EFEITOS (do synth, abertas pelo botão BOUTIQUE da página do synth) e
-// ORGAO (abas, vibrato e percussão, pelo botão BOUTIQUE da página do órgão). A tela 1 (modo final
-// do synth) é a própria página do synth. O que o motor ainda não faz aparece como bloco cinza "EM
-// DESENVOLVIMENTO" e não responde. Os ajustes valem para a camada escolhida no SELECT.
-// Página -> de onde ela abre (VOLTAR volta para lá)
-const var BQ_PAGES = {"bfm4": "synth", "bwt": "synth", "bmod": "synth", "bfx": "synth", "borg": "organ"};
-const var BQ_TABS = ["bfm4", "bwt", "bmod", "bfx"];
-const var BQ_TAB_TXT = ["FM 4 OP", "WAVETABLE", "MODULACAO", "EFEITOS"];
-// o RESTAURAR ORIGINAL da Boutique não mexe nestes (o padrão deles troca o instrumento)
-const var BQ_KEEP = {"OscMode": 1, "Waveform": 1, "Wavetable": 1, "OrganModel": 1, "LfoDest": 1};
-// FM 4 op por operador (motor 0.23.0) e ANTI-SERRILHADO (0.26.0): um por camada, como os outros
-// ajustes do synth (SynB/SynC/SynD na frente)
-if (isDefined(KVP["Fm4Op1Level"]))
-{
-	for (k = 1; k <= 4; k++)
-		for (f in ["Level", "Ratio", "Attack", "Decay", "Sustain"]) SYN_LAYER_P["Fm4Op" + k + f] = 1;
-	SYN_LAYER_P["Fm4Feedback"] = 1;
-}
-if (isDefined(KVP["Fm4AntiAlias"])) SYN_LAYER_P["Fm4AntiAlias"] = 1;
-// monta a página: cada bloco é [nome, [itens]] ou [nome, "x", texto] (bloco cinza). Item cujo
-// parâmetro não existe na dll instalada sai da página; bloco que fica vazio vira cinza.
-inline function bqPage(key, groups)
-{
-	local items = [];
-	local gs = [];
-	local n = 0;
-	for (g in groups)
-	{
-		if (g[1] == "x") { gs.push([g[0], 0, "x", g[2]]); continue; }
-		n = 0;
-		for (e in g[1])
-		{
-			if (isDefined(KVP[e[0]])) { items.push(e); n++; }
-		}
-		if (n > 0) gs.push([g[0], n, "k"]);
-		else gs.push([g[0], 0, "x", "PRECISA DA KV_NORD.DLL NOVA (RODE O ATUALIZAR-KV)"]);
-	}
-	EDIT_PAGES[key] = items;
-	EDIT_GROUPS[key] = gs;
-}
-// tela 2: FM 4 OP (TX81Z)
-const var BQ_OPS = [];
-for (k = 1; k <= 4; k++)
-	BQ_OPS.push(["OPERADOR " + k + (k == 4 ? " (REALIMENTACAO)" : ""), [["Fm4Op" + k + "Level", "NIVEL"], ["Fm4Op" + k + "Ratio", "RAZAO (0 = DA FORMA)", 0.01],
-		["Fm4Op" + k + "Attack", "ATAQUE"], ["Fm4Op" + k + "Decay", "DECAIMENTO (0 = SEM)"], ["Fm4Op" + k + "Sustain", "PARADA"]]]);
-bqPage("bfm4", [
-	["GERAL", [["OscMode", "MOTOR (8 = FM 4 OP)", 1], ["Wavetable", "ALGORITMO E FORMAS (TABELA)", 1], ["Waveform", "RAZOES DA FORMA", 1],
-		["OscCtrl", "QUANTO MODULA"], ["Fm4Feedback", "REALIM. OP4 (0 = AUTO)"], ["Fm4AntiAlias", "ANTI-SERRILHADO", 1]]],
-	BQ_OPS[0], BQ_OPS[1], BQ_OPS[2], BQ_OPS[3],
-	["POR OPERADOR", "x", "EM DESENVOLVIMENTO: MUDO / SOLO, DETUNE, FORMA E ESCALA DE TECLADO DE CADA OPERADOR"]
-]);
-// tela 3: WAVETABLE
-bqPage("bwt", [
-	["WAVETABLE", [["OscMode", "MOTOR (1 = WAVETABLE)", 1], ["Wavetable", "TABELA", 1], ["OscCtrl", "POSICAO"], ["EnvOscCtrl", "ENV NA POSICAO"]]],
-	["LFO NA POSICAO", [["LfoDest", "DESTINO (2 = OSC CTRL)", 1], ["LfoShape", "FORMA", 1], ["LfoRate", "VELOCIDADE"], ["LfoAmount", "QUANTIDADE"]]],
-	["ENVELOPE QUE MOVE A POSICAO", [["FEnvOn", "ENV PROPRIO", 1], ["FEnvAttack", "ATTACK"], ["FEnvDecay", "DECAY"], ["FEnvSustain", "SUSTAIN"], ["FEnvRelease", "RELEASE"]]],
-	["FORMAS", "x", "EM DESENVOLVIMENTO: EDITOR DE FORMAS E VISOR DOS QUADROS DA TABELA"]
-]);
-// tela 5: MODULACAO
-bqPage("bmod", [
-	["LFO", [["LfoShape", "FORMA", 1], ["LfoRate", "VELOCIDADE"], ["LfoAmount", "QUANTIDADE"], ["LfoDest", "DESTINO", 1]]],
-	["VIBRATO", [["VibMode", "MODO", 1], ["VibRate", "VELOCIDADE"], ["VibDepth", "PROFUNDIDADE"]]],
-	["ENVELOPE NO OSCILADOR", [["OscEnvAmount", "ENV NA AFINACAO"], ["EnvOscCtrl", "ENV NO OSC CTRL"]]],
-	["GLIDE", [["Glide", "TEMPO"], ["GlideMode", "SEMPRE / LIGADO", 1]]],
-	["MATRIZ", "x", "EM DESENVOLVIMENTO: LFO 2, ENVELOPES 3 E 4 E A MATRIZ DE MODULACAO (O MORPH ESTA NA PAGINA MORPH / ARPEJO)"]
-]);
-// tela 4: EFEITOS do synth (a cadeia da seção; cada camada com a própria fica na coluna EFFECTS)
-bqPage("bfx", [
-	["MOD 1", [["SynthMod1On", "LIGA", 1], ["SynthMod1Type", "TIPO", 1], ["SynthMod1Rate", "RATE"], ["SynthMod1Amount", "AMOUNT"]]],
-	["MOD 2", [["SynthMod2On", "LIGA", 1], ["SynthMod2Type", "TIPO", 1], ["SynthMod2Rate", "RATE"], ["SynthMod2Amount", "AMOUNT"]]],
-	["AMP / EQ", [["SynthAmpOn", "LIGA", 1], ["SynthAmpType", "TIPO", 1], ["SynthDrive", "DRIVE"], ["SynthBass", "GRAVES"], ["SynthMid", "MEDIOS"], ["SynthMidFreq", "FREQ MEDIOS"], ["SynthTreble", "AGUDOS"]]],
-	["COMPRESSOR", [["SynthCompOn", "LIGA", 1], ["SynthCompAmount", "QUANTIDADE"], ["SynthCompFast", "RAPIDO", 1]]],
-	["DELAY", [["SynthDelayOn", "LIGA", 1], ["SynthDelayTime", "TEMPO (MS)"], ["SynthDelayFeedback", "REPETICOES"], ["SynthDelayMix", "MISTURA"], ["SynthDelayPingPong", "PING-PONG", 1]]],
-	["REVERB", [["SynthReverbOn", "LIGA", 1], ["SynthReverbType", "TIPO", 1], ["SynthReverbMix", "MISTURA"], ["SynthReverbColor", "COR", 1]]],
-	["CADEIA", "x", "EM DESENVOLVIMENTO: SERIE / PARALELO / ENVIO, MISTURA E SAIDA POR EFEITO, IR POR CATEGORIA COM ESCUTA"]
-]);
-// tela 6: ORGAO (abas / drawbars por modelo, vibrato e percussão)
-bqPage("borg", [
-	["MODELO", [["OrganModel", "B3 / VOX / FARFISA / TUBOS 1 / 2", 1]]],
-	["ABAS / DRAWBARS", [["Drawbar1", "16'", 1], ["Drawbar2", "5 1/3'", 1], ["Drawbar3", "8'", 1], ["Drawbar4", "4'", 1], ["Drawbar5", "2 2/3'", 1],
-		["Drawbar6", "2'", 1], ["Drawbar7", "1 3/5'", 1], ["Drawbar8", "1 1/3'", 1], ["Drawbar9", "1'", 1]]],
-	["VIBRATO / CHORUS", [["VibOn", "LIGA", 1], ["VibType", "V1 V2 V3 C1 C2 C3", 1]]],
-	["PERCUSSAO (SO NO B3)", [["PercOn", "LIGA", 1], ["PercThird", "2a / 3a", 1], ["PercFast", "RAPIDA", 1], ["PercSoft", "SUAVE", 1]]],
-	["LESLIE E ABAS", "x", "EM DESENVOLVIMENTO: NOMES DAS ABAS DE CADA MODELO (FARFISA, VOX), FREIO DA LESLIE E DISTANCIA DO MICROFONE. A LESLIE ESTA NA PAGINA DO ORGAO"]
-]);
-EDIT_TITLES["bfm4"] = "BOUTIQUE - FM 4 OP";
-EDIT_TITLES["bwt"] = "BOUTIQUE - WAVETABLE";
-EDIT_TITLES["bmod"] = "BOUTIQUE - MODULACAO";
-EDIT_TITLES["bfx"] = "BOUTIQUE - EFEITOS DO SYNTH";
-EDIT_TITLES["borg"] = "BOUTIQUE - ORGAO";
-EDIT_SUBS["bfm4"] = "FM 4 OP estilo TX81Z, na camada em edicao. Cada operador: nivel, razao e envelope proprio. Cinza = ainda nao toca.";
-EDIT_SUBS["bwt"] = "Tabela, posicao e o que move a posicao (envelope e LFO), na camada em edicao.";
-EDIT_SUBS["bmod"] = "LFO, vibrato, envelope no oscilador e glide da camada em edicao.";
-EDIT_SUBS["bfx"] = "A cadeia de efeitos do synth inteiro (camadas com cadeia propria: coluna EFFECTS).";
-EDIT_SUBS["borg"] = "Modelo, abas / drawbars, vibrato e percussao da camada em edicao.";
-
 // AMP (pré -> amplificador -> microfone) de cada seção, no conceito do Keyscape / Rhodes Vari-Amp
 const var AMP_FIELDS = [
 	["RigOn", "LIGADO", 1], ["RigPreType", "TIPO", 1], ["RigPreDrive", "DRIVE"], ["RigPreTone", "TOM"],
@@ -2077,8 +1979,7 @@ ampLoadUser();
 reg ampPresetIndex = 0;
 // seção do AMP e cadeia de efeitos (índice em FX_CHAIN) de cada página
 const var EDIT_AMP_SEC = {"piano": "Piano", "ep": "Piano", "clav": "Piano", "synthx": "Synth", "organ": "Organ"};
-const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2, "synthc": 2, "synthm": 2, "organ": 3, "master": 0,
-	"bfm4": 2, "bwt": 2, "bmod": 2, "bfx": 2, "borg": 3};
+const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2, "synthc": 2, "synthm": 2, "organ": 3, "master": 0};
 reg editPage = "";
 reg editBack = "piano";   // de onde o MASTER foi aberto (VOLTAR)
 
@@ -2863,29 +2764,6 @@ const var SaidaBtn = makeEditButtonIn("SaidaBtn", "SAIDA / AMP / VOCODER", 514, 
 const var ClassicBtn = makeEditButtonIn("ClassicBtn", "CLASSICOS: ENV FILTRO / OSC 2 / ANEL", 470, 36, 316, 30);
 // MORPH / ARPEJO: a roda, o aftertouch e o pedal movendo vários ajustes; arpejo no TEMPO
 const var MorphBtn = makeEditButtonIn("MorphBtn", "MORPH / ARPEJO", 756, 642, 200, 36);
-// BOUTIQUE (0.27.0): entrada no alto da página do synth e no rodapé da do órgão; abas no rodapé
-const var BoutiqueBtn = makeEditButtonIn("BoutiqueBtn", "BOUTIQUE", 330, 36, 130, 30);
-const var BoutiqueOrgBtn = makeEditButtonIn("BoutiqueOrgBtn", "BOUTIQUE: ABAS / PERCUSSAO", 514, 642, 280, 36);
-const var BQ_TAB_BTNS = [];
-for (k = 0; k < BQ_TABS.length; k++) BQ_TAB_BTNS.push(makeEditButtonIn("BqTab" + k, BQ_TAB_TXT[k], 170 + k * 158, 642, 150, 36));
-inline function onBoutiqueBtn(component, value)
-{
-	if (value < 0.5) return;
-	if (component.get("id") == "BoutiqueOrgBtn") { if (editPage == "organ") editOpen("borg"); return; }
-	if (editPage == "synth") editOpen("bfm4");
-}
-BoutiqueBtn.setControlCallback(onBoutiqueBtn);
-BoutiqueOrgBtn.setControlCallback(onBoutiqueBtn);
-inline function onBqTab(component, value)
-{
-	if (value < 0.5) return;
-	local i = BQ_TAB_BTNS.indexOf(component);
-	if (i >= 0 && isDefined(BQ_PAGES[editPage])) editOpen(BQ_TABS[i]);
-}
-for (b in BQ_TAB_BTNS) b.setControlCallback(onBqTab);
-for (b in BQ_TAB_BTNS) b.set("visible", false);
-BoutiqueBtn.set("visible", false);
-BoutiqueOrgBtn.set("visible", false);
 const var SY_ADD = [];
 const var SY_PREV = [];
 const var SY_NEXT = [];
@@ -3593,10 +3471,6 @@ inline function editHideAll()
 // tamanho dos knobs dos ajustes finos: o maior que deixa a página inteira sem cortar nada
 // (os blocos da esquerda vão de x 28 a 744 e de y 96 até o AMP, em 426). [knob, coluna]
 const var EK_SIZES = [[64, 88], [60, 84], [58, 80], [52, 76], [EK_SIZE, EK_COL]];
-// até onde os blocos vão à direita: 744 (o resumo dos efeitos fica do lado) ou 1142 (Boutique)
-const var EDIT_LIM = {right: 744};
-// largura e altura do bloco cinza "EM DESENVOLVIMENTO"
-const var BQ_GREY = [330, 96];
 const var EK_NOW = {size: EK_SIZE, col: EK_COL};
 inline function editFits(page, ks, kc)
 {
@@ -3608,16 +3482,16 @@ inline function editFits(page, ks, kc)
 	{
 		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : kc);
 		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : ks + 34);
-		local bw = g[2] == "x" ? BQ_GREY[0] : g[1] * cw + 16;
-		local bh = g[2] == "x" ? BQ_GREY[1] : ih + 34;
-		if (x + bw > EDIT_LIM.right) { x = 28; y += rowH + 12; rowH = 0; }
-		if (x + bw > EDIT_LIM.right) return false;
+		local bw = g[1] * cw + 16;
+		local bh = ih + 34;
+		if (x + bw > 744) { x = 28; y += rowH + 12; rowH = 0; }
+		if (x + bw > 744) return false;
 		x += bw + 12;
 		if (bh > rowH) rowH = bh;
 		// IR da Leslie: bloco de 206 logo depois da LESLIE (ou na fileira de baixo)
 		if (page == "organ" && g[0] == "LESLIE")
 		{
-			if (x + 206 > EDIT_LIM.right) { x = 28; y += rowH + 12; rowH = 0; }
+			if (x + 206 > 744) { x = 28; y += rowH + 12; rowH = 0; }
 			x += 218;
 			if (126 > rowH) rowH = 126;
 		}
@@ -3625,7 +3499,7 @@ inline function editFits(page, ks, kc)
 	// IRs do motor (corpo do piano / do CP) continuam a fileira, como no editLayout
 	for (st in irSideBlocks(page))
 	{
-		if (x + irWidth(st) > EDIT_LIM.right) { x = 28; y += rowH + 12; rowH = 0; }
+		if (x + irWidth(st) > 744) { x = 28; y += rowH + 12; rowH = 0; }
 		x += irWidth(st) + 12;
 		if (126 > rowH) rowH = 126;
 	}
@@ -3664,12 +3538,10 @@ inline function editLayout(page)
 		local n = g[1];
 		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : EK_NOW.col);
 		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : ks + 34);
-		local bw = g[2] == "x" ? BQ_GREY[0] : n * cw + 16;
-		local bh = g[2] == "x" ? BQ_GREY[1] : ih + 34;
-		if (x + bw > EDIT_LIM.right) { x = 28; y += rowH + 12; rowH = 0; }
-		// bloco cinza (Boutique): só o nome e o aviso, sem controles (estilo 2 do desenho)
-		if (g[2] == "x") boxes.push([x, y, bw, bh, g[0], 2, g[3]]);
-		else boxes.push([x, y, bw, bh, g[0]]);
+		local bw = n * cw + 16;
+		local bh = ih + 34;
+		if (x + bw > 744) { x = 28; y += rowH + 12; rowH = 0; }
+		boxes.push([x, y, bw, bh, g[0]]);
 		for (j = 0; j < n; j++)
 		{
 			local cx = x + 8 + j * cw;
@@ -3707,7 +3579,7 @@ inline function editLayout(page)
 		// o IR da Leslie vem logo depois do bloco LESLIE (na mesma fileira, se couber)
 		if (g[0] == "LESLIE")
 		{
-			if (x + 206 > EDIT_LIM.right) { x = 28; y += rowH + 12; rowH = 0; }
+			if (x + 206 > 744) { x = 28; y += rowH + 12; rowH = 0; }
 			lesEnd = x - 12;
 			lesY = y;
 			x += 218;
@@ -3718,7 +3590,7 @@ inline function editLayout(page)
 	for (st in irSideBlocks(page))
 	{
 		local sw = irWidth(st);
-		if (x + sw > EDIT_LIM.right) { x = 28; y += rowH + 12; rowH = 0; }
+		if (x + sw > 744) { x = 28; y += rowH + 12; rowH = 0; }
 		irPlace(st, x, y, boxes, labels);
 		x += sw + 12;
 		if (126 > rowH) rowH = 126;
@@ -3762,23 +3634,12 @@ inline function editOpen(page)
 {
 	editPage = page;
 	editHideAll();
-	local bq = isDefined(BQ_PAGES[page]);
-	local k = 0;
-	EDIT_LIM.right = bq ? 1142 : 744;
 	if (page == "synth") synOpen();
 	else editLayout(page);
 	local hasAmp = isDefined(EDIT_AMP_SEC[page]);
 	local syn = page == "synth" || page == "synthx" || page == "synthc" || page == "synthm";
-	MasterBtn.set("visible", !bq && page != "master" && page != "synthx" && page != "synthc" && page != "synthm");
-	BackBtn.set("visible", bq || page == "master" || page == "synthx" || page == "synthc" || page == "synthm");
-	// BOUTIQUE: entrada na página do synth e na do órgão; abas nas páginas do synth da Boutique
-	BoutiqueBtn.set("visible", page == "synth");
-	BoutiqueOrgBtn.set("visible", page == "organ");
-	for (k = 0; k < BQ_TABS.length; k++)
-	{
-		BQ_TAB_BTNS[k].set("visible", bq && BQ_PAGES[page] == "synth");
-		BQ_TAB_BTNS[k].set("text", (page == BQ_TABS[k] ? "> " : "") + BQ_TAB_TXT[k]);
-	}
+	MasterBtn.set("visible", page != "master" && page != "synthx" && page != "synthc" && page != "synthm");
+	BackBtn.set("visible", page == "master" || page == "synthx" || page == "synthc" || page == "synthm");
 	PianoDirBtn.set("visible", page == "piano" || page == "ep");
 	SoundSave.set("visible", syn || page == "organ");
 	SoundDel.set("visible", syn || page == "organ");
@@ -3787,7 +3648,7 @@ inline function editOpen(page)
 	MorphBtn.set("visible", page == "synth");
 	InstPrev.set("visible", page == "synth");
 	InstNext.set("visible", page == "synth");
-	EditPanel.data.noFx = page == "synth" || bq;
+	EditPanel.data.noFx = page == "synth";
 	AmpPrev.set("visible", hasAmp);
 	AmpNext.set("visible", hasAmp);
 	AmpSave.set("visible", hasAmp);
@@ -3822,13 +3683,7 @@ inline function onEditRestore(component, value)
 {
 	if (value < 0.5 || editPage == "") return;
 	if (editPage == "synth") { synRestore(); editOpen("synth"); return; }
-	for (e in EDIT_PAGES[editPage])
-	{
-		// na Boutique, os seletores (motor, modelo, tabela, forma, destino) ficam como estão: o
-		// padrão deles trocaria o instrumento inteiro
-		if (isDefined(BQ_PAGES[editPage]) && isDefined(BQ_KEEP[e[0]])) continue;
-		kvSet(e[0], KVP_RANGE[KVP[e[0]]][2]);
-	}
+	for (e in EDIT_PAGES[editPage]) kvSet(e[0], KVP_RANGE[KVP[e[0]]][2]);
 	if (editPage == "clav")
 		for (e in ["ClavPickup", "ClavBrilliant", "ClavTreble", "ClavMedium", "ClavSoft", "ClavMute"]) kvSet(e, KVP_RANGE[KVP[e]][2]);
 	editOpen(editPage);
@@ -3840,11 +3695,6 @@ inline function onEditClose(component, value)
 	EditPanel.stopTimer();
 	EditPanel.set("visible", false);
 	if (editPage == "synth" || editPage == "synthx" || editPage == "synthc" || editPage == "synthm") syncSynthPanel();
-	if (isDefined(BQ_PAGES[editPage]))
-	{
-		if (BQ_PAGES[editPage] == "synth") syncSynthPanel();
-		else syncOrganPanel();
-	}
 	editPage = "";
 }
 EditClose.setControlCallback(onEditClose);
@@ -3862,13 +3712,6 @@ inline function onBackPage(component, value)
 	if (value < 0.5) return;
 	if (editPage == "master") editOpen(editBack);
 	else if (editPage == "synthx" || editPage == "synthc" || editPage == "synthm") editOpen("synth");
-	else if (isDefined(BQ_PAGES[editPage]))
-	{
-		// o painel do synth / órgão mostra o que mudou na Boutique
-		if (BQ_PAGES[editPage] == "synth") syncSynthPanel();
-		else syncOrganPanel();
-		editOpen(BQ_PAGES[editPage]);
-	}
 }
 BackBtn.setControlCallback(onBackPage);
 // SAIDA / AMP / VOCODER: a segunda página do synth (caráter, FM, vocoder, AMP e efeitos)
