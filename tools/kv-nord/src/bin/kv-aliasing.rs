@@ -8,6 +8,7 @@
 //! Parte B (pianos elétricos, clavinet, CP, órgão: parciais não harmônicos): renderiza a nota
 //! na taxa pedida e a 4x a taxa e soma, banda a banda (até 20 kHz), o que a versão na taxa
 //! pedida tem A MAIS que a de 4x: é o que dobrou (estimativa).
+//! A parte B também passa cada motor do synth com o DRIVE no máximo (o pior caso de cada um).
 //! Resultados em dB abaixo do sinal: quanto mais negativo, melhor (-80 dB ou menos = inaudível).
 use kv_nord::engine::*;
 use std::f64::consts::PI;
@@ -202,6 +203,11 @@ fn main() {
     bcases.push(("synth: ANEL depois do filtro (2 kHz, env +1)", syn(&[("Waveform", 0.0), ("RingDepth", 1.0), ("RingSpeed", 2000.0), ("RingEnv", 1.0), ("FEnvOn", 1.0)])));
     bcases.push(("FM-X 8 op (KV Glass Bell)", syn(&[("OscMode", 3.0), ("FmPatch", 2.0)])));
     bcases.push(("FM-X 8 op (KV Wide Pad)", syn(&[("OscMode", 3.0), ("FmPatch", 4.0)])));
+    // acrescentado em 21/12/2026 (plano mestre, seção 9): cada motor de novo com o DRIVE no máximo
+    // (FilterDrive 1, o filtro ligado e aberto), o pior caso de serrilhado de cada um na nota aguda
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE"].iter().enumerate() {
+        bcases.push((Box::leak(format!("motor {m:2} {n} + DRIVE 1").into_boxed_str()), syn(&[("OscMode", m as f32), ("OscCtrl", 0.5), ("FilterOn", 1.0), ("Cutoff", 20_000.0), ("FilterDrive", 1.0)])));
+    }
     println!();
     println!("B) nota {note}, {sr} Hz contra {} Hz: energia a mais na taxa normal (estimativa do que dobrou)", sr * 4.0);
     println!("{:50} {:>10} {:>10}", "", "desligada", "econômica");

@@ -129,7 +129,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 | Item | Situação |
 |---|---|
-| Teste de serrilhado por motor em nota aguda com drive | DAQUI (amplia o kv-aliasing) |
+| Teste de serrilhado por motor em nota aguda com drive | FEITO 0.19.1 (`kv-aliasing`, resultado em `docs/motores.md`) |
 | CPU por motor no kv-bench | FEITO (cenários MOTOR) / FEITO 0.19.1 (custo por voz no `kv-bench ficha`, `docs/cpu-ficha.md`) |
 | Documentar o que cada motor não tenta ser | FEITO 0.19.1 (`docs/motores.md`) |
 | Nomes dos sub-modos (sub0...) | PC (aparecem na tela) |

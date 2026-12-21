@@ -44,6 +44,34 @@ As diferenças de custo abaixo de uns 0,05 ponto são ruído da medida na nuvem.
 nota são o ADITIVO e o FM 4 op (uns 0,6%), depois ENSEMBLE e VETOR (uns 0,5%); com a SOBREAMOSTRAGEM
 MÁXIMA, o ANALOG passa de 0,34% para uns 0,46% por voz.
 
+## Serrilhado na nota aguda, com e sem DRIVE
+
+`kv-aliasing` (parte B), nota 93 (1760 Hz) a 48 kHz, comparando com a mesma nota a 192 kHz: quanto
+do som é serrilhado, em dB abaixo do sinal (mais negativo = melhor; -80 dB ou menos não se ouve).
+"DRIVE 1" = o filtro aberto com o DRIVE no máximo, o pior caso de cada motor. Medido em 21/12/2026.
+
+| Motor | Sem DRIVE (desligada / econômica) | DRIVE 1 (desligada / econômica) |
+|---|---|---|
+| ANALOG | -28 / -33 | -19 / -30 |
+| WAVETABLE | -61 / -88 | -24 / -33 |
+| FM 2 op | -87 / -127 | -30 / -50 |
+| PHASE DIST | -75 / -94 | -38 / -67 |
+| ADITIVO | -43 / -80 | -11 / -12 |
+| FM 4 op | -16 / -31 | -8 / -15 |
+| RING/AM | -43 / -123 | -20 / -33 |
+| DCO | -52 / -71 | -30 / -48 |
+| PPG | -54 / -58 | -23 / -33 |
+| LA | -37 / -47 | -26 / -37 |
+| iPD | -81 / -127 | -25 / -45 |
+| ENSEMBLE | -49 / -69 | -33 / -55 |
+
+- O DRIVE no máximo é o que mais serrilha em quase todos os motores, e a SOBREAMOSTRAGEM ECONÔMICA
+  ajuda pouco nele (o DRIVE roda a 2x na econômica). Os piores com DRIVE são o FM 4 op e o ADITIVO.
+- A medida não serve para GRANULAR e VETOR (têm sorteio, então a nota a 48 kHz e a 192 kHz não são
+  o mesmo som) e dá o mesmo número com e sem DRIVE no FM-X (-118 dB) e no FÍSICO (silêncio na
+  medida); esses dois ficam para estudar antes de qualquer mudança neles.
+- Mexer nisso muda o som (Fase 1, "DAQUI + OUVIR").
+
 ## Para mudar um motor
 
 Cada mudança de som é uma PR só, com o `kv-golden` acusando a diferença de propósito, o `kv-aliasing`
