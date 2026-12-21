@@ -883,5 +883,9 @@
   {"index": 881, "name": "SynDFm4Op2Sustain", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
   {"index": 882, "name": "SynDFm4Op3Sustain", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
   {"index": 883, "name": "SynDFm4Op4Sustain", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
-  {"index": 884, "name": "SynDFm4Feedback", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"}
+  {"index": 884, "name": "SynDFm4Feedback", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
+  {"index": 885, "name": "Fm4AntiAlias", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
+  {"index": 886, "name": "SynBFm4AntiAlias", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
+  {"index": 887, "name": "SynCFm4AntiAlias", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
+  {"index": 888, "name": "SynDFm4AntiAlias", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"}
 ]

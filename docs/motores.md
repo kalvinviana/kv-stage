@@ -23,7 +23,7 @@ números ficam uns 1,2 vez maiores. A tabela completa, com os efeitos, está em 
 
 | # | Motor | O que é | O que não tenta ser | Custo por voz |
 |---|---|---|---|---|
-| 0 | ANALOG | serra, super serra, pulso, triângulo e seno com polyBLEP; unison até 4 com DETUNE | um modelo de circuito de um synth específico (Minimoog, Prophet...) | 0,34% |
+| 0 | ANALOG | serra, super serra, pulso, triângulo e seno com polyBLEP; unison até 4 com DETUNE | um modelo de circuito de um synth específico (Minimoog, Prophet...). Desde a 0.26.0 as bordas usam o polyBLEP de 4 pontos; o salto do SYNC ainda não tem correção própria (serrilha mais que a serra) | 0,34% |
 | 1 | WAVETABLE | 64 tabelas geradas pelo KV (8 famílias x 8), 8 quadros cada, sem serrilhado; OSC CTRL percorre os quadros; tabelas do usuário em `Biblioteca\Wavetables` | um editor de wavetables nem um Serum: 8 quadros por tabela, passagem linear entre eles (a cúbica é item da Fase 1) | 0,34% |
 | 2 | FM 2 op | portadora + moduladora em seno; a forma escolhe a razão (1, 2, 3, 0,5 ou 3,5); OSC CTRL = índice | FM com envelopes por operador ou realimentação (é um "FM de um botão") | 0,33% |
 | 3 | FM-X | 8 operadores: os 32 algoritmos do DX7 e 8 do KV; abre os patches de DX7 (`FmPatch`); `FmAlgorithm` troca o algoritmo | o chip do DX7: a opção GRÃO imita o conversor de 12 bits e as tabelas de seno, mas o cálculo é o do KV | 0,34% |

@@ -2,6 +2,24 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.26.0 (21/12/2026): refino dos motores, ANALOG com menos serrilhado e mais cenários no kv-golden
+- Pedido do Kalvin ("todos refinamento, se der coloca mais parâmetros do kv-golden"). **Muda um pouco o som do ANALOG** (o motor padrão do synth) e de tudo que usa o oscilador dele: ouvir no PC antes de juntar.
+- **ANALOG e OSC 2:** as bordas da serra, do pulso, da super-serra, do triângulo e do OSC 2 passaram para o polyBLEP de 4 pontos (o mesmo do DCO na 0.25.0). Serrilhado na nota 93 (1760 Hz), SOBREAMOSTRAGEM desligada: serra -27 → -34 dB, pulso -28 → -35 dB, SYNC -22 → -29 dB, o motor no geral -28 → -37 dB. O topo escurece uns 2,5 dB só na banda de 16 kHz (pior caso 3,4 dB); volume e CPU iguais.
+- Tentado e desfeito: correção do salto do SYNC quando o mestre reinicia o escravo. Piorou nas razões não inteiras (a borda do escravo confunde o reinício com uma volta dele); fazer direito pede reescrever o oscilador do SYNC.
+- **FM 4 op: ANTI-SERRILHADO opcional** (`Fm4AntiAlias`, um por camada, desligado por padrão: o som de antes não muda). Nos algoritmos em cascata com OSC CTRL alto, a banda das laterais passa da metade da taxa mesmo nas notas médias: com OSC CTRL 0,6 no algoritmo 1, o som era mais serrilhado que nota já no C4 (-7 dB), e nem a SOBREAMOSTRAGEM MÁXIMA resolvia (-22 dB). Ligado, ele limita o índice pela banda calculada em cascata pelo algoritmo (Carson, calibrado por medida). É uma troca, por isso é opção:
+
+  | Algoritmo 1, OSC CTRL 0,6 | serrilhado desligado → ANTI | com ECONÔMICA | harmônicos (THD) |
+  |---|---|---|---|
+  | C4 | -7 → -21 dB | -18 → -43 dB | +8,7 → +5,4 dB |
+  | C5 | -2 → -48 dB | -8 → -59 dB | +8,4 → -6,6 dB |
+  | C6 | -3 → -86 dB | -7 → -91 dB | +6,9 → -15 dB |
+
+  Nas notas agudas o som fica bem mais escuro com ele ligado. Testado e descartado: o teto sempre ligado (Carson puro tirava o brilho até do C4).
+- **`kv-golden`: 134 cenários novos** (agora 508 cenários, 772 assinaturas): as 5 formas de cada motor que ainda não tinha cenário por forma (ADITIVO, GRANULAR, FÍSICO, RING/AM, PPG, VETOR, LA, iPD, FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO), com OSC CTRL baixo e alto; o SYNC com razões inteiras e não inteiras; as 5 formas do OSC 2; e o FM 4 op com o ANTI-SERRILHADO. `kv-golden blocos` com todos: nenhuma diferença acima de -90 dB.
+- Das assinaturas antigas mudaram 129: as do ANALOG (`syn_w*`, `syn_motor0`, `syn_misc*`...) e as de efeitos, rig, calor e `tudo`, que usam o ANALOG como fonte.
+- 4 parâmetros novos no fim da tabela (889 no total); tabela congelada em `compat/tabela-0.26.0.txt`. **Recompilar o nó do HISE.**
+- Teste `sobreamostragem_tira_serrilhado_do_agudo` ajustado: a desligada melhorou com o polyBLEP de 4 pontos, então a diferença para a MÁXIMA caiu de uns 23 para 20 dB; agora ele confere também que a MÁXIMA fica abaixo de -38 dB.
+
 ## 0.25.0 (21/12/2026): ENSEMBLE mais escuro e DCO com menos serrilhado
 - Pedido do Kalvin (melhorias dos motores). **Muda o som do ENSEMBLE (mais escuro) e um pouco o do DCO**: ouvir no PC antes de juntar.
 - **ENSEMBLE:** as máquinas de cordas (Solina, ARP Omni...) passavam o som pelo ensemble de chips BBD, e os filtros desses chips tiravam o topo. Agora o motor tem esse filtro (dois polos em 9 kHz): -12 dB em 16 kHz, uns -4 dB em 7 kHz, volume -0,24 dB. As bordas das serras e do pulso passaram para o polyBLEP de 4 pontos.

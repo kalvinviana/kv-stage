@@ -105,7 +105,7 @@ const BBD_HZ: f32 = 9000.0;
 /// menos que o de 2 pontos. Mesma convenção do `blep`. Só vale com 2·dt < 0,5; acima disso (notas
 /// muito agudas) usa o de 2 pontos.
 #[inline]
-fn blep4(t: f32, dt: f32) -> f32 {
+pub(crate) fn blep4(t: f32, dt: f32) -> f32 {
     if dt >= 0.25 {
         return blep(t, dt);
     }
@@ -680,6 +680,8 @@ pub struct ExtVoice {
     pub os_fator: f32,
     /// ENSEMBLE: os dois polos do filtro dos chips BBD
     bbd: [f32; 2],
+    /// FM 4 op: o teto do β (rad) e a entrada que o gerou (dt, tabela, forma, razões, realimentação)
+    fm4_cap: (f32, [u32; 7], f32),
     /// coeficiente do filtro BBD e a taxa para a qual ele foi calculado
     bbd_a: (f32, f32),
     /// fases extras dos motores vintage (ensemble: 3 cópias x 2 pés; LA: parciais do ataque)
@@ -749,6 +751,7 @@ impl Default for ExtVoice {
             fm4: Fm4Op::default(),
             os_fator: 1.0,
             bbd: [0.0; 2],
+            fm4_cap: (0.0, [u32::MAX; 7], 0.0),
             bbd_a: (0.0, 0.0),
             vph: [0.0; 6],
             vlfo: [0.0; 2],
@@ -777,6 +780,13 @@ impl Default for ExtVoice {
 /// Teto da realimentação do operador 4 do FM 4 op, em unidades de `pm` (x0,25 ciclo): 0,9 =
 /// 0,225 ciclo = 1,41 rad. Acima de ~1,5 rad a realimentação vira ruído.
 const FM4_FB_MAX: f32 = 0.9;
+/// β (rad) por unidade de índice do FM 4 op: a fase anda pm·0,25 ciclo (2π·0,25)
+const FM4_RAD: f32 = TAU * 0.25;
+/// Calibração do teto (medida com o kv-aliasing em 21/12/2026): a banda de cada operador cresce
+/// `FM4_CASCATA` x β x a banda dos moduladores (Carson puro, 1,0, tirava o brilho até no C4) e
+/// pode ir até `FM4_LIMITE` da taxa de saída.
+const FM4_CASCATA: f32 = 0.5;
+const FM4_LIMITE: f32 = 0.5;
 
 /// Ajustes por operador do FM 4 op (como no TX81Z), um por camada do synth. Os padrões dão o som
 /// de antes, bit a bit: nível 1, razão 0 (= a da forma), sem envelope próprio e realimentação
@@ -794,11 +804,13 @@ pub struct Fm4Op {
     pub sustain: [f32; 4],
     /// realimentação do OP4: 0 = automática (como antes); acima de 0 = fixa (1 = o teto)
     pub feedback: f32,
+    /// ANTI-SERRILHADO: teto no índice para o som não dobrar no Nyquist (tira brilho do agudo)
+    pub anti_alias: bool,
 }
 
 impl Default for Fm4Op {
     fn default() -> Self {
-        Self { level: [1.0; 4], ratio: [0.0; 4], attack: [0.0; 4], decay: [0.0; 4], sustain: [0.0; 4], feedback: 0.0 }
+        Self { level: [1.0; 4], ratio: [0.0; 4], attack: [0.0; 4], decay: [0.0; 4], sustain: [0.0; 4], feedback: 0.0, anti_alias: false }
     }
 }
 
@@ -1235,6 +1247,10 @@ impl ExtVoice {
                 let ratios = RATIO4[(sub as usize).min(4)];
                 let op = self.fm4;
                 let idx = ctrl * 5.0 * (0.35 + 0.65 * env) * fm_key_scale(f);
+                // ANTI-SERRILHADO (opção, desde a 0.26.0): teto do índice para a banda do som (regra
+                // de Carson, em cascata pelo algoritmo) caber abaixo do ponto em que dobraria. Tira
+                // brilho das notas agudas com OSC CTRL alto; desligado, o som é o de antes
+                let idx = if op.anti_alias { idx.min(self.fm4_beta_max(table, sub, dt, &ratios, &op) / FM4_RAD) } else { idx };
                 let mut o = [0f32; 4];
                 // de cima para baixo (op4 primeiro: ele só modula, com realimentação)
                 for k in (0..4).rev() {
@@ -1338,6 +1354,54 @@ impl ExtVoice {
             Engine::Noise => self.noise(sub, f, ctrl, sr),
             Engine::Resynth => self.resynth(sub, table, f, ctrl, sr),
         }
+    }
+
+    /// FM 4 op: o maior β (rad) com que a banda do som ainda não dobra. Banda de cada operador, em
+    /// múltiplos da nota: a razão dele mais (0,5·β + 1) x a banda dos que o modulam (Carson em
+    /// cascata, calibrado); a do OP4 conta a realimentação. O limite é metade da taxa de saída,
+    /// também com a SOBREAMOSTRAGEM (o filtro dela não corta o bastante para dar folga).
+    /// Guardado até a nota mudar mais de 0,5% ou o resto mudar.
+    fn fm4_beta_max(&mut self, table: usize, sub: u8, dt: f32, ratios: &[f32; 4], op: &Fm4Op) -> f32 {
+        let r: [f32; 4] = std::array::from_fn(|k| if op.ratio[k] > 0.0 { op.ratio[k] } else { ratios[k] });
+        let key = [table as u32, u32::from(sub), r[0].to_bits(), r[1].to_bits(), r[2].to_bits(), r[3].to_bits(), op.feedback.to_bits()];
+        let (dt0, k0, b0) = self.fm4_cap;
+        if k0 == key && (dt - dt0).abs() <= 0.005 * dt0 {
+            return b0;
+        }
+        let (mods, outs) = ALG4[table % 8];
+        let fb = if op.feedback > 0.0 { op.feedback.min(1.0) * FM4_FB_MAX } else { FM4_FB_MAX };
+        let limite = FM4_LIMITE / (dt * self.os_fator);
+        let banda = |beta: f32| {
+            let mut b = [0f32; 4];
+            for k in (0..4).rev() {
+                let mut m = 0.0;
+                for j in 0..4 {
+                    if mods[k] & (1 << j) != 0 {
+                        m += b[j];
+                    }
+                }
+                b[k] = r[k] + if m > 0.0 { (beta * FM4_CASCATA + 1.0) * m } else { 0.0 };
+                if k == 3 {
+                    b[k] += r[k] * FM4_RAD * fb;
+                }
+            }
+            (0..4).filter(|k| outs & (1 << k) != 0).map(|k| b[k]).fold(0f32, f32::max)
+        };
+        let teto = 5.0 * FM4_RAD; // o maior β que o OSC CTRL pede
+        let b = if banda(teto) <= limite {
+            teto
+        } else if banda(0.0) >= limite {
+            0.0
+        } else {
+            let (mut lo, mut hi) = (0.0, teto);
+            for _ in 0..14 {
+                let mid = 0.5 * (lo + hi);
+                if banda(mid) <= limite { lo = mid } else { hi = mid }
+            }
+            lo
+        };
+        self.fm4_cap = (dt, key, b);
+        b
     }
 
     /// DCO: serra, pulso e sub (quadrada uma oitava abaixo) do mesmo contador, estável.

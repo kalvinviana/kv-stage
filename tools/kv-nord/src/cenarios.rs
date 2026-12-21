@@ -153,5 +153,17 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     for w in 0..5 { for c in [0.0, 1.0] { add(&mut v, format!("syn_dco_w{w}_c{c}"), only("Synth"), &[("OscMode", 10.0), ("Waveform", w as f32), ("OscCtrl", c)]); } }
     add(&mut v, "syn_dco_pwm_lfo".into(), only("Synth"), &[("OscMode", 10.0), ("Waveform", 1.0), ("OscCtrl", 0.5), ("LfoDest", 2.0), ("LfoAmount", 0.6), ("LfoRate", 0.8)]);
     for w in 0..5 { add(&mut v, format!("syn_ens_w{w}"), only("Synth"), &[("OscMode", 15.0), ("Waveform", w as f32), ("OscCtrl", 1.0)]); }
+    // acrescentados em 21/12/2026 (refino dos motores, pedido do Kalvin: "mais parâmetros no
+    // kv-golden"): cada forma (0-4) de cada motor que ainda não tinha cenário por forma, com o OSC
+    // CTRL baixo e alto; o ANALOG com SYNC em razões inteiras e não inteiras e o OSC 2; o FM 4 op
+    // com o ANTI-SERRILHADO
+    for (m, nome) in [(5, "aditivo"), (6, "granular"), (7, "fisico"), (9, "ringam"), (11, "ppg"), (12, "vetor"), (13, "la"), (14, "ipd"), (16, "formantes"), (17, "bancofiltros"), (18, "acoplados"), (19, "ruido")] {
+        for w in 0..5 { for c in [0.1, 0.9] {
+            add(&mut v, format!("syn_{nome}_w{w}_c{c}"), only("Synth"), &[("OscMode", m as f32), ("Waveform", w as f32), ("Wavetable", 9.0), ("OscCtrl", c)]);
+        }}
+    }
+    for c in [0.3, 0.5, 0.83] { add(&mut v, format!("syn_sync_c{c}"), only("Synth"), &[("Waveform", 0.0), ("OscCtrl", c)]); }
+    for w in 0..5 { add(&mut v, format!("syn_osc2_w{w}"), only("Synth"), &[("Waveform", 0.0), ("Osc2Level", 0.8), ("Osc2Waveform", w as f32), ("Osc2Pitch", 7.0), ("Osc2Detune", 8.0)]); }
+    for a in [0, 4, 7] { for c in [0.3, 0.6] { add(&mut v, format!("syn_fm4_aa_a{a}_c{c}"), only("Synth"), &[("OscMode", 8.0), ("Waveform", 1.0), ("Wavetable", a as f32), ("OscCtrl", c), ("Fm4AntiAlias", 1.0)]); } }
     v
 }

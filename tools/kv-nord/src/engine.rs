@@ -453,7 +453,10 @@ pub const SYN3_PARAMS: [ParamInfo; 21] = [
     p("Fm4Feedback", 0.0, 1.0, 0.0),
 ];
 pub const SYN3_N: usize = SYN3_PARAMS.len();
-pub const NUM_PARAMS: usize = X_SYN3_BASE + 4 * SYN3_N;
+/// ANTI-SERRILHADO do FM 4 op (desde a 0.26.0), um por camada (Fm4AntiAlias, SynBFm4AntiAlias...):
+/// 0 = desligado, como antes; 1 = teto no índice nas notas agudas
+pub const X_FM4_AA: usize = X_SYN3_BASE + 4 * SYN3_N;
+pub const NUM_PARAMS: usize = X_FM4_AA + 4;
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
 /// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
@@ -812,6 +815,9 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_OVERSAMPLE {
             return Some(("OversampleMode".into(), 0.0, 2.0, OVERSAMPLE_DEFAULT));
+        }
+        if i >= X_FM4_AA {
+            return Some((format!("{}Fm4AntiAlias", ["", "SynB", "SynC", "SynD"][i - X_FM4_AA]), 0.0, 1.0, 0.0));
         }
         if i >= X_SYN3_BASE {
             let (l, k) = ((i - X_SYN3_BASE) / SYN3_N, (i - X_SYN3_BASE) % SYN3_N);
@@ -1763,7 +1769,13 @@ impl KvEngine {
     }
 
     fn apply_other(&mut self, i: usize, v: f32) {
-        if (X_SYN3_BASE..NUM_PARAMS).contains(&i) {
+        if (X_FM4_AA..NUM_PARAMS).contains(&i) {
+            let l = i - X_FM4_AA;
+            let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+            s.fm4.anti_alias = v >= 0.5;
+            return;
+        }
+        if (X_SYN3_BASE..X_FM4_AA).contains(&i) {
             let (l, k) = ((i - X_SYN3_BASE) / SYN3_N, (i - X_SYN3_BASE) % SYN3_N);
             let f = &mut if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] }.fm4;
             match k {
@@ -3847,7 +3859,8 @@ pub(crate) mod tests {
         assert_eq!(idx("PianoBodyMix"), X_BODY_MIX);
         assert_eq!(idx("OversampleMode"), X_SYN3_BASE - 1);
         assert_eq!(idx("Fm4Op1Level"), X_SYN3_BASE);
-        assert_eq!(idx("SynDFm4Feedback"), NUM_PARAMS - 1);
+        assert_eq!(idx("SynDFm4Feedback"), X_FM4_AA - 1);
+        assert_eq!(idx("SynDFm4AntiAlias"), NUM_PARAMS - 1);
         assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
         assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }

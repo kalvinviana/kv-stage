@@ -885,7 +885,11 @@ const var KVP = {
     SynDFm4Op2Sustain: 883,
     SynDFm4Op3Sustain: 884,
     SynDFm4Op4Sustain: 885,
-    SynDFm4Feedback: 886
+    SynDFm4Feedback: 886,
+    Fm4AntiAlias: 887,
+    SynBFm4AntiAlias: 888,
+    SynCFm4AntiAlias: 889,
+    SynDFm4AntiAlias: 890
 };
 const var KVP_OFFSET = 2;
 const var KVP_RANGE = [
@@ -1771,6 +1775,10 @@ const var KVP_RANGE = [
     [0, 20, 0],
     [0, 20, 0],
     [0, 20, 0],
+    [0, 1, 0],
+    [0, 1, 0],
+    [0, 1, 0],
+    [0, 1, 0],
     [0, 1, 0],
     [0, 1, 0],
     [0, 1, 0],
