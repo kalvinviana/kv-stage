@@ -1928,6 +1928,15 @@ if (isDefined(KVP["SynthFilterQuality"]))
 	EDIT_PAGES["synthx"].insert(6, ["SynthFilterQuality", "FILTRO LEVE / ALTA", 1]);
 	EDIT_GROUPS["synthx"][2][1] = 2;
 }
+// ANO / MODELO dos pianos elétricos (Rhodes, Wurlitzer, Clavinet), quando o parâmetro existe
+if (isDefined(KVP["RhodesVariant"]))
+{
+	EDIT_PAGES["ep"].insert(0, ["WurliVariant", "WURLI: MODELO", 1]);
+	EDIT_PAGES["ep"].insert(0, ["RhodesVariant", "RHODES: ANO", 1]);
+	EDIT_GROUPS["ep"].insert(0, ["ANO / MODELO", 2, "k"]);
+	EDIT_PAGES["clav"].push(["ClavVariant", "D6 C E7 DUO I/II", 1]);
+	EDIT_GROUPS["clav"].push(["MODELO", 1, "k"]);
+}
 const var EDIT_TITLES = {"piano": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "synthx": "SYNTH - SAIDA", "synthc": "SYNTH - CLASSICOS", "synthm": "SYNTH - MORPH / ARPEJO", "master": "MASTER"};
 const var EDIT_SUBS = {
 	"piano": "Piano acustico escolhido no painel. Arraste para ajustar, duplo clique volta ao original.",

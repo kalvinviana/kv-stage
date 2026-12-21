@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.28.0 (21/12/2026): ano / modelo dos Rhodes, Wurlitzer e Clavinet
+- Pedido do Kalvin: "todos os modelos" de Rhodes, Wurlitzer e Clavinet; escolhido "variante dentro de cada modelo". A lista de modelos do piano não muda e os programas salvos abrem iguais.
+- **3 parâmetros novos no fim da tabela (agora 892):** `RhodesVariant` (Sparkletop, Mk I 71-75 e 76-79, Mk II, Mk V, Mk 7, Mk 8, Piano Bass), `WurliVariant` (112, 120, 140, 140B, 200, 200A tardio, 270, 206/214) e `ClavVariant` (D6, C, E7, Duo, I/II). Mudam martelo, sino, rosnado, sustentação, captador, pré e alto-falante do modelo físico; o Piano Bass toca só de E1 a B3. Detalhes e fontes em `docs/pianos-variantes.md`.
+- Na tela: EDITAR do piano elétrico (bloco ANO / MODELO) e do Clavinet (MODELO); na Boutique, nos blocos PIANO ELETRICO e CLAVINET D6. **Precisa recompilar o nó do HISE** (o `kv_engine.h` mudou). Tabela congelada em `compat/tabela-0.28.0.txt`.
+- O valor 0 é o som de antes: as assinaturas dos cenários antigos do `kv-golden hashes` são as mesmas, bit a bit. 24 cenários novos (`pno_rhodes_var*`, `pno_suitcase_var*`, `pno_wurli_var*`, `pno_clav_var*`).
+- Os números são um primeiro acerto por descrição dos instrumentos: falta ouvir no PC e comparar com Pianoteq/Kontakt.
+- `kv-golden` sem nenhum comando agora mostra o uso em vez de fechar com erro.
+
 ## 0.27.0 (21/12/2026): tela Boutique igual ao esboço 3
 - Pedido do Kalvin: "eu quero igual ao esboço que nós fizemos, com todos os motores, com todas as edições". A primeira tentativa (páginas no estilo do EDITAR) foi trocada pela tela do esboço 3. Só o script do HISE muda; o motor e o som são os da 0.26.0. **Precisa gerar o `.exe` no HISE e conferir no PC** (daqui não dá para abrir o HISE).
 - **Novo `hise/Scripts/KVBoutique.js`**: um painel do tamanho da janela, desenhado como o esboço 3 (1920 x 1080 posto em escala na janela de 1540 x 1236, com a altura esticada para não sobrar faixa preta). Abre pelo botão **ABRIR BOUTIQUE** no rodapé de qualquer página do EDITAR, na aba daquela página; **VOLTAR AO STAGE** fecha.

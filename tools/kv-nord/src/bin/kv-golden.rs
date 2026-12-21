@@ -118,7 +118,7 @@ fn variacoes() -> Vec<(String, Vec<(String, f32)>, usize, usize, Option<f32>)> {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    match a[1].as_str() {
+    match a.get(1).map(String::as_str).unwrap_or("") {
         "render" => {
             std::fs::create_dir_all(&a[2]).unwrap();
             let filt = a.get(3).cloned().unwrap_or_default();

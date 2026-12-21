@@ -203,6 +203,13 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     for r in [1usize, 2, 6, 7] { add(&mut v, format!("syn_{}", ROTEIROS[r]), only("Synth"), &[rot(r)]); }
     for r in [1usize, 7] { add(&mut v, format!("syn_fmx_{}", ROTEIROS[r]), only("Synth"), &[("OscMode", 3.0), rot(r)]); }
     for r in [2usize, 6, 7] { add(&mut v, format!("org_{}", ROTEIROS[r]), only("Organ"), &[rot(r)]); }
+    // ANO / MODELO (0.28.0): cada variante do Rhodes, do Wurlitzer e do Clavinet na dinâmica
+    // (o Piano Bass no arpejo, que tem notas graves); algumas também no Suitcase e nos acordes
+    for n in 1..crate::ep::RHODES_VARIANTES.len() { add(&mut v, format!("pno_rhodes_var{n}"), only("Piano"), &[("PianoModel", 1.0), ("RhodesVariant", n as f32), rot(if n == 8 { 0 } else { 3 })]); }
+    for n in [1usize, 4, 7] { add(&mut v, format!("pno_suitcase_var{n}_acordes"), only("Piano"), &[("PianoModel", 2.0), ("RhodesVariant", n as f32), rot(7)]); }
+    for n in 1..crate::ep::WURLI_VARIANTES.len() { add(&mut v, format!("pno_wurli_var{n}"), only("Piano"), &[("PianoModel", 3.0), ("WurliVariant", n as f32), rot(3)]); }
+    for n in 1..crate::clav::CLAV_VARIANTES.len() { add(&mut v, format!("pno_clav_var{n}"), only("Piano"), &[("PianoModel", 4.0), ("ClavVariant", n as f32), rot(3)]); }
+    add(&mut v, "pno_clav_var4_pedal".into(), only("Piano"), &[("PianoModel", 4.0), ("ClavVariant", 4.0), rot(1)]);
     v
 }
 
