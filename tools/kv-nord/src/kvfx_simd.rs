@@ -1,4 +1,4 @@
-//! SIMULAÇÃO: os efeitos do KV com SIMD (só as ferramentas de teste ligam; ver `synth_simd.rs`).
+//! Os efeitos do KV com SIMD (ver `synth_simd.rs`).
 //!
 //! Um efeito não tem 12 vozes iguais para juntar: é um som estéreo só. O que dá para calcular ao
 //! mesmo tempo é pouco: os dois canais (filtros do AMP, PHASER, VIBE, WAH), as 8 subamostras da

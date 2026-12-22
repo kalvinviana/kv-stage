@@ -1233,7 +1233,7 @@ const IR_MAX_SECONDS: f32 = 6.0;
 
 use crate::irconv::Fft;
 
-/// SIMULAÇÃO: os efeitos com SIMD (só as ferramentas de teste ligam).
+/// Os efeitos com SIMD (o caminho normal; o `process` é a referência dos testes).
 #[cfg(target_arch = "x86_64")]
 #[path = "kvfx_simd.rs"]
 mod simd;
@@ -1476,7 +1476,7 @@ pub struct KvFx {
     ready: Receiver<Box<IrKernel>>,
     amp_dirty: bool,
     rev_dirty: bool,
-    /// simulação das ferramentas de teste (`kvfx_simd.rs`; 0 = como sempre)
+    /// 4 ou 8 = contas juntas em SIMD (`kvfx_simd.rs`); 0 = a referência dos testes
     pub simd: u8,
     pub simd_rapido: bool,
 }

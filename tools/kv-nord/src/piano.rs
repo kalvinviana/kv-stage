@@ -816,7 +816,7 @@ impl Biquad {
         let b0 = (1.0 + c) / 2.0 / a0;
         Self { b: [b0, -2.0 * b0, b0], a: [-2.0 * c / a0, (1.0 - alpha) / a0], z: [[0.0; 2]; 2] }
     }
-    /// SIMULAÇÃO: os dois canais nas pistas (e a volta do estado).
+    /// Os dois canais nas pistas (e a volta do estado).
     #[cfg(target_arch = "x86_64")]
     pub(crate) fn em_pistas(&self) -> crate::simd::Bi2 {
         crate::simd::Bi2::novo(self.b, self.a, self.z)
@@ -825,7 +825,7 @@ impl Biquad {
     pub(crate) fn das_pistas(&mut self, o: &crate::simd::Bi2) {
         self.z = o.estado();
     }
-    /// SIMULAÇÃO: coeficientes e estado, para o vocoder juntar as bandas.
+    /// Coeficientes e estado, para o vocoder juntar as bandas.
     #[cfg(target_arch = "x86_64")]
     pub(crate) fn partes(&mut self) -> ([f32; 5], &mut [[f32; 2]; 2]) {
         ([self.b[0], self.b[1], self.b[2], self.a[0], self.a[1]], &mut self.z)

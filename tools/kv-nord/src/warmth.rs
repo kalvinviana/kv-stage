@@ -98,7 +98,7 @@ pub struct Warmth {
     fat_mix: f32,
     par_mix: f32,
     soft_top: bool,
-    /// simulação das ferramentas de teste: os dois canais juntos (0 = como sempre)
+    /// diferente de 0: os dois canais juntos em SIMD; 0 = a referência dos testes
     pub simd: u8,
 }
 
@@ -220,7 +220,7 @@ impl Warmth {
 
 #[cfg(target_arch = "x86_64")]
 impl Warmth {
-    /// SIMULAÇÃO: o `process` com os dois canais juntos (som igual bit a bit).
+    /// O `process` com os dois canais juntos (som igual bit a bit).
     fn process_simd(&mut self, l: &mut [f32], r: &mut [f32], att: f32, rel: f32, tb: f64) {
         use crate::simd::{limpa, Bi2, Vf, F4};
         let c = F4::s;

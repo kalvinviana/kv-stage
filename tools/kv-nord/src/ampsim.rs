@@ -179,7 +179,7 @@ pub struct AmpSim {
     wet_step: f32,
     /// ainda não tocou: ajustes valem na hora, sem rampa
     fresh: bool,
-    /// simulação das ferramentas de teste: os dois canais juntos (0 = como sempre)
+    /// diferente de 0: os dois canais juntos em SIMD; 0 = a referência dos testes
     pub simd: u8,
     pub simd_rapido: bool,
 }
@@ -600,7 +600,7 @@ fn sat2(kind: Sat, x: F4, bias: f32, tb: f64, rapido: bool) -> F4 {
 
 #[cfg(target_arch = "x86_64")]
 impl AmpSim {
-    /// SIMULAÇÃO: o caminho de sempre (ligado, sem rampa) com os dois canais juntos.
+    /// O caminho de sempre (ligado, sem rampa) com os dois canais juntos.
     fn process_simd(&mut self, l: &mut [f32], r: &mut [f32], k: &Blk, out_g: f32) {
         let c = F4::s;
         let rap = self.simd_rapido;

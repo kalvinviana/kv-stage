@@ -92,7 +92,7 @@ jobs:
         shell: bash
         run: ./target/release/kv-golden.exe blocos
       # os modos ECONÔMICA e MÁXIMA ficam com os testes da biblioteca (os 3 aqui triplicam o tempo)
-      - name: Simulação de SIMD (vozes e efeitos) com o mesmo som, bit a bit
+      - name: SIMD (vozes e efeitos) com o mesmo som de uma nota por vez, bit a bit
         working-directory: tools/kv-nord
         shell: bash
         env:
@@ -108,6 +108,9 @@ jobs:
       - name: Conferir que a thread de áudio não aloca memória
         working-directory: tools/kv-nord
         run: cargo test --release --test sem_alocacao
+      - name: Conferir que o bloco cabe numa pilha pequena
+        working-directory: tools/kv-nord
+        run: cargo test --release --test pilha
       - name: Matriz de filtros, envelopes, LFO e efeitos
         working-directory: tools/kv-nord
         run: cargo test --release --test matriz_audio

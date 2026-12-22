@@ -542,10 +542,10 @@ pub struct KvSynth {
     /// quantas vozes foram roubadas desde o começo (e quantas delas com a tecla ainda segura)
     pub steals: u64,
     pub steals_held: u64,
-    /// SIMULAÇÃO (só as ferramentas de teste ligam): 0 = uma voz por vez, como o KV Stage toca;
-    /// 4 ou 8 = vozes juntas em SIMD nos sons que o protótipo cobre (`synth_simd.rs`)
+    /// 0 = uma voz por vez (a referência dos testes);
+    /// 4 ou 8 = vozes juntas em SIMD (`synth_simd.rs`); 0 = uma por vez. Quem escolhe é o `KvEngine`
     pub simd: u8,
-    /// na simulação: funções da biblioteca C trocadas por polinômios (o som muda um pouco)
+    /// só nas ferramentas de teste: funções da biblioteca C trocadas por polinômios (o som muda um pouco)
     pub simd_rapido: bool,
     /// amostras feitas no `render_block_simd`: [uma voz por vez, em SIMD]
     pub simd_quadros: [u64; 2],

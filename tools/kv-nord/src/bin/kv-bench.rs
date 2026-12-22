@@ -172,6 +172,9 @@ fn simd() {
     let filt = std::env::args().nth(3).unwrap_or_default();
     // décimos de segundo de som medidos em cada passada
     let seg: usize = std::env::var("KV_BENCH_SEG").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+    // KV_BENCH_NOTAS (só em "motores") e KV_BENCH_BLOCO: quantas notas e o tamanho do bloco
+    let num = |n: &str, padrao: usize| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(padrao);
+    let (notas, bloco) = (num("KV_BENCH_NOTAS", 12), num("KV_BENCH_BLOCO", 480).clamp(1, 4_800));
     let on = |e: &KvEngine, n: &str, v: f32| e.set_param(idx(n), v);
     let synth = |e: &KvEngine| {
         on(e, "PianoOn", 0.0); on(e, "OrganOn", 0.0); on(e, "SynthOn", 1.0);
@@ -184,12 +187,12 @@ fn simd() {
         e.set_simd(vozes);
         e.set_simd_rapido(rapido);
         setup(&e);
-        let (mut l, mut r) = (vec![0f32; 480], vec![0f32; 480]);
-        for _ in 0..30 { e.render_add(&mut l, &mut r); }
+        let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
+        for _ in 0..14_400 / bloco { e.render_add(&mut l, &mut r); }
         for i in 0..notas { e.note_on(36 + (i as u8 * 5) % 60, 100); }
         let mut som = Vec::with_capacity(decimos * 9_600);
         let mut t = 0.0;
-        for _ in 0..decimos * 10 {
+        for _ in 0..decimos * 4_800 / bloco {
             l.fill(0.0); r.fill(0.0);
             let i = Instant::now();
             e.render_add(&mut l, &mut r);
@@ -199,7 +202,7 @@ fn simd() {
         (1000.0 * t / decimos as f64, som)
     };
     let oito = KvEngine::new(48_000.0).set_simd(8) == 8;
-    println!("SIMULAÇÃO de SIMD (48 kHz, bloco 480, % de um núcleo, a menor de várias passadas)");
+    println!("SIMD: vozes juntas contra uma por vez (48 kHz, bloco {bloco}, % de um núcleo, a menor de várias passadas)");
     println!("processador com AVX2 (8 por vez): {}; ferramenta compilada {}", if oito { "sim" } else { "não, só 4 por vez" }, if cfg!(target_feature = "avx2") { "para AVX2" } else { "comum" });
     println!("\"rápido\": 8 por vez e seno, exponencial etc. por polinômio (o som muda um pouco; a diferença é o maior pico)");
     let titulo = |t: &str| println!("\n{t:42} {:>7} {:>14} {:>14} {:>14}  {:>9} {:>9}", "1", "4", "8", "rápido", "som 4/8", "rápido");
@@ -219,13 +222,13 @@ fn simd() {
         }, 12);
     }
     if parte.is_empty() || parte == "motores" {
-        titulo("MOTORES (12 notas, filtro LP24)");
+        titulo(&format!("MOTORES ({notas} nota(s), filtro LP24)"));
         for (m, motor) in MOTORES.iter().enumerate() {
             for (os, modo) in ["desligada", "econômica", "máxima"].iter().enumerate() {
                 let nome = format!("{motor}, {modo}");
                 if !nome.contains(&filt) { continue; }
                 let setup = |e: &KvEngine| { synth(e); on(e, "OscMode", m as f32); on(e, "OversampleMode", os as f32); };
-                linha_simd(&nome, 6, oito, &|v, q| toca(&setup, 12, 3 * seg, v, q));
+                linha_simd(&nome, 6, oito, &|v, q| toca(&setup, notas, 3 * seg, v, q));
             }
         }
     }

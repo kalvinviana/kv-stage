@@ -1,4 +1,4 @@
-//! SIMULAÇÃO: FM-X (8 operadores) com 4 ou 8 vozes de uma vez. Ver `synth_simd.rs`.
+//! FM-X (8 operadores) com 4 ou 8 vozes de uma vez. Ver `synth_simd.rs`.
 //!
 //! Todas as vozes usam o mesmo patch (mesmo algoritmo, formas e níveis), então os 8 operadores são
 //! calculados na ordem de sempre, cada um em todas as vozes. Som igual bit a bit; com `rapido`, seno e
@@ -75,6 +75,11 @@ impl KvFm {
     /// Bloco (mono) com as vozes em grupos de `largura` (4 ou 8).
     pub fn render_block_simd(&mut self, out: &mut [f32], largura: u8, rapido: bool) {
         for o in out.chunks_mut(CHUNK) {
+            // uma voz só: o caminho de uma por vez é mais leve (o som é o mesmo)
+            if self.voices.iter().filter(|v| v.active).count() == 1 {
+                o.iter_mut().for_each(|x| *x = self.render_frame()[0]);
+                continue;
+            }
             self.pedaco(o, largura, rapido);
         }
     }
@@ -161,6 +166,8 @@ impl KvFm {
             env[k] = le_env!(vz, ids, v => v.env[k]);
         }
         let mut hist = [junta!(v => v.fb_hist[0]), junta!(v => v.fb_hist[1])];
+        // 2^x só é refeito quando o nível do operador ou a altura mudam
+        let (mut g_pitch, mut g_amp) = (Guarda::<V>::nova(), [Guarda::<V>::nova(); NUM_OPS]);
         let mut vivas = (1u32 << ids.len()) - 1;
         let mut presa = 0u32;
         for (j, &i) in ids.iter().enumerate() {
@@ -189,7 +196,7 @@ impl KvFm {
                 }};
             }
             estagio!(penv, v => v.penv, false);
-            let pitch_mul = vpow2((penv.level + c(x.pitch) + c(bend)) / c(12.0), rapido);
+            let pitch_mul = g_pitch.faz((penv.level + c(x.pitch) + c(bend)) / c(12.0), |x| vpow2(x, rapido));
             let mut out = [z; NUM_OPS];
             let mut voz = z;
             let mut env_max = z;
@@ -211,7 +218,7 @@ impl KvFm {
                 if (mudo.bits() & vivas) == vivas {
                     continue;
                 }
-                let amp = vpow2((steps - c(127.0)) * c(0.75) / c(6.0206) + c(1.125), rapido).sem(mudo);
+                let amp = g_amp[i].faz((steps - c(127.0)) * c(0.75) / c(6.0206) + c(1.125), |x| vpow2(x, rapido)).sem(mudo);
                 let toca = amp.ge(c(1e-5));
                 if toca.bits() & vivas == 0 {
                     continue;

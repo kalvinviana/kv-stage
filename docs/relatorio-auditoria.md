@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.29.0 (22/12/2026, PR #87): telas sem textos colados e BOUTIQUE que se ajusta à janela |
+| Versão | 0.30.0 (22/12/2026, PR #96): SIMD no motor, várias notas do synth calculadas juntas |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 26 (2 de 11 achados, 11 de 22 correções, 4 de 6 problemas, 9 de 12 decisões) |
-| Tarefas pendentes | 48, 8 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 00:20 (versão 0.29.0) |
+| Itens da auditoria em aberto | 25 (2 de 11 achados, 11 de 22 correções, 4 de 6 problemas, 8 de 12 decisões) |
+| Tarefas pendentes | 47, 8 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 00:40 (versão 0.30.0) |
 
 <!-- situacao:fim -->
 
@@ -36,7 +36,7 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage saiu da versão 0.13.0 e recebeu
 
 No PC de palco, com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usou 26,6% de um núcleo e nenhum bloco atrasou (18/12). Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0). Os testes seguintes estão na seção 5.
 
-Uma simulação de 22/12, só nas ferramentas de teste, calculou 4 ou 8 notas do synth juntas (SIMD) nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e também as contas dos efeitos. Na nuvem, com 8 por vez, 12 notas gastaram de 44% a 76% menos, conforme o motor, e o caso "tudo ligado" caiu de 53% para 20% de um núcleo na DESLIGADA e de 83% para 26% na MÁXIMA, com o som igual bit a bit. O motor que toca não mudou. Falta medir no PC (tarefa 95) e decidir (tarefa 96). Detalhes no fim da seção 6, correção 6.18.
+Na 0.30.0 o motor passou a calcular 4 ou 8 notas do synth juntas (SIMD), nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e também as contas repetidas dos efeitos. Na nuvem, com 12 notas, cada motor gasta de 48% a 76% menos, e o caso "tudo ligado" caiu de 61% para 23% de um núcleo na DESLIGADA e de 100% para 34% na MÁXIMA, com o som igual bit a bit. Falta medir no PC (tarefa 95). Detalhes no fim da seção 6, correção 6.18.
 
 O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa duração no PC, as correções que esperam medição ou material e as decisões do Kalvin.
 
@@ -87,6 +87,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.30.0 | 22/12/2026 | #96 | — | — | SIMD no motor, várias notas do synth calculadas juntas |
 | sem versão | 22/12/2026 | #91 | — | — | simulação de SIMD nos 21 motores do synth e nos efeitos, nas ferramentas de teste |
 | sem versão | 22/12/2026 | #94 | — | — | repositório e PC organizados |
 | sem versão | 21/12/2026 | #92 | — | — | manutenção a cada 5 PRs, primeira rodada |
@@ -189,92 +190,94 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 **Teste no PC.** Depois de atualizar: synth com AMP, drive alto, SOBREAMOSTRAGEM DESLIGADA, tocar o lá 6. Passa se o chiado metálico some e o som do AMP continua o mesmo nas notas médias e graves.
 
-### Correção 6.18 em detalhe: simulação de SIMD (sem versão nova)
+### Correção 6.18 em detalhe: SIMD, várias notas juntas (0.30.0)
 
-**Problema.** As notas do synth são quase todo o trabalho do motor, e ele calcula uma por vez. Na MÁXIMA com tudo ligado sobra pouca folga no PC de palco.
+**Problema.** As notas do synth são quase todo o trabalho do motor, e ele calculava uma por vez. Na MÁXIMA com tudo ligado sobra pouca folga no PC de palco.
 
 **Ideia.** SIMD é o processador fazer a mesma conta em 4 números (SSE2) ou em 8 (AVX2, o caso do i7-8550U) de uma vez. As notas não dependem umas das outras, então 4 ou 8 podem ser calculadas juntas. Nos efeitos, o que se repete são os dois canais, as bandas do VOCODER, as linhas do REVERB e as subamostras da válvula do AMP.
 
-**O que foi feito.** Uma simulação que só as ferramentas de teste ligam (`KV_SIMD=4` ou `8`, `kv-bench simd`, `kv-golden simd`). O motor que toca não mudou: as 1766 assinaturas do `kv-golden hashes` são as mesmas. A dll cresce uns 0,8 MB com o código desligado.
+**O que foi feito.** Primeiro uma simulação, só nas ferramentas de teste (PR #91). Depois, com o "vamos implementar" do Kalvin (22/12), o motor passou a usar (PR #96): ele vê o processador e escolhe 4 ou 8 por vez. `KV_SIMD=0` desliga. O `diag.txt` diz o que está em uso.
+
+**Cuidado com cada motor.** Os 21 foram medidos com 1, 2, 4 e 12 notas, em blocos de 64 e de 480. Dali saíram três ajustes: com uma nota só o SIMD gastava até 36% mais na MÁXIMA, então uma nota sozinha segue o caminho de antes; o FM-X só refaz a exponencial de cada operador quando o nível muda; o VETOR calcula uma vez só o lugar nas 4 tabelas que lê.
 
 **Como foi medido.** Na nuvem, ferramenta compilada para AVX2, 48 kHz, bloco de 480, 12 notas, em % de um núcleo, a menor de várias medidas alternadas. Os números variam entre rodadas, então vale a proporção.
 
 Tudo ligado:
 
-| Cenário | Hoje | 4 por vez | 8 por vez |
+| Cenário | Uma por vez (até a 0.29.0) | 4 por vez | 8 por vez |
 |---|---|---|---|
-| só o synth A-D e os efeitos, desligada | 48,53 | 18,52 (-62%) | 16,02 (-67%) |
-| piano, órgão, synth A-D e efeitos, desligada | 53,30 | 24,48 (-54%) | 20,38 (-62%) |
-| só o synth A-D e os efeitos, econômica | 59,00 | 25,00 (-58%) | 20,16 (-66%) |
-| piano, órgão, synth A-D e efeitos, econômica | 52,98 | 24,04 (-55%) | 20,83 (-61%) |
-| só o synth A-D e os efeitos, máxima | 74,62 | 29,49 (-60%) | 24,46 (-67%) |
-| piano, órgão, synth A-D e efeitos, máxima | 83,45 | 33,77 (-60%) | 26,28 (-69%) |
+| só o synth A-D e os efeitos, desligada | 55,37 | 22,02 (-60%) | 18,51 (-67%) |
+| piano, órgão, synth A-D e efeitos, desligada | 61,00 | 26,68 (-56%) | 23,28 (-62%) |
+| só o synth A-D e os efeitos, econômica | 66,18 | 26,74 (-60%) | 22,27 (-66%) |
+| piano, órgão, synth A-D e efeitos, econômica | 70,44 | 31,83 (-55%) | 27,05 (-62%) |
+| só o synth A-D e os efeitos, máxima | 93,85 | 36,49 (-61%) | 28,95 (-69%) |
+| piano, órgão, synth A-D e efeitos, máxima | 99,76 | 41,67 (-58%) | 34,23 (-66%) |
 
-Motores do synth, de hoje para 8 por vez:
+Motores do synth, de uma nota por vez para 8:
 
 | Motor | DESLIGADA | ECONÔMICA | MÁXIMA |
 |---|---|---|---|
-| ANALOG | 9,04 → 2,25 (-75%) | 11,26 → 2,92 (-74%) | 14,97 → 4,15 (-72%) |
-| WAVETABLE | 9,22 → 3,08 (-67%) | 10,54 → 3,70 (-65%) | 12,79 → 4,49 (-65%) |
-| FM 2 op | 8,78 → 2,94 (-67%) | 12,88 → 4,50 (-65%) | 16,83 → 6,03 (-64%) |
-| FM-X | 10,86 → 6,04 (-44%) | 21,80 → 10,47 (-52%) | 19,45 → 10,29 (-47%) |
-| PHASE DIST | 9,56 → 2,81 (-71%) | 12,88 → 4,15 (-68%) | 16,62 → 5,31 (-68%) |
-| ADITIVO | 14,51 → 4,41 (-70%) | 17,23 → 5,19 (-70%) | 20,51 → 6,68 (-67%) |
-| GRANULAR | 10,06 → 3,71 (-63%) | 11,87 → 4,37 (-63%) | 13,08 → 4,85 (-63%) |
-| FÍSICO | 9,35 → 2,99 (-68%) | 11,21 → 3,82 (-66%) | 13,04 → 4,35 (-67%) |
-| FM 4 op | 16,66 → 5,26 (-68%) | 22,59 → 6,97 (-69%) | 33,03 → 10,97 (-67%) |
-| RING/AM | 9,15 → 2,95 (-68%) | 11,82 → 4,29 (-64%) | 17,00 → 6,07 (-64%) |
-| DCO | 8,78 → 2,41 (-73%) | 13,02 → 3,68 (-72%) | 16,48 → 4,18 (-75%) |
-| PPG | 8,59 → 3,05 (-65%) | 11,21 → 3,92 (-65%) | 14,05 → 4,44 (-68%) |
-| VETOR | 11,54 → 5,48 (-53%) | 14,50 → 6,52 (-55%) | 17,00 → 7,05 (-59%) |
-| LA | 8,65 → 2,86 (-67%) | 15,10 → 4,63 (-69%) | 27,80 → 9,83 (-65%) |
-| iPD | 12,28 → 5,35 (-56%) | 15,52 → 7,79 (-50%) | 23,77 → 10,23 (-57%) |
-| ENSEMBLE | 13,21 → 4,59 (-65%) | 18,29 → 7,14 (-61%) | 28,37 → 10,66 (-62%) |
-| FORMANTES | 9,70 → 2,89 (-70%) | 12,14 → 3,87 (-68%) | 13,54 → 4,25 (-69%) |
-| BANCO FILTROS | 12,70 → 4,26 (-66%) | 14,76 → 4,74 (-68%) | 15,02 → 5,03 (-67%) |
-| ACOPLADOS | 10,05 → 2,72 (-73%) | 16,57 → 4,30 (-74%) | 28,92 → 6,94 (-76%) |
-| RUÍDO | 8,85 → 2,36 (-73%) | 11,66 → 3,13 (-73%) | 12,39 → 3,29 (-73%) |
-| RESSÍNTESE | 12,68 → 5,11 (-60%) | 13,41 → 5,58 (-58%) | 16,54 → 6,44 (-61%) |
+| ANALOG | 11,11 → 2,62 (-76%) | 13,66 → 3,44 (-75%) | 18,62 → 4,91 (-74%) |
+| WAVETABLE | 10,97 → 3,78 (-66%) | 13,40 → 4,76 (-64%) | 15,45 → 5,38 (-65%) |
+| FM 2 op | 11,17 → 3,66 (-67%) | 15,60 → 5,44 (-65%) | 19,93 → 7,48 (-62%) |
+| FM-X | 13,24 → 6,95 (-48%) | 25,56 → 12,35 (-52%) | 25,21 → 12,37 (-51%) |
+| PHASE DIST | 11,76 → 3,38 (-71%) | 15,30 → 4,96 (-68%) | 19,79 → 6,48 (-67%) |
+| ADITIVO | 18,38 → 5,17 (-72%) | 20,74 → 6,02 (-71%) | 22,91 → 6,72 (-71%) |
+| GRANULAR | 11,40 → 4,16 (-64%) | 13,76 → 5,01 (-64%) | 16,28 → 5,78 (-64%) |
+| FÍSICO | 11,12 → 3,67 (-67%) | 13,54 → 4,48 (-67%) | 15,63 → 5,11 (-67%) |
+| FM 4 op | 18,01 → 5,28 (-71%) | 26,39 → 8,58 (-67%) | 40,15 → 13,57 (-66%) |
+| RING/AM | 11,09 → 3,50 (-68%) | 14,78 → 5,23 (-65%) | 19,44 → 7,03 (-64%) |
+| DCO | 11,42 → 3,01 (-74%) | 15,13 → 4,11 (-73%) | 19,34 → 5,07 (-74%) |
+| PPG | 11,10 → 3,78 (-66%) | 13,25 → 4,73 (-64%) | 15,57 → 5,41 (-65%) |
+| VETOR | 14,06 → 5,72 (-59%) | 17,20 → 6,45 (-62%) | 18,99 → 7,20 (-62%) |
+| LA | 11,02 → 3,43 (-69%) | 17,10 → 5,12 (-70%) | 22,16 → 7,38 (-67%) |
+| iPD | 11,23 → 4,39 (-61%) | 16,73 → 6,83 (-59%) | 22,15 → 9,87 (-55%) |
+| ENSEMBLE | 14,98 → 5,42 (-64%) | 22,66 → 8,29 (-63%) | 33,48 → 13,03 (-61%) |
+| FORMANTES | 11,94 → 3,67 (-69%) | 14,14 → 4,52 (-68%) | 16,47 → 5,08 (-69%) |
+| BANCO FILTROS | 14,53 → 6,12 (-58%) | 16,96 → 6,85 (-60%) | 19,11 → 7,64 (-60%) |
+| ACOPLADOS | 12,31 → 3,18 (-74%) | 20,80 → 5,51 (-74%) | 35,38 → 8,51 (-76%) |
+| RUÍDO | 10,87 → 2,81 (-74%) | 13,00 → 3,60 (-72%) | 15,25 → 4,37 (-71%) |
+| RESSÍNTESE | 15,11 → 6,00 (-60%) | 17,69 → 6,85 (-61%) | 19,65 → 7,44 (-62%) |
 
 Efeitos (o custo é o mesmo nos 3 modos):
 
-| Efeito | Hoje | 4 por vez | 8 por vez |
+| Efeito | Até a 0.29.0 | 4 por vez | 8 por vez |
 |---|---|---|---|
-| AMP Small (válvula 4x) | 0,94 | 0,65 (-31%) | 0,69 (-27%) |
-| AMP JC (válvula 4x) | 0,86 | 0,67 (-21%) | 0,66 (-23%) |
-| AMP Twin (válvula 4x) | 0,88 | 0,63 (-29%) | 0,62 (-30%) |
-| AMP Rotary (válvula 4x) | 0,71 | 0,50 (-30%) | 0,57 (-20%) |
-| AMP LP | 0,22 | 0,14 (-35%) | 0,15 (-33%) |
-| AMP HP | 0,23 | 0,15 (-35%) | 0,15 (-35%) |
-| AMP PEDAL OD (4x) | 1,48 | 1,47 (-0%) | 1,48 (+0%) |
-| RIG válvula | 0,94 | 0,71 (-25%) | 0,68 (-27%) |
-| RIG transistor | 1,24 | 1,05 (-16%) | 1,07 (-14%) |
-| REVERB Booth | 1,01 | 0,67 (-34%) | 0,68 (-32%) |
-| REVERB Room | 0,90 | 0,64 (-29%) | 0,56 (-38%) |
-| REVERB Stage | 0,94 | 0,65 (-32%) | 0,65 (-32%) |
-| REVERB Hall | 0,96 | 0,65 (-32%) | 0,64 (-33%) |
-| REVERB Cathedral | 0,97 | 0,66 (-31%) | 0,66 (-32%) |
-| VOCODER 20 bandas | 1,06 | 0,44 (-58%) | 0,33 (-69%) |
-| VOCODER 10 bandas | 0,49 | 0,20 (-59%) | 0,18 (-63%) |
-| CALOR 0 | 0,31 | 0,20 (-35%) | 0,26 (-17%) |
-| CALOR 1 | 0,36 | 0,28 (-21%) | 0,27 (-27%) |
-| CALOR 2 | 0,33 | 0,24 (-28%) | 0,26 (-22%) |
-| FITA | 0,22 | 0,11 (-52%) | 0,10 (-52%) |
-| MOD2 Phaser | 0,49 | 0,32 (-34%) | 0,33 (-33%) |
-| MOD2 Vibe | 0,52 | 0,45 (-14%) | 0,46 (-13%) |
-| MOD2 Ensemble | 0,60 | 0,55 (-8%) | 0,34 (-44%) |
-| MOD1 Wah | 0,20 | 0,19 (-5%) | 0,19 (-7%) |
-| MOD1 AutoWah | 0,21 | 0,20 (-7%) | 0,20 (-8%) |
+| AMP Small (válvula 4x) | 0,83 | 0,61 (-27%) | 0,66 (-21%) |
+| AMP JC (válvula 4x) | 0,77 | 0,60 (-22%) | 0,65 (-16%) |
+| AMP Twin (válvula 4x) | 0,84 | 0,60 (-28%) | 0,65 (-22%) |
+| AMP Rotary (válvula 4x) | 0,84 | 0,60 (-28%) | 0,65 (-22%) |
+| AMP LP | 0,26 | 0,18 (-33%) | 0,18 (-33%) |
+| AMP HP | 0,28 | 0,18 (-36%) | 0,18 (-36%) |
+| AMP PEDAL OD (4x) | 1,76 | 1,75 (-0%) | 1,76 (+0%) |
+| RIG válvula | 0,98 | 0,80 (-19%) | 0,80 (-18%) |
+| RIG transistor | 1,22 | 1,03 (-15%) | 1,04 (-15%) |
+| REVERB Booth | 0,85 | 0,64 (-25%) | 0,63 (-26%) |
+| REVERB Room | 0,88 | 0,64 (-27%) | 0,63 (-29%) |
+| REVERB Stage | 0,84 | 0,63 (-26%) | 0,63 (-25%) |
+| REVERB Hall | 0,85 | 0,63 (-26%) | 0,63 (-26%) |
+| REVERB Cathedral | 0,85 | 0,64 (-24%) | 0,64 (-25%) |
+| VOCODER 20 bandas | 0,85 | 0,29 (-66%) | 0,21 (-76%) |
+| VOCODER 10 bandas | 0,42 | 0,17 (-59%) | 0,14 (-67%) |
+| CALOR 0 | 0,29 | 0,22 (-26%) | 0,22 (-26%) |
+| CALOR 1 | 0,34 | 0,25 (-25%) | 0,25 (-25%) |
+| CALOR 2 | 0,29 | 0,22 (-26%) | 0,22 (-26%) |
+| FITA | 0,23 | 0,11 (-50%) | 0,11 (-50%) |
+| MOD2 Phaser | 0,46 | 0,35 (-25%) | 0,35 (-25%) |
+| MOD2 Vibe | 0,53 | 0,49 (-9%) | 0,49 (-9%) |
+| MOD2 Ensemble | 0,61 | 0,65 (+8%) | 0,37 (-40%) |
+| MOD1 Wah | 0,20 | 0,19 (-3%) | 0,19 (-3%) |
+| MOD1 AutoWah | 0,22 | 0,20 (-8%) | 0,20 (-8%) |
 
 Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremolo, MOD1 AutoPan, MOD1 RingMod, MOD1 Pump, MOD1 Suitcase, MOD2 Chorus, MOD2 Flanger, MOD2 Spin, MOD2 Detune, COMP + DELAY.
 
-**Som.** Igual bit a bit com 4 e com 8 por vez nos 2058 casos do `kv-golden simd` (686 cenários nos 3 modos), conferidos na nuvem. O modo rápido opcional (`KV_SIMD_RAPIDO=1`) muda o som em até -120 dBFS nos motores e -91 dBFS nos efeitos, e só compensa nos motores com muitos senos, como o FM-X.
+**Som.** Igual bit a bit: as 1766 assinaturas do `kv-golden hashes` são as de antes, e os 2058 casos do `kv-golden simd` (686 cenários nos 3 modos) saem iguais com 1, 4 e 8 por vez. O modo rápido opcional, desligado, (`KV_SIMD_RAPIDO=1`) muda o som em até -120 dBFS nos motores e -91 dBFS nos efeitos, e só compensa nos motores com muitos senos, como o FM-X.
 
-**Achado no caminho.** O GitHub, que compila para Windows, acusou o BANCO DE FILTROS diferente no último bit: lá a potência inteira usa outra função. A simulação passou a chamar a mesma função do motor.
+**Achado no caminho.** O GitHub, que compila para Windows, acusou o BANCO DE FILTROS diferente no último bit: lá a potência inteira usa outra função. O SIMD passou a chamar a mesma função do motor.
 
-**Limites.** Fora da simulação: arpejo, amostras Nord no synth, piano e órgão. Com uma nota só quase não há ganho; ele aparece a partir de umas 4.
+**Limites.** Arpejo e amostras Nord no synth seguem uma nota por vez, e o piano e o órgão não usam. O ganho aparece a partir de duas notas.
 
-**O que falta.** Medir no PC com `C:\KV\ferramentas\avx2\kv-bench.exe simd` (tarefa 95) e decidir se entra no motor (decisão 8.12, tarefa 96).
+**O que falta.** Medir no PC com `C:\KV\ferramentas\avx2\kv-bench.exe simd` (tarefa 95). A decisão 8.12 está tomada.
 
 ---
 
@@ -327,7 +330,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
 | 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Feito** | — | PR #90: os scripts ficam só em hise/Scripts/; o protótipo dos macros foi para layout/macros-v4/. O PC já usava hise/Scripts (conferido em 21/12) |
 | 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | **Testar no PC** (tarefas 58, 61, 62, 63, 64) | 0.20.0 e 0.21.0 | FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE no synth |
-| 6.18 | Simulação de SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC (tarefa 95) | **Testar no PC / Aguardando você** (tarefas 95, 96) | — | PR #91: 21 motores e efeitos, nos 3 modos; na nuvem 44% a 76% menos por motor, som igual bit a bit. Só nas ferramentas de teste. Números no fim da seção 6 |
+| 6.18 | SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC (tarefa 95) | **Testar no PC** (tarefa 95) | 0.30.0 | PR #91 (simulação) e #96 (no motor): 21 motores e efeitos, nos 3 modos; na nuvem 48% a 76% menos por motor, som igual bit a bit. Números no fim da seção 6 |
 
 <!-- correcoes:fim -->
 
@@ -371,7 +374,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 8.9 | AMP sempre a 4x | — | **Decidida** | Sim, feito na 0.17.0 |
 | 8.10 | Qual cópia dos scripts é a oficial | hise/Scripts/ (já é a usada no PC) | **Decidida** | hise/Scripts/, decidido em 21/12 e feito no PR #90 |
 | 8.11 | Baixar os volumes internos | Ouvir o teste 5.4 antes | **Aguardando você** | — |
-| 8.12 | SIMD no motor que toca | Depois de medir no PC: sim para as vozes do synth, se o ganho se confirmar | **Aguardando você** (tarefa 96) | O som não muda. Correção 6.18 |
+| 8.12 | SIMD no motor que toca | Sim, para todos os motores do synth | **Decidida** | Decidido em 22/12, feito na 0.30.0 (6.18) |
 
 <!-- decisoes:fim -->
 
@@ -391,7 +394,7 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 8. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
-9. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11, 8.12
+9. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11
 
 <!-- proximos:fim -->
 

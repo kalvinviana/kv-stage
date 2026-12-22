@@ -1,4 +1,4 @@
-//! SIMULAÇÃO: subir e descer a taxa de 4 ou 8 vozes juntas. As contas são as de `Up4x2`, `Down4x2`,
+//! Subir e descer a taxa de 4 ou 8 vozes juntas. As contas são as de `Up4x2`, `Down4x2`,
 //! `Up2x2` e `Down2x2`, na mesma ordem: o som sai igual bit a bit. Cada valor daqui é um canal.
 use super::*;
 use crate::simd::{pista, vhb, vhb_up, Linha, Vf, LMAX};

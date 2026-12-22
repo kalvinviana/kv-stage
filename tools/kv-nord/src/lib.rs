@@ -732,6 +732,7 @@ mod tests {
         assert!(h.contains(env!("CARGO_PKG_VERSION")), "{h}");
         assert!(h.contains("processador: 8 nucleos; o motor usa "), "{h}");
         assert!(h.contains("(KV_NUCLEOS=2)"), "{h}");
+        assert!(h.contains("\r\nsimd: "), "{h}");
         assert!(!diag::header_lines(4, None).contains("KV_NUCLEOS"));
         // um bloco dividido entre núcleos aparece na conta de trabalhos
         let p = crate::pool::Pool::new(2);

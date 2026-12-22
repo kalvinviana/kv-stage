@@ -10,7 +10,7 @@ pub const OPERATING_LEVEL: f32 = 0.25;
 
 pub struct Tape {
     sr: f32,
-    /// simulação das ferramentas de teste: os dois canais juntos (0 = como sempre)
+    /// diferente de 0: os dois canais juntos em SIMD; 0 = a referência dos testes
     pub simd: u8,
     pub on: bool,
     /// false = 15 IPS (mais grave, mais cor), true = 30 IPS (mais limpo, grave mais alto e curto)
@@ -82,7 +82,7 @@ impl Tape {
         let (k, mix) = (self.k, self.mix.clamp(0.0, 1.0));
         #[cfg(target_arch = "x86_64")]
         if self.simd != 0 {
-            // SIMULAÇÃO: os dois canais juntos (som igual bit a bit)
+            // Os dois canais juntos (som igual bit a bit)
             use crate::simd::{entre, Vf, F4};
             let c = F4::s;
             let mut f = [&self.pre, &self.de, &self.bump, &self.hp, &self.hf].map(|q| q.em_pistas());
