@@ -16,3 +16,6 @@ tools/kv-nord/.cargo/
 PooledResources/
 backup-*/
 user_info.xml
+
+# Gerado pelo Python
+__pycache__/

@@ -80,7 +80,10 @@ fn ficha() {
     println!("{:55} {b:5.2}%", "BASE: synth analógico, 8 notas, sem efeitos");
     // a base é medida de novo junto de cada efeito, alternando (base, efeito) 4 vezes: a nuvem
     // muda de velocidade de um minuto para outro, e assim a diferença sai do mesmo momento
+    // KV_BENCH_FILTRO=texto: só as linhas cujo nome tem o texto (ex.: "VOZ synth")
+    let fora = |nome: &str| std::env::var("KV_BENCH_FILTRO").is_ok_and(|f| !nome.contains(&f));
     let linha = |nome: String, setup: &dyn Fn(&KvEngine)| {
+        if fora(&nome) { return; }
         let (mut mb, mut mv) = (f64::MAX, f64::MAX);
         for _ in 0..4 {
             mb = mb.min(medir(&base, 8, 48_000, 480, 4).0);
@@ -112,11 +115,13 @@ fn ficha() {
     println!();
     println!("CUSTO POR VOZ (sem efeitos): (12 vozes - 1 voz) / 11");
     let voz = |nome: String, setup: &dyn Fn(&KvEngine)| {
+        if fora(&nome) { return; }
         let s = |e: &KvEngine| { base(e); setup(e); };
         let (um, doze) = (m3(&s, 1), m3(&s, 12));
         println!("{nome:55} 1 voz {um:5.2}%  12 vozes {doze:5.2}%  por voz {:5.3}", (doze - um) / 11.0);
     };
-    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE"].iter().enumerate() {
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE",
+        "FORMANTES", "BANCO DE FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE"].iter().enumerate() {
         voz(format!("VOZ synth {m:2} {n}"), &|e| { on(e, "OscMode", m as f32); on(e, "OscCtrl", 0.5); });
     }
     voz("VOZ synth ANALOG, unison máximo".into(), &|e| on(e, "Unison", 3.0));

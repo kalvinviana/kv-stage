@@ -22,7 +22,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   ([`docs/pianos-variantes.md`](docs/pianos-variantes.md)).
 - **Synth, 21 motores:** ANALOG, WAVETABLE, FM 2 OP, FM-X (8 operadores, abre patches de DX7), PHASE DIST,
   ADITIVO, GRANULAR, FÍSICO, FM 4 OP, RING/AM, DCO, PPG, VETOR, LA, iPD, ENSEMBLE, FORMANTES, BANCO DE
-  FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)). Os 16 primeiros
+  FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)). Todos
   estão explicados em [`docs/motores.md`](docs/motores.md).
 - **Telas:** STAGE (o painel de tocar), EDITAR (ajustes finos de cada seção) e BOUTIQUE (todos os ajustes
   do motor, em 7 abas; abre pelo botão ABRIR BOUTIQUE no rodapé do EDITAR).
@@ -35,6 +35,8 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   [`docs/compatibilidade-presets.md`](docs/compatibilidade-presets.md)).
 - **Pasta do KV:** `C:\KV`. Para usar outra, defina a variável de ambiente `KV_ROOT` (motor, módulo do
   HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
+- **Manutenção a cada 5 PRs:** uma rodada automática procura sobras, código sem uso, perda de CPU e documentos
+  velhos, sem mudar o som, e abre um PR ([`docs/manutencao.md`](docs/manutencao.md)).
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança
   no main, publica a `kv_nord.dll` e as ferramentas no ramo `builds`. O `.exe` do KV Stage é gerado no
   HISE, no PC.
@@ -73,7 +75,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-45 tarefas pendentes (37 no PC, 5 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+48 tarefas pendentes (39 no PC, 7 esperando decisão sua, 2 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -84,6 +86,7 @@ Prioridade alta:
 - Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC)
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
+- Decidir se o repositório kv-stage continua público (Aguardando você)
 
 <!-- pendencias:fim -->
 
@@ -111,22 +114,15 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 
 O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
-copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Ele não compila o
-nó nem gera o `.exe`.
+copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se nada mudou desde o
+último backup, não cria outro. Ele não compila o nó nem gera o `.exe`.
 
 ### 2. Nó do HISE
 
-O atualizador também não copia o código do nó (`kv_engine.h`): só avisa quando ele é diferente. Copie com:
-
-```powershell
-Copy-Item C:\KV\kv-stage\hise\DspNetworks\ThirdParty\*.h C:\KV\KVStage\DspNetworks\ThirdParty\
-```
-
-Depois, no HISE, abra o projeto `C:\KV\KVStage` e use **Export > Compile DSP networks as dll**. Quando
-terminar, salve, **feche e abra o HISE de novo**: sem isso, o passo 3 para com "Missing parameter".
-
-A mensagem "nao precisa recompilar o no" do atualizador só compara o arquivo de código. Se você copiou
-o `kv_engine.h` e ainda não compilou, ela aparece do mesmo jeito, e o nó continua velho.
+O atualizador copia também o código do nó (`kv_engine.h`) e a versão do projeto (`project_info.xml`), e no fim diz
+se o nó compilado é mais velho que o código. Se for, no HISE abra o projeto `C:\KV\KVStage` e use
+**Export > Compile DSP networks as dll**. Quando terminar, salve, **feche e abra o HISE de novo**: sem isso, o
+passo 3 para com "Missing parameter".
 
 ### 3. Programa (`.exe`)
 
@@ -137,6 +133,16 @@ No HISE, use **Export > Export as Standalone Application** (64 bit). O programa 
 
 Abra o `KVStage.exe`, toque uma nota e veja a versão no SETTINGS. Quando o programa e o motor não batem,
 ele diz qual dos dois está velho.
+
+## Arrumar o PC
+
+O mapa de `C:\KV` e do repositório está em [`docs/organizacao.md`](docs/organizacao.md). Este comando mostra o que é
+sobra (backups velhos, registros, cópias antigas); com `-Aplicar` ele move tudo para `C:\KV\arquivo`, sem apagar
+nada, e com `-Desfazer` põe de volta:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Organizar-PC.ps1
+```
 
 ## Testar o PC
 
@@ -335,21 +341,21 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 
 | Pasta | O que tem |
 |---|---|
-| `hise/` | Cópia do projeto HISE (scripts, redes DSP, imagens, `project_info.xml`) |
+| `hise/` | Cópia do projeto HISE (scripts, redes DSP, imagens, mapas de amostras do piano, `project_info.xml`) |
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
+| `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
-| `SampleMaps/` | Mapas de amostras do piano |
-| `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31). O projeto que vai para o PC é o de `hise/`, e os scripts ficam só em `hise/Scripts/` |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
+| `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4, de 15/12 (PR #31) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua
 biblioteca Nord e não vão para o GitHub.

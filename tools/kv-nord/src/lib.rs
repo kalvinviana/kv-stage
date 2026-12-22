@@ -144,17 +144,6 @@ impl NordFile {
             }
         }
     }
-
-    /// Bytes que o arquivo ocupa na memória enquanto aberto (comprimido).
-    pub fn resident_bytes(&self) -> usize {
-        match &self.source {
-            Source::Piano { bytes, .. } => bytes.len(),
-            Source::Sample { strokes } => strokes
-                .iter()
-                .map(|s| 4 * (s.left.len() + s.right.as_ref().map_or(0, |r| r.len())))
-                .sum(),
-        }
-    }
 }
 
 // ---------------- interface em C ----------------
