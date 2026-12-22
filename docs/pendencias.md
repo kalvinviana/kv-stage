@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 18:28 (versão 0.35.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 19:04 (versão 0.36.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**56 pendentes.**
+**57 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (47)
+## No PC: tocar, ouvir e atualizar (48)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -28,6 +28,7 @@ Planilha: Atualizada em 22/12/2026 às 18:28 (versão 0.35.0). A aba 'O que falt
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |
+| 128 | MONO e GRAVE MONO no master, para PA ou mesa de um cabo só | Média | Testar no PC | 5 Filtros e efeitos | PR #117 · 0.36.0 | 22/12, pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que faltava. Desligados, o som é igual bit a bit; valem para todos os programas (settings.json). Precisa recompilar o nó do HISE e exportar o .exe. Conferir no PC: EDITAR > MASTER > MONO, ligar e desligar tocando, e o GRAVE MONO em 120 Hz com o chorus ou a Leslie ligados. |
 | 9 | Carregar um piano principal no preset (hoje está vazio; o EP do bundle não soou) | Média | A fazer | 6 Instrumentos | — |  |
 | 13 | Conferir se o arpejador está no tempo (LIVRE e 1/4 a 1/32) | Média | Testar no PC | 6 Instrumentos | PR #18 |  |
 | 14 | Conferir o volume com tudo ligado (no teste o pico foi 2,4: deve distorcer) | Média | Testar no PC | 6 Instrumentos | — | Desde a 0.14.0 a proteção de pico segura a soma (o 2,4 era antes dela). 22/12: conferir junto com a tarefa 106, que sobe tudo 6 dB. |

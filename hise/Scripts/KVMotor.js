@@ -1729,6 +1729,8 @@ inline function initFromPanel()
 
 // ajustes do SETTINGS: ficam no arquivo de ajustes, não nos presets (trocar de preset não os muda)
 const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain", "OutputBoost", "Realism"];
+// MONO e GRAVE MONO (0.36.0) dependem do PA, não do som: valem para todos os programas, como a SAIDA
+if (isDefined(KVP["MasterMonoOn"])) { SET_PARAMS.push("MasterMonoOn"); SET_PARAMS.push("MasterBassMonoHz"); }
 const var SET_KEEP = [];
 
 // ---------- MARCAS DE ALTERAÇÃO (*) ----------
@@ -2005,6 +2007,14 @@ if (isDefined(KVP["OversampleMode"]))
 {
 	EDIT_PAGES["master"].push(["OversampleMode", "SOBREAMOSTR. DESL / ECO / MAX", 1]);
 	EDIT_GROUPS["master"].push(["QUALIDADE", 1, "k"]);
+}
+// MONO e GRAVE MONO do master (desligados por padrão), quando os parâmetros existem: para mesa
+// ou PA que só pega um cabo; o GRAVE MONO junta só o grave abaixo da frequência (0 = desligado)
+if (isDefined(KVP["MasterMonoOn"]))
+{
+	EDIT_PAGES["master"].push(["MasterMonoOn", "MONO", 1]);
+	EDIT_PAGES["master"].push(["MasterBassMonoHz", "GRAVE MONO HZ", 1]);
+	EDIT_GROUPS["master"].push(["MONO", 2, "k"]);
 }
 // FILTRO LEVE/ALTA do synth, quando o parâmetro existe (motores dos clássicos)
 if (isDefined(KVP["SynthFilterQuality"]))
@@ -5434,6 +5444,22 @@ inline function settingsLoad()
 		if (isDefined(o[k])) kvSet(k, o[k]);
 }
 settingsLoad();
+// os ajustes da SETTINGS que também estão no EDITAR (MONO e GRAVE MONO do master) ficam no
+// settings.json quando mudam por lá
+inline function onEditKnobSet(component, value)
+{
+	onEditKnob(component, value);
+	local i = EDIT_KNOBS.indexOf(component);
+	if (editPage == "" || editPage == "synth" || i < 0 || i >= EDIT_PAGES[editPage].length) return;
+	if (SET_PARAMS.indexOf(EDIT_PAGES[editPage][i][0]) >= 0) settingsSave();
+}
+for (k in EDIT_KNOBS) k.setControlCallback(onEditKnobSet);
+inline function onEditRestoreSet(component, value)
+{
+	onEditRestore(component, value);
+	if (value >= 0.5 && editPage == "master") settingsSave();
+}
+EditRestore.setControlCallback(onEditRestoreSet);
 
 // zoom do SETTINGS: só os valores que cabem nesta tela (ver "JANELA" no começo)
 const var KV_ZOOMS_OK = [];
