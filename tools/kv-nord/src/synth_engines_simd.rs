@@ -1,4 +1,4 @@
-//! SIMULAÇÃO: os motores do synth (`ExtVoice::tick`) em 4 ou 8 vozes de uma vez.
+//! Os motores do synth (`ExtVoice::tick`) em 4 ou 8 vozes de uma vez.
 //!
 //! As contas são as mesmas do `tick`, na mesma ordem. Seno, cosseno, exponencial e potência da
 //! biblioteca C são chamados pista por pista (som igual bit a bit) ou, com `rapido`, trocados por
@@ -78,74 +78,86 @@ impl ExtVoice {
 /// `Wavetables::sample` em todas as pistas.
 #[inline(always)]
 fn vsample<V: Vf>(w: &Wavetables, t: usize, pos: V, phase: V, dt: V, half: bool) -> V {
-    let c = V::s;
-    let t = t.min(w.count - 1);
-    let maxh = (c(0.45) / dt.max(c(1e-6))).max(c(1.0));
-    let step = if half { 1 } else { 2 };
-    // quantos mips têm harmônicos demais (os harmônicos só descem de um mip para o outro)
-    let mut conta = c(0.0);
-    let mut m = 0;
-    while m + step < MIPS {
-        let demais = maxh.lt(c(mip_harmonics(m) as f32));
-        if demais.bits() == 0 {
-            break;
+    Leitura::nova(phase, dt, half).le(w, t, pos)
+}
+
+/// O que a leitura de uma wavetable tem em comum entre tabelas com a mesma fase: o mip, o lugar no
+/// ciclo e a troca gradual de mip (o VETOR lê 4 tabelas de uma vez).
+struct Leitura<V: Vf> {
+    /// mip de cada pista
+    mip: [usize; LMAX],
+    ii: [usize; LMAX],
+    a: V,
+    step: usize,
+    /// pistas que misturam o mip seguinte, e quanto
+    troca: V,
+    k: V,
+}
+
+impl<V: Vf> Leitura<V> {
+    #[inline(always)]
+    fn nova(phase: V, dt: V, half: bool) -> Self {
+        let c = V::s;
+        let maxh = (c(0.45) / dt.max(c(1e-6))).max(c(1.0));
+        let step = if half { 1 } else { 2 };
+        // quantos mips têm harmônicos demais (os harmônicos só descem de um mip para o outro)
+        let mut conta = c(0.0);
+        let mut m = 0;
+        while m + step < MIPS {
+            let demais = maxh.lt(c(mip_harmonics(m) as f32));
+            if demais.bits() == 0 {
+                break;
+            }
+            conta = conta + demais.and(c(1.0));
+            m += step;
         }
-        conta = conta + demais.and(c(1.0));
-        m += step;
-    }
-    let p = entre(pos, 0.0, 1.0) * c((FRAMES - 1) as f32);
-    let f0 = p.trunc().min(c((FRAMES - 2) as f32));
-    let fr = p - f0;
-    let ph = phase * c(N as f32);
-    let iv = ph.trunc();
-    let a = ph - iv;
-    let (mut mi, mut fi, mut ii) = ([0f32; LMAX], [0f32; LMAX], [0f32; LMAX]);
-    conta.store(&mut mi);
-    f0.store(&mut fi);
-    iv.store(&mut ii);
-    let mut r = [[0f32; LMAX]; 4];
-    let mut hm = [0f32; LMAX];
-    let mut le = |r: &mut [[f32; LMAX]; 4], extra: usize| {
+        let ph = phase * c(N as f32);
+        let iv = ph.trunc();
+        let (mut mi, mut fi, mut h) = ([0f32; LMAX], [0f32; LMAX], [0f32; LMAX]);
+        conta.store(&mut mi);
+        iv.store(&mut fi);
+        let (mut mip, mut ii) = ([0usize; LMAX], [0usize; LMAX]);
         for j in 0..V::N {
-            let m = (mi[j] as usize * step + extra).min(MIPS - 1);
-            hm[j] = mip_harmonics(m) as f32;
-            let i = ii[j] as usize % N;
-            let k = (i + 1) % N;
-            let o = Wavetables::idx(t, fi[j] as usize, m);
-            let q = &w.data[o..o + (MIPS + 1) * N];
-            r[0][j] = q[i];
-            r[1][j] = q[k];
-            r[2][j] = q[MIPS * N + i];
-            r[3][j] = q[MIPS * N + k];
+            mip[j] = mi[j] as usize * step;
+            ii[j] = fi[j] as usize % N;
+            h[j] = mip_harmonics(mip[j]) as f32;
         }
-    };
-    le(&mut r, 0);
-    let um = c(1.0);
-    macro_rules! mistura {
-        () => {{
-            let x0 = V::load(&r[0]) * (um - a) + V::load(&r[1]) * a;
-            let x1 = V::load(&r[2]) * (um - a) + V::load(&r[3]) * a;
+        let hm = V::load(&h);
+        let cabe = (conta * c(step as f32) + c(step as f32)).lt(c(MIPS as f32));
+        let k = (c(MIP_FADE) - maxh / hm) / c(MIP_FADE - 1.0);
+        Self { mip, ii, a: ph - iv, step, troca: cabe.and(maxh.lt(hm * c(MIP_FADE))), k: k * k * (c(3.0) - c(2.0) * k) }
+    }
+
+    #[inline(always)]
+    fn le(&self, w: &Wavetables, t: usize, pos: V) -> V {
+        let c = V::s;
+        let t = t.min(w.count - 1);
+        let p = entre(pos, 0.0, 1.0) * c((FRAMES - 1) as f32);
+        let f0 = p.trunc().min(c((FRAMES - 2) as f32));
+        let fr = p - f0;
+        let mut fi = [0f32; LMAX];
+        f0.store(&mut fi);
+        let um = c(1.0);
+        let um_mip = |extra: usize| {
+            let mut r = [[0f32; LMAX]; 4];
+            for j in 0..V::N {
+                let (i, k) = (self.ii[j], (self.ii[j] + 1) % N);
+                let o = Wavetables::idx(t, fi[j] as usize, (self.mip[j] + extra).min(MIPS - 1));
+                let q = &w.data[o..o + (MIPS + 1) * N];
+                (r[0][j], r[1][j]) = (q[i], q[k]);
+                (r[2][j], r[3][j]) = (q[MIPS * N + i], q[MIPS * N + k]);
+            }
+            let x0 = V::load(&r[0]) * (um - self.a) + V::load(&r[1]) * self.a;
+            let x1 = V::load(&r[2]) * (um - self.a) + V::load(&r[3]) * self.a;
             x0 * (um - fr) + x1 * fr
-        }};
-    }
-    let y = mistura!();
-    let hmv = {
-        let mut h = [0f32; LMAX];
-        for j in 0..V::N {
-            h[j] = mip_harmonics(mi[j] as usize * step) as f32;
+        };
+        let y = um_mip(0);
+        if self.troca.bits() == 0 {
+            return y;
         }
-        V::load(&h)
-    };
-    let cabe = (conta * c(step as f32) + c(step as f32)).lt(c(MIPS as f32));
-    let troca = cabe.and(maxh.lt(hmv * c(MIP_FADE)));
-    if troca.bits() == 0 {
-        return y;
+        let y2 = um_mip(self.step);
+        self.troca.sel(y + (y2 - y) * self.k, y)
     }
-    let k = (c(MIP_FADE) - maxh / hmv) / c(MIP_FADE - 1.0);
-    let k = k * k * (c(3.0) - c(2.0) * k);
-    le(&mut r, step);
-    let y2 = mistura!();
-    troca.sel(y + (y2 - y) * k, y)
 }
 
 #[inline(always)]
@@ -533,10 +545,11 @@ impl<V: Vf> Motor<V> {
                 anda!(PH, dt);
                 let Some(w) = Wavetables::try_get() else { return c(0.0) };
                 let t = table % TABLES;
-                let a = vsample(w, t, c(0.2), ph, dt, b.half);
-                let q = vsample(w, (t + 8) % TABLES, c(0.5), ph, dt, b.half);
-                let e = vsample(w, (t + 16) % TABLES, c(0.3), ph, dt, b.half);
-                let d = vsample(w, (t + 40) % TABLES, c(0.6), ph, dt, b.half);
+                let l = Leitura::nova(ph, dt, b.half);
+                let a = l.le(w, t, c(0.2));
+                let q = l.le(w, (t + 8) % TABLES, c(0.5));
+                let e = l.le(w, (t + 16) % TABLES, c(0.3));
+                let d = l.le(w, (t + 40) % TABLES, c(0.6));
                 let (x, y) = (entre(x, 0.0, 1.0), entre(y, 0.0, 1.0));
                 ((a * (um - x) + q * x) * (um - y) + (e * (um - x) + d * x) * y) * c(1.2)
             }

@@ -1,7 +1,8 @@
-//! SIMULAÇÃO: várias vozes do synth calculadas juntas (SIMD), 4 (SSE2) ou 8 (AVX2) por vez.
+//! Várias vozes do synth calculadas juntas (SIMD): 4 (SSE2) ou 8 (AVX2) por vez.
 //!
-//! Só as ferramentas de teste ligam (`KV_SIMD=4|8` no kv-bench e no kv-golden, e `kv-bench simd`);
-//! no KV Stage `KvSynth::simd` é sempre 0 e nada daqui roda.
+//! É o caminho normal do motor desde a 0.30.0 (`KvEngine::set_simd`). O `render_frame`, uma voz por
+//! vez, continua valendo para uma voz só, arpejo e amostras Nord, e é a referência dos testes
+//! (KV_SIMD=0): mudou a conta de um lado, tem de mudar do outro.
 //!
 //! Como funciona: a cada `CHUNK` amostras as vozes que estão tocando são copiadas para grupos de
 //! 4 ou 8 "pistas", cada conta do `render_frame` é feita nas pistas todas de uma vez e, no fim, o
@@ -272,7 +273,7 @@ fn solta<V: Vf>(x: V, vz: &mut [Voice; MAX_VOICES], ids: &[usize], f: impl Fn(&m
 }
 
 impl KvSynth {
-    /// O protótipo sabe tocar o som de agora?
+    /// O som de agora pode ser tocado com as vozes juntas?
     pub fn simd_serve(&self) -> bool {
         self.smp.is_none() && self.arp == Arp::Off
     }
@@ -287,7 +288,14 @@ impl KvSynth {
             return;
         }
         for (a, b) in l.chunks_mut(CHUNK).zip(r.chunks_mut(CHUNK)) {
-            self.pedaco(a, b);
+            // uma voz só: não há o que juntar, e o caminho de uma por vez é mais leve (o som é o mesmo)
+            if self.voices.iter().filter(|v| v.active).count() == 1 {
+                for (a, b) in a.iter_mut().zip(b.iter_mut()) {
+                    [*a, *b] = self.render_frame();
+                }
+            } else {
+                self.pedaco(a, b);
+            }
         }
         self.simd_quadros[1] += l.len() as u64;
     }

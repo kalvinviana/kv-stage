@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// Diagnóstico: contadores lidos por um fio separado que grava `diag.txt` uma vez por segundo.
 pub mod diag {
-    use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, AtomicU8, Ordering};
     pub static RENDERS: AtomicU64 = AtomicU64::new(0);
     pub static FRAMES: AtomicU64 = AtomicU64::new(0);
     pub static NOTES_ON: AtomicU64 = AtomicU64::new(0);
@@ -60,6 +60,8 @@ pub mod diag {
     pub static NUCLEOS_EXTRAS: AtomicU32 = AtomicU32::new(0);
     /// Quantos núcleos extras estão presos num núcleo físico (KV_NUCLEOS_FIXOS, `crate::pool`).
     pub static NUCLEOS_PRESOS: AtomicU32 = AtomicU32::new(0);
+    /// Vozes do synth por vez em SIMD (0, 4 ou 8; `KvEngine::set_simd`).
+    pub static SIMD: AtomicU8 = AtomicU8::new(0);
     /// Trabalhos do bloco feitos no último segundo pela thread de áudio e pelos núcleos extras:
     /// mostra se os núcleos extras estão mesmo ajudando no PC.
     pub static JOBS_AUDIO: AtomicU64 = AtomicU64::new(0);
@@ -78,6 +80,8 @@ pub mod diag {
             t.push_str(&format!("; {} extras presos, cada um num nucleo fisico (KV_NUCLEOS_FIXOS)", presos));
         }
         t.push_str("\r\n");
+        let simd = SIMD.load(Ordering::Relaxed);
+        t.push_str(&if simd > 0 { format!("simd: {simd} vozes do synth por vez\r\n") } else { "simd: desligado (uma voz por vez)\r\n".into() });
         t
     }
 
@@ -1388,7 +1392,8 @@ struct SynJob<'a> {
 impl SynJob<'_> {
     fn run(self) {
         let n = self.n;
-        // simulação das ferramentas de teste (KV_SIMD); no KV Stage `simd` é sempre 0
+        // vozes juntas em SIMD: o caminho normal. O de baixo, uma voz por vez, serve de referência
+        // para os testes (KV_SIMD=0) e para processadores que não são x86-64
         #[cfg(target_arch = "x86_64")]
         if self.syn.simd != 0 {
             if self.use_fm {
@@ -1673,6 +1678,7 @@ impl KvEngine {
             test_panic: false,
         };
         e.apply_params();
+        e.simd_do_ambiente();
         e
     }
 
@@ -1789,8 +1795,9 @@ impl KvEngine {
         self.apply_other(i, v);
     }
 
-    /// SIMULAÇÃO, só para as ferramentas de teste: vozes do synth (e contas dos efeitos) juntas, 4 ou 8
-    /// por vez (0 = como o KV Stage toca). Devolve quantas por vez vão ser usadas mesmo (8 sem AVX2 no processador vira 4; fora do x86-64, 0).
+    /// Quantas vozes do synth (e contas dos efeitos) são calculadas juntas em SIMD: 8 com AVX2, 4 sem.
+    /// O motor já nasce com o melhor do processador; o som é igual, bit a bit, com 0 (uma por vez), 4
+    /// e 8. Devolve o que vai ser usado mesmo (8 sem AVX2 vira 4; fora do x86-64, 0).
     pub fn set_simd(&mut self, vozes: u8) -> u8 {
         #[cfg(target_arch = "x86_64")]
         let v = match vozes {
@@ -1814,10 +1821,11 @@ impl KvEngine {
         }
         self.tape.simd = v;
         self.vocoder.simd = v;
+        diag::SIMD.store(v, Ordering::Relaxed);
         v
     }
 
-    /// Na simulação, troca as funções da biblioteca C por polinômios (mais leve, mas o som deixa de ser
+    /// Só nas ferramentas de teste: troca as funções da biblioteca C por polinômios (mais leve, mas o som deixa de ser
     /// igual bit a bit).
     pub fn set_simd_rapido(&mut self, on: bool) {
         for s in std::iter::once(&mut *self.va).chain(self.syn_l.iter_mut().map(|b| &mut **b)) {
@@ -1832,14 +1840,14 @@ impl KvEngine {
         self.vocoder.simd_rapido = on;
     }
 
-    /// Lê o KV_SIMD das ferramentas de teste (4 ou 8 vozes por vez; sem ele, 0).
-    /// KV_SIMD_RAPIDO=1 liga `set_simd_rapido`.
+    /// Lê o KV_SIMD do ambiente (0, 4 ou 8 vozes por vez; sem ele, o melhor do processador).
+    /// KV_SIMD_RAPIDO=1 liga `set_simd_rapido` (ferramentas de teste).
     pub fn simd_do_ambiente(&mut self) -> u8 {
         self.set_simd_rapido(std::env::var("KV_SIMD_RAPIDO").is_ok_and(|v| v.trim() == "1"));
-        self.set_simd(std::env::var("KV_SIMD").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0))
+        self.set_simd(std::env::var("KV_SIMD").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(8))
     }
 
-    /// Amostras do synth feitas [uma voz por vez, em SIMD] desde o começo, com a simulação ligada.
+    /// Amostras do synth feitas [uma voz por vez, em SIMD] desde o começo, com o SIMD ligado.
     pub fn simd_quadros(&self) -> [u64; 2] {
         let mut t = self.va.simd_quadros;
         for s in &self.syn_l {

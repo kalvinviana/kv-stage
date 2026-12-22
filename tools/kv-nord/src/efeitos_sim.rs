@@ -1,4 +1,4 @@
-//! Os efeitos sozinhos, fora do motor, para a simulação de SIMD (`kv-bench simd efeitos` e testes).
+//! Os efeitos sozinhos, fora do motor, para medir e conferir o SIMD (`kv-bench simd efeitos` e testes).
 //!
 //! O custo de um efeito não depende da SOBREAMOSTRAGEM: ela muda só as vozes do synth, o órgão e o
 //! FM (a válvula e o pedal do AMP rodam sempre a 4x). Por isso aqui há um caso só, e não três.
@@ -9,7 +9,7 @@ pub type Toca = Box<dyn FnMut(&mut [f32], &mut [f32])>;
 
 pub struct Efeito {
     pub nome: &'static str,
-    /// a simulação calcula alguma coisa dele em SIMD (os outros ficam como são)
+    /// alguma conta dele é feita em SIMD (os outros ficam como são)
     pub coberto: bool,
     monta: fn(f32, u8, bool) -> Toca,
 }

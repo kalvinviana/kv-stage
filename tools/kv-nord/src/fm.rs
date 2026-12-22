@@ -506,7 +506,7 @@ fn amp_of(steps: f32) -> f32 {
     }
 }
 
-/// SIMULAÇÃO: 4 ou 8 vozes de uma vez (só as ferramentas de teste usam).
+/// 4 ou 8 vozes de uma vez (o caminho normal do motor).
 #[cfg(target_arch = "x86_64")]
 #[path = "fm_simd.rs"]
 mod simd;

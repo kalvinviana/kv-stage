@@ -333,7 +333,7 @@ try {
         }
         $uso = $dt | Where-Object { $_ -like 'uso do tempo do bloco*' } | Select-Object -First 1
         $tarde = $dt | Where-Object { $_ -like 'blocos que passaram de 100%*' } | Select-Object -First 1
-        foreach ($l in $dt) { if ($l -match '^(versao:|processador:|uso do tempo do bloco|blocos que passaram|trabalhos no ultimo segundo)') { Info $l } }
+        foreach ($l in $dt) { if ($l -match '^(versao:|processador:|simd:|uso do tempo do bloco|blocos que passaram|trabalhos no ultimo segundo)') { Info $l } }
         if ($uso -match 'medio ([0-9]+\.[0-9]+)%') {
             $media = Num $Matches[1]
             $n = 0; if ($tarde -match ': (\d+)') { $n = [int]$Matches[1] }

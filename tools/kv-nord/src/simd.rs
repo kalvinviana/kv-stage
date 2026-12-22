@@ -1,4 +1,4 @@
-//! Contas em SIMD da SIMULAÇÃO das vozes juntas (`synth_simd.rs`): um vetor de 4 (SSE2) ou 8 (AVX2)
+//! Contas em SIMD das vozes juntas (`synth_simd.rs`): um vetor de 4 (SSE2) ou 8 (AVX2)
 //! números e as funções do áudio (`fastmath`, polyBLEP, filtros) feitas em todas as pistas de uma
 //! vez, com as mesmas contas na mesma ordem (sem FMA): o resultado é igual bit a bit.
 //!
@@ -412,10 +412,40 @@ pub fn vladder<V: Vf>(s: &mut [V; 8], x: V, g: V, res: f32) -> V {
 pub fn mapa<V: Vf>(x: V, f: impl Fn(f32) -> f32) -> V {
     let mut a = [0f32; LMAX];
     x.store(&mut a);
-    for z in a[..V::N].iter_mut() {
-        *z = f(*z);
+    // as pistas vazias repetem a primeira voz: com 1 a 3 notas a função é chamada só uma vez por valor
+    let (mut x0, mut y0) = (a[0], f(a[0]));
+    a[0] = y0;
+    for z in a[1..V::N].iter_mut() {
+        if z.to_bits() != x0.to_bits() {
+            (x0, y0) = (*z, f(*z));
+        }
+        *z = y0;
     }
     V::load(&a)
+}
+
+/// Guarda a última conta de uma função pura: enquanto o valor não muda em nenhuma pista (envelope
+/// parado, altura fixa), devolve o resultado guardado.
+#[derive(Clone, Copy)]
+pub struct Guarda<V: Vf> {
+    x: [f32; LMAX],
+    y: V,
+}
+impl<V: Vf> Guarda<V> {
+    #[inline(always)]
+    pub fn nova() -> Self {
+        Self { x: [f32::NAN; LMAX], y: V::s(0.0) }
+    }
+    #[inline(always)]
+    pub fn faz(&mut self, x: V, f: impl Fn(V) -> V) -> V {
+        // (NaN nunca é igual, então a primeira vez sempre calcula)
+        let m = x.ge(V::load(&self.x)).and(V::load(&self.x).ge(x));
+        if m.bits() != cheia::<V>() {
+            x.store(&mut self.x);
+            self.y = f(x);
+        }
+        self.y
+    }
 }
 
 /// O número da pista `j`.
