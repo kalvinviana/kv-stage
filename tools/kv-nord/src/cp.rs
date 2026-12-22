@@ -20,6 +20,9 @@
 //!
 //! Créditos das gravações: Yamaha CP80 Electric Grand Piano, Greg Sullivan (sullivang.net),
 //! mapeado por kinwie (github.com/sfzinstruments/GregSullivan.E-Pianos), CC-BY 3.0.
+//!
+//! Com o REALISMO o mesmo motor toca também o Rhodes (jRhodes3d, Jeff Learman, CC-BY 4.0) e o
+//! Wurlitzer (EP200, Greg Sullivan, CC-BY 3.0), medidos do mesmo jeito (`ep_analise.py`).
 
 use crate::piano::Biquad;
 use std::f32::consts::TAU;
@@ -29,17 +32,38 @@ use std::sync::OnceLock;
 pub enum CpModel {
     Cp70,
     Cp80,
+    /// Rhodes Mark I Stage de 1977 (jRhodes3d, Jeff Learman, CC-BY 4.0; ver `ep_analise.py`)
+    Rhodes,
+    /// a mesma haste pelo pré do Suitcase: graves e agudos cheios, satura antes
+    Suitcase,
+    /// Wurlitzer EP200 (Greg Sullivan, CC-BY 3.0)
+    Wurli,
 }
 
-const DATA: &[u8] = include_bytes!("cp80_data.bin");
+impl CpModel {
+    /// Banco de medidas que o modelo toca.
+    fn banco(self) -> usize {
+        match self {
+            CpModel::Cp70 | CpModel::Cp80 => 0,
+            CpModel::Rhodes | CpModel::Suitcase => 1,
+            CpModel::Wurli => 2,
+        }
+    }
+}
+
+static DATA: [&[u8]; 3] = [include_bytes!("cp80_data.bin"), include_bytes!("rhodes_data.bin"), include_bytes!("wurli_data.bin")];
 const DATA_SR: f32 = 48_000.0;
 /// componentes por voz (o grave gravado tem até ~85)
 const MAXC: usize = 96;
 const MAX_VOICES: usize = 48;
 /// centro de cada camada de força (PP, MP, F, FF) na escala de velocity do SFZ original
-const LAYER_VEL: [f32; 4] = [25.0, 66.0, 93.0, 116.0];
+const LAYER_VEL: [&[f32]; 3] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0]];
+/// última força de cada camada, como nos mapas SFZ das gravações (no Rhodes, o meio da passagem)
+const CORTES: [&[f32]; 3] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0]];
 /// nível de saída (casado com os outros pianos elétricos modelados)
 const TRIM: f32 = 0.28;
+/// os bancos do Rhodes e do Wurlitzer vêm com o volume igualado (0,1 de RMS)
+const TRIM_EP: f32 = 1.1;
 
 #[derive(Clone, Copy)]
 struct Comp {
@@ -66,9 +90,9 @@ struct Bank {
     keys: Vec<u8>,
 }
 
-fn bank() -> &'static Bank {
-    static B: OnceLock<Bank> = OnceLock::new();
-    B.get_or_init(|| parse(DATA))
+fn bank(i: usize) -> &'static Bank {
+    static B: [OnceLock<Bank>; 3] = [const { OnceLock::new() }; 3];
+    B[i].get_or_init(|| parse(DATA[i]))
 }
 
 fn parse(d: &[u8]) -> Bank {
@@ -146,6 +170,7 @@ struct Voice {
     freq: [f32; MAXC],
     t60: [f32; MAXC],
     /// ataque gravado: qual entrada, posição e passo de leitura, ganho
+    banco: usize,
     res_entry: usize,
     res_pos: f32,
     res_step: f32,
@@ -172,6 +197,7 @@ impl Default for Voice {
             life: [0; MAXC],
             freq: [0.0; MAXC],
             t60: [0.0; MAXC],
+            banco: 0,
             res_entry: 0,
             res_pos: 0.0,
             res_step: 1.0,
@@ -222,6 +248,8 @@ pub struct KvCp {
     pub damper: f32,
     pub noise_level: f32,
     pub variation: f32,
+    /// REALISMO: cada batida sai um pouco diferente e o abafador faz barulho (0 = como antes)
+    pub realismo: f32,
     pre: [Biquad; 3],
     pre_on: bool,
     eq: [Biquad; 2],
@@ -231,7 +259,9 @@ pub struct KvCp {
 
 impl KvCp {
     pub fn new(sample_rate: f32) -> Self {
-        let _ = bank();
+        for i in 0..DATA.len() {
+            bank(i);
+        }
         let mut c = Self {
             sr: sample_rate,
             model: CpModel::Cp80,
@@ -248,6 +278,7 @@ impl KvCp {
             damper: 0.5,
             noise_level: 0.5,
             variation: 0.5,
+            realismo: 0.0,
             pre: [Biquad::flat(); 3],
             pre_on: false,
             eq: [Biquad::flat(); 2],
@@ -270,7 +301,7 @@ impl KvCp {
         let p = (self.pickup - 0.5) * 2.0; // -1..1
         let (nasal_db, pres_db) = match self.model {
             CpModel::Cp70 => (3.5, -1.5),
-            CpModel::Cp80 => (0.0, 0.0),
+            CpModel::Cp80 | CpModel::Rhodes | CpModel::Suitcase | CpModel::Wurli => (0.0, 0.0),
         };
         self.pre = [
             Biquad::peak(sr, 1100.0, nasal_db + 1.5 * p, 0.9),
@@ -278,6 +309,12 @@ impl KvCp {
             Biquad::shelf(sr, 140.0, -3.0 * p, false),
         ];
         self.pre_on = nasal_db != 0.0 || pres_db != 0.0 || p.abs() > 1e-3;
+        if self.model == CpModel::Suitcase {
+            // pré Peterson: grave e topo realçados
+            self.pre[2] = Biquad::shelf(sr, 180.0, 3.0 - 3.0 * p, false);
+            self.pre[1] = Biquad::shelf(sr, 2500.0, 6.0 + 4.0 * p, true);
+            self.pre_on = true;
+        }
     }
 
     /// Graves (200 Hz) e agudos (3 kHz) em dB.
@@ -296,14 +333,32 @@ impl KvCp {
         self.voices.iter().filter(|v| v.active).count()
     }
 
+    /// REALISMO: primeiro a força, depois a gravação mais perto da tecla dentro dessa força. As
+    /// forças foram gravadas em teclas diferentes: escolher a tecla antes (`pick`) fazia teclas
+    /// tocadas forte saírem com a gravação fraca.
+    fn pick_forca(banco: usize, key: u8, vel: f32) -> (usize, f32) {
+        let b = bank(banco);
+        let camada = CORTES[banco].iter().filter(|c| vel > **c).count() as i32;
+        let dist = |e: &Entry| (i32::from(e.key) - i32::from(key)).abs();
+        // sem gravação dessa força por perto, vale a força vizinha
+        let i = (0..b.entries.len())
+            .min_by_key(|&i| {
+                let e = &b.entries[i];
+                let dl = (i32::from(e.layer) - camada).abs();
+                (dl * 7 + dist(e), std::cmp::Reverse(e.key))
+            })
+            .unwrap_or(0);
+        (i, vel - LAYER_VEL[banco][b.entries[i].layer as usize])
+    }
+
     /// A gravação mais próxima da tecla e da força: (entrada, distância da camada em velocity).
-    fn pick(key: u8, vel: f32) -> (usize, f32) {
-        let b = bank();
+    fn pick(banco: usize, key: u8, vel: f32) -> (usize, f32) {
+        let b = bank(banco);
         // empate: a de cima (como o mapa do SFZ original)
         let src = *b.keys.iter().min_by_key(|&&s| ((i32::from(s) - i32::from(key)).abs(), std::cmp::Reverse(s))).unwrap_or(&60);
         let mut best = (0usize, f32::MAX, 0f32);
         for (i, e) in b.entries.iter().enumerate().filter(|(_, e)| e.key == src) {
-            let d = vel - LAYER_VEL[e.layer as usize];
+            let d = vel - LAYER_VEL[banco][e.layer as usize];
             if d.abs() < best.1 {
                 best = (i, d.abs(), d);
             }
@@ -391,20 +446,27 @@ impl KvCp {
                 i
             }
         };
-        let (ei, dvel) = Self::pick(k, vel);
-        let b = bank();
+        let banco = self.model.banco();
+        let (ei, dvel) = if self.realismo > 0.0 { Self::pick_forca(banco, k, vel) } else { Self::pick(banco, k, vel) };
+        let b = bank(banco);
         let e = &b.entries[ei];
         let f_target = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0005 * var * key_rand(k, 1));
         // força: volume contínuo; entre as camadas o brilho também anda (o feltro endurece)
-        let level = (vel / 127.0).powf(2.0) * e.gain * TRIM;
+        let level = if banco == 0 { (vel / 127.0).powf(2.0) * e.gain * TRIM } else { (vel / 127.0).powf(1.7) * e.gain * TRIM_EP };
         let tilt = (dvel / 30.0) * 0.15 + (self.hardness - 0.5) * 1.4;
         let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0) * if cp70 { 0.8 } else { 1.0 };
+        let (level, tilt) = if self.realismo > 0.0 && banco == 0 { (level * (vel / 127.0).powf(-0.4), tilt + 0.1) } else { (level, tilt) };
         let beat = 2.0 * self.beat;
         // CP-70: cordas mais curtas, mais duras
         let b70 = if cp70 { e.b * 0.8 } else { 0.0 };
         let nyq = sr * 0.45;
         self.clock += 1;
         let seed = self.seed();
+        let real = self.realismo;
+        // o martelo nunca bate duas vezes igual: dureza e volume de cada batida, e o ponto da corda
+        let mut dado = seed;
+        let tilt = tilt + if real > 0.0 { 0.09 * real * noise(&mut dado) } else { 0.0 };
+        let level = if real > 0.0 { level * 10f32.powf(0.6 * real * noise(&mut dado) / 20.0) * 10f32.powf(0.9 * real * key_rand(k, 5) / 20.0) } else { level };
         let v = &mut self.voices[idx];
         *v = Voice::default();
         v.rng = seed;
@@ -423,11 +485,14 @@ impl KvCp {
                 continue;
             }
             let mut a = c.amp * level * c.n.powf(tilt);
+            if real > 0.0 && c.n > 1.5 {
+                a *= 10f32.powf(1.2 * real * noise(&mut dado) / 20.0);
+            }
             if cp70 && f < 160.0 {
                 // menos fundamental no grave (bordões curtos)
                 a *= (f / 160.0).powf(0.8);
             }
-            let t60 = if c.t60 > 0.25 { (c.t60 * sus).min(40.0) } else { c.t60 };
+            let t60 = if c.t60 > 0.25 { (c.t60 * sus * if real > 0.0 && banco == 0 { c.n.powf(0.3) } else { 1.0 }).min(40.0) } else { c.t60 };
             let (mut a1, mut a2) = (0.0, 0.0);
             Self::set_res(&mut a1, &mut a2, f, t60, sr);
             // estado inicial de A·r^n·cos(w·n + fase): os valores em n = -1 e n = -2
@@ -444,6 +509,7 @@ impl KvCp {
         }
         v.nc = nc;
         // ataque gravado, transposto junto com a nota
+        v.banco = banco;
         v.res_entry = ei;
         v.res_pos = 0.0;
         v.res_step = f_target / (440.0 * 2f32.powf((f32::from(e.key) - 69.0) / 12.0)) * DATA_SR / sr;
@@ -461,7 +527,7 @@ impl KvCp {
         self.voices[i].held = false;
         self.voices[i].sustained = false;
         // as notas mais agudas não têm abafador (como num piano de cauda)
-        if kf >= 89.0 {
+        if kf >= 89.0 && self.voices[i].banco == 0 {
             return;
         }
         let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0);
@@ -476,7 +542,8 @@ impl KvCp {
             }
         }
         // feltro encostando
-        v.noise = v.noise.max(0.0015 * nl * TRIM * 8.0);
+        let soma: f32 = if self.realismo > 0.0 { v.y1[..v.nc].iter().map(|y| y.abs()).sum() } else { 0.0 };
+        v.noise = v.noise.max(0.0015 * nl * TRIM * 8.0) + 0.02 * self.realismo * nl * soma.min(0.2);
         v.noise_mul = (-1.0 / (0.01 * sr)).exp();
     }
 
@@ -525,7 +592,6 @@ impl KvCp {
         if !self.voices.iter().any(|v| v.active) && self.dc[1].abs() < 1e-9 {
             return;
         }
-        let b = bank();
         let mut done = 0;
         while done < n {
             let m = (n - done).min(256);
@@ -551,7 +617,7 @@ impl KvCp {
                     v.y2[j] = y2;
                 }
                 if v.res_gain > 0.0 {
-                    let res = &b.entries[v.res_entry].res;
+                    let res = &bank(v.banco).entries[v.res_entry].res;
                     let last = res.len() as f32 - 1.0;
                     for o in bus[..m].iter_mut() {
                         if v.res_pos >= last {
@@ -581,7 +647,8 @@ impl KvCp {
                 }
             }
             // pré do piezo (cor do CP-70 / CAPTADOR), rosnado (saturação leve) e EQ
-            let drive_amt = ((self.bark - 0.5) * 2.0).max(0.0);
+            let base = if self.model == CpModel::Suitcase { 0.15 } else { 0.0 };
+            let drive_amt = ((self.bark - 0.5) * 2.0).max(0.0) + base;
             let drive = 1.0 + 4.0 * drive_amt;
             let bias = 0.15 * drive_amt;
             let b0 = bias.tanh();
@@ -639,8 +706,19 @@ mod tests {
     }
 
     #[test]
+    fn com_realismo_a_forca_escolhe_a_gravacao() {
+        // no Wurlitzer nenhuma tecla do meio pode soar mais abafada tocada forte do que fraca
+        for banco in [1usize, 2] {
+            for key in 36..84u8 {
+                let camada = |v: f32| bank(banco).entries[KvCp::pick_forca(banco, key, v).0].layer;
+                assert!(camada(30.0) <= 1 && camada(120.0) >= 3, "banco {banco} tecla {key}: {} {}", camada(30.0), camada(120.0));
+            }
+        }
+    }
+
+    #[test]
     fn data_loads() {
-        let b = bank();
+        let b = bank(0);
         assert!(b.entries.len() >= 80, "{}", b.entries.len());
         assert!(b.keys.len() >= 20);
         assert!(b.entries.iter().all(|e| !e.comps.is_empty() && !e.res.is_empty()));
@@ -743,10 +821,10 @@ mod tests {
     /// O CP-80 sem ajustes refaz a gravação: o envelope dos primeiros parciais bate com ela.
     #[test]
     fn cp80_follows_the_recording() {
-        let b = bank();
+        let b = bank(0);
         let e = b.entries.iter().find(|e| e.key == 60 && e.layer == 2).unwrap();
         let mut c = KvCp::new(SR);
-        c.note_on(60, LAYER_VEL[2] as u8);
+        c.note_on(60, LAYER_VEL[0][2] as u8);
         let x = render(&mut c, 96_000);
         // a energia do 1º e do 2º parcial cai como nos componentes gravados
         let f0 = 440.0 * 2f32.powf((60.0 - 69.0) / 12.0);

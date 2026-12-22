@@ -1,9 +1,14 @@
 # Créditos de gravações usadas pelo KV Stage
 
-Dados medidos de gravações de terceiros (nenhuma amostra de áudio vai dentro do programa, só
-medidas: níveis e frequências de parciais). As licenças pedem o crédito abaixo.
+Dados medidos de gravações de terceiros (níveis e frequências de parciais e, nos pianos
+elétricos, o ruído do ataque, uns 90 ms por nota). As licenças pedem o crédito abaixo.
 
 | Uso | Gravação | Autor | Licença | Fonte |
 |---|---|---|---|---|
 | RESSÍNTESE: GRAND | Salamander Grand Piano V3 | Alexander Holm | CC-BY 3.0 | https://github.com/sfzinstruments/SalamanderGrandPiano |
 | RESSÍNTESE: CP-80, WURLI, PIANET; modelo do CP-80/CP-70 (`cp80_data.bin`) | Greg Sullivan's E-Pianos (Yamaha CP80, Wurlitzer EP200, Hohner Pianet T), mapeado por kinwie | Greg Sullivan | CC-BY 3.0 | https://github.com/sfzinstruments/GregSullivan.E-Pianos |
+| Modelo do Rhodes Mk I e Suitcase com o REALISMO (`rhodes_data.bin`) | jRhodes3d (Rhodes Mk I de 1977) | Jeff Learman | CC-BY 4.0 (arquivo LICENSE; um comentário no .sfz fala em CC-BY-SA) | https://github.com/sfzinstruments/jlearman.jRhodes3d |
+| Órgãos de tubos com o REALISMO (`tubo_data.bin`) | VSCO 2 Community Edition, órgão gravado por Simon Dalzell (Ivy Audio) | Versilian Studios | CC0 | https://github.com/sgossner/VSCO-2-CE |
+| Modelo do Wurlitzer com o REALISMO (`wurli_data.bin`) | Greg Sullivan's E-Pianos (Wurlitzer EP200) | Greg Sullivan | CC-BY 3.0 | https://github.com/sfzinstruments/GregSullivan.E-Pianos |
+
+As músicas de teste em banda usam outras gravações, listadas com as licenças em `tools/banda/README.md`. Nenhuma vai no KV Stage.

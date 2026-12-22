@@ -38,6 +38,8 @@ const MAX_VOICES: usize = 160;
 const LOOP_UPDATES_PER_SECOND: f64 = 43_402.343_75 / 2.0;
 /// Nível geral do piano (as amostras vêm com pico perto de 0,65).
 const MASTER: f32 = 0.5;
+/// Passo do `att` das gravações Nord, em dB (ver `camada_do_nivel`).
+const PASSO_ATT_DB: f32 = 0.375;
 
 // ---------------- reamostragem ----------------
 
@@ -109,6 +111,8 @@ pub struct Bank {
     pub name: String,
     strokes: Vec<Stroke>,
     keys: Vec<KeyMap>,
+    /// as camadas dizem até que força (MIDI) cada uma vale (arquivos SFZ): `att` = 127 - última força
+    faixas: bool,
 }
 
 impl Bank {
@@ -191,7 +195,7 @@ impl Bank {
             return Err("o arquivo não tem notas".into());
         }
         let name = if inst.long_name.is_empty() { inst.name.split('#').next().unwrap_or("").trim().to_string() } else { inst.long_name.clone() };
-        Ok(Self { name, strokes, keys })
+        Ok(Self { name, strokes, keys, faixas: false })
     }
 
     /// Amostras da Nord Sample Library (`.nsmp4`/`.nsmp3`): as zonas dizem que teclas e que faixa
@@ -260,7 +264,7 @@ impl Bank {
             return Err("as amostras não cobrem nenhuma tecla".into());
         }
         let name = if smp.name.is_empty() { "Amostra Nord".to_string() } else { smp.name.clone() };
-        Ok(Self { name, strokes, keys })
+        Ok(Self { name, strokes, keys, faixas: false })
     }
 
     pub fn memory_bytes(&self) -> usize {
@@ -635,7 +639,7 @@ impl Bank {
         if keys.iter().all(|k| k.normal.is_empty()) {
             return Err("o SFZ não tem notas".into());
         }
-        Ok(Self { name, strokes, keys })
+        Ok(Self { name, strokes, keys, faixas: true })
     }
 }
 
@@ -715,12 +719,21 @@ impl Bank {
         };
         let p = v.pos[k];
         let i = p as usize;
-        if i + 2 >= s.frames {
+        // no fim do loop o vizinho seguinte é o começo do loop (nas amostras Nord o loop vai até o
+        // último quadro: sem isto a nota segura ficava muda ao chegar lá)
+        let volta = s.looping.filter(|&(ls, le)| le > ls && i + 2 >= le);
+        if volta.is_none() && i + 2 >= s.frames {
             return [0.0; 2];
         }
         let t = (p - i as f64) as f32;
         let pcm = &s.pcm;
-        let at = |j: usize, c: usize| f32::from(pcm[2 * j + c]);
+        let at = |j: usize, c: usize| {
+            let j = match volta {
+                Some((ls, le)) if j >= le => ls + (j - le) % (le - ls),
+                _ => j,
+            };
+            f32::from(pcm[2 * j + c])
+        };
         let i0 = i.saturating_sub(1);
         let mut out = [0f32; 2];
         for (c, o) in out.iter_mut().enumerate() {
@@ -733,7 +746,7 @@ impl Bank {
         let mut np = p + v.base * f64::from(hz.max(1.0));
         if let Some((ls, le)) = s.looping {
             if le > ls && np >= le as f64 {
-                np -= (le - ls) as f64;
+                np = ls as f64 + (np - le as f64) % (le - ls) as f64;
             }
         }
         v.pos[k] = np;
@@ -911,6 +924,8 @@ pub struct KvPiano {
     res: Vec<Resonator>,
     /// amostras seguidas de saída em silêncio (abaixo de 1e-9)
     mudo: u32,
+    /// REALISMO: acima de 0, as gravações SFZ seguem as faixas de força do arquivo
+    pub realismo: f32,
 }
 
 // ---------------- ruído do pedal ----------------
@@ -1103,6 +1118,7 @@ impl KvPiano {
             noise: PedalNoise::default(),
             res: make_resonators(sample_rate),
             mudo: u32::MAX,
+            realismo: 0.0,
         };
         p.set_timbre(1);
         p
@@ -1268,6 +1284,41 @@ impl KvPiano {
         [(pick, 1.0), (pick, 0.0)]
     }
 
+    /// Volume da nota pela força, com o REALISMO: um pouco mais de diferença entre fraco e forte, e
+    /// o KB TOUCH mexe no volume e no timbre juntos.
+    fn nivel_da_forca(&self, vn: f32) -> f32 {
+        let e = match self.touch {
+            0 => 1.3,
+            2 => 2.2,
+            _ => 1.7,
+        };
+        0.012 + 0.988 * vn.powf(e)
+    }
+
+    /// Com o REALISMO, a gravação escolhida é a que foi tocada no volume em que a nota sai. `att` é
+    /// quanto a gravação ficou abaixo da mais forte, em passos de 0,375 dB (medido: o 2.º harmônico
+    /// do Rhodes, que cresce junto com a força, sobe 0,30 a 0,38 dB por passo). Sem isto a nota
+    /// saía forte com o timbre de uma nota fraca, e o piano ficava abafado.
+    fn camada_do_nivel(list: &[u16], strokes: &[Stroke], nivel: f32) -> u16 {
+        let alvo = -20.0 * nivel.clamp(1e-4, 1.0).log10() / PASSO_ATT_DB;
+        let d = |s: u16| (f32::from(strokes[s as usize].att) - alvo).abs();
+        list.iter().copied().min_by(|&a, &b| d(a).total_cmp(&d(b))).unwrap_or(0)
+    }
+
+    /// A camada que o próprio arquivo manda tocar nesta força (`hivel` do SFZ). O KB TOUCH só
+    /// desloca a força; no MEDIUM vale a do arquivo.
+    fn camada_do_arquivo(&self, list: &[u16], strokes: &[Stroke], velocity: u8) -> u16 {
+        let v = f32::from(velocity.clamp(1, 127)) / 127.0;
+        let v = match self.touch {
+            0 => v.powf(0.7),
+            2 => v.powf(1.4),
+            _ => v,
+        };
+        let v = (v * 127.0).round() as u8;
+        // da mais forte para a mais fraca: a última que ainda cobre a força
+        list.iter().rev().copied().find(|&s| 127 - strokes[s as usize].att >= v).unwrap_or(list[0])
+    }
+
     pub fn note_on(&mut self, note: u8, velocity: u8) {
         if velocity == 0 {
             return self.note_off(note);
@@ -1288,9 +1339,15 @@ impl KvPiano {
         let loud = self.loudness(velocity);
         // volume pela força (as camadas já trazem o timbre); de ~-30 dB a 0 dB
         let vn = f32::from(velocity.clamp(1, 127)) / 127.0;
-        let amp = MASTER * (0.03 + 0.97 * vn.powf(1.5));
+        let amp = MASTER * if self.realismo > 0.0 { self.nivel_da_forca(vn) } else { 0.03 + 0.97 * vn.powf(1.5) };
         let list = if self.pedal_down && self.str_res && !km.damper.is_empty() { &km.damper } else { &km.normal };
-        for (stroke, w) in Self::layers(list, &bank.strokes, loud) {
+        let camadas = if self.realismo > 0.0 {
+            let s = if bank.faixas { self.camada_do_arquivo(list, &bank.strokes, velocity) } else { Self::camada_do_nivel(list, &bank.strokes, amp / MASTER) };
+            [(s, 1.0), (list[0], 0.0)]
+        } else {
+            Self::layers(list, &bank.strokes, loud)
+        };
+        for (stroke, w) in camadas {
             if w > 0.02 {
                 self.start(stroke, note, km.cents, root, amp * w, loud, false);
             }
@@ -1316,7 +1373,11 @@ impl KvPiano {
             return;
         }
         let Some(root) = km.root else { return };
-        let [(s, w), _] = Self::layers(&km.release, &bank.strokes, loud * 0.85);
+        let [(s, w), _] = if self.realismo > 0.0 && !bank.faixas {
+            [(Self::camada_do_nivel(&km.release, &bank.strokes, 0.7 * amp / MASTER), 1.0), (0, 0.0)]
+        } else {
+            Self::layers(&km.release, &bank.strokes, loud * 0.85)
+        };
         let level = if self.soft_release { 0.45 } else { 0.8 } * 2.0 * self.release_noise;
         if level <= 0.001 {
             return;
@@ -1746,7 +1807,7 @@ mod tests {
         let mut keys = vec![KeyMap::default(); 128];
         keys[60] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![] };
         keys[62] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![] };
-        Bank { name: "teste".into(), strokes, keys }
+        Bank { name: "teste".into(), strokes, keys, faixas: false }
     }
 
     fn with_bank() -> KvPiano {
@@ -1802,6 +1863,39 @@ mod tests {
         let x = synth_render(&mut s, 24_000);
         let f = freq(&x[4800..]);
         assert!((f - 587.33).abs() < 2.0, "{f}");
+    }
+
+    #[test]
+    fn nota_segura_nao_emudece_quando_o_loop_vai_ate_o_fim() {
+        // como nas amostras Nord (.nsmp4): o loop termina no último quadro
+        let mut b = fake_bank();
+        for s in b.strokes.iter_mut() {
+            s.looping = s.looping.map(|(a, _)| (a, s.frames));
+        }
+        let dura = b.strokes.iter().map(|s| s.frames).max().unwrap();
+        let mut s = synth_with_sample();
+        s.set_sample(Some(Arc::new(b)));
+        s.note_on(60, 100);
+        let x = synth_render(&mut s, 4 * dura);
+        let pico = |v: &[f32]| v.iter().fold(0f32, |m, x| m.max(x.abs()));
+        assert!(pico(&x[3 * dura..]) > 0.5 * pico(&x[..dura / 2]), "{} {}", pico(&x[3 * dura..]), pico(&x[..dura / 2]));
+    }
+
+    #[test]
+    fn com_realismo_o_timbre_acompanha_o_volume() {
+        let st = |att: u8| Stroke { att, sr: 35_000.0, frames: 8, pcm: vec![0; (8 + PAD) * 2].into_boxed_slice(), looping: None, loop_x: 0.0, root: None, tune: 0.0 };
+        let v = [st(0), st(20), st(48), st(90)];
+        let l = [0u16, 1, 2, 3];
+        // 0 dB, -7,5 dB, -18 dB e -34 dB: a gravação feita naquele volume
+        for (nivel, quer) in [(1.0, 0), (0.42, 1), (0.126, 2), (0.02, 3)] {
+            assert_eq!(KvPiano::camada_do_nivel(&l, &v, nivel), quer, "{nivel}");
+        }
+        // SFZ: vale a faixa de força do arquivo (até 49, até 81, até 127)
+        let f = [st(0), st(127 - 81), st(127 - 49)];
+        let p = KvPiano::new(48_000.0);
+        for (forca, quer) in [(30, 2), (49, 2), (50, 1), (81, 1), (82, 0), (127, 0)] {
+            assert_eq!(p.camada_do_arquivo(&l[..3], &f, forca), quer, "{forca}");
+        }
     }
 
     #[test]

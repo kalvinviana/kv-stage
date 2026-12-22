@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.31.1** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.32.1** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -31,7 +31,10 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   janela não dá para puxar (limite do HISE).
 - **Volume:** em SETTINGS, o VOLUME DA SAIDA sobe todos os programas por igual (0 a +12 dB, nasce em +6), sem
   mexer no equilíbrio entre eles. O nível de cada motor está em [`docs/volume-motores.md`](docs/volume-motores.md).
-- **Parâmetros:** 893, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
+- **Realismo:** em SETTINGS, o REALISMO (Desligado, Médio, Cheio; nasce Cheio) dá corpo, estéreo e variação entre
+  as notas em todos os motores e usa mais CPU. Com ele ligado, os pianos da Nord tocam a gravação certa para cada
+  força, e o Clavinet também toca a gravação ([`docs/realismo.md`](docs/realismo.md)).
+- **Parâmetros:** 894, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
   painel do palco, só na edição fina ou escondido). A tabela só cresce no fim, para os presets antigos
   abrirem igual (um teste confere; regras em
   [`docs/compatibilidade-presets.md`](docs/compatibilidade-presets.md)).
@@ -59,6 +62,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] REALISMO em todos os motores, com o Rhodes, o Wurlitzer, o Clavinet e os órgãos refeitos (0.32.0)
 - [ ] VOLUME DA SAIDA em +6 dB (0.31.0)
 - [ ] Telas sem textos colados e BOUTIQUE que se ajusta à janela (0.29.0)
 - [ ] Ano / modelo dos Rhodes, Wurlitzer e Clavinet (0.28.0)
@@ -71,6 +75,7 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 Em aberto:
 
 - [ ] O X do `.exe` não fecha o programa (por enquanto, feche pelo Gerenciador de Tarefas)
+- [ ] Mais adiante: comparar os motores com VSTs externos no PC (tarefa 117)
 
 As pendências da auditoria estão nas seções 8 e 9 do [relatório da auditoria](docs/relatorio-auditoria.md) e o
 que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](docs/limites-conhecidos.md).
@@ -79,7 +84,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-46 tarefas pendentes (39 no PC, 5 esperando decisão sua, 2 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 25 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+51 tarefas pendentes (42 no PC, 5 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -90,6 +95,7 @@ Prioridade alta:
 - Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC)
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
+- Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Decidir se o repositório kv-stage continua público (Aguardando você)
 
@@ -185,9 +191,9 @@ canais, as bandas do VOCODER, as linhas do REVERB.
 `diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). Falta medir no PC de palco.
 
 **O som.** Igual, bit a bit, ao de uma nota por vez: as 1766 assinaturas do `kv-golden hashes` não mudaram, e os 2058
-casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou um
-caso que escapava, o ENSEMBLE logo depois do SPIN (lado direito com o atraso errado), corrigido na 0.31.1. O teste
-`simd_trocas` agora troca parâmetros, efeitos e motores ao acaso com notas soando e confere o mesmo som.
+casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou
+dois casos que escapavam, corrigidos na 0.32.1: o ENSEMBLE logo depois do SPIN e notas roubadas com o REALISMO.
+O teste `simd_trocas` agora troca parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
 
 **O que ele cobre.** Os 21 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
 da tabela abaixo. Uma nota sozinha, o arpejo e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
@@ -337,6 +343,18 @@ ramo `builds` (o atualizador baixa para `C:\KV\ferramentas`), junto com o `kv-en
 CPU do motor sem o HISE e grava 4 sons para ouvir. O programa também escreve um `diag.txt` com a versão do
 motor, a taxa, o tamanho do bloco, o tempo que o motor leva em cada bloco de áudio e quantos núcleos ele usa.
 
+Para ouvir, `kv-demos` grava uma música curta por motor (33: os 21 do synth, 7 pianos e 5 órgãos), com
+efeitos e arpejador, tocada pelo próprio motor. Só para teste; os áudios não vão para o git
+(`KV_REALISMO=0` grava com o som antigo):
+
+```
+cargo run --release --bin kv-demos -- pasta --piano piano.npno   # todas (o --piano é para a do piano acústico)
+cargo run --release --bin kv-demos -- pasta 08                   # só uma
+cargo run --release --bin kv-demos -- --lista                    # nome, motor, estilo e o que cada uma usa
+```
+
+Para músicas em banda, com bateria e baixo gravados e o KV nos teclados, veja [`tools/banda`](tools/banda/README.md).
+
 ## Tela Boutique
 
 O código está em `hise/Scripts/KVBoutique.js`. As imagens de cada aba, em janela normal, larga e pequena,
@@ -355,6 +373,7 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |
+| `tools/banda/` | Músicas de teste em banda: o KV toca com bateria e baixo gravados |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |

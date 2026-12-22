@@ -29,7 +29,7 @@ fn historia(caso: u32, simd: u8) -> (Vec<f32>, Vec<String>) {
     e.set_simd(simd);
     let infos: Vec<_> = (0..NUM_PARAMS).filter_map(|i| param_info(i).map(|p| (i, p))).collect();
     let synth: Vec<_> = infos.iter().filter(|(_, p)| !p.0.contains("Piano") && !p.0.contains("Organ")).collect();
-    for (n, v) in [("PianoOn", 0.0), ("SynthOn", 1.0), ("OscMode", (caso % 21) as f32), ("OversampleMode", (caso / 21 % 3) as f32)] {
+    for (n, v) in [("PianoOn", 0.0), ("SynthOn", 1.0), ("OscMode", (caso % 21) as f32), ("OversampleMode", (caso / 21 % 3) as f32), ("Realism", (caso % 2) as f32)] {
         e.set_param(idx(n), v);
     }
     let (mut som, mut diario) = (vec![], vec![]);

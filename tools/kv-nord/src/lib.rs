@@ -34,6 +34,7 @@ pub mod trafo;
 pub mod vafilter;
 pub mod versao;
 pub mod vocoder;
+pub mod corpo;
 pub mod cp;
 pub mod ressintese;
 pub mod synth_engines;
