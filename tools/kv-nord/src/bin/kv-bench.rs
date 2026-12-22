@@ -7,10 +7,11 @@
 //! `kv-bench simd [vozes|motores|efeitos] [filtro]` simula SIMD: vozes do synth calculadas juntas (4 ou
 //! 8 por vez), nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e as contas dos efeitos, contra o
 //! jeito como o KV Stage toca: tempo e diferença no som. KV_SIMD=4|8 (e KV_SIMD_RAPIDO=1) liga a
-//! mesma simulação em qualquer outro cenário.
+//! mesma simulação em qualquer outro cenário. Cada linha se repete até ficar firme e traz a margem medida (o
+//! método está em `src/medida.rs`); KV_BENCH_CSV=arquivo grava a tabela, KV_BENCH_VOLTAS=n muda o limite de voltas.
 //! Cada linha traz também o tempo por bloco (mediana, 99% dos blocos e o pior, em % da duração do
 //! bloco): o que estala é o bloco que passa de 100%, mesmo com a média baixa.
-use kv_nord::{efeitos_sim, engine::*};
+use kv_nord::{efeitos_sim, engine::*, medida::{self, Pisos}};
 use std::path::Path;
 use std::time::Instant;
 fn idx(name: &str) -> usize {
@@ -143,27 +144,132 @@ const MOTORES: [&str; 21] = [
     "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE",
 ];
 
-/// Uma linha da simulação: o mesmo trecho do jeito de sempre, com 4 e com 8 por vez e com 8 mais
-/// polinômios, alternando `voltas` vezes (fica a menor de cada). `toca(simd, rapido)` devolve o
-/// custo (% do tempo real) e o som.
-fn linha_simd(nome: &str, voltas: usize, oito: bool, toca: &dyn Fn(u8, bool) -> (f64, Vec<f32>)) {
-    let mut m = [f64::MAX; 4];
-    let mut dif = [f64::NEG_INFINITY; 2];
-    for _ in 0..voltas {
-        let base = toca(0, false);
-        m[0] = m[0].min(base.0);
-        for (k, n, rapido) in [(1, 4u8, false), (2, 8, false), (3, if oito { 8 } else { 4 }, true)] {
-            if n == 8 && !oito { continue; }
-            let x = toca(n, rapido);
-            m[k] = m[k].min(x.0);
-            let pico = base.1.iter().zip(&x.1).fold(0f64, |p, (a, b)| p.max((*a as f64 - *b as f64).abs()));
-            let d = &mut dif[rapido as usize];
-            *d = d.max(20.0 * pico.log10());
+/// O que uma passada devolve: o tempo de cada bloco, em % da duração do trecho inteiro, e o som.
+type Passada = (Vec<f64>, Vec<f32>);
+
+/// Uma linha do `kv-bench simd`: o que tocar e o que já foi medido.
+struct Linha<'a> {
+    grupo: String,
+    nome: String,
+    /// alguma conta dela é feita em SIMD (as outras só têm "1 por vez")
+    coberta: bool,
+    toca: Box<dyn Fn(u8, bool) -> Passada + 'a>,
+    /// 1, 4 e 8 por vez e rápido
+    pisos: [Pisos; 4],
+    /// maior diferença no som contra "1 por vez": 4/8 e rápido
+    dif: [f64; 2],
+    passadas: usize,
+    ghz: Vec<f64>,
+}
+
+impl Linha<'_> {
+    fn custo(&self, k: usize) -> f64 { self.pisos[k].custo() }
+    /// quanto a coluna `k` gasta a menos que "1 por vez", em %
+    fn ganho(&self, k: usize) -> f64 { 100.0 * (1.0 - self.custo(k) / self.custo(0)) }
+    /// margem da diferença, em pontos: a pior entre 4, 8 e rápido
+    fn margem(&self) -> f64 {
+        (1..4).filter(|&k| !self.custo(k).is_nan()).map(|k| self.pisos[k].margem_da_diferenca(&self.pisos[0])).fold(0.0, f64::max)
+    }
+    /// as duas metades concordam: 3% no custo e 1,5 ponto em cada diferença
+    fn pronta(&self) -> bool { self.pisos[0].margem() <= 3.0 && self.margem() <= 1.5 }
+
+    /// Uma volta: duas passadas de cada variante, em ordem trocada.
+    fn volta(&mut self, volta: usize, oito: bool) {
+        let todas: &[(usize, u8, bool)] = if oito { &[(0, 0, false), (1, 4, false), (2, 8, false), (3, 8, true)] } else { &[(0, 0, false), (1, 4, false), (3, 4, true)] };
+        let variantes = if self.coberta { todas } else { &todas[..1] };
+        for _ in 0..2 {
+            let mut sons: [Vec<f32>; 4] = Default::default();
+            for v in medida::ordem(variantes.len(), self.passadas) {
+                let (k, simd, rapido) = variantes[v];
+                let g = medida::ghz();
+                let (mut tempos, som) = (self.toca)(simd, rapido);
+                let g = 0.5 * (g + medida::ghz());
+                if g.is_finite() {
+                    self.ghz.push(g);
+                    if NORMALIZA.with(|n| n.get()) { for t in &mut tempos { *t *= g; } }
+                }
+                // metades por volta, e não por passada: assim cada uma tem os seus momentos da medida
+                self.pisos[k].junta(volta, &tempos);
+                sons[k] = som;
+            }
+            // o som é sempre o mesmo: basta conferir uma vez
+            if self.passadas == 0 {
+                for (k, _, rapido) in variantes.iter().skip(1) {
+                    let pico = sons[0].iter().zip(&sons[*k]).fold(0f64, |p, (a, b)| p.max((*a as f64 - *b as f64).abs()));
+                    let d = &mut self.dif[*rapido as usize];
+                    *d = d.max(pico);
+                }
+            }
+            self.passadas += 1;
         }
     }
-    let col = |v: f64| if v == f64::MAX { format!("{:>14}", "-") } else { format!("{v:6.2} ({:+4.0}%)", 100.0 * (v / m[0] - 1.0)) };
-    let som = |d: f64| if d == f64::NEG_INFINITY { "igual".to_string() } else { format!("{d:.0} dBFS") };
-    println!("{nome:42} {:7.2} {:>14} {:>14} {:>14}  {:>9} {:>9}", m[0], col(m[1]), col(m[2]), col(m[3]), som(dif[0]), som(dif[1]));
+
+    fn mostra(&self) {
+        if !self.coberta {
+            return println!("{:42} {:7.2}  fica como é (quase tudo depende da amostra anterior)", self.nome, self.custo(0));
+        }
+        let col = |k: usize| if self.custo(k).is_nan() { format!("{:>14}", "-") } else { format!("{:6.2} ({:+4.0}%)", self.custo(k), -self.ganho(k)) };
+        let som = |d: f64| if d == 0.0 { "igual".to_string() } else { format!("{:.0} dBFS", 20.0 * d.log10()) };
+        println!("{:42} {:7.2} {:>14} {:>14} {:>14}  {:>9} {:>9}  ±{:4.1}{} {:4}", self.nome, self.custo(0), col(1), col(2), col(3), som(self.dif[0]), som(self.dif[1]),
+            self.margem(), if self.margem() > FIRME { "?" } else { " " }, self.passadas);
+    }
+}
+
+thread_local!(static NORMALIZA: std::cell::Cell<bool> = std::env::var_os("NORM").is_some().into());
+/// Põe uma linha na lista, se o nome tem o texto do filtro.
+fn poe<'a>(linhas: &std::cell::RefCell<Vec<Linha<'a>>>, filtro: &str, grupo: &str, nome: &str, coberta: bool, toca: Box<dyn Fn(u8, bool) -> Passada + 'a>) {
+    if nome.contains(filtro) {
+        linhas.borrow_mut().push(Linha { grupo: grupo.into(), nome: nome.into(), coberta, toca, pisos: Default::default(), dif: [0.0; 2], passadas: 0, ghz: Vec::new() });
+    }
+}
+
+/// Margem acima disto (em pontos) sai com "?": o número não está firme.
+const FIRME: f64 = 3.0;
+
+/// Mede todas as linhas em voltas: cada volta passa pela lista inteira, então as medidas de uma linha ficam
+/// espalhadas no tempo e um minuto ruim do computador não estraga nenhuma. Depois de 4 voltas só repetem as
+/// que ainda não estão firmes.
+fn mede(linhas: &mut [Linha], oito: bool, max: usize) {
+    use std::io::{IsTerminal, Write};
+    let tela = std::io::stderr().is_terminal();
+    for volta in 0..max {
+        let faltam: Vec<usize> = (0..linhas.len()).filter(|&i| volta < 4 || !linhas[i].pronta()).collect();
+        if faltam.is_empty() { break; }
+        for (n, &i) in faltam.iter().enumerate() {
+            if tela { eprint!("\rvolta {} (no máximo {max}): {} de {} linhas   ", volta + 1, n + 1, faltam.len()); let _ = std::io::stderr().flush(); }
+            linhas[i].volta(volta, oito);
+        }
+    }
+    if tela { eprint!("\r{:60}\r", ""); }
+}
+
+fn resumo(linhas: &[Linha], oito: bool) {
+    println!("\nRESUMO");
+    let col = if oito { 2 } else { 1 };
+    let mut m: Vec<&Linha> = linhas.iter().filter(|l| l.grupo.starts_with("MOTORES")).collect();
+    if m.len() >= 6 {
+        m.sort_by(|a, b| a.ganho(col).total_cmp(&b.ganho(col)));
+        let lista = |l: &[&Linha]| l.iter().map(|l| format!("{} {:.0}%", l.nome, l.ganho(col))).collect::<Vec<_>>().join("; ");
+        let meio = |k: usize| medida::mediana(&m.iter().map(|l| l.ganho(k)).collect::<Vec<_>>());
+        println!("motores, quanto gastam a menos com {} por vez: {:.0}% no meio (com 4: {:.0}%; rápido: {:.0}%)", if oito { 8 } else { 4 }, meio(col), meio(1), meio(3));
+        println!("  menor ganho: {}", lista(&m[..3]));
+        println!("  maior ganho: {}", lista(&m[m.len() - 3..]));
+    }
+    let c: Vec<&Linha> = linhas.iter().filter(|l| l.coberta).collect();
+    let moles: Vec<&str> = c.iter().filter(|l| l.margem() > FIRME).map(|l| l.nome.as_str()).collect();
+    println!("linhas firmes (margem de até {FIRME:.0} pontos): {} de {}; margem no meio: {:.1} ponto", c.len() - moles.len(), c.len(), medida::mediana(&c.iter().map(|l| l.margem()).collect::<Vec<_>>()));
+    if !moles.is_empty() { println!("  com \"?\", meça de novo com o PC mais livre: {}", moles.join("; ")); }
+}
+
+/// Uma tabela que o Excel abre (ponto e vírgula entre as colunas, vírgula nos números).
+fn csv(linhas: &[Linha], outros: f64) -> String {
+    let n = |v: f64| if v.is_finite() { format!("{v:.3}").replace('.', ",") } else { String::new() };
+    let mut t = String::from("\u{feff}parte;linha;1 por vez;4 por vez;8 por vez;rápido;margem 1 (%);margem 4 (pontos);margem 8 (pontos);margem rápido (pontos);passadas;outros programas (%);versão\r\n");
+    for l in linhas {
+        let nums: Vec<String> = (0..4).map(|k| n(l.custo(k))).chain((0..4).map(|k| n(if k == 0 { l.pisos[0].margem() } else { l.pisos[k].margem_da_diferenca(&l.pisos[0]) }))).collect();
+        t += &format!("{};{};{};{};{};{}\r\n", l.grupo, l.nome, nums.join(";"), l.passadas, n(outros), kv_nord::versao::text());
+    }
+    t
 }
 
 /// `kv-bench simd [vozes|motores|efeitos] [filtro]`: simulação de vozes (e contas dos efeitos) juntas.
@@ -183,6 +289,12 @@ fn simd() {
         on(e, "SynthWarmth", 0.0); on(e, "MasterWarmth", 0.0); on(e, "OversampleMode", 0.0);
         on(e, "SynthPolyphony", 16.0); on(e, "Cutoff", 3000.0); on(e, "Resonance", 0.4);
     };
+    // as 4 camadas do synth, com unison máximo
+    let camadas = |e: &KvEngine| {
+        on(e, "Unison", 3.0);
+        for n in ["SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn"] { on(e, n, 1.0); }
+        for n in ["SynBUnison", "SynCUnison", "SynDUnison"] { on(e, n, 3.0); }
+    };
     // todas as notas soando do começo ao fim
     let toca = |setup: &dyn Fn(&KvEngine), notas: usize, decimos: usize, vozes: u8, rapido: bool| {
         let mut e = KvEngine::new(48_000.0);
@@ -193,51 +305,58 @@ fn simd() {
         for _ in 0..14_400 / bloco { e.render_add(&mut l, &mut r); }
         for i in 0..notas { e.note_on(36 + (i as u8 * 5) % 60, 100); }
         let mut som = Vec::with_capacity(decimos * 9_600);
-        let mut t = 0.0;
-        for _ in 0..decimos * 4_800 / bloco {
+        let blocos = decimos * 4_800 / bloco;
+        let mut tempos = Vec::with_capacity(blocos);
+        for _ in 0..blocos {
             l.fill(0.0); r.fill(0.0);
             let i = Instant::now();
             e.render_add(&mut l, &mut r);
-            t += i.elapsed().as_secs_f64();
+            tempos.push(1000.0 * i.elapsed().as_secs_f64() / decimos as f64);
             som.extend_from_slice(&l); som.extend_from_slice(&r);
         }
-        (1000.0 * t / decimos as f64, som)
+        (tempos, som)
     };
     let oito = KvEngine::new(48_000.0).set_simd(8) == 8;
-    println!("SIMD: vozes juntas contra uma por vez (48 kHz, bloco {bloco}, % de um núcleo, a menor de várias passadas)");
+    let alta = medida::prioridade();
+    println!("SIMD: vozes juntas contra uma por vez (48 kHz, bloco {bloco}, % de um núcleo, soma do menor tempo de cada bloco)");
+    println!("{}{}", kv_nord::versao::text(), if alta { "; prioridade alta" } else { "" });
+    if let Some(a) = medida::uso() {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        if let Some(d) = medida::uso() {
+            let x = d.dos_outros(&a);
+            println!("antes de começar, os outros programas usam {x:.0}% do processador{}", if x > 10.0 { " (feche o navegador para números mais firmes)" } else { "" });
+        }
+    }
     println!("processador com AVX2 (8 por vez): {}; ferramenta compilada {}", if oito { "sim" } else { "não, só 4 por vez" }, if cfg!(target_feature = "avx2") { "para AVX2" } else { "comum" });
     println!("\"rápido\": 8 por vez e seno, exponencial etc. por polinômio (o som muda um pouco; a diferença é o maior pico)");
-    let titulo = |t: &str| println!("\n{t:42} {:>7} {:>14} {:>14} {:>14}  {:>9} {:>9}", "1", "4", "8", "rápido", "som 4/8", "rápido");
+    println!("\"margem\": quanto duas metades das passadas, contadas em separado, discordam na diferença (pontos; \"?\" = não ficou firme)");
+    let [el, er] = efeitos_sim::entrada(48_000.0, 48_000 * seg);
+    let linhas = std::cell::RefCell::new(Vec::<Linha>::new());
     if parte.is_empty() || parte == "vozes" {
-        titulo("VOZES (sobreamostragem desligada)");
-        let linha = |nome: &str, setup: &dyn Fn(&KvEngine), notas: usize| {
-            if nome.contains(&filt) { linha_simd(nome, 4, oito, &|v, q| toca(setup, notas, 5 * seg, v, q)); }
-        };
-        for n in [1, 4, 8, 12, 16] { linha(&format!("ANALOG SAW, filtro LP24, {n} nota(s)"), &synth, n); }
-        linha("ANALOG SAW, unison máximo, 12 notas", &|e| { synth(e); on(e, "Unison", 3.0); }, 12);
-        linha("ANALOG SUPER SAW, 12 notas", &|e| { synth(e); on(e, "Waveform", 1.0); on(e, "OscCtrl", 0.5); }, 12);
-        linha("ANALOG SAW, filtro escada, 12 notas", &|e| { synth(e); on(e, "FilterType", 2.0); }, 12);
-        linha("4 camadas do synth, unison máximo, 12", &|e| {
-            synth(e); on(e, "Unison", 3.0);
-            for n in ["SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn"] { on(e, n, 1.0); }
-            for n in ["SynBUnison", "SynCUnison", "SynDUnison"] { on(e, n, 3.0); }
-        }, 12);
+        let mut casos: Vec<(String, Box<dyn Fn(&KvEngine) + '_>, usize)> = Vec::new();
+        for n in [1, 4, 8, 12, 16] { casos.push((format!("ANALOG SAW, filtro LP24, {n} nota(s)"), Box::new(synth), n)); }
+        casos.push(("ANALOG SAW, unison máximo, 12 notas".into(), Box::new(|e| { synth(e); on(e, "Unison", 3.0); }), 12));
+        casos.push(("ANALOG SUPER SAW, 12 notas".into(), Box::new(|e| { synth(e); on(e, "Waveform", 1.0); on(e, "OscCtrl", 0.5); }), 12));
+        casos.push(("ANALOG SAW, filtro escada, 12 notas".into(), Box::new(|e| { synth(e); on(e, "FilterType", 2.0); }), 12));
+        casos.push(("4 camadas do synth, unison máximo, 12".into(), Box::new(|e| { synth(e); camadas(e); }), 12));
+        for (nome, setup, notas) in casos {
+            let toca = &toca;
+            poe(&linhas, &filt, "VOZES (sobreamostragem desligada)", &nome, true, Box::new(move |v, q| toca(&*setup, notas, 5 * seg, v, q)));
+        }
     }
     if parte.is_empty() || parte == "motores" {
-        titulo(&format!("MOTORES ({notas} nota(s), filtro LP24)"));
+        let grupo = format!("MOTORES ({notas} nota(s), filtro LP24)");
         for (m, motor) in MOTORES.iter().enumerate() {
             for (os, modo) in ["desligada", "econômica", "máxima"].iter().enumerate() {
-                let nome = format!("{motor}, {modo}");
-                if !nome.contains(&filt) { continue; }
-                let setup = |e: &KvEngine| { synth(e); on(e, "OscMode", m as f32); on(e, "OversampleMode", os as f32); };
-                linha_simd(&nome, 6, oito, &|v, q| toca(&setup, notas, 3 * seg, v, q));
+                let (toca, synth, on) = (&toca, &synth, &on);
+                let setup = move |e: &KvEngine| { synth(e); on(e, "OscMode", m as f32); on(e, "OversampleMode", os as f32); };
+                poe(&linhas, &filt, &grupo, &format!("{motor}, {modo}"), true, Box::new(move |v, q| toca(&setup, notas, 3 * seg, v, q)));
             }
         }
     }
     if parte.is_empty() || parte == "tudo" {
-        titulo("TUDO LIGADO (12 notas)");
         for (os, modo) in ["desligada", "econômica", "máxima"].iter().enumerate() {
-            let todos = |e: &KvEngine| {
+            let todos = move |e: &KvEngine| {
                 for p in ["Piano", "Synth", "Organ", "Master"] {
                     for f in ["Mod1On", "Mod2On", "AmpOn", "CompOn", "DelayOn", "ReverbOn"] { on(e, &format!("{p}{f}"), 1.0); }
                 }
@@ -247,37 +366,54 @@ fn simd() {
                 }
                 on(e, "TapeOn", 1.0); on(e, "OversampleMode", os as f32);
             };
-            let camadas = |e: &KvEngine| {
-                on(e, "Unison", 3.0);
-                for n in ["SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn"] { on(e, n, 1.0); }
-                for n in ["SynBUnison", "SynCUnison", "SynDUnison"] { on(e, n, 3.0); }
-            };
             let nomes = [format!("só o synth A-D e os efeitos, {modo}"), format!("piano, órgão, synth A-D e efeitos, {modo}")];
             for (k, nome) in nomes.iter().enumerate() {
-                if !nome.contains(&filt) { continue; }
-                let setup = |e: &KvEngine| {
+                let (toca, synth) = (&toca, &synth);
+                let setup = move |e: &KvEngine| {
                     synth(e); camadas(e); todos(e);
                     if k == 1 { on(e, "PianoOn", 1.0); on(e, "PianoModel", 1.0); on(e, "OrganOn", 1.0); }
                 };
-                linha_simd(nome, 8, oito, &|v, q| toca(&setup, 12, 5 * seg, v, q));
+                poe(&linhas, &filt, "TUDO LIGADO (12 notas)", nome, true, Box::new(move |v, q| toca(&setup, 12, 5 * seg, v, q)));
             }
         }
     }
     if parte.is_empty() || parte == "efeitos" {
-        titulo("EFEITOS (custo igual nos 3 modos)");
-        let [el, er] = efeitos_sim::entrada(48_000.0, 48_000 * seg);
-        for e in efeitos_sim::EFEITOS.iter().filter(|e| e.nome.contains(&filt)) {
-            let toca = |v: u8, q: bool| {
+        for e in &efeitos_sim::EFEITOS {
+            let (el, er) = (&el, &er);
+            poe(&linhas, &filt, "EFEITOS (custo igual nos 3 modos)", e.nome, e.coberto, Box::new(move |v, q| {
                 let mut f = e.novo(48_000.0, v, q);
                 let (mut l, mut r) = (el.clone(), er.clone());
-                let i = Instant::now();
-                for (a, b) in l.chunks_mut(480).zip(r.chunks_mut(480)) { f(a, b); }
-                let t = i.elapsed().as_secs_f64();
+                // 5 blocos por medida: um efeito leve gasta poucos µs num bloco só
+                let mut tempos = Vec::with_capacity(20 * seg);
+                for (l, r) in l.chunks_mut(2_400).zip(r.chunks_mut(2_400)) {
+                    let i = Instant::now();
+                    for (a, b) in l.chunks_mut(480).zip(r.chunks_mut(480)) { f(a, b); }
+                    tempos.push(100.0 * i.elapsed().as_secs_f64() / seg as f64);
+                }
                 l.extend_from_slice(&r);
-                (100.0 * t / seg as f64, l)
-            };
-            if e.coberto { linha_simd(e.nome, 7, oito, &toca); }
-            else { println!("{:42} {:7.2}  fica como é (quase tudo depende da amostra anterior)", e.nome, (0..7).map(|_| toca(0, false).0).fold(f64::MAX, f64::min)); }
+                (tempos, l)
+            }));
+        }
+    }
+    let mut linhas = linhas.take();
+    if linhas.is_empty() { return println!("nenhuma linha tem \"{filt}\" no nome"); }
+    let (antes, inicio) = (medida::uso(), Instant::now());
+    mede(&mut linhas, oito, num("KV_BENCH_VOLTAS", 10).max(2));
+    let outros = match (antes, medida::uso()) { (Some(a), Some(b)) => b.dos_outros(&a), _ => f64::NAN };
+    let mut grupo = "";
+    for l in &linhas {
+        if l.grupo != grupo {
+            grupo = &l.grupo;
+            println!("\n{grupo:42} {:>7} {:>14} {:>14} {:>14}  {:>9} {:>9}  margem  passadas", "1", "4", "8", "rápido", "som 4/8", "rápido");
+        }
+        l.mostra();
+    }
+    resumo(&linhas, oito);
+    println!("durou {:.0} s, com os outros programas usando {outros:.0}% do processador", inicio.elapsed().as_secs_f64());
+    if let Ok(arquivo) = std::env::var("KV_BENCH_CSV") {
+        match std::fs::write(&arquivo, csv(&linhas, outros)) {
+            Ok(()) => println!("tabela gravada em {arquivo}"),
+            Err(e) => println!("não deu para gravar {arquivo}: {e}"),
         }
     }
 }
