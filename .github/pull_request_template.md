@@ -1,24 +1,30 @@
 ## Contexto
 
-Integra o pacote **KV Unified V4** (motor Rust unificado FM + tiers + macros multi-alvo, scripts HISE 4.1.0 UI-04/05 e assets do Esboço 3).
+O que foi pedido, por quem, e o defeito ou a falta que existia.
 
-## Checklist de PR
+## O que mudou
 
-- [ ] Branch criada a partir da `main` atual
-- [ ] Commits com mensagem descritiva (`feat`, `fix`, `docs` ou `chore`)
-- [ ] Sem `Samples/`, `target/`, binarios, `.log` ou credenciais/tokens no diff
-- [ ] `README.md` atualizado junto com a mudança (versão, estado atual, passos do PC, pastas), ou nada nele mudou
-- [ ] Planilha, README e relatório da auditoria atualizados juntos (`python3 tools/tarefas/gerar.py --planilha`)
-- [ ] Motor Rust compila (`cargo build --release`, se aplicavel)
-- [ ] HISE compila e abre sem erro de script (se aplicavel)
-- [ ] Testado localmente (descrever o que foi verificado)
+-
 
-## Issues / itens relacionados
+## Som, CPU e programas salvos
 
-- `RUST-01`, `RUST-03`, `UI-04`, `UI-04b`, `UI-04c`, `UI-05`
+- Som: igual bit a bit / muda (o quê). Se muda, o CHANGELOG diz "O som muda".
+- CPU: igual / sobe (quanto e por quê). Se sobe mais de 3%, o CHANGELOG diz "A CPU sobe".
+- Programas salvos: abrem iguais / o que muda.
 
-## Como testar
+## Revisão
 
-1. Abrir o projeto no HISE 4.1.0 e compilar o script principal.
-2. Abrir o modo Boutique e conferir os 8 slots contextuais na barra lateral direita.
-3. Selecionar um knob, clicar em `PROMOVER SELECIONADO A MACRO DO STAGE` e testar o modal UI-05.
+Quem leu o PR inteiro, o que achou e o que foi corrigido (regra em `docs/qa.md`).
+
+## Checklist
+
+- [ ] Ramo criado a partir do `main` atual
+- [ ] Sem amostras, `target/`, binários, registros ou senhas no diff
+- [ ] Teste ou cenário novo para o que foi corrigido ou criado
+- [ ] CHANGELOG, README, planilha e relatório atualizados juntos (`python3 tools/tarefas/gerar.py --planilha`)
+- [ ] QA, Ferramentas KV e tarefas verdes no GitHub
+
+## Falta conferir no PC
+
+- [ ] Precisa compilar o nó? Exportar o `.exe`?
+- [ ] O que tocar, ouvir ou olhar

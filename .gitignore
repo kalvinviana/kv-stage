@@ -19,3 +19,6 @@ user_info.xml
 
 # Gerado pelo Python
 __pycache__/
+
+# Dependências do tools/qa (npm ci)
+node_modules/

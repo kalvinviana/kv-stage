@@ -1,0 +1,29 @@
+name: Segurança (CodeQL)
+# Análise de segurança do GitHub. Os achados ficam em Security > Code scanning.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 9 * * 1"
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  analisar:
+    name: CodeQL ${{ matrix.linguagem }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        linguagem: [rust, python, actions]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.linguagem }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.linguagem }}

@@ -1,0 +1,9 @@
+{
+  "name": "kv-qa",
+  "private": true,
+  "description": "Análise e teste dos scripts do HISE fora do HISE (tools/qa)",
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "eslint": "10.17.0"
+  }
+}
