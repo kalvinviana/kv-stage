@@ -19,6 +19,8 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **O resto do som não muda:** as 1766 assinaturas de referência do `kv-golden hashes` são as mesmas, bit a bit. Teste novo `simd_trocas`, também no GitHub.
 - **`kv-golden` mais fino** (pedido do Kalvin: "coloca esses parâmetros no kv golden, deixar mais refinado"): 20 cenários novos `troca_*`, em que o som muda com notas soando (os quatro casos acima e a passagem por todos os efeitos, motores, filtros e ondas), e o comando `kv-golden trocas`, que sorteia essas mudanças e, quando algo falha, mostra só o que causa o erro.
 - **Troca da SOBREAMOSTRAGEM tocando:** acontece na mesma amostra com qualquer tamanho de bloco (antes andava até 64 amostras, dentro do silêncio da troca). Achado pelos cenários novos.
+- **Troca da SOBREAMOSTRAGEM com o órgão e a LESLIE:** podia dar um estalo pequeno logo depois da volta do som, porque as reflexões da caixa (até 18 ms) repetiam o degrau da troca. O silêncio da troca passou de 3 para 22 ms (a pausa inteira, de ~13 para ~32 ms). Antes o estalo aparecia ou não conforme o momento da troca; o teste agora troca em 12 momentos diferentes.
+- **Ajustar um parâmetro não aloca memória** (`Shared::set` montava o nome do parâmetro só para ler a faixa).
 - Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.32.0.
 
 ## 0.32.0 (22/12/2026, PR #99): REALISMO, corpo e estéreo em todos os motores

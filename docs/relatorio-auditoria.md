@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 25 correções, 4 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 50, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 12:13 (versão 0.32.2) |
+| Planilha | Atualizada em 22/12/2026 às 12:32 (versão 0.32.2) |
 
 <!-- situacao:fim -->
 
@@ -31,7 +31,7 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage saiu da versão 0.13.0 e recebeu
 2. **Pico sem proteção:** um acorde forte com piano, synth e órgão chegava a +5 dBFS e a placa cortava seco. Corrigido na 0.14.0: a saída nunca passa de 0 dBFS.
 3. **Chiado metálico do AMP nos agudos:** com a SOBREAMOSTRAGEM DESLIGADA (o padrão), a válvula do AMP dos efeitos serrilhava nas notas agudas. Corrigido na 0.17.0: de -66 para -90 dB abaixo da nota, ou seja, inaudível.
 4. **Seções fora de tempo:** com a sobreamostragem ou o AMP, cada seção saía com um atraso diferente e a soma perdia médio (-3 dB em 403 Hz). Corrigido na 0.17.1 (correção 6.2).
-5. **Estalo ao trocar a SOBREAMOSTRAGEM tocando** (achado no PC em 18/12). Corrigido na 0.17.2: a troca acontece num silêncio de ~13 ms.
+5. **Estalo ao trocar a SOBREAMOSTRAGEM tocando** (achado no PC em 18/12). Corrigido na 0.17.2: a troca acontece num silêncio de ~13 ms (~32 ms desde a 0.32.1, por causa da LESLIE).
 6. **Chiado rápido na MAX com tudo ligado** (achado no PC em 18/12). O `diag.txt` mostrou 101 blocos de áudio passando de 100% do tempo (pior 167%), mais quando o navegador pesa. O motor rodava num núcleo só. Na 0.18.0 (PR #46, juntada) ele se divide entre os núcleos: o mesmo cenário cai de 68% para 28% do tempo real na nuvem, com o som idêntico bit a bit.
 
 No PC de palco, com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usou 26,6% de um núcleo e nenhum bloco atrasou (18/12). Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0). Os testes seguintes estão na seção 5.
@@ -278,7 +278,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 **Som.** Igual bit a bit: as 1766 assinaturas do `kv-golden hashes` são as de antes, e os 2058 casos do `kv-golden simd` (686 cenários nos 3 modos) saem iguais com 1, 4 e 8 por vez. O modo rápido opcional, desligado, (`KV_SIMD_RAPIDO=1`) muda o som em até -120 dBFS nos motores e -91 dBFS nos efeitos, e só compensa nos motores com muitos senos, como o FM-X.
 
-**Revisão (22/12, PR #102, 0.32.1).** O código foi relido e um teste novo (`simd_trocas`) passou a trocar parâmetros, efeitos e motores ao acaso com notas soando. Achou dois erros do SIMD: o ENSEMBLE logo depois do SPIN lia o lado direito com o atraso errado, porque o SPIN só escreve no atraso da esquerda; e, com o REALISMO e a SOBREAMOSTRAGEM, o estado das cópias andava também nas notas que não têm cópias. Achou também dois erros antigos, que valiam com e sem SIMD: o FÍSICO virava um número inválido com notas perto de 11 kHz, e, ao trocar do FORMANTES para o BANCO DE FILTROS com notas soando, o fim dessas notas saía com os filtros errados. Os quatro estão corrigidos, e 1000 sorteios saíram iguais com 0, 4 e 8 por vez. As trocas entraram no `kv-golden`: 20 cenários fixos `troca_*` e o comando `kv-golden trocas`, que sorteia histórias e mostra a causa quando uma falha.
+**Revisão (22/12, PR #102, 0.32.1).** O código foi relido e um teste novo (`simd_trocas`) passou a trocar parâmetros, efeitos e motores ao acaso com notas soando. Achou dois erros do SIMD: o ENSEMBLE logo depois do SPIN lia o lado direito com o atraso errado, porque o SPIN só escreve no atraso da esquerda; e, com o REALISMO e a SOBREAMOSTRAGEM, o estado das cópias andava também nas notas que não têm cópias. Achou também dois erros antigos, que valiam com e sem SIMD: o FÍSICO virava um número inválido com notas perto de 11 kHz, e, ao trocar do FORMANTES para o BANCO DE FILTROS com notas soando, o fim dessas notas saía com os filtros errados. Os quatro estão corrigidos, e a troca da SOBREAMOSTRAGEM com o órgão ganhou um silêncio maior (~32 ms no total), porque a caixa da LESLIE repetia o degrau da troca depois da volta do som; 1000 sorteios saíram iguais com 0, 4 e 8 por vez. As trocas entraram no `kv-golden`: 20 cenários fixos `troca_*` e o comando `kv-golden trocas`, que sorteia histórias e mostra a causa quando uma falha.
 
 **Achado no caminho.** O GitHub, que compila para Windows, acusou o BANCO DE FILTROS diferente no último bit: lá a potência inteira usa outra função. O SIMD passou a chamar a mesma função do motor.
 
