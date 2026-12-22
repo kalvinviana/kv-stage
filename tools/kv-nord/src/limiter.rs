@@ -140,4 +140,31 @@ mod tests {
             }
         }
     }
+
+    /// Quanto a proteção suja uma nota segurada: energia fora da fundamental, em dB.
+    #[test]
+    fn segurar_um_som_continuo_quase_nao_distorce() {
+        for (f, reforco_db, teto) in [(65.0f32, 3.0f32, -40.0f64), (65.0, 6.0, -38.0), (130.0, 3.0, -45.0), (130.0, 6.0, -42.0), (260.0, 6.0, -45.0)] {
+            let mut p = PeakGuard::new(SR);
+            let a = THRESHOLD * 10f32.powf(reforco_db / 20.0);
+            let mut l = sine(f, a, 96_000);
+            let mut r = l.clone();
+            for c in (0..l.len()).step_by(256) {
+                p.process(&mut l[c..c + 256], &mut r[c..c + 256]);
+            }
+            let x = &l[48_000..];
+            let (mut re, mut im, mut e) = (0.0f64, 0.0f64, -40.0f64);
+            for (i, s) in x.iter().enumerate() {
+                let w = std::f64::consts::TAU * f as f64 * i as f64 / SR as f64;
+                re += *s as f64 * w.cos();
+                im += *s as f64 * w.sin();
+                e += (*s as f64).powi(2);
+            }
+            let n = x.len() as f64;
+            let fund = 2.0 * (re * re + im * im) / n;
+            let d = 10.0 * ((e - fund).max(1e-12) / fund).log10();
+            println!("{f} Hz +{reforco_db} dB: distorcao {d:.1} dB");
+            assert!(d < teto, "{f} Hz +{reforco_db} dB: {d:.1} dB");
+        }
+    }
 }

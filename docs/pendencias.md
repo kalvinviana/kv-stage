@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 21/12/2026 às 23:55 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 00:24 (versão 0.31.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**46 pendentes.**
+**47 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (38)
+## No PC: tocar, ouvir e atualizar (39)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -17,6 +17,7 @@ Planilha: Atualizada em 21/12/2026 às 23:55 (versão 0.29.0). A aba 'O que falt
 | 7 | Tocar as 4 camadas do synth (A, B, C, D) no teclado | Alta | Testar no PC | 4 Motores de síntese | — |  |
 | 73 | Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo | Alta | Testar no PC | 4 Motores de síntese | PR #74, #79 · 0.22-0.26 | Plano mestre 15/12.  21/12: no main: WAVETABLE sem degrau no glide (0.22.0), FM 4 op por operador (0.23.0), PHASE DIST sem serrilhado (0.24.0), ENSEMBLE/DCO (0.25.0), ANALOG polyBLEP 4 pontos e ANTI-SERRILHADO do FM 4 op (0.26.0). Mudam o som: ouvir no PC. Granular e aditivo: aditivo com metade da CPU (PR #30). |
 | 85 | Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) | Alta | Testar no PC | 4 Motores de síntese | PR #79 · 0.23-0.26 | 21/12: o ANALOG é o motor padrão; mudou um pouco o som de quem usa ele. |
+| 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #96 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
 | 100 | Arrumar a pasta C:\KV com o Organizar-PC.ps1 -Aplicar (move para C:\KV\arquivo, não apaga) | Média | Testar no PC | 0 Preparação | PR #94 | Rodar depois de atualizar o PC, com o HISE e o KV Stage fechados. Depois abrir os dois; se algo faltar, -Desfazer. |
 | 91 | Ver por que o bloco 128 subiu de 52,8% para 65,2% no Testar-KV (TUDO + synth A-D na MÁXIMA) | Média | Testar no PC | 3 Desempenho | main 0.28.0, PR #92 | 22/12: aviso ATENÇÃO do Testar-KV.ps1 de 21/12. Na mesma rodada o bloco 64 caiu de 54,0% para 53,1%: pode ser oscilação do PC. Repetir o teste e comparar com kv-bench por bloco (callgrind) entre 0.19 e 0.28. 21/12: contado na nuvem com o callgrind (bloco 128, um núcleo): 11,38 bilhões de instruções na 0.19.1 e 11,51 na 0.29.0, só 1,2% a mais. A subida não vem do código. Falta repetir o Testar-KV no PC com o navegador fechado para confirmar. |
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
@@ -24,7 +25,7 @@ Planilha: Atualizada em 21/12/2026 às 23:55 (versão 0.29.0). A aba 'O que falt
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |
 | 9 | Carregar um piano principal no preset (hoje está vazio; o EP do bundle não soou) | Média | A fazer | 6 Instrumentos | — |  |
 | 13 | Conferir se o arpejador está no tempo (LIVRE e 1/4 a 1/32) | Média | Testar no PC | 6 Instrumentos | PR #18 |  |
-| 14 | Conferir o volume com tudo ligado (no teste o pico foi 2,4: deve distorcer) | Média | Testar no PC | 6 Instrumentos | — |  |
+| 14 | Conferir o volume com tudo ligado (no teste o pico foi 2,4: deve distorcer) | Média | Testar no PC | 6 Instrumentos | — | Desde a 0.14.0 a proteção de pico segura a soma (o 2,4 era antes dela). 22/12: conferir junto com a tarefa 106, que sobe tudo 6 dB. |
 | 75 | Fase 6: validar piano, piano elétrico, órgão/Leslie e vocoder (consoantes, sibilância, plosivas) | Média | Testar no PC | 6 Instrumentos | — | Plano mestre 15/12. |
 | 89 | Ouvir o ano / modelo dos Rhodes, Wurlitzer e Clavinet | Média | Testar no PC | 6 Instrumentos | PR #81 · 0.28.0 | 22/12. |
 | 8 | Subir os faders do preset: SYN A (0,10) e ORG A (0,06); ligar ORG A | Média | A fazer | 7 Performance e integração | — | Por isso o programa parece mudo ao abrir. Não é defeito da DLL. |

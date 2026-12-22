@@ -73,6 +73,7 @@ const G = {
   setFont(n, s) { font = { name: n, size: s }; },
   drawAlignedText(t, a, al) { textIn(t, a, al, 1); },
   drawText(t, a) { textIn(t, a, 'centred', 1); },
+  drawMultiLineText: (t, p, w, al) => textIn(t, [p[0], p[1] - font.size, w, 400], (al || 'left') + 'Top', 9),
   drawFittedText(t, a, al, lines, sc) { textIn(t, a, al, lines, sc); },
   drawPath(p, a, t) { pathTo(p, a); ctx.lineWidth = t; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); },
   fillPath(p, a) { pathTo(p, a); ctx.fill(); },

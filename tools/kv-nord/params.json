@@ -890,5 +890,6 @@
   {"index": 888, "name": "SynDFm4AntiAlias", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
   {"index": 889, "name": "RhodesVariant", "min": 0, "max": 8, "def": 0, "tier": "advanced_only"},
   {"index": 890, "name": "WurliVariant", "min": 0, "max": 8, "def": 0, "tier": "advanced_only"},
-  {"index": 891, "name": "ClavVariant", "min": 0, "max": 4, "def": 0, "tier": "advanced_only"}
+  {"index": 891, "name": "ClavVariant", "min": 0, "max": 4, "def": 0, "tier": "advanced_only"},
+  {"index": 892, "name": "OutputBoost", "min": 0, "max": 18, "def": 0, "tier": "stage_visible"}
 ]

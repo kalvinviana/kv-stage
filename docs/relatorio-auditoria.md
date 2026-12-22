@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.29.0 (22/12/2026, PR #87): telas sem textos colados e BOUTIQUE que se ajusta à janela |
+| Versão | 0.31.0 (22/12/2026, PR #96): mais volume, com o VOLUME DA SAIDA |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 24 (2 de 11 achados, 10 de 21 correções, 4 de 6 problemas, 8 de 11 decisões) |
-| Tarefas pendentes | 46, 8 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 21/12/2026 às 23:55 (versão 0.29.0) |
+| Itens da auditoria em aberto | 24 (2 de 11 achados, 11 de 22 correções, 4 de 6 problemas, 7 de 11 decisões) |
+| Tarefas pendentes | 47, 9 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 00:24 (versão 0.31.0) |
 
 <!-- situacao:fim -->
 
@@ -85,6 +85,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.31.0 | 22/12/2026 | #96 | — | — | mais volume, com o VOLUME DA SAIDA |
 | sem versão | 22/12/2026 | #94 | — | — | repositório e PC organizados |
 | sem versão | 21/12/2026 | #92 | — | — | manutenção a cada 5 PRs, primeira rodada |
 | sem versão | 21/12/2026 | #90 | — | — | uma cópia só dos scripts, em `hise/Scripts/` |
@@ -237,6 +238,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
 | 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Feito** | — | PR #90: os scripts ficam só em hise/Scripts/; o protótipo dos macros foi para layout/macros-v4/. O PC já usava hise/Scripts (conferido em 21/12) |
 | 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | **Testar no PC** (tarefas 58, 61, 62, 63, 64) | 0.20.0 e 0.21.0 | FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE no synth |
+| 6.19 | Volume baixo com os faders no máximo | Decisão 8.11 | **Testar no PC** (tarefa 106) | 0.31.0 | PR #96: VOLUME DA SAIDA no SETTINGS (0 a +12 dB, nasce em +6). O padrão do motor é 0 e as assinaturas antigas são as mesmas |
 
 <!-- correcoes:fim -->
 
@@ -259,7 +261,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 - Os números de CPU da nuvem não valem para o PC de palco (o notebook mediu cerca de 1,2 vez a nuvem). Toda decisão de CPU usa as medições do PC (Etapa 5).
 - Cada mudança nos scripts do HISE só chega ao programa de palco quando o `.exe` é gerado de novo no HISE.
-- Com a proteção de pico sempre ligada, 72 de 159 cenários de teste passam de -1 dBFS e são segurados por ela. O som fica protegido, mas baixar os volumes internos (8.11) deixaria o som mais aberto.
+- Com a proteção de pico sempre ligada, 72 de 159 cenários de teste passam de -1 dBFS e são segurados por ela. O som fica protegido, e baixar os volumes internos (8.11) deixaria o som mais aberto. O pedido do Kalvin em 22/12 foi o contrário, mais volume: a 0.31.0 põe +6 dB na saída (6.19). Num acorde de força 100, com o fader no máximo, nenhum piano fora o Clavinet chega à proteção; Clavinet e FM-X perdem uns 2 dB nela e os órgãos, que já eram altos, 2 a 4 dB.
 
 ---
 
@@ -279,7 +281,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 8.8 | Padrão da SOBREAMOSTRAGEM e do ZDF | Depois de ouvir (7.3) | **Aguardando você** | — |
 | 8.9 | AMP sempre a 4x | — | **Decidida** | Sim, feito na 0.17.0 |
 | 8.10 | Qual cópia dos scripts é a oficial | hise/Scripts/ (já é a usada no PC) | **Decidida** | hise/Scripts/, decidido em 21/12 e feito no PR #90 |
-| 8.11 | Baixar os volumes internos | Ouvir o teste 5.4 antes | **Aguardando você** | — |
+| 8.11 | Baixar os volumes internos | Subir a saída em vez de baixar | **Decidida** | 22/12: o Kalvin pediu mais volume, o contrário de baixar. Feito com o VOLUME DA SAIDA (6.19) |
 
 <!-- decisoes:fim -->
 
@@ -298,8 +300,9 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
 6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
-8. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
-9. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11
+8. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
+9. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
+10. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
