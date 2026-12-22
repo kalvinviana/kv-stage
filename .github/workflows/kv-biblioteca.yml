@@ -11,17 +11,9 @@ on:
       - "tools/licencas/**"
       - "build/*.ps1"
       - ".github/workflows/kv-biblioteca.yml"
-  # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada)
+  # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada). Sem filtro de pastas
+  # aqui: o main exige o "build", e um PR só de documentos passa porque o job "mudou" pula o "build"
   pull_request:
-    paths:
-      - "tools/kv-biblioteca/**"
-      - "tools/kv-nord/**"
-      - "hise/DspNetworks/**"
-      - "hise/Scripts/**"
-      - "tools/hise-check/**"
-      - "tools/licencas/**"
-      - "build/*.ps1"
-      - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -30,7 +22,26 @@ concurrency:
   group: kv-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  mudou:
+    name: O que mudou
+    runs-on: ubuntu-latest
+    outputs:
+      compilar: ${{ steps.ver.outputs.compilar }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: ver
+        # num PR, HEAD^1 é o main; fora dele compila sempre (o push já tem o filtro de pastas)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || git diff --name-only HEAD^1 HEAD | tee /dev/stderr | grep -qE '^(tools/(kv-biblioteca|kv-nord|hise-check|licencas)/|hise/(DspNetworks|Scripts)/|build/.*\.ps1$|\.github/workflows/kv-biblioteca\.yml$)'; then
+            echo "compilar=sim" >> "$GITHUB_OUTPUT"
+          else
+            echo "compilar=nao" >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: mudou
+    if: needs.mudou.outputs.compilar == 'sim'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -77,13 +88,16 @@ jobs:
           ./target-avx2/release/kv-golden.exe hashes | tr -d '\r' > target/golden-ref-avx2.txt
           echo "$(wc -l < target/golden-ref.txt) cenários"
           diff target/golden-ref.txt target/golden-ref-avx2.txt && echo "dll AVX2: mesmo som bit a bit"
-      - name: O que mudou no som desde o último build publicado (só informa, não para o build)
+      - name: O som só muda com aviso no CHANGELOG ("O som muda"), contra o último build publicado
         working-directory: tools/kv-nord
         shell: bash
-        continue-on-error: true
         run: |
           if git fetch -q --depth=1 origin builds && git show FETCH_HEAD:kv-nord/golden-ref.txt | tr -d '\r' > target/golden-anterior.txt; then
-            python som_mudou.py target/golden-anterior.txt target/golden-ref.txt "$GITHUB_STEP_SUMMARY"
+            # o CHANGELOG do commit que gerou aquele build (o número está no versao.txt)
+            C=$(git show FETCH_HEAD:kv-nord/versao.txt | sed -n 's/.*(\([0-9a-f]\{7\}\)).*/\1/p')
+            git fetch -q --filter=blob:none --unshallow origin main
+            git show "$C:CHANGELOG.md" > target/changelog-anterior.md
+            python som_mudou.py target/golden-anterior.txt target/golden-ref.txt "$GITHUB_STEP_SUMMARY" --changelog target/changelog-anterior.md ../../CHANGELOG.md
           else
             echo "sem build publicado para comparar"
           fi

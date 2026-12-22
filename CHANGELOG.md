@@ -23,6 +23,13 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Ajustar um parâmetro não aloca memória** (`Shared::set` montava o nome do parâmetro só para ler a faixa).
 - Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.32.0.
 
+## Sem versão nova (22/12/2026, PR #107): QA completo no GitHub
+- Pedido do Kalvin: QA, QC, testes, revisão de código, análise estática, regressão, CI/CD e SQA no KV Stage. O processo está em `docs/qa.md`.
+- **Som e CPU barram o PR:** se o som de um cenário mudar, ou a CPU do cenário mais pesado passar de +3%, o PR falha, a não ser que esta lista de versões avise. As frases que o teste procura estão em `docs/qa.md`.
+- **Scripts e telas:** o ESLint confere os scripts do HISE, e 51 telas (STAGE, EDITAR e BOUTIQUE) são abertas no simulador em cada PR.
+- **Segurança:** CodeQL e `cargo audit` em cada PR e toda segunda. O `serde` do `kv-biblioteca` foi atualizado: a versão em uso tinha sido retirada pelos autores.
+- `tools/qa/conjunto.py` mostra o que daria errado ao juntar vários PRs. O motor, os scripts e o som não mudam.
+
 ## 0.32.3 (22/12/2026, PR #106): o KV toca com o driver de áudio ocupado
 - Pedido do Kalvin: "Faz o kv funcionar com drive ja ocupado".
 - **Defeito:** a troca automática para o Windows Audio, da 0.18.2, não acontecia na abertura. Com o driver fechado, o HISE não diz qual era, e o script esperava ler "ASIO". O KV ficava mudo e preso no aviso "could not be opened".

@@ -13,16 +13,8 @@ on:
       - "docs/tarefas/**"
       - "tools/tarefas/**"
       - ".github/workflows/tarefas.yml"
+  # sem filtro de pastas: o main exige este teste em todo PR
   pull_request:
-    paths:
-      - "README.md"
-      - "CHANGELOG.md"
-      - "hise/project_info.xml"
-      - "docs/pendencias.md"
-      - "docs/relatorio-auditoria.md"
-      - "docs/tarefas/**"
-      - "tools/tarefas/**"
-      - ".github/workflows/tarefas.yml"
 
 permissions:
   contents: read
