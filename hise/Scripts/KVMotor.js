@@ -5605,7 +5605,7 @@ JanelaCanto.setMouseCallback(function(event)
 	}
 });
 
-// ---------- AUDIO: driver ocupado (0.18.2, refeito na 0.32.2) ----------
+// ---------- AUDIO: driver ocupado (0.18.2, refeito na 0.32.3) ----------
 // O driver ASIO da UR22 não abre quando outro programa (o navegador, por exemplo) usa a placa.
 // O KV toca assim mesmo, pelo "Windows Audio", que divide a placa com os outros programas:
 //  - na abertura quem troca é o próprio programa (build/Corrigir-HISE.ps1), antes de a tela abrir;

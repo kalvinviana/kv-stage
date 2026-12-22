@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.32.2 (22/12/2026, PR #106): o KV toca com o driver de áudio ocupado |
+| Versão | 0.32.3 (22/12/2026, PR #106): o KV toca com o driver de áudio ocupado |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 24 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 51, 10 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 12:14 (versão 0.32.2) |
+| Tarefas pendentes | 50, 9 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 12:16 (versão 0.32.3) |
 
 <!-- situacao:fim -->
 
@@ -87,7 +87,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.32.2 | 22/12/2026 | #106 | — | — | o KV toca com o driver de áudio ocupado |
+| 0.32.3 | 22/12/2026 | #106 | — | — | o KV toca com o driver de áudio ocupado |
 | sem versão | 22/12/2026 | #103 | — | — | o X fecha o programa mesmo com o áudio parado |
 | 0.32.0 | 22/12/2026 | #99 | — | — | REALISMO, corpo e estéreo em todos os motores |
 | sem versão | 22/12/2026 | #100 | — | — | manutenção, segunda rodada |
@@ -160,7 +160,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 19/12/2026 | build 141 | build/Testar-KV.ps1 -Limpar | 8 OK, 2 ATENÇÃO, 0 FALHOU. O cenário mais pesado em 54% (73% com o Chrome aberto) | Ok |
 | 19/12/2026 | build 139 | build/Testar-KV.ps1, com o Chrome aberto | 7 OK, 2 ATENÇÃO, 0 FALHOU. Som igual nos 419 cenários; tudo na MAX com bloco 480 a 56%, 96 kHz a 114% | Ok; 96 kHz não cabe na MAX |
 | 19/12/2026 | 0.18.2 | Gerar o .exe no HISE | O export parou em "Hardcoded FX Sanity check failed / Missing parameter: PianoBodyIR": o projeto tinha aberto sem a dll do efeito compilada, e o HISE guardou os parâmetros antigos. Compilar a dll, salvar, fechar e abrir o HISE de novo resolveu | Ok |
-| 19/12/2026 | 0.18.2 | ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X; em 19/12 de novo, com o navegador aberto | A troca da 0.18.2 não acontecia na abertura; refeita na 0.32.2 (falta conferir no PC). |
+| 19/12/2026 | 0.18.2 | ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X; em 19/12 de novo, com o navegador aberto | A troca da 0.18.2 não acontecia na abertura; refeita na 0.32.3 (falta conferir no PC). |
 | 18/12/2026 | build 127 | build/Otimizar-Windows.ps1 | Ligou o Alto desempenho, desligou a suspensão do USB, avisou do Chrome e do Edge abertos e abriu o KV Stage com prioridade alta; -Desfazer voltou tudo | Ok |
 | 18/12/2026 | 0.17.1 | Alinhamento das seções (0.17.1) | Atualizado e tocando | Ok |
 | 18/12/2026 | 0.17.2 | Trocar a SOBREAMOSTRAGEM tocando | Na 0.17.1 estalava; na 0.17.2 se ouve só uma pausa curta | Ok (pausa esperada) |
@@ -348,7 +348,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | # | Problema | Situação | Versão | Observação |
 |---|---|---|---|---|
 | P1 | O X não fecha o programa (4.2) | **Testar no PC** (tarefa 90) | — | O HISE só fechava dentro da rotina de áudio. O build/Corrigir-HISE.ps1 (o atualizador roda ele) põe um limite de 0,7 s. Falta exportar o .exe e conferir |
-| P2 | ASIO ocupado pelo navegador | **Testar no PC** (tarefa 87) | 0.32.2 | A troca da 0.18.2 não acontecia na abertura. Na 0.32.2 o programa já abre tocando pelo Windows Audio (UR22, saída padrão ou outra), sem o aviso que prendia a tela, e troca sozinho se o áudio parar; SETTINGS > TENTAR ASIO volta. Falta conferir no PC |
+| P2 | ASIO ocupado pelo navegador | **Testar no PC** (tarefa 87) | 0.32.3 | A troca da 0.18.2 não acontecia na abertura. Na 0.32.3 o programa já abre tocando pelo Windows Audio (UR22, saída padrão ou outra), sem o aviso que prendia a tela, e troca sozinho se o áudio parar; SETTINGS > TENTAR ASIO volta. Falta conferir no PC |
 | P3 | Navegador pesando durante o show | **Contorno** | 0.18.0 | Tirar tempo do processador faz blocos atrasarem na MAX. No palco: navegador fechado, carregador ligado e build/Otimizar-Windows.ps1 (-Desfazer volta tudo) |
 | P4 | Bloco 128 mais pesado na 0.28.0 (52,8% para 65,2%) | **Testar no PC** (tarefa 91) | — | TUDO + synth A-D na MÁXIMA, no Testar-KV.ps1 de 21/12; o bloco 64 não subiu |
 | P5 | Texto do SETTINGS que confunde | **Feito** | 0.19.1 | O aviso diz se o velho é o programa (gerar o .exe) ou o motor (rodar o Atualizar-KV.ps1) |
@@ -402,8 +402,7 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
 9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-10. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
-11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+10. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

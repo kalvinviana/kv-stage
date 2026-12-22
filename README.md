@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.32.2** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.32.3** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -70,7 +70,7 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] Refino de som do ANALOG, DCO, ENSEMBLE, PHASE DIST, WAVETABLE, PPG e VETOR, e ajustes por operador
   do FM 4 OP (0.22.0 a 0.26.0)
 - [ ] Motores FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE (0.20.0 e 0.21.0)
-- [ ] Tocar com a UR22 ocupada por outro programa, pelo Windows Audio, sem aviso preso na abertura (0.32.2)
+- [ ] Tocar com a UR22 ocupada por outro programa, pelo Windows Audio, sem aviso preso na abertura (0.32.3)
 - [ ] O X fecha o programa mesmo com o áudio parado (vale depois de atualizar o PC e exportar o `.exe`)
 
 Em aberto:
@@ -84,7 +84,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-51 tarefas pendentes (42 no PC, 5 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+50 tarefas pendentes (42 no PC, 4 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -97,7 +97,6 @@ Prioridade alta:
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
-- Decidir se o repositório kv-stage continua público (Aguardando você)
 
 <!-- pendencias:fim -->
 
@@ -318,7 +317,7 @@ Depois de tocar, para voltar o Windows como estava:
 powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer
 ```
 
-Se outro programa (o navegador, por exemplo) estiver usando a UR22, o ASIO pode não abrir. Desde a 0.32.2 o
+Se outro programa (o navegador, por exemplo) estiver usando a UR22, o ASIO pode não abrir. Desde a 0.32.3 o
 KV Stage já abre tocando pelo Windows Audio na UR22 (com um pouco mais de atraso) e mostra o aviso na tela. Se
 o áudio parar no meio do uso, ele troca em uns 6 segundos. Se outro programa travou a UR22 só para ele (modo
 exclusivo), o som sai por outra saída do Windows. Com a placa livre, SETTINGS > TENTAR ASIO volta para o ASIO,

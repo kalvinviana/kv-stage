@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.32.2 (22/12/2026, PR #106): o KV toca com o driver de áudio ocupado
+## 0.32.3 (22/12/2026, PR #106): o KV toca com o driver de áudio ocupado
 - Pedido do Kalvin: "Faz o kv funcionar com drive ja ocupado".
 - **Defeito:** a troca automática para o Windows Audio, da 0.18.2, não acontecia na abertura. Com o driver fechado, o HISE não diz qual era, e o script esperava ler "ASIO". O KV ficava mudo e preso no aviso "could not be opened".
 - **Na abertura:** se o ASIO não abrir, o programa já abre tocando pelo Windows Audio: primeiro na UR22, depois na saída padrão e nas outras. O aviso que prendia a tela saiu (duas correções novas no `build/Corrigir-HISE.ps1`).
