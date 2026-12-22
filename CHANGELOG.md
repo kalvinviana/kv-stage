@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.30.0 (22/12/2026, PR #96): SIMD no motor, várias notas do synth calculadas juntas
+- Pedido do Kalvin: "vamos implementar o SIMD com refinamento de todos os motores". O motor calcula 8 notas do synth por vez nos processadores com AVX2 (o i7-8550U do PC de palco) e 4 nos outros, nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e junta as contas que se repetem nos efeitos. Ele escolhe sozinho; não há nada para configurar.
+- **O som não muda:** as 1766 assinaturas do `kv-golden hashes` são as mesmas da 0.29.0, bit a bit.
+- **CPU na nuvem, 12 notas:** cada motor gasta de 48% (FM-X) a 76% (ANALOG e ACOPLADOS) menos. Tudo ligado: de 61% para 23% de um núcleo na DESLIGADA e de 100% para 34% na MÁXIMA. Falta medir no PC.
+- **Cuidado com cada motor:** os 21 foram medidos com 1, 2, 4 e 12 notas. Uma nota sozinha segue o caminho de antes, porque com SIMD gastava até 36% mais na MÁXIMA. O FM-X só refaz a exponencial de cada operador quando o nível muda, e o VETOR calcula uma vez só o lugar nas 4 tabelas que lê.
+- **`diag.txt` e `Testar-KV.ps1`** mostram `simd: 8 vozes do synth por vez`. A variável `KV_SIMD=0` desliga, para comparar.
+- **Teste novo** `pilha`: o bloco de áudio cabe em 256 KB de pilha. Os testes de memória, matriz e som passaram a rodar com o SIMD ligado.
+- Só a `kv_nord.dll` muda. Nenhum parâmetro novo: não precisa recompilar o nó do HISE.
+
 ## Sem versão nova (22/12/2026, PR #91): simulação de SIMD nos 21 motores do synth e nos efeitos, nas ferramentas de teste
 - Pedido do Kalvin: mais um parâmetro nas ferramentas de teste para simular SIMD, depois com todos os motores, na ECONÔMICA e na MÁXIMA, e com os efeitos. **O KV Stage que toca não muda:** o motor só usa isso quando uma ferramenta liga. As 1766 assinaturas do `kv-golden hashes` são as mesmas.
 - **`KV_SIMD=4` ou `KV_SIMD=8`** no kv-bench e no kv-golden: calcula 4 ou 8 notas do synth de uma vez, nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e junta as contas que se repetem nos efeitos (válvula do AMP, REVERB, VOCODER, PHASER, ENSEMBLE, CALOR, FITA, RIG). `KV_SIMD_RAPIDO=1` troca seno, exponencial e potência por polinômios.
