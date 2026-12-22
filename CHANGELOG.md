@@ -9,6 +9,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Só a tela aberta anima:** com a BOUTIQUE aberta as luzes do STAGE param, e o contrário. O MODO PALCO desliga tudo. Sons e funções seguem iguais nas duas.
 - Continuam parados: operadores do FM, tabela de formas, drawbars, curva de toque e faixas do teclado. Nas camadas em FM-X, o ponto do envelope e o do filtro não aparecem.
 - **Botões:** a borda direita dos faders saía cortada; a sombra de uma posição vazava para a seguinte (sombra solta no alto do SYN D e risco escuro em cima dos botões apertados); a sombra dos knobs girava junto com eles. As 12 tiras de imagem foram refeitas e `tools/qa/sombras.py` confere todas em todo PR.
+- **CPU do motor:** com a animação ligada, 0,15 a 0,2 ponto de um núcleo a mais (medido na nuvem). Desenhar a tela só dá para medir no PC.
 - **O som não muda** e nenhum parâmetro novo entra nos programas: o "Visores" existe só no nó do HISE. Novo teste `tools/qa/testar-aovivo.js`. **Precisa recompilar o nó do HISE e exportar o `.exe`.** Com o nó antigo, as telas ficam como antes.
 
 ## 0.34.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
