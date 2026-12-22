@@ -218,6 +218,39 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     add(&mut v, "real_flauta".into(), only("Synth"), &[("OscMode", 7.0), ("Waveform", 2.0), ("Realism", 1.0), rot(3)]);
     for m in 1..7 { add(&mut v, format!("real_pno{m}"), only("Piano"), &[("PianoModel", m as f32), ("Realism", 1.0), rot(m)]); }
     add(&mut v, "real_b3".into(), only("Organ"), &[("Realism", 1.0), rot(2)]);
+    // TROCAS (0.32.4): o parâmetro muda com notas soando ("Nome@segundos"). Até aqui cada cenário
+    // começava com tudo ajustado, e os erros da revisão do SIMD só apareciam na passagem de um som
+    // para o outro.
+    let troca = |v: &mut Vec<(String, Vec<(String, f32)>)>, name: &str, base: &[(&str, f32)], mud: &[(&str, f64, f32)]| {
+        let mut b = only("Synth");
+        for (k, x) in base { b.push((k.to_string(), *x)); }
+        for (k, t, x) in mud { b.push((format!("{k}@{t:.3}"), *x)); }
+        v.push((format!("troca_{name}"), b));
+    };
+    // um valor depois do outro, a cada `passo` segundos (o primeiro já no começo)
+    let fila = |k: &'static str, vals: &[u8], passo: f64| -> Vec<(&'static str, f64, f32)> { vals.iter().enumerate().map(|(i, x)| (k, 0.05 + passo * i as f64, *x as f32)).collect() };
+    // os quatro casos que falhavam
+    let spin = [("SynthMod2On", 1.0), ("SynthMod2Type", 4.0), ("SynthMod2Rate", 0.9), ("SynthMod2Amount", 0.7), rot(7)];
+    troca(&mut v, "spin_ensemble", &spin, &[("SynthMod2Type", 0.7, 5.0)]);
+    for m in [2.0, 10.0, 14.0] {
+        troca(&mut v, &format!("realismo_motor{m}"), &[("OscMode", m), ("OversampleMode", 1.0), ("SynthPolyphony", 6.0), rot(7)], &[("Realism", 0.6, 1.0), ("Realism", 1.4, 0.0), ("Realism", 1.7, 0.5)]);
+    }
+    troca(&mut v, "formantes_banco", &[("OscMode", 16.0), ("Release", 1.0), rot(5)], &[("OscMode", 1.6, 17.0)]);
+    for w in 0..5 {
+        troca(&mut v, &format!("fisico_agudo{w}"), &[("OscMode", 7.0), ("Waveform", w as f32), ("OscCtrl", 0.0), ("SynthOctave", 2.0), ("Transpose", 12.0), rot(4)], &[("OscCtrl", 0.4, 1.0), ("Bend", 1.1, 1.0), ("OscCtrl", 1.4, 0.0)]);
+    }
+    // as outras passagens: cada tipo de efeito, motor, filtro e onda para o seguinte, com som
+    let liga = [("SynthMod1On", 1.0), ("SynthMod2On", 1.0), ("SynthAmpOn", 1.0), ("SynthReverbOn", 1.0), ("SynthMod1Amount", 0.7), ("SynthMod2Amount", 0.7), ("SynthDrive", 0.6), ("SynthReverbMix", 0.4), ("Cutoff", 4000.0), rot(7)];
+    troca(&mut v, "mod1", &liga, &fila("SynthMod1Type", &[0, 3, 1, 4, 2, 5, 3, 6, 4, 0], 0.25));
+    troca(&mut v, "mod2", &liga, &fila("SynthMod2Type", &[0, 5, 1, 4, 5, 2, 3, 6, 5, 4, 0], 0.22));
+    troca(&mut v, "amp", &liga, &fila("SynthAmpType", &[0, 4, 1, 5, 2, 6, 3, 0], 0.3));
+    troca(&mut v, "reverb", &liga, &fila("SynthReverbType", &[0, 3, 1, 4, 2, 5, 0], 0.35));
+    troca(&mut v, "motores_a", &[rot(7)], &fila("OscMode", &[0, 1, 2, 4, 5, 6, 7, 8, 9, 10], 0.22));
+    troca(&mut v, "motores_b", &[rot(7)], &fila("OscMode", &[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 3], 0.2));
+    troca(&mut v, "filtros", &[("Resonance", 0.7), ("Cutoff", 1500.0), ("FilterEnv", 0.4), rot(7)], &fila("FilterType", &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 0.16));
+    troca(&mut v, "ondas", &[("OscCtrl", 0.5), rot(7)], &fila("Waveform", &[0, 1, 2, 3, 4, 5, 6, 0], 0.28));
+    troca(&mut v, "unison", &[("OscCtrl", 0.3), rot(7)], &fila("Unison", &[0, 3, 1, 2, 0, 3], 0.35));
+    troca(&mut v, "sobreamostragem", &[("OscMode", 14.0), ("FilterDrive", 0.5), rot(7)], &fila("OversampleMode", &[0, 1, 2, 0, 2, 1], 0.35));
     v
 }
 
@@ -229,8 +262,9 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
 // teclado nem pelo roubo de vozes, que são justamente o que muda quando se mexe no timbre de um
 // piano. E o piano de amostras (PianoModel 0) ficava mudo, porque não havia arquivo para abrir.
 //
-// Dois pseudoparâmetros resolvem isso sem mudar os cenários antigos:
+// Pseudoparâmetros resolvem isso sem mudar os cenários antigos:
 // - "Roteiro" (0..ROTEIROS.len()-1) escolhe o que é tocado. 0 é o arpejo de sempre, igual bit a bit.
+// - "Nome@0.700" muda o parâmetro 0,7 s depois do começo, com o som tocando (`troca_de`).
 // - "BancoTeste" (1) abre no piano um banco de amostras gerado pelo próprio kv-golden (`banco_teste`):
 //   15 notas, 3 camadas de força, amostras com pedal e de soltura, laço no fim, 32 kHz.
 // Eles não existem na tabela de parâmetros do motor: `preparar` os separa dos parâmetros reais.
@@ -255,6 +289,32 @@ pub enum Evento {
     Off(u8),
     /// controlador, valor
     Cc(u8, u8),
+    /// pitch bend (-1..1)
+    Bend(f32),
+    /// índice do parâmetro, valor
+    Param(usize, f32),
+}
+
+/// Pseudoparâmetro das trocas: "Nome@segundos" muda o parâmetro com o som tocando ("Bend@segundos",
+/// o pitch bend). Devolve (nome, segundos).
+pub fn troca_de(k: &str) -> Option<(&str, f64)> {
+    let (n, t) = k.split_once('@')?;
+    Some((n, t.parse().unwrap_or_else(|_| panic!("troca sem o tempo: {k}"))))
+}
+
+/// O roteiro `rot` com as trocas do cenário nos seus lugares (na mesma hora, a troca vem antes).
+pub fn eventos_do(params: &[(String, f32)], rot: usize, sr: usize) -> Vec<(usize, Evento)> {
+    let mut v: Vec<(usize, Evento)> = params
+        .iter()
+        .filter_map(|(k, x)| {
+            let (n, t) = troca_de(k)?;
+            let ev = if n == "Bend" { Evento::Bend(*x) } else { Evento::Param(idx(n).unwrap_or_else(|| panic!("parâmetro desconhecido na troca: {n}")), *x) };
+            Some(((t * sr as f64).round() as usize, ev))
+        })
+        .collect();
+    v.extend(eventos(rot, sr));
+    v.sort_by_key(|e| e.0);
+    v
 }
 
 /// Índice do parâmetro pelo nome (os pseudoparâmetros não estão na tabela).
@@ -271,6 +331,7 @@ pub fn separar(params: &[(String, f32)]) -> (usize, bool, Vec<(String, f32)>) {
         match k.as_str() {
             ROTEIRO => rot = (x.max(0.0) as usize).min(ROTEIROS.len() - 1),
             BANCO => banco = *x >= 0.5,
+            _ if k.contains('@') => {}
             _ => resto.push((k.clone(), *x)),
         }
     }
@@ -405,6 +466,8 @@ pub fn tocar(e: &mut KvEngine, ev: Evento) {
         Evento::On(k, vel) => e.note_on(k, vel),
         Evento::Off(k) => e.note_off(k),
         Evento::Cc(n, x) => e.controller(n, x),
+        Evento::Bend(x) => e.pitch_bend(x),
+        Evento::Param(i, x) => e.set_param(i, x),
     }
 }
 

@@ -17,6 +17,7 @@ pub mod limiter;
 pub mod nordfile;
 pub mod oversample;
 pub mod cenarios;
+pub mod trocas;
 pub mod efeitos_sim;
 pub mod nordlib;
 #[cfg(test)]

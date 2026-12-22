@@ -2,6 +2,19 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.32.4 (22/12/2026, PR #102): correções da revisão do SIMD
+- Pedido do Kalvin: "passar por revisão". O código do SIMD (PRs #91 e #96) foi relido e um teste novo troca parâmetros, efeitos e motores ao acaso com notas soando, e compara o som com o SIMD desligado, em 4 e em 8.
+- **ENSEMBLE logo depois do SPIN (erro do SIMD, desde a 0.30.0):** o lado direito tocava com o atraso errado e podia estalar.
+- **REALISMO com a SOBREAMOSTRAGEM ligada:** ao ligar o REALISMO ou trocar de motor com notas soando, a nota que roubava o lugar de outra começava um pouco diferente com o SIMD. Diferença pequena, só no começo da nota.
+- **FÍSICO com notas muito agudas (erro antigo):** a corda ficava instável perto de 11 kHz (oitava +2 com transpose e bend) e o som virava um número inválido. Agora ela para no limite.
+- **Do FORMANTES para o BANCO DE FILTROS com notas soando (erro antigo, pequeno):** o fim das notas que estavam soando saía com os filtros do FORMANTES. O RUÍDO afinado tinha o mesmo problema.
+- **O resto do som não muda:** as 1766 assinaturas de referência do `kv-golden hashes` são as mesmas, bit a bit. Teste novo `simd_trocas`, também no GitHub.
+- **`kv-golden` mais fino** (pedido do Kalvin: "coloca esses parâmetros no kv golden, deixar mais refinado"): 20 cenários novos `troca_*`, em que o som muda com notas soando (os quatro casos acima e a passagem por todos os efeitos, motores, filtros e ondas), e o comando `kv-golden trocas`, que sorteia essas mudanças e, quando algo falha, mostra só o que causa o erro.
+- **Troca da SOBREAMOSTRAGEM tocando:** acontece na mesma amostra com qualquer tamanho de bloco (antes andava até 64 amostras, dentro do silêncio da troca). Achado pelos cenários novos.
+- **Troca da SOBREAMOSTRAGEM com o órgão e a LESLIE:** podia dar um estalo pequeno logo depois da volta do som, porque as reflexões da caixa (até 18 ms) repetiam o degrau da troca. O silêncio da troca passou de 3 para 22 ms (a pausa inteira, de ~13 para ~32 ms). Antes o estalo aparecia ou não conforme o momento da troca; o teste agora troca em 12 momentos diferentes.
+- **Ajustar um parâmetro não aloca memória** (`Shared::set` montava o nome do parâmetro só para ler a faixa).
+- Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.32.0.
+
 ## Sem versão nova (22/12/2026, PR #110): sobras do começo do projeto retiradas
 - Pedido do Kalvin. Saíram o script `tools/render-samples/` e os textos sobre o programa usado no começo, no README, nos documentos e nos comentários do código.
 - O motor já era todo do KV desde 08/12. Nada muda no som, nas telas, nos programas nem na leitura dos arquivos Nord.

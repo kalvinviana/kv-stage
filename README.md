@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.32.3** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.32.4** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -193,7 +193,9 @@ canais, as bandas do VOCODER, as linhas do REVERB.
 `diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). Falta medir no PC de palco.
 
 **O som.** Igual, bit a bit, ao de uma nota por vez: as 1766 assinaturas do `kv-golden hashes` não mudaram, e os 2058
-casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais.
+casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou
+dois casos que escapavam, corrigidos na 0.32.4: o ENSEMBLE logo depois do SPIN e notas roubadas com o REALISMO.
+O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
 
 **O que ele cobre.** Os 21 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
 da tabela abaixo. Uma nota sozinha, o arpejo e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
@@ -210,6 +212,7 @@ C:\KV\ferramentas\avx2\kv-bench.exe simd
 | `kv-bench simd` | compara tempo e som com 1, 4 e 8 por vez |
 | `kv-bench simd motores` (ou `vozes`, `tudo`, `efeitos`) | só uma parte |
 | `kv-golden simd` | confere o som bit a bit em todos os cenários |
+| `kv-golden trocas 200` | sorteia 200 histórias com tudo mudando enquanto as notas soam; se uma falha, mostra só o que causa o erro |
 | `KV_SIMD=0` | variável de ambiente que desliga o SIMD, no KV Stage e nas ferramentas (4 e 8 escolhem quantas por vez) |
 | `KV_SIMD_RAPIDO=1` | seno e exponencial por aproximação: ajuda o FM-X, mas muda o som em até -120 dBFS nos motores. Desligado |
 

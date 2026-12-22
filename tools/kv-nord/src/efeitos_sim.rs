@@ -171,6 +171,53 @@ mod tests {
         }
     }
 
+    /// Os efeitos de uma seção dividem atrasos e filtros: trocar de um para outro com som passando
+    /// tem de dar o mesmo resultado (o SPIN escreve só no atraso da esquerda; o ENSEMBLE lê os dois).
+    #[test]
+    fn trocar_de_efeito_soa_igual_bit_a_bit() {
+        const M2: [Mod2; 8] = [Mod2::Off, Mod2::Chorus, Mod2::Flanger, Mod2::Phaser, Mod2::Vibe, Mod2::Spin, Mod2::Detune, Mod2::Ensemble];
+        const M1: [Mod1; 8] = [Mod1::Off, Mod1::Tremolo, Mod1::AutoPan, Mod1::RingMod, Mod1::Wah, Mod1::AutoWah, Mod1::Pump, Mod1::Lamp];
+        const AMP: [Amp; 8] = [Amp::Off, Amp::Small, Amp::Jc, Amp::Twin, Amp::Rotary, Amp::LowPass, Amp::HighPass, Amp::Pedal];
+        const REV: [Reverb; 7] = [Reverb::Off, Reverb::Booth, Reverb::Room, Reverb::Stage, Reverb::Hall, Reverb::Cathedral, Reverb::Spring];
+        let passo = 1237; // não divide o tamanho dos atrasos
+        let entra = entrada(48_000.0, passo * 65);
+        let toca = |simd: u8| {
+            let [mut l, mut r] = entra.clone();
+            let mut f = KvFx::new(48_000.0);
+            f.simd = simd;
+            (f.mod1_amount, f.mod2_amount, f.drive, f.reverb_mix) = (0.7, 0.7, 0.6, 0.4);
+            for (k, (a, b)) in l.chunks_mut(passo).zip(r.chunks_mut(passo)).enumerate() {
+                // de cada efeito para cada um dos outros
+                let j = if k % 2 == 0 { k / 2 % 8 } else { (k / 2 + 1 + k / 16) % 8 };
+                (f.mod1, f.mod2, f.amp, f.reverb) = (M1[j], M2[j], AMP[j], REV[j % 7]);
+                f.amp_changed();
+                f.reverb_changed();
+                f.process_block(a, b, 120.0);
+            }
+            [l, r]
+        };
+        let a = toca(0);
+        for simd in [4, 8] {
+            let b = toca(simd);
+            for c in 0..2 {
+                let d = a[c].iter().zip(&b[c]).position(|(x, y)| x.to_bits() != y.to_bits());
+                assert!(d.is_none(), "simd {simd}, canal {c}: passo {:?}", d.map(|d| d / passo));
+            }
+        }
+        // o caso que falhava, sozinho
+        let so = |simd: u8| {
+            let [mut l, mut r] = entra.clone();
+            let mut f = KvFx::new(48_000.0);
+            (f.simd, f.mod2, f.mod2_rate, f.mod2_amount) = (simd, Mod2::Spin, 0.9, 0.7);
+            f.process_block(&mut l[..passo], &mut r[..passo], 120.0);
+            f.mod2 = Mod2::Ensemble;
+            f.process_block(&mut l[passo..], &mut r[passo..], 120.0);
+            [l, r]
+        };
+        let a = so(0);
+        assert!(a == so(4) && a == so(8), "ENSEMBLE depois do SPIN");
+    }
+
     #[test]
     fn simd_rapido_dos_efeitos_muda_pouco() {
         for e in &EFEITOS {

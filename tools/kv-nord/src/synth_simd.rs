@@ -613,6 +613,7 @@ impl KvSynth {
         let desvio: V = junta(vz, ids, |v| v.desvio);
         let pan: [V; 2] = [junta(vz, ids, |v| v.pan[0]), junta(vz, ids, |v| v.pan[1])];
         let com_lados: V = c(0.5).lt(junta(vz, ids, |v| v.lados as u8 as f32));
+        let com_copias = com_lados.bits();
         let (abre, nivel) = {
             let (cents, nivel) = corpo_motor(self.engine, sub);
             let u = self.unison.min(3) as f32;
@@ -631,7 +632,8 @@ impl KvSynth {
                         Desce::Nao => {}
                     }
                 }
-                for k in 0..2 {
+                // (as notas sem cópias passam pelas contas do grupo, mas o estado delas não anda)
+                for k in 0..if vz[ids[$j]].lados { 2 } else { 0 } {
                     if let Some(m) = &motor_l[k] {
                         let ex = &mut ext_lados[k][ids[$j]];
                         m.solta(self.engine, ex, $j);
@@ -719,11 +721,11 @@ impl KvSynth {
                 let env = fe.max(amp * c(0.5));
                 // uma amostra do motor (o centro ou a cópia de um lado) em todas as pistas
                 macro_rules! passo_motor {
-                    ($motor:expr, $desce:expr, $ext:expr, $f:expr) => {
+                    ($motor:expr, $desce:expr, $ext:expr, $f:expr, $vivas:expr) => {
                         if let Some(m) = &mut $motor {
                             let mut s = [c(0.0); 4];
                             for z in s[..vezes].iter_mut() {
-                                *z = m.tick(&fixo, $ext, ids, vivas, $f, ctrl, env);
+                                *z = m.tick(&fixo, $ext, ids, $vivas, $f, ctrl, env);
                             }
                             match &mut $desce {
                                 Desce::Nao => s[0],
@@ -737,7 +739,7 @@ impl KvSynth {
                             ctrl.store(&mut ca);
                             env.store(&mut ea);
                             for (j, &i) in ids.iter().enumerate() {
-                                if vivas >> j & 1 == 0 {
+                                if $vivas >> j & 1 == 0 {
                                     continue;
                                 }
                                 let ex = &mut $ext[i];
@@ -759,13 +761,13 @@ impl KvSynth {
                         }
                     };
                 }
-                let y = passo_motor!(motor, desce[0], ext, f);
+                let y = passo_motor!(motor, desce[0], ext, f, vivas);
                 (l, rr) = (y, y);
                 if copias {
                     // corpo: duas cópias desafinadas, uma de cada lado, com o som inteiro no centro
                     let [xa, xb] = &mut *ext_lados;
-                    let sa = passo_motor!(motor_l[0], desce_l[0], xa, f * c(1.0 - abre));
-                    let sb = passo_motor!(motor_l[1], desce_l[1], xb, f * c(1.0 + abre * 0.83));
+                    let sa = passo_motor!(motor_l[0], desce_l[0], xa, f * c(1.0 - abre), vivas & com_copias);
+                    let sb = passo_motor!(motor_l[1], desce_l[1], xb, f * c(1.0 + abre * 0.83), vivas & com_copias);
                     let g = c(nivel) * (c(0.3) + c(0.7) * ((f - c(70.0)) * c(1.0 / 180.0)).max(c(0.0)).min(c(1.0)));
                     let n = c(1.0) / (c(1.0) + c(0.7) * g * g).raiz();
                     l = com_lados.sel((y + g * (c(0.92) * sa + c(0.25) * sb)) * n, y);
