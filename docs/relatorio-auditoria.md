@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 24 (2 de 11 achados, 10 de 21 correções, 4 de 6 problemas, 8 de 11 decisões) |
 | Tarefas pendentes | 45, 7 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 21/12/2026 às 22:44 (versão 0.29.0) |
+| Planilha | Atualizada em 21/12/2026 às 23:22 (versão 0.29.0) |
 
 <!-- situacao:fim -->
 
@@ -36,7 +36,7 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage saiu da versão 0.13.0 e recebeu
 
 No PC de palco, com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usou 26,6% de um núcleo e nenhum bloco atrasou (18/12). Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0). Os testes seguintes estão na seção 5.
 
-Uma simulação de 22/12, só nas ferramentas de teste, calculou 4 ou 8 notas do synth ANALOG juntas (SIMD): com 12 notas o synth gastou de 60% a 80% menos na nuvem, com o som igual bit a bit. O motor que toca não mudou; falta medir no PC e decidir ([simd-vozes.md](simd-vozes.md)).
+Uma simulação de 22/12, só nas ferramentas de teste, calculou 4 ou 8 notas do synth juntas (SIMD) nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e também as contas dos efeitos. Na nuvem, com 8 por vez, 12 notas gastaram de 44% a 76% menos, conforme o motor, e o caso "tudo ligado" caiu de 53% para 20% de um núcleo na DESLIGADA e de 83% para 26% na MÁXIMA, com o som igual bit a bit. Nos efeitos o ganho é pequeno, fora o VOCODER (69% menos). O motor que toca não mudou; falta medir no PC e decidir ([simd-vozes.md](simd-vozes.md)).
 
 O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa duração no PC, as correções que esperam medição ou material e as decisões do Kalvin.
 
@@ -87,7 +87,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| sem versão | 22/12/2026 | #91 | — | — | simulação das vozes do synth juntas (SIMD) nas ferramentas de teste |
+| sem versão | 22/12/2026 | #91 | — | — | simulação de SIMD nos 21 motores do synth e nos efeitos, nas ferramentas de teste |
 | sem versão | 21/12/2026 | #90 | — | — | uma cópia só dos scripts, em `hise/Scripts/` |
 | 0.29.0 | 22/12/2026 | #87 | 52312dd | — | telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | sem versão | 21 e 22/12/2026 | #83 a #86 | 026a28d a b0a9716 | — | pendências, planilha de tarefas e README |

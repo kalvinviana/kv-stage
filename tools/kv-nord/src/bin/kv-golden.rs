@@ -234,36 +234,37 @@ fn main() {
             if falhas > 0 { std::process::exit(1); }
         }
         "simd" => {
-            // Simulação das vozes juntas (synth_simd.rs): nos cenários que o protótipo cobre, o som
-            // com 4 e com 8 vozes por vez tem de ser igual, bit a bit, ao de uma voz por vez.
+            // Simulação de SIMD (vozes do synth e contas dos efeitos juntas): em todos os cenários, o
+            // som com 4 e com 8 por vez tem de ser igual, bit a bit, ao de sempre.
             let filt = a.get(2).cloned().unwrap_or_default();
-            let lista: Vec<_> = scenarios().into_iter().filter(|(n, _)| n.contains(&filt)).collect();
+            // cada cenário com a SOBREAMOSTRAGEM desligada, econômica e máxima (KV_GOLDEN_OS escolhe uma)
+            let modos: Vec<f32> = std::env::var("KV_GOLDEN_OS").ok().and_then(|v| v.parse().ok()).map_or(vec![0.0, 1.0, 2.0], |v| vec![v]);
+            let lista: Vec<_> = scenarios().into_iter().filter(|(n, _)| n.contains(&filt)).flat_map(|(n, p)| modos.iter().map(|&m| (format!("{n} [{}]", ["desligada", "econômica", "máxima"][m as usize]), p.clone(), m)).collect::<Vec<_>>()).collect();
             let nucleos = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).max(1);
             let prox = std::sync::atomic::AtomicUsize::new(0);
-            // por cenário: parte das amostras do synth em SIMD e as larguras em que o som mudou
+            // por cenário: amostras do synth em SIMD e as larguras em que o som mudou
             let res: Vec<std::sync::Mutex<(f64, Vec<u8>)>> = lista.iter().map(|_| Default::default()).collect();
             std::thread::scope(|sc| {
                 for _ in 0..nucleos {
                     sc.spawn(|| loop {
                         let i = prox.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         if i >= lista.len() { break; }
-                        let r = |n| render_simd(&lista[i].1, 48_000, 256, None, Some(n));
+                        let r = |n| render_simd(&lista[i].1, 48_000, 256, Some(lista[i].2), Some(n));
                         let (o8, q) = r(8);
-                        if q[1] == 0 { continue; }
                         let (o0, o4) = (r(0).0, r(4).0);
                         let igual = |x: &[f32]| x.len() == o0.len() && x.iter().zip(&o0).all(|(p, q)| p.to_bits() == q.to_bits());
                         let mudou = [(4u8, &o4), (8, &o8)].iter().filter(|(_, o)| !igual(o)).map(|(n, _)| *n).collect();
-                        *res[i].lock().unwrap() = (q[1] as f64 / (q[0] + q[1]) as f64, mudou);
+                        *res[i].lock().unwrap() = (q[1] as f64, mudou);
                     });
                 }
             });
             let (mut cobertos, mut mudaram) = (0, 0);
-            for ((nome, _), r) in lista.iter().zip(&res) {
+            for ((nome, _, _), r) in lista.iter().zip(&res) {
                 let r = r.lock().unwrap();
                 if r.0 > 0.0 { cobertos += 1; }
-                if !r.1.is_empty() { mudaram += 1; println!("MUDOU {nome:32} com {:?} vozes por vez", r.1); }
+                if !r.1.is_empty() { mudaram += 1; println!("MUDOU {nome:44} com {:?} vozes por vez", r.1); }
             }
-            println!("{} cenários; o protótipo de SIMD toca {cobertos}; {} iguais bit a bit com 4 e com 8 vozes por vez, {mudaram} mudaram", lista.len(), cobertos - mudaram);
+            println!("{} casos (cenário x modo), {cobertos} com vozes do synth em SIMD; {} iguais bit a bit com 4 e com 8 por vez, {mudaram} mudaram", lista.len(), lista.len() - mudaram);
             if mudaram > 0 { std::process::exit(1); }
         }
         "spectrum" => {

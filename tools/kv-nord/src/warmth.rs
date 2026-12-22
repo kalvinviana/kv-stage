@@ -98,6 +98,8 @@ pub struct Warmth {
     fat_mix: f32,
     par_mix: f32,
     soft_top: bool,
+    /// simulação das ferramentas de teste: os dois canais juntos (0 = como sempre)
+    pub simd: u8,
 }
 
 impl Warmth {
@@ -121,6 +123,7 @@ impl Warmth {
             fat_mix: 0.0,
             par_mix: 0.0,
             soft_top: false,
+            simd: 0,
         };
         w.configure();
         w
@@ -162,6 +165,10 @@ impl Warmth {
         let mono = self.bass_mono.clamp(0.0, 1.0);
         let on = self.amount > 0.0;
         let tb_bias = crate::fastmath::tanh64(0.3);
+        #[cfg(target_arch = "x86_64")]
+        if self.simd != 0 && on && mono <= 0.0 {
+            return self.process_simd(&mut l[..n], &mut r[..n], att, rel, tb_bias);
+        }
         for i in 0..n {
             let mut x = [l[i], r[i]];
             if mono > 0.0 {
@@ -208,6 +215,47 @@ impl Warmth {
             l[i] = x[0];
             r[i] = x[1];
         }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+impl Warmth {
+    /// SIMULAÇÃO: o `process` com os dois canais juntos (som igual bit a bit).
+    fn process_simd(&mut self, l: &mut [f32], r: &mut [f32], att: f32, rel: f32, tb: f64) {
+        use crate::simd::{limpa, Bi2, Vf, F4};
+        let c = F4::s;
+        let mut f = [&self.low, &self.body, &self.band_lp, &self.band_hp, &self.top].map(|q| Bi2::novo(q.b, q.a, q.z));
+        let (mut d0, mut d1) = (F4::par([self.dc[0][0], self.dc[1][0]]), F4::par([self.dc[0][1], self.dc[1][1]]));
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            let x = [*a, *b];
+            let lvl = 0.5 * (x[0] * x[0] + x[1] * x[1]);
+            let k = if lvl > self.env { att } else { rel };
+            self.env += (lvl - self.env) * k;
+            let rms = self.env.sqrt().max(1e-6);
+            let thr = 0.02;
+            let g = if rms > thr { (rms / thr).powf(-0.75) } else { 1.0 };
+            let par = (2.0 * g - 1.0).max(0.0) * self.par_mix * 0.5;
+            let dry = F4::par(x);
+            let y = f[1].run(dry);
+            let mut y = f[0].run(y);
+            let q = f[3].run(dry);
+            let band = f[2].run(q);
+            let sat = (band * c(self.drive)).tanh_offset(0.3, tb) / c(self.drive);
+            y = y + (sat - band) * c(self.fat_mix);
+            y = y + dry * c(par);
+            if self.soft_top {
+                y = f[4].run(y);
+            }
+            let hp = y - d0 + c(0.9995) * d1;
+            d0 = y;
+            d1 = limpa(hp);
+            [*a, *b] = hp.lr();
+        }
+        for (q, e) in [&mut self.low, &mut self.body, &mut self.band_lp, &mut self.band_hp, &mut self.top].into_iter().zip(&f) {
+            q.z = e.estado();
+        }
+        let (p, q) = (d0.lr(), d1.lr());
+        self.dc = [[p[0], q[0]], [p[1], q[1]]];
     }
 }
 

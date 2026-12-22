@@ -9,6 +9,11 @@
 
 use std::sync::OnceLock;
 
+/// SIMULAÇÃO: os mesmos filtros em 4 ou 8 vozes de uma vez (ver `synth_simd.rs`).
+#[cfg(target_arch = "x86_64")]
+#[path = "oversample_simd.rs"]
+pub(crate) mod simd;
+
 /// metade do comprimento (ímpar) de cada estágio: 2x->1x e 4x->2x
 const M1: usize = 31;
 const M2: usize = 11;
@@ -508,6 +513,15 @@ pub struct Os4x2 {
     down: Down4x2,
 }
 impl Os4x2 {
+    /// só subir / só descer, para quem calcula a curva em SIMD (`kvfx_simd.rs`)
+    #[inline]
+    pub fn sobe(&mut self, x: [f32; 2]) -> [[f32; 2]; 4] {
+        self.up.run(x)
+    }
+    #[inline]
+    pub fn desce(&mut self, x: [[f32; 2]; 4]) -> [f32; 2] {
+        self.down.run(x)
+    }
     #[inline]
     pub fn run(&mut self, x: [f32; 2], f: impl Fn(f32) -> f32) -> [f32; 2] {
         let u = self.up.run(x);

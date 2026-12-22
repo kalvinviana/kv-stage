@@ -545,6 +545,8 @@ pub struct KvSynth {
     /// SIMULAÇÃO (só as ferramentas de teste ligam): 0 = uma voz por vez, como o KV Stage toca;
     /// 4 ou 8 = vozes juntas em SIMD nos sons que o protótipo cobre (`synth_simd.rs`)
     pub simd: u8,
+    /// na simulação: funções da biblioteca C trocadas por polinômios (o som muda um pouco)
+    pub simd_rapido: bool,
     /// amostras feitas no `render_block_simd`: [uma voz por vez, em SIMD]
     pub simd_quadros: [u64; 2],
 }
@@ -665,6 +667,7 @@ impl KvSynth {
             steals: 0,
             steals_held: 0,
             simd: 0,
+            simd_rapido: false,
             simd_quadros: [0; 2],
         }
     }

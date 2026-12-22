@@ -165,9 +165,10 @@ trabalhando ou se o notebook está na bateria. Sem `-Limpar`, ele não muda nada
 
 ### Simulação de SIMD (vozes juntas)
 
-As ferramentas de teste simulam 4 ou 8 notas do synth ANALOG calculadas de uma vez. O KV Stage que toca
-não muda. Na nuvem o som saiu igual, bit a bit, e o synth com 12 notas gastou de 60% a 80% menos
-([`docs/simd-vozes.md`](docs/simd-vozes.md)). Para medir no PC (uns 30 segundos):
+As ferramentas de teste simulam 4 ou 8 notas do synth calculadas de uma vez, nos 21 motores e nos 3 modos
+da SOBREAMOSTRAGEM, e as contas de 25 dos 36 casos de efeito medidos. O KV Stage que toca não muda. Na nuvem o som saiu igual,
+bit a bit; com 8 por vez, 12 notas gastaram de 44% a 76% menos, conforme o motor, e o caso "tudo ligado"
+gastou uns 60% a 70% menos ([`docs/simd-vozes.md`](docs/simd-vozes.md)). Para medir no PC (uns 2 a 4 minutos):
 
 ```powershell
 C:\KV\ferramentas\avx2\kv-bench.exe simd

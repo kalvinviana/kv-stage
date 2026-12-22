@@ -1,4 +1,4 @@
-//! SIMULAÇÃO: várias vozes do synth ANALOG calculadas juntas (SIMD), 4 (SSE2) ou 8 (AVX2) por vez.
+//! SIMULAÇÃO: várias vozes do synth calculadas juntas (SIMD), 4 (SSE2) ou 8 (AVX2) por vez.
 //!
 //! Só as ferramentas de teste ligam (`KV_SIMD=4|8` no kv-bench e no kv-golden, e `kv-bench simd`);
 //! no KV Stage `KvSynth::simd` é sempre 0 e nada daqui roda.
@@ -6,343 +6,22 @@
 //! Como funciona: a cada `CHUNK` amostras as vozes que estão tocando são copiadas para grupos de
 //! 4 ou 8 "pistas", cada conta do `render_frame` é feita nas pistas todas de uma vez e, no fim, o
 //! estado volta para as vozes. As contas são as mesmas e na mesma ordem (sem FMA), então o som
-//! tem de sair idêntico bit a bit; o `kv-golden` confere.
+//! tem de sair idêntico bit a bit; o `kv-golden simd` confere.
 //!
-//! O que o protótipo cobre (`simd_serve`): motor ANALOG com SAW (e SYNC), SUPER SAW ou PULSE,
-//! unison, DRIVE, filtros LP12, LP24 e escada, envelopes, LFO, vibrato, MORPH, acento e glide,
-//! com a SOBREAMOSTRAGEM desligada. O resto continua uma voz por vez.
+//! Cobre os 21 motores (o FM-X em `fm_simd.rs`), todas as formas e filtros e a SOBREAMOSTRAGEM
+//! desligada, ECONÔMICA e MÁXIMA. Ficam uma voz por vez, dentro do grupo: os motores GRANULAR e
+//! FÍSICO, os filtros de época e o FM 4 op com ANTI-SERRILHADO. Só o arpejador ligado e a amostra
+//! Nord no lugar do oscilador continuam no caminho de sempre.
+//!
+//! `simd_rapido` (KV_SIMD_RAPIDO=1): seno, exponencial e potência por polinômio em vez da biblioteca C.
+//! Fica mais leve, mas o som deixa de ser igual bit a bit (a diferença é medida).
 use super::*;
-use std::arch::x86_64::*;
-use std::ops::{Add, Div, Mul, Sub};
+use crate::oversample::simd::{Desce2, Desce4, Satura2, Satura4};
+use crate::simd::*;
+use crate::synth_engines::simd::{self as motores, Fixo, Motor};
 
 /// amostras calculadas entre uma cópia do estado das vozes e a seguinte
 const CHUNK: usize = 128;
-/// maior número de pistas
-const LMAX: usize = 8;
-
-/// Um vetor de `N` números. As comparações devolvem máscaras (todos os bits 1 onde vale).
-trait Vf: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Div<Output = Self> {
-    const N: usize;
-    fn s(x: f32) -> Self;
-    fn load(a: &[f32; LMAX]) -> Self;
-    fn store(self, a: &mut [f32; LMAX]);
-    fn min(self, o: Self) -> Self;
-    fn max(self, o: Self) -> Self;
-    fn lt(self, o: Self) -> Self;
-    fn ge(self, o: Self) -> Self;
-    fn and(self, o: Self) -> Self;
-    fn or(self, o: Self) -> Self;
-    /// `self` e não `o`
-    fn sem(self, o: Self) -> Self;
-    /// onde a máscara `self` vale, `a`; onde não, `b`
-    fn sel(self, a: Self, b: Self) -> Self;
-    /// um bit por pista
-    fn bits(self) -> u32;
-    /// 2^k, com k guardado nos bits de baixo de `kb` = k + 1,5·2^23
-    fn pow2_magic(kb: Self) -> Self;
-    /// (parte inteira de self, 2^ela), para self positivo
-    fn trunc_pow2(self) -> (Self, Self);
-    /// expoente e mantissa em [1, 2) de um número positivo normal
-    fn expo_mant(self) -> (Self, Self);
-    fn tan_filter(self) -> Self;
-}
-
-// a mesma conta de `fastmath::tan_filter`, em f64
-macro_rules! tan_f64 {
-    ($d:tt $x:expr, $set:ident, $add:ident, $mul:ident, $div:ident) => {{
-        let x = $x;
-        let x2 = $mul(x, x);
-        // (sem closure: ela não herdaria o AVX2 de quem chama)
-        macro_rules! poli {
-            ($c0:expr, $d($k:expr),*) => {{
-                let p = $set($c0);
-                $d(let p = $add($set($k), $mul(x2, p));)*
-                p
-            }};
-        }
-        let s = $mul(x, poli!(-1.0 / 1_307_674_368_000.0, 1.0 / 6_227_020_800.0, -1.0 / 39_916_800.0, 1.0 / 362_880.0, -1.0 / 5040.0, 1.0 / 120.0, -1.0 / 6.0, 1.0));
-        let c = poli!(1.0 / 20_922_789_888_000.0, -1.0 / 87_178_291_200.0, 1.0 / 479_001_600.0, -1.0 / 3_628_800.0, 1.0 / 40_320.0, -1.0 / 720.0, 1.0 / 24.0, -0.5, 1.0);
-        $div(s, c)
-    }};
-}
-
-macro_rules! ops {
-    ($t:ident, $($tr:ident $f:ident $i:ident),*) => { $(
-        impl $tr for $t {
-            type Output = $t;
-            #[inline(always)]
-            fn $f(self, o: $t) -> $t { unsafe { $t($i(self.0, o.0)) } }
-        }
-    )* };
-}
-
-const MAGIC: f32 = 12_582_912.0;
-
-// SAFETY (os dois tipos): F4 só usa SSE2, que todo x86-64 tem; F8 só é usado dentro de `rodar8`,
-// chamado depois de conferir que o processador tem AVX2.
-#[derive(Clone, Copy)]
-struct F4(__m128);
-ops!(F4, Add add _mm_add_ps, Sub sub _mm_sub_ps, Mul mul _mm_mul_ps, Div div _mm_div_ps);
-impl Vf for F4 {
-    const N: usize = 4;
-    #[inline(always)]
-    fn s(x: f32) -> Self { unsafe { F4(_mm_set1_ps(x)) } }
-    #[inline(always)]
-    fn load(a: &[f32; LMAX]) -> Self { unsafe { F4(_mm_loadu_ps(a.as_ptr())) } }
-    #[inline(always)]
-    fn store(self, a: &mut [f32; LMAX]) { unsafe { _mm_storeu_ps(a.as_mut_ptr(), self.0) } }
-    #[inline(always)]
-    fn min(self, o: Self) -> Self { unsafe { F4(_mm_min_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn max(self, o: Self) -> Self { unsafe { F4(_mm_max_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn lt(self, o: Self) -> Self { unsafe { F4(_mm_cmplt_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn ge(self, o: Self) -> Self { unsafe { F4(_mm_cmpge_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn and(self, o: Self) -> Self { unsafe { F4(_mm_and_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn or(self, o: Self) -> Self { unsafe { F4(_mm_or_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn sem(self, o: Self) -> Self { unsafe { F4(_mm_andnot_ps(o.0, self.0)) } }
-    #[inline(always)]
-    fn sel(self, a: Self, b: Self) -> Self { unsafe { F4(_mm_or_ps(_mm_and_ps(self.0, a.0), _mm_andnot_ps(self.0, b.0))) } }
-    #[inline(always)]
-    fn bits(self) -> u32 { unsafe { _mm_movemask_ps(self.0) as u32 } }
-    #[inline(always)]
-    fn pow2_magic(kb: Self) -> Self {
-        unsafe {
-            let k = _mm_sub_epi32(_mm_castps_si128(kb.0), _mm_set1_epi32(MAGIC.to_bits() as i32));
-            F4(_mm_castsi128_ps(_mm_slli_epi32::<23>(_mm_add_epi32(k, _mm_set1_epi32(127)))))
-        }
-    }
-    #[inline(always)]
-    fn trunc_pow2(self) -> (Self, Self) {
-        unsafe {
-            let k = _mm_cvttps_epi32(self.0);
-            (F4(_mm_cvtepi32_ps(k)), F4(_mm_castsi128_ps(_mm_slli_epi32::<23>(_mm_add_epi32(k, _mm_set1_epi32(127))))))
-        }
-    }
-    #[inline(always)]
-    fn expo_mant(self) -> (Self, Self) {
-        unsafe {
-            let b = _mm_castps_si128(self.0);
-            let e = _mm_sub_epi32(_mm_and_si128(_mm_srli_epi32::<23>(b), _mm_set1_epi32(0xff)), _mm_set1_epi32(127));
-            let m = _mm_or_si128(_mm_and_si128(b, _mm_set1_epi32(0x007f_ffff)), _mm_set1_epi32(0x3f80_0000));
-            (F4(_mm_cvtepi32_ps(e)), F4(_mm_castsi128_ps(m)))
-        }
-    }
-    #[inline(always)]
-    fn tan_filter(self) -> Self {
-        unsafe {
-            let lo = tan_f64!($ _mm_cvtps_pd(self.0), _mm_set1_pd, _mm_add_pd, _mm_mul_pd, _mm_div_pd);
-            let hi = tan_f64!($ _mm_cvtps_pd(_mm_movehl_ps(self.0, self.0)), _mm_set1_pd, _mm_add_pd, _mm_mul_pd, _mm_div_pd);
-            F4(_mm_movelh_ps(_mm_cvtpd_ps(lo), _mm_cvtpd_ps(hi)))
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-struct F8(__m256);
-ops!(F8, Add add _mm256_add_ps, Sub sub _mm256_sub_ps, Mul mul _mm256_mul_ps, Div div _mm256_div_ps);
-impl Vf for F8 {
-    const N: usize = 8;
-    #[inline(always)]
-    fn s(x: f32) -> Self { unsafe { F8(_mm256_set1_ps(x)) } }
-    #[inline(always)]
-    fn load(a: &[f32; LMAX]) -> Self { unsafe { F8(_mm256_loadu_ps(a.as_ptr())) } }
-    #[inline(always)]
-    fn store(self, a: &mut [f32; LMAX]) { unsafe { _mm256_storeu_ps(a.as_mut_ptr(), self.0) } }
-    #[inline(always)]
-    fn min(self, o: Self) -> Self { unsafe { F8(_mm256_min_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn max(self, o: Self) -> Self { unsafe { F8(_mm256_max_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn lt(self, o: Self) -> Self { unsafe { F8(_mm256_cmp_ps::<_CMP_LT_OQ>(self.0, o.0)) } }
-    #[inline(always)]
-    fn ge(self, o: Self) -> Self { unsafe { F8(_mm256_cmp_ps::<_CMP_GE_OQ>(self.0, o.0)) } }
-    #[inline(always)]
-    fn and(self, o: Self) -> Self { unsafe { F8(_mm256_and_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn or(self, o: Self) -> Self { unsafe { F8(_mm256_or_ps(self.0, o.0)) } }
-    #[inline(always)]
-    fn sem(self, o: Self) -> Self { unsafe { F8(_mm256_andnot_ps(o.0, self.0)) } }
-    #[inline(always)]
-    fn sel(self, a: Self, b: Self) -> Self { unsafe { F8(_mm256_blendv_ps(b.0, a.0, self.0)) } }
-    #[inline(always)]
-    fn bits(self) -> u32 { unsafe { _mm256_movemask_ps(self.0) as u32 } }
-    #[inline(always)]
-    fn pow2_magic(kb: Self) -> Self {
-        unsafe {
-            let k = _mm256_sub_epi32(_mm256_castps_si256(kb.0), _mm256_set1_epi32(MAGIC.to_bits() as i32));
-            F8(_mm256_castsi256_ps(_mm256_slli_epi32::<23>(_mm256_add_epi32(k, _mm256_set1_epi32(127)))))
-        }
-    }
-    #[inline(always)]
-    fn trunc_pow2(self) -> (Self, Self) {
-        unsafe {
-            let k = _mm256_cvttps_epi32(self.0);
-            (F8(_mm256_cvtepi32_ps(k)), F8(_mm256_castsi256_ps(_mm256_slli_epi32::<23>(_mm256_add_epi32(k, _mm256_set1_epi32(127))))))
-        }
-    }
-    #[inline(always)]
-    fn expo_mant(self) -> (Self, Self) {
-        unsafe {
-            let b = _mm256_castps_si256(self.0);
-            let e = _mm256_sub_epi32(_mm256_and_si256(_mm256_srli_epi32::<23>(b), _mm256_set1_epi32(0xff)), _mm256_set1_epi32(127));
-            let m = _mm256_or_si256(_mm256_and_si256(b, _mm256_set1_epi32(0x007f_ffff)), _mm256_set1_epi32(0x3f80_0000));
-            (F8(_mm256_cvtepi32_ps(e)), F8(_mm256_castsi256_ps(m)))
-        }
-    }
-    #[inline(always)]
-    fn tan_filter(self) -> Self {
-        unsafe {
-            let lo = tan_f64!($ _mm256_cvtps_pd(_mm256_castps256_ps128(self.0)), _mm256_set1_pd, _mm256_add_pd, _mm256_mul_pd, _mm256_div_pd);
-            let hi = tan_f64!($ _mm256_cvtps_pd(_mm256_extractf128_ps::<1>(self.0)), _mm256_set1_pd, _mm256_add_pd, _mm256_mul_pd, _mm256_div_pd);
-            F8(_mm256_set_m128(_mm256_cvtpd_ps(hi), _mm256_cvtpd_ps(lo)))
-        }
-    }
-}
-
-// ---- as contas de `fastmath` e do synth, nas pistas todas (mesma ordem das originais) ----
-
-#[inline(always)]
-fn vabs<V: Vf>(x: V) -> V {
-    x.sem(V::s(-0.0))
-}
-
-#[inline(always)]
-fn vtanh<V: Vf>(x: V) -> V {
-    let a = vabs(x);
-    let c = V::s;
-    let x2 = x * x;
-    let n = x * (c(135_135.0) + x2 * (c(17_325.0) + x2 * (c(378.0) + x2)));
-    let d = c(135_135.0) + x2 * (c(62_370.0) + x2 * (c(3_150.0) + x2 * c(28.0)));
-    let baixo = n / d;
-    let m = a.lt(c(2.0));
-    if m.bits() == (1u32 << V::N) - 1 {
-        return baixo;
-    }
-    let sinal = x.and(c(-0.0));
-    let y = c(2.0 * std::f32::consts::LOG2_E) * a.min(c(9.0));
-    let (k, p2) = (y + c(0.5)).trunc_pow2();
-    let r = (y - k) * c(std::f32::consts::LN_2);
-    let p = c(1.0) + r * (c(1.0) + r * (c(0.5) + r * (c(1.0 / 6.0) + r * (c(1.0 / 24.0) + r * (c(1.0 / 120.0) + r * c(1.0 / 720.0))))));
-    let e = p * p2;
-    let alto = (c(1.0) - c(2.0) / (e + c(1.0))).or(sinal);
-    let alto = c(9.0).ge(a).sel(alto, c(1.0).or(sinal));
-    m.sel(baixo, alto)
-}
-
-#[inline(always)]
-fn vexp2<V: Vf>(x: V) -> V {
-    let c = V::s;
-    let x = x.max(c(-120.0)).min(c(120.0));
-    let kb = x + c(MAGIC);
-    let k = kb - c(MAGIC);
-    let r = (x - k) * c(std::f32::consts::LN_2);
-    let p = c(1.0) + r * (c(1.0) + r * (c(0.5) + r * (c(1.0 / 6.0) + r * (c(1.0 / 24.0) + r * (c(1.0 / 120.0) + r * (c(1.0 / 720.0) + r * c(1.0 / 5040.0)))))));
-    p * V::pow2_magic(kb)
-}
-
-#[inline(always)]
-fn vlog2<V: Vf>(x: V) -> V {
-    let c = V::s;
-    let (e, m) = x.expo_mant();
-    let g = c(std::f32::consts::SQRT_2).lt(m);
-    let m = g.sel(m * c(0.5), m);
-    let e = e + g.and(c(1.0));
-    let s = (m - c(1.0)) / (m + c(1.0));
-    let s2 = s * s;
-    let ln = c(2.0) * s * (c(1.0) + s2 * (c(1.0 / 3.0) + s2 * (c(0.2) + s2 * (c(1.0 / 7.0) + s2 * c(1.0 / 9.0)))));
-    e + ln * c(std::f32::consts::LOG2_E)
-}
-
-/// `synth_engines::blep4` (com o `blep` de 2 pontos quando dt >= 0,25).
-#[inline(always)]
-fn vblep<V: Vf>(t: V, dt: V) -> V {
-    let c = V::s;
-    let (um, dois) = (c(1.0), c(2.0));
-    let comeco = t.lt(dois * dt);
-    let fim = (um - dois * dt).lt(t);
-    // quase sempre nenhuma pista está perto de uma borda
-    if comeco.or(fim).bits() == 0 {
-        return c(0.0);
-    }
-    let p6 = c(6.0);
-    let x = t / dt;
-    let a1 = c(-1.0) * (c(1.0 / 24.0) + (c(-4.0) * x + dois * x * x * x - c(0.75) * x * x * x * x + c(2.75)) / p6);
-    let u = dois - x;
-    let a2 = c(-1.0) * (u * u * u * u) / c(24.0);
-    let a = x.lt(um).sel(a1, a2);
-    let xf = (t - um) / dt;
-    let b1 = c(1.0 / 24.0) + (c(4.0) * xf - dois * xf * xf * xf - c(0.75) * xf * xf * xf * xf + c(2.75)) / p6;
-    let u = xf + dois;
-    let b2 = u * u * u * u / c(24.0);
-    let b = c(-1.0).lt(xf).sel(b1, b2);
-    let y = dois * comeco.sel(a, fim.and(b));
-    let grande = dt.ge(c(0.25));
-    if grande.bits() == 0 {
-        return y;
-    }
-    let c1 = x + x - x * x - um;
-    let c2 = xf * xf + xf + xf + um;
-    let y2 = t.lt(dt).sel(c1, (um - dt).lt(t).and(c2));
-    grande.sel(y2, y)
-}
-
-/// fase + dt, voltando ao passar de 1; devolve também onde voltou
-#[inline(always)]
-fn passo<V: Vf>(ph: V, dt: V) -> (V, V) {
-    let p = ph + dt;
-    let v = p.ge(V::s(1.0));
-    (p - v.and(V::s(1.0)), v)
-}
-
-#[inline(always)]
-fn limpa<V: Vf>(x: V) -> V {
-    x.sem(vabs(x).lt(V::s(1e-20)))
-}
-
-#[inline(always)]
-fn vsvf<V: Vf>(st: &mut [V; 2], x: V, a1: V, a2: V, a3: V) -> V {
-    let v3 = x - st[1];
-    let v1 = a1 * st[0] + a2 * v3;
-    let v2 = st[1] + a2 * st[0] + a3 * v3;
-    st[0] = limpa(V::s(2.0) * v1 - st[0]);
-    st[1] = limpa(V::s(2.0) * v2 - st[1]);
-    v2
-}
-
-#[inline(always)]
-fn vcoef<V: Vf>(g: V, q: V) -> [V; 4] {
-    let k = V::s(1.0) / q;
-    let a1 = V::s(1.0) / (V::s(1.0) + g * (g + k));
-    let a2 = g * a1;
-    [k, a1, a2, g * a2]
-}
-
-#[inline(always)]
-fn vladder<V: Vf>(s: &mut [V; 8], x: V, g: V, res: f32) -> V {
-    let k = 4.0 * res * 0.98;
-    let kv = V::s(k);
-    for _ in 0..2 {
-        let mut t = vtanh(x - kv * s[3]);
-        for i in 0..4 {
-            s[i] = s[i] + g * (t - s[i + 4]);
-            t = vtanh(s[i]);
-            s[i + 4] = t;
-        }
-    }
-    let y = s[3];
-    for i in 0..4 {
-        let z = vabs(s[i]).lt(V::s(1e-20));
-        s[i] = s[i].sem(z);
-        s[i + 4] = s[i + 4].sem(z);
-    }
-    y * V::s(1.0 + 0.6 * k)
-}
-
 /// Envelope de todas as pistas; `st` guarda o estágio (0 a 3) como número.
 #[inline(always)]
 fn venv<V: Vf>(v: &mut V, st: &mut V, k: &EnvK) -> V {
@@ -387,12 +66,195 @@ struct Bloco {
     vel_filter: f32,
     drive: f32,
     acc_k: f32,
+    hp: Option<SvfCoef>,
+    osc2_level: f32,
+    osc2_wave: Osc2Wave,
+    osc2_ratio: f32,
+    duo: bool,
 }
 
-/// Vozes -> pistas: um campo de cada voz do grupo (as pistas sem voz ficam em 0).
+/// Osciladores do motor ANALOG nas pistas.
+struct Banco<V: Vf> {
+    ph: [V; MAX_OSC],
+    slave: [V; MAX_OSC],
+    tri: [V; MAX_OSC],
+    fb: [V; MAX_OSC],
+    ph2: V,
+    tri2: V,
+    sub_ph: V,
+}
+
+/// O que os osciladores precisam saber e não muda no bloco.
+struct BancoK<'a> {
+    wave: Wave,
+    n_osc: usize,
+    uni: usize,
+    sr: f32,
+    leak: f32,
+    uni_det: &'a [f32; MAX_OSC],
+    pan: &'a [(f32, f32); MAX_OSC],
+    sub_level: f32,
+    rapido: bool,
+}
+
+/// `misc_wave`
+#[inline(always)]
+fn vmisc<V: Vf>(wave: Wave, ph: V, dt: V, ctrl: V, rapido: bool) -> V {
+    let c = V::s;
+    macro_rules! copia {
+        ($m:expr, $serra:expr) => {{
+            let d = dt * c($m);
+            let p = vfract(ph * c($m));
+            let y = if $serra { vserra(p, d, true) } else { vpulso(p, d, c(0.5), true) };
+            y.sem(c(0.45).lt(d))
+        }};
+    }
+    let y = if wave == Wave::ESaw {
+        (copia!(1.0, true) + c(0.35) * copia!(2.0, true) + c(0.2) * copia!(3.0, true)) * c(0.72)
+    } else {
+        (copia!(1.0, false) + c(0.3) * copia!(3.0, false) + c(0.15) * copia!(5.0, false)) * c(0.7)
+    };
+    let m = c(0.0).lt(ctrl);
+    if m.bits() == 0 {
+        return y;
+    }
+    m.sel(y + (vsin_fase(ph, rapido) - y) * ctrl, y)
+}
+
+/// `simple_osc`: (som, fase nova)
+#[inline(always)]
+fn vsimples<V: Vf>(p: V, tri: &mut V, dt: V, w: Osc2Wave, rapido: bool) -> (V, V) {
+    let c = V::s;
+    let quadrada = p.lt(c(0.5));
+    macro_rules! quad {
+        () => {{
+            let t2 = quadrada.sel(p + c(0.5), p - c(0.5));
+            quadrada.sel(c(1.0), c(-1.0)) + vblep(p, dt) - vblep(t2, dt)
+        }};
+    }
+    let y = match w {
+        Osc2Wave::Saw => vserra(p, dt, true),
+        Osc2Wave::Pulse | Osc2Wave::Ring => quad!(),
+        Osc2Wave::Triangle => {
+            *tri = *tri * c(0.9995) + quad!() * c(4.0) * dt;
+            *tri
+        }
+        Osc2Wave::Sine => vsin_fase(p, rapido),
+    };
+    (y, passo(p, dt).0)
+}
+
+impl<V: Vf> Banco<V> {
+    /// `analog_bank`: uma amostra de todas as vozes, na taxa `k.sr`.
+    #[inline(always)]
+    fn passo(&mut self, k: &BancoK, b: &Bloco, ctrl: V, f: V, freq: V, freq2: V) -> (V, V) {
+        let c = V::s;
+        let wave = k.wave;
+        let (mut l, mut rr) = (c(0.0), c(0.0));
+        let sem_sync = ctrl.lt(c(0.02));
+        let tem_sync = wave == Wave::Saw && sem_sync.bits() != cheia::<V>();
+        for i in 0..k.n_osc {
+            let det = if wave == Wave::SuperSaw {
+                const D: [f32; 7] = [0.0, -0.11, 0.11, -0.063, 0.063, -0.019, 0.019];
+                c(D[i]) * (c(0.05) + c(0.95) * ctrl) * c(1.0 + 0.2 * (k.uni as f32 - 1.0))
+            } else {
+                c(k.uni_det[i])
+            };
+            let fk = f * (c(1.0) + det);
+            let dt = (fk / c(k.sr)).min(c(0.45));
+            let p = self.ph[i];
+            let (p_novo, volta) = passo(p, dt);
+            self.ph[i] = p_novo;
+            let y = match wave {
+                Wave::Pulse => vpulso(p, dt, c(0.5) - c(0.45) * ctrl, true),
+                Wave::Triangle => {
+                    let sq = vpulso(p, dt, c(0.5), true);
+                    self.tri[i] = self.tri[i] * c(k.leak) + sq * c(4.0) * dt;
+                    vsin(self.tri[i] * (c(1.0) + c(3.0) * ctrl) * c(PI) * c(0.5), k.rapido)
+                }
+                Wave::ESaw | Wave::ESquare => vmisc(wave, p, dt, ctrl, k.rapido),
+                Wave::Sine => {
+                    let y = vsin(c(TAU) * p + self.fb[i] * ctrl * c(1.6), k.rapido);
+                    self.fb[i] = c(0.5) * (self.fb[i] + y);
+                    y
+                }
+                _ if !tem_sync => {
+                    let y = vserra(p, dt, true);
+                    if wave == Wave::SuperSaw && i > 0 { y * (c(0.25) + c(0.6) * ctrl) } else { y }
+                }
+                _ => {
+                    // SYNC: o mestre zera o escravo
+                    let ratio = c(1.0) + c(4.0) * ctrl;
+                    let sdt = (dt * ratio).min(c(0.45));
+                    let e = volta.sel(p_novo * ratio, self.slave[i]);
+                    // nas pistas sem SYNC toca a própria fase (e o escravo não anda)
+                    let (o, od) = (sem_sync.sel(p, e), sem_sync.sel(dt, sdt));
+                    let y = vserra(o, od, true);
+                    self.slave[i] = sem_sync.sel(self.slave[i], passo(e, sdt).0);
+                    y
+                }
+            };
+            l = l + y * c(k.pan[i].0);
+            rr = rr + y * c(k.pan[i].1);
+        }
+        let norm = c((if wave == Wave::SuperSaw { 0.5 } else { 1.0 / (k.n_osc as f32).sqrt() }) * std::f32::consts::SQRT_2);
+        l = l * norm;
+        rr = rr * norm;
+        if b.osc2_level > 0.0 {
+            let f2 = if b.duo { f * (freq2 / freq.max(c(1.0))) } else { f } * c(b.osc2_ratio);
+            let dt2 = (f2 / c(k.sr)).min(c(0.45));
+            let (y, p) = vsimples(self.ph2, &mut self.tri2, dt2, b.osc2_wave, k.rapido);
+            self.ph2 = p;
+            let y = if b.osc2_wave == Osc2Wave::Ring { (l + rr) * c(0.5) * y } else { y } * c(b.osc2_level);
+            l = l + y;
+            rr = rr + y;
+        }
+        if k.sub_level > 0.0 {
+            let (y, p) = vsimples(self.sub_ph, &mut c(0.0), (f * c(0.5) / c(k.sr)).min(c(0.45)), Osc2Wave::Pulse, false);
+            self.sub_ph = p;
+            let y = y * c(k.sub_level);
+            l = l + y;
+            rr = rr + y;
+        }
+        (l, rr)
+    }
+}
+
+/// Os filtros de subir e descer das saturações das vozes (os dois canais).
+enum Sat<V: Vf> {
+    Nao,
+    Eco([Satura2<V>; 2]),
+    Max([Satura4<V>; 2]),
+}
+
+/// A curva `tanh(x·a)·b` na taxa de saída, a 2x ou a 4x.
+#[inline(always)]
+fn satura<V: Vf>(o: &mut Sat<V>, x: V, ch: usize, a: V, b: V) -> V {
+    match o {
+        Sat::Nao => vtanh(x * a) * b,
+        Sat::Eco(o) => {
+            let u = o[ch].sobe(x);
+            o[ch].down.run([vtanh(u[0] * a) * b, vtanh(u[1] * a) * b])
+        }
+        Sat::Max(o) => {
+            let u = o[ch].up.run(x);
+            o[ch].down.run([vtanh(u[0] * a) * b, vtanh(u[1] * a) * b, vtanh(u[2] * a) * b, vtanh(u[3] * a) * b])
+        }
+    }
+}
+
+/// Decimação do motor (um canal) ou dos osciladores (dois).
+enum Desce<V: Vf> {
+    Nao,
+    Eco(Desce2<V>),
+    Max(Desce4<V>),
+}
+
+/// Vozes -> pistas: um campo de cada voz do grupo (as que sobram copiam a primeira).
 #[inline(always)]
 fn junta<V: Vf>(vz: &[Voice; MAX_VOICES], ids: &[usize], f: impl Fn(&Voice) -> f32) -> V {
-    let mut a = [0f32; LMAX];
+    // (as pistas vazias copiam a primeira voz: contas com 0 dariam NaN e tirariam atalhos)
+    let mut a = [f(&vz[ids[0]]); LMAX];
     for (x, &i) in a.iter_mut().zip(ids) {
         *x = f(&vz[i]);
     }
@@ -412,18 +274,7 @@ fn solta<V: Vf>(x: V, vz: &mut [Voice; MAX_VOICES], ids: &[usize], f: impl Fn(&m
 impl KvSynth {
     /// O protótipo sabe tocar o som de agora?
     pub fn simd_serve(&self) -> bool {
-        self.engine == Engine::Analog
-            && self.smp.is_none()
-            && self.oversample == 0
-            && self.arp == Arp::Off
-            && matches!(self.wave, Wave::Saw | Wave::SuperSaw | Wave::Pulse)
-            && (!self.filter_on || matches!(self.filter, Filter::Lp12 | Filter::Lp24 | Filter::Ladder))
-            && self.osc2_level <= 0.0
-            && !(self.mono && self.duo)
-            && self.sub_level <= 0.0
-            && self.noise_level <= 0.0
-            && self.ring_depth <= 0.0
-            && self.hp_cutoff <= 12.0
+        self.smp.is_none() && self.arp == Arp::Off
     }
 
     /// Bloco estéreo com as vozes em grupos de `self.simd` (ou uma por vez, se o som não servir).
@@ -481,6 +332,18 @@ impl KvSynth {
         let (fa, fd, fs, fr) = if self.fenv_own { (self.fenv_attack, self.fenv_decay, self.fenv_sustain, self.fenv_release) } else { (a, d, s, r) };
         let bc = self.bend_cents;
         let kt = self.key_track.clamp(0.0, 1.0);
+        // 2º oscilador: no DUO sem nível ajustado, com o nível e a forma do OSC 1
+        let (osc2_level, osc2_wave) = if self.mono && self.duo && self.osc2_level <= 0.0 {
+            (1.0, match self.wave {
+                Wave::Saw | Wave::SuperSaw | Wave::ESaw => Osc2Wave::Saw,
+                Wave::Pulse | Wave::ESquare => Osc2Wave::Pulse,
+                Wave::Triangle => Osc2Wave::Triangle,
+                Wave::Sine => Osc2Wave::Sine,
+            })
+        } else {
+            (self.osc2_level.clamp(0.0, 1.0), self.osc2_wave)
+        };
+        let (o2s, o2c) = (self.osc2_semis, self.osc2_cents);
         let b = Bloco {
             uni,
             glide_k: if glide > 0.0 { self.memo.get(M_GLIDE, [glide, sr, 0.0, 0.0], || 1.0 - (-1.0 / (glide * sr * 0.3)).exp()) } else { 1.0 },
@@ -494,6 +357,11 @@ impl KvSynth {
             vel_filter: self.vel_filter.clamp(0.0, 1.0),
             drive: self.drive.clamp(0.0, 1.0),
             acc_k: self.memo.get(M_ACC, [sr, 0.0, 0.0, 0.0], || (-1.0 / (0.15 * sr)).exp()),
+            hp: if self.hp_cutoff > 12.0 { Some(svf_coef(svf_g(self.hp_cutoff.min(sr * 0.45), sr), 0.5 + self.hp_res.clamp(0.0, 1.0) * 8.0)) } else { None },
+            osc2_level,
+            osc2_wave,
+            osc2_ratio: self.memo.get(M_OSC2, [o2s, o2c, 0.0, 0.0], || 2f32.powf((o2s + o2c / 100.0) / 12.0)),
+            duo: self.mono && self.duo,
         };
         self.atualiza_pan(uni);
         // ---- as vozes, em grupos, na ordem de sempre (a soma sai igual) ----
@@ -551,33 +419,122 @@ impl KvSynth {
     fn grupo<V: Vf>(&mut self, ids: &[usize], q: &[Quadro], b: &Bloco, out_l: &mut [f32], out_r: &mut [f32]) {
         let c = V::s;
         let sr = self.sr;
+        let rapido = self.simd_rapido;
         let wave = self.wave;
+        let os = self.oversample.min(2);
+        let sub = self.sub();
         let n_osc = if wave == Wave::SuperSaw { MAX_OSC } else { b.uni };
+        let analog = self.engine == Engine::Analog;
         // ---- vozes -> pistas ----
         let vz = &mut self.voices;
+        let ext = &mut self.ext;
         macro_rules! pega {
             ($($c:ident),*) => { $(let $c: V = junta(vz, ids, |v| v.$c);)* };
         }
         macro_rules! pega_mut {
             ($($c:ident),*) => { $(let mut $c: V = junta(vz, ids, |v| v.$c);)* };
         }
+        /// as vozes do grupo, para juntar os filtros de meia banda
+        macro_rules! refs {
+            ($de:expr, $v:ident => $c:expr) => {{
+                let mut r = [{ let $v = &$de[ids[0]]; &$c }; LMAX];
+                for (x, &i) in r.iter_mut().zip(ids) {
+                    let $v = &$de[i];
+                    *x = &$c;
+                }
+                r
+            }};
+        }
+        let todas = (1u32 << ids.len()) - 1;
         pega!(vel, target_freq, target_freq2, cut_var);
-        pega_mut!(freq, freq2, drift, drift_target, vib_time, acc_env, acc_cap);
+        pega_mut!(freq, freq2, drift, drift_target, vib_time, acc_env, acc_cap, ring_ph);
         let (mut amp_v, mut amp_s): (V, V) = (junta(vz, ids, |v| v.amp.v), junta(vz, ids, |v| v.amp.stage as f32));
         let (mut fe_v, mut fe_s): (V, V) = (junta(vz, ids, |v| v.fenv.v), junta(vz, ids, |v| v.fenv.stage as f32));
-        let (mut ph, mut slave) = ([c(0.0); MAX_OSC], [c(0.0); MAX_OSC]);
-        for k in 0..n_osc {
-            ph[k] = junta(vz, ids, |v| v.osc[k].ph);
-            slave[k] = junta(vz, ids, |v| v.osc[k].slave);
+        let mut vivas = todas;
+        // osciladores (ANALOG) ou motor
+        let mut banco = Banco::<V> { ph: [c(0.0); MAX_OSC], slave: [c(0.0); MAX_OSC], tri: [c(0.0); MAX_OSC], fb: [c(0.0); MAX_OSC], ph2: c(0.0), tri2: c(0.0), sub_ph: c(0.0) };
+        let osc4 = analog && os >= 2 && wave != Wave::Sine;
+        let mut desce = [Desce::<V>::Nao, Desce::Nao];
+        let serve = motores::serve(self.engine, &self.fm4);
+        let mut motor = None;
+        if analog {
+            for k in 0..n_osc {
+                banco.ph[k] = junta(vz, ids, |v| v.osc[k].ph);
+                banco.slave[k] = junta(vz, ids, |v| v.osc[k].slave);
+                banco.tri[k] = junta(vz, ids, |v| v.osc[k].tri);
+                banco.fb[k] = junta(vz, ids, |v| v.osc[k].fb);
+            }
+            banco.ph2 = junta(vz, ids, |v| v.osc2.ph);
+            banco.tri2 = junta(vz, ids, |v| v.osc2.tri);
+            banco.sub_ph = junta(vz, ids, |v| v.sub_ph);
+            if osc4 {
+                let r = refs!(vz, v => v.os_osc);
+                desce = [Desce::Max(Desce4::junta2(&r[..ids.len()], 0)), Desce::Max(Desce4::junta2(&r[..ids.len()], 1))];
+            }
+        } else {
+            for &i in ids {
+                let ex = &mut ext[i];
+                ex.set_held(vz[i].gate);
+                ex.wt_half = os >= 1;
+                if self.engine == Engine::Fm4 {
+                    ex.fm4 = self.fm4;
+                }
+                ex.os_fator = if self.engine.aliases() { [1.0, 2.0, 4.0][os as usize] } else { 1.0 };
+            }
+            if serve {
+                motor = Some(Motor::<V>::junta(self.engine, ext, ids));
+                if self.engine.aliases() && os == 1 {
+                    let r = refs!(ext, v => v.os2);
+                    desce[0] = Desce::Eco(Desce2::junta1(&r[..ids.len()]));
+                } else if self.engine.aliases() && os == 2 {
+                    let r = refs!(ext, v => v.os);
+                    desce[0] = Desce::Max(Desce4::junta1(&r[..ids.len()]));
+                }
+            }
         }
+        let vezes = if osc4 || (!analog && self.engine.aliases() && os == 2) { 4 } else if !analog && self.engine.aliases() && os == 1 { 2 } else { 1 };
+        let fixo = Fixo { eng: self.engine, sub, table: self.table, sr: sr * vezes as f32, half: os >= 1, os_fator: vezes as f32, rapido };
+        let banco_k = BancoK {
+            wave,
+            n_osc,
+            uni: b.uni,
+            sr: fixo.sr,
+            leak: if osc4 { 0.999875 } else { 0.9995 },
+            uni_det: &self.uni_det,
+            pan: &self.pan_gains,
+            sub_level: self.sub_level,
+            rapido,
+        };
+        // DRIVE e saturação do circuito
+        macro_rules! sat {
+            ($quatro:ident, $dois:ident, $usa:expr) => {
+                match os {
+                    1 if $usa => {
+                        let r = refs!(vz, v => v.$dois);
+                        Sat::Eco([Satura2::junta(&r[..ids.len()], 0), Satura2::junta(&r[..ids.len()], 1)])
+                    }
+                    2 if $usa => {
+                        let r = refs!(vz, v => v.$quatro);
+                        Sat::Max([Satura4::junta(&r[..ids.len()], 0), Satura4::junta(&r[..ids.len()], 1)])
+                    }
+                    _ => Sat::<V>::Nao,
+                }
+            };
+        }
+        let mut sat_drive = sat!(os_drive, os2_drive, b.drive > 0.0);
+        let mut sat_out = sat!(os_out, os2_out, true);
+        let atraso = [0, crate::oversample::LATENCY2 as usize, crate::oversample::LATENCY as usize][os as usize];
+        // filtros
         let escada = self.filter_on && self.filter == Filter::Ladder;
+        let epoca = if self.filter_on { self.filter.vintage() } else { None };
         let n_svf = match self.filter {
-            Filter::Lp12 if self.filter_on => 2,
+            Filter::Lp12 | Filter::BandPass | Filter::HighPass if self.filter_on => 2,
             Filter::Lp24 if self.filter_on => 4,
             _ => 0,
         };
         let mut lad = [[c(0.0); 8]; 2];
         let mut svf = [[c(0.0); 2]; 4];
+        let mut hp = [[c(0.0); 2]; 2];
         if escada {
             for ch in 0..2 {
                 for k in 0..8 {
@@ -590,9 +547,21 @@ impl KvSynth {
                 svf[j][k] = junta(vz, ids, |v| v.svf[j][k]);
             }
         }
+        if b.hp.is_some() {
+            for j in 0..2 {
+                for k in 0..2 {
+                    hp[j][k] = junta(vz, ids, |v| v.hp[j][k]);
+                }
+            }
+        }
         let mut last = [c(0.0); 2];
-        // últimos volumes (o `g_hist` das vozes)
+        // últimos volumes (o `g_hist` das vozes): a posição 0 é a primeira amostra do bloco
         let mut gh = [c(0.0); G_HIST];
+        if atraso > 0 {
+            for (d, g) in gh.iter_mut().enumerate() {
+                *g = junta(vz, ids, |v| v.g_hist[(v.g_w as usize + d) % G_HIST]);
+            }
+        }
         // a deriva muda de alvo a cada ~0,4 s, em horas diferentes: conta até a próxima
         let dr_max = (sr * 0.4) as u32;
         let falta = |vz: &[Voice; MAX_VOICES], ja: u32| ids.iter().map(|&i| (dr_max + 1).saturating_sub(vz[i].drift_t + ja).max(1)).min().unwrap_or(u32::MAX);
@@ -604,12 +573,40 @@ impl KvSynth {
         let dr_k = c(1.0 / (sr * 0.5));
         let usa_env_osc = self.osc_env_on;
         let (drive_g, drive_out) = (c(1.0 + 5.0 * b.drive), c(1.5 / (1.5 + 5.0 * b.drive)));
-        let norm = c((if wave == Wave::SuperSaw { 0.5 } else { 1.0 / (n_osc as f32).sqrt() }) * std::f32::consts::SQRT_2);
         let mut soma = [0f32; LMAX];
+
+        // devolve o motor da voz da pista `j` (no fim do bloco, ou quando a voz acaba)
+        macro_rules! solta_motor {
+            ($j:expr) => {
+                if let Some(m) = &motor {
+                    let ex = &mut ext[ids[$j]];
+                    m.solta(self.engine, ex, $j);
+                    match &desce[0] {
+                        Desce::Eco(d) => d.solta1(&mut ex.os2, $j),
+                        Desce::Max(d) => d.solta1(&mut ex.os, $j),
+                        Desce::Nao => {}
+                    }
+                }
+            };
+        }
 
         for (t, x) in q.iter().enumerate() {
             let amp = venv(&mut amp_v, &mut amp_s, &b.amp_k);
             let fe = venv(&mut fe_v, &mut fe_s, &b.fenv_k);
+            // voz que acabou agora: não soa mais e o motor dela para onde está
+            let agora = amp_s.ge(c(0.5)).bits() & todas;
+            if agora != vivas {
+                let mut acabou = vivas & !agora;
+                while acabou != 0 {
+                    let j = acabou.trailing_zeros() as usize;
+                    solta_motor!(j);
+                    acabou &= acabou - 1;
+                }
+                vivas = agora;
+                if vivas == 0 {
+                    break;
+                }
+            }
             freq = freq + (target_freq - freq) * glide_k;
             freq2 = freq2 + (target_freq2 - freq2) * glide_k;
             acc_env = acc_env * acc_k;
@@ -650,55 +647,84 @@ impl KvSynth {
             let ctrl = if self.env_ctrl != 0.0 { (c(x.ctrl) + c(self.env_ctrl) * fe).max(c(0.0)).min(c(1.0)) } else { c(x.ctrl) };
             let f = freq * bend * vexp2(cents * c(1.0 / 1200.0));
 
-            // ---- osciladores (`analog_bank`) ----
-            let (mut l, mut rr) = (c(0.0), c(0.0));
-            let sem_sync = ctrl.lt(c(0.02));
-            let tem_sync = wave == Wave::Saw && sem_sync.bits() != (1u32 << V::N) - 1;
-            for k in 0..n_osc {
-                let det = if wave == Wave::SuperSaw {
-                    const D: [f32; 7] = [0.0, -0.11, 0.11, -0.063, 0.063, -0.019, 0.019];
-                    c(D[k]) * (c(0.05) + c(0.95) * ctrl) * c(1.0 + 0.2 * (b.uni as f32 - 1.0))
+            // ---- osciladores ou motor ----
+            let (mut l, mut rr);
+            if analog {
+                let mut s = [[c(0.0); 4]; 2];
+                for j in 0..vezes {
+                    let (p, q) = banco.passo(&banco_k, b, ctrl, f, freq, freq2);
+                    (s[0][j], s[1][j]) = (p, q);
+                }
+                let [d0, d1] = &mut desce;
+                (l, rr) = match (d0, d1) {
+                    (Desce::Max(a), Desce::Max(b)) => (a.run(s[0]), b.run(s[1])),
+                    _ => (s[0][0], s[1][0]),
+                };
+            } else {
+                let env = fe.max(amp * c(0.5));
+                let y = if let Some(m) = &mut motor {
+                    let mut s = [c(0.0); 4];
+                    for z in s[..vezes].iter_mut() {
+                        *z = m.tick(&fixo, ext, ids, vivas, f, ctrl, env);
+                    }
+                    match &mut desce[0] {
+                        Desce::Nao => s[0],
+                        Desce::Eco(d) => d.run([s[0], s[1]]),
+                        Desce::Max(d) => d.run(s),
+                    }
                 } else {
-                    c(self.uni_det[k])
+                    // uma voz por vez
+                    let (mut fa, mut ca, mut ea, mut y) = ([0f32; LMAX], [0f32; LMAX], [0f32; LMAX], [0f32; LMAX]);
+                    f.store(&mut fa);
+                    ctrl.store(&mut ca);
+                    env.store(&mut ea);
+                    for (j, &i) in ids.iter().enumerate() {
+                        if vivas >> j & 1 == 0 {
+                            continue;
+                        }
+                        let ex = &mut ext[i];
+                        if self.engine == Engine::Resynth {
+                            y[j] = motores::ressintese::<V>(ex, &fixo, fa[j], ca[j]);
+                            continue;
+                        }
+                        let mut s = [0f32; 4];
+                        for z in s[..vezes].iter_mut() {
+                            *z = ex.tick(self.engine, sub, self.table, fa[j], ca[j], ea[j], fixo.sr);
+                        }
+                        y[j] = match vezes {
+                            4 => ex.os.run(s),
+                            2 => ex.os2.run([s[0], s[1]]),
+                            _ => s[0],
+                        };
+                    }
+                    V::load(&y)
                 };
-                let fk = f * (c(1.0) + det);
-                let dt = (fk / c(sr)).min(c(0.45));
-                let p = ph[k];
-                let (p_novo, volta) = passo(p, dt);
-                ph[k] = p_novo;
-                let y = match wave {
-                    Wave::Pulse => {
-                        let pw = c(0.5) - c(0.45) * ctrl;
-                        let y = p.lt(pw).sel(c(1.0), c(-1.0)) + vblep(p, dt);
-                        let t2 = p - pw;
-                        let t2 = t2 + t2.lt(c(0.0)).and(c(1.0));
-                        y - vblep(t2, dt)
-                    }
-                    _ if !tem_sync => {
-                        let y = c(2.0) * p - c(1.0) - vblep(p, dt);
-                        if wave == Wave::SuperSaw && k > 0 { y * (c(0.25) + c(0.6) * ctrl) } else { y }
-                    }
-                    _ => {
-                        // SYNC: o mestre zera o escravo
-                        let ratio = c(1.0) + c(4.0) * ctrl;
-                        let sdt = (dt * ratio).min(c(0.45));
-                        let e = volta.sel(p_novo * ratio, slave[k]);
-                        // nas pistas sem SYNC toca a própria fase (e o escravo não anda)
-                        let (o, od) = (sem_sync.sel(p, e), sem_sync.sel(dt, sdt));
-                        let y = c(2.0) * o - c(1.0) - vblep(o, od);
-                        slave[k] = sem_sync.sel(slave[k], passo(e, sdt).0);
-                        y
-                    }
-                };
-                l = l + y * c(self.pan_gains[k].0);
-                rr = rr + y * c(self.pan_gains[k].1);
+                (l, rr) = (y, y);
             }
-            l = l * norm;
-            rr = rr * norm;
+            // ruído (todos os motores)
+            if self.noise_level > 0.0 {
+                let mut a = [0f32; LMAX];
+                for (z, &i) in a.iter_mut().zip(ids) {
+                    let v = &mut vz[i];
+                    v.rng ^= v.rng << 13;
+                    v.rng ^= v.rng >> 17;
+                    v.rng ^= v.rng << 5;
+                    *z = ((v.rng as f32 / u32::MAX as f32) * 2.0 - 1.0) * self.noise_level;
+                }
+                let n = V::load(&a);
+                l = l + n;
+                rr = rr + n;
+            }
+            // passa-altas antes do filtro
+            if let Some(k) = &b.hp {
+                let k = [c(k.k), c(k.a1), c(k.a2), c(k.a3)];
+                l = vsvf3(&mut hp[0], l, &k).2;
+                rr = vsvf3(&mut hp[1], rr, &k).2;
+            }
             // DRIVE antes do filtro
             if b.drive > 0.0 {
-                l = vtanh(l * drive_g) * drive_out;
-                rr = vtanh(rr * drive_g) * drive_out;
+                l = satura(&mut sat_drive, l, 0, drive_g, drive_out);
+                rr = satura(&mut sat_drive, rr, 1, drive_g, drive_out);
             }
             // ---- filtro ----
             if self.filter_on {
@@ -710,61 +736,107 @@ impl KvSynth {
                     .max(c(20.0))
                     .min(c(sr * 0.45));
                 let g = c(PI) * fc / c(sr);
-                if escada {
-                    // a exponencial da biblioteca C, pista por pista (para sair igual bit a bit)
-                    let e = c(-TAU) * (fc / c(sr * 2.0)).min(c(0.45));
-                    let mut a = [0f32; LMAX];
-                    e.store(&mut a);
-                    for z in a[..V::N].iter_mut() {
-                        *z = 1.0 - z.exp();
+                match self.filter {
+                    Filter::Ladder => {
+                        let g = c(1.0) - vexp(c(-TAU) * (fc / c(sr * 2.0)).min(c(0.45)), rapido);
+                        l = vladder(&mut lad[0], l, g, x.res);
+                        rr = vladder(&mut lad[1], rr, g, x.res);
                     }
-                    let g = V::load(&a);
-                    l = vladder(&mut lad[0], l, g, x.res);
-                    rr = vladder(&mut lad[1], rr, g, x.res);
-                } else if n_svf == 4 {
-                    let g = g.tan_filter();
-                    let [_, a1, a2, a3] = vcoef(g, c(0.54));
-                    let [_, b1, b2, b3] = vcoef(g, c(0.7 + x.res * 12.0));
-                    let y = vsvf(&mut svf[0], l, a1, a2, a3);
-                    l = vtanh(vsvf(&mut svf[1], y, b1, b2, b3) * c(0.9)) / c(0.9);
-                    let y = vsvf(&mut svf[2], rr, a1, a2, a3);
-                    rr = vtanh(vsvf(&mut svf[3], y, b1, b2, b3) * c(0.9)) / c(0.9);
-                } else {
-                    let [_, a1, a2, a3] = vcoef(g.tan_filter(), c(0.6 + x.res * 9.0));
-                    l = vsvf(&mut svf[0], l, a1, a2, a3);
-                    rr = vsvf(&mut svf[1], rr, a1, a2, a3);
+                    Filter::Lp24 => {
+                        let g = g.tan_filter();
+                        let k1 = vcoef(g, c(0.54));
+                        let k2 = vcoef(g, c(0.7 + x.res * 12.0));
+                        let y = vsvf3(&mut svf[0], l, &k1).0;
+                        l = vtanh(vsvf3(&mut svf[1], y, &k2).0 * c(0.9)) / c(0.9);
+                        let y = vsvf3(&mut svf[2], rr, &k1).0;
+                        rr = vtanh(vsvf3(&mut svf[3], y, &k2).0 * c(0.9)) / c(0.9);
+                    }
+                    Filter::Lp12 => {
+                        let k = vcoef(g.tan_filter(), c(0.6 + x.res * 9.0));
+                        l = vsvf3(&mut svf[0], l, &k).0;
+                        rr = vsvf3(&mut svf[1], rr, &k).0;
+                    }
+                    Filter::BandPass => {
+                        let k = vcoef(g.tan_filter(), c(0.9 + x.res * 12.0));
+                        l = vsvf3(&mut svf[0], l, &k).1 * c(1.5);
+                        rr = vsvf3(&mut svf[1], rr, &k).1 * c(1.5);
+                    }
+                    Filter::HighPass => {
+                        let k = vcoef(g.tan_filter(), c(0.6 + x.res * 12.0));
+                        l = vsvf3(&mut svf[0], l, &k).2;
+                        rr = vsvf3(&mut svf[1], rr, &k).2;
+                    }
+                    _ => {
+                        // filtros de época: uma voz por vez
+                        let m = epoca.unwrap();
+                        let hq = self.filter_hq;
+                        let (mut fa, mut la, mut ra) = ([0f32; LMAX], [0f32; LMAX], [0f32; LMAX]);
+                        fc.store(&mut fa);
+                        l.store(&mut la);
+                        rr.store(&mut ra);
+                        for (j, &i) in ids.iter().enumerate() {
+                            let v = &mut vz[i];
+                            let g = vintage_g(fa[j], sr, hq);
+                            la[j] = vintage_run(m, &mut v.s[0], &mut v.xp[0], la[j], g, x.res, hq);
+                            ra[j] = vintage_run(m, &mut v.s[1], &mut v.xp[1], ra[j], g, x.res, hq);
+                        }
+                        l = V::load(&la);
+                        rr = V::load(&ra);
+                    }
                 }
             }
+            // modulador em anel depois do filtro (CS-80)
+            if self.ring_depth > 0.0 {
+                let depth = self.ring_depth.clamp(0.0, 1.0);
+                let e = if self.ring_env != 0.0 { vpow2(c(self.ring_env) * fe * c(4.0), rapido) } else { c(1.0) };
+                let speed = (c(self.ring_speed) * e).min(c(RING_MAX_HZ));
+                ring_ph = vfract(ring_ph + speed / c(sr));
+                let m = c(1.0 - depth) + c(depth) * vsin_fase(ring_ph, rapido);
+                l = l * m;
+                rr = rr * m;
+            }
             // circuito: satura de leve os picos da ressonância
-            l = vtanh(l * c(0.8)) * c(1.25);
-            rr = vtanh(rr * c(0.8)) * c(1.25);
+            l = satura(&mut sat_out, l, 0, c(0.8), c(1.25));
+            rr = satura(&mut sat_out, rr, 1, c(0.8), c(1.25));
             let acc_g = c(1.0) + c(self.accent * 0.9) * acc_env;
             let g = amp * (c(1.0 - b.vel_amp) + c(b.vel_amp) * vel) * c(0.33) * acc_g;
             gh[t % G_HIST] = g;
+            let g = gh[(t + G_HIST - atraso) % G_HIST];
             last = [l * g, rr * g];
             // soma na ordem das vozes, como o motor de sempre (assim sai igual bit a bit)
             last[0].store(&mut soma);
-            for z in &soma[..ids.len()] {
-                out_l[t] += z;
+            for (j, z) in soma[..ids.len()].iter().enumerate() {
+                if vivas >> j & 1 != 0 {
+                    out_l[t] += z;
+                }
             }
             last[1].store(&mut soma);
-            for z in &soma[..ids.len()] {
-                out_r[t] += z;
+            for (j, z) in soma[..ids.len()].iter().enumerate() {
+                if vivas >> j & 1 != 0 {
+                    out_r[t] += z;
+                }
             }
         }
 
-        // ---- pistas -> vozes ----
+        // ---- pistas -> vozes (o resto do estado de quem acabou é zerado na próxima nota) ----
         macro_rules! devolve {
             ($($c:ident),*) => { $(solta($c, vz, ids, |v, x| v.$c = x);)* };
         }
-        devolve!(freq, freq2, drift, drift_target, vib_time, acc_env, acc_cap);
+        devolve!(freq, freq2, drift, drift_target, vib_time, acc_env, acc_cap, ring_ph);
         solta(amp_v, vz, ids, |v, x| v.amp.v = x);
         solta(amp_s, vz, ids, |v, x| v.amp.stage = x as u8);
         solta(fe_v, vz, ids, |v, x| v.fenv.v = x);
         solta(fe_s, vz, ids, |v, x| v.fenv.stage = x as u8);
-        for k in 0..n_osc {
-            solta(ph[k], vz, ids, |v, x| v.osc[k].ph = x);
-            solta(slave[k], vz, ids, |v, x| v.osc[k].slave = x);
+        if analog {
+            for k in 0..n_osc {
+                solta(banco.ph[k], vz, ids, |v, x| v.osc[k].ph = x);
+                solta(banco.slave[k], vz, ids, |v, x| v.osc[k].slave = x);
+                solta(banco.tri[k], vz, ids, |v, x| v.osc[k].tri = x);
+                solta(banco.fb[k], vz, ids, |v, x| v.osc[k].fb = x);
+            }
+            solta(banco.ph2, vz, ids, |v, x| v.osc2.ph = x);
+            solta(banco.tri2, vz, ids, |v, x| v.osc2.tri = x);
+            solta(banco.sub_ph, vz, ids, |v, x| v.sub_ph = x);
         }
         if escada {
             for ch in 0..2 {
@@ -778,17 +850,43 @@ impl KvSynth {
                 solta(svf[j][k], vz, ids, |v, x| v.svf[j][k] = x);
             }
         }
+        if b.hp.is_some() {
+            for j in 0..2 {
+                for k in 0..2 {
+                    solta(hp[j][k], vz, ids, |v, x| v.hp[j][k] = x);
+                }
+            }
+        }
         solta(last[0], vz, ids, |v, x| v.last[0] = x);
         solta(last[1], vz, ids, |v, x| v.last[1] = x);
         let n = q.len();
         for t in n.saturating_sub(G_HIST)..n {
             solta(gh[t % G_HIST], vz, ids, |v, x| v.g_hist[(v.g_w as usize + t) % G_HIST] = x);
         }
-        for &i in ids {
+        for (j, &i) in ids.iter().enumerate() {
+            if vivas >> j & 1 != 0 {
+                solta_motor!(j);
+            }
             let v = &mut vz[i];
+            for ch in 0..2 {
+                if osc4 {
+                    if let Desce::Max(d) = &desce[ch] {
+                        d.solta2(&mut v.os_osc, j, ch);
+                    }
+                }
+                match &sat_drive {
+                    Sat::Eco(o) => o[ch].solta(&mut v.os2_drive, j, ch),
+                    Sat::Max(o) => o[ch].solta(&mut v.os_drive, j, ch),
+                    Sat::Nao => {}
+                }
+                match &sat_out {
+                    Sat::Eco(o) => o[ch].solta(&mut v.os2_out, j, ch),
+                    Sat::Max(o) => o[ch].solta(&mut v.os_out, j, ch),
+                    Sat::Nao => {}
+                }
+            }
             v.g_w = ((v.g_w as usize + n) % G_HIST) as u8;
             v.drift_t += dr_ja;
-            // a voz que acabou de soltar fica livre (o resto do estado é zerado na próxima nota)
             v.active = v.amp.stage != 0;
         }
     }
@@ -830,7 +928,7 @@ mod tests {
     #[test]
     fn vozes_juntas_soam_iguais_bit_a_bit() {
         type Ajuste = (&'static str, fn(&mut KvSynth));
-        let casos: [Ajuste; 11] = [
+        let casos: Vec<Ajuste> = vec![
             ("saw lp24", |_| {}),
             ("saw unison lp12", |s| { s.unison = 3; s.filter = Filter::Lp12; }),
             ("escada com drive", |s| { s.filter = Filter::Ladder; s.drive = 0.8; s.resonance = 1.0; }),
@@ -842,13 +940,27 @@ mod tests {
             ("vibrato, glide e bend", |s| { s.vibrato = Vibrato::Delay; s.vib_delay = 0.1; s.glide = 0.1; s.mono = true; s.bend_cents = 130.0; s.osc_env = 0.3; }),
             ("acento e envelope proprio", |s| { s.accent = 0.8; s.fenv_own = true; s.fenv_decay = 0.1; s.fenv_sustain = 0.1; s.fenv_invert = true; }),
             ("morph", |s| { s.morph_src = [1.0, 0.4, 0.0]; s.morph[0] = [0.5, 0.3, 0.4, 0.2, 0.3, 0.0]; s.morph[1][MORPH_CUTOFF] = -0.6; }),
+            ("triangulo, bp", |s| { s.wave = Wave::Triangle; s.osc_ctrl = 0.4; s.filter = Filter::BandPass; }),
+            ("seno com realimentacao, hp", |s| { s.wave = Wave::Sine; s.osc_ctrl = 0.7; s.filter = Filter::HighPass; s.cutoff = 300.0; }),
+            ("esaw com osc 2 e sub", |s| { s.wave = Wave::ESaw; s.osc_ctrl = 0.3; s.osc2_level = 0.6; s.osc2_wave = Osc2Wave::Triangle; s.sub_level = 0.5; }),
+            ("esquare com anel", |s| { s.wave = Wave::ESquare; s.osc2_level = 0.6; s.osc2_wave = Osc2Wave::Ring; s.ring_depth = 0.7; s.ring_speed = 90.0; s.ring_env = 0.4; }),
+            ("ruido, passa-altas e filtro de epoca", |s| { s.noise_level = 0.4; s.hp_cutoff = 200.0; s.filter = Filter::Ms20; s.drive = 0.5; }),
+            ("duo", |s| { s.mono = true; s.duo = true; s.glide = 0.05; }),
         ];
-        for (nome, f) in casos {
-            let (base, q) = toca(0, &f);
+        for (nome, f) in &casos {
+            for os in 0..3 {
+                confere(nome, &|s| { f(s); s.oversample = os; });
+            }
+        }
+    }
+
+    fn confere(nome: &str, f: &dyn Fn(&mut KvSynth)) {
+        {
+            let (base, q) = toca(0, f);
             assert_eq!(q[1], 0);
             assert!(base.iter().any(|x| x.abs() > 0.01), "{nome}: mudo");
             for n in [4, 8] {
-                let (som, q) = toca(n, &f);
+                let (som, q) = toca(n, f);
                 assert!(q[1] > 0 && q[0] == 0, "{nome}: o SIMD não entrou");
                 let dif = base.iter().zip(&som).position(|(a, b)| a.to_bits() != b.to_bits());
                 assert_eq!(dif, None, "{nome}, {n} vozes por vez");
@@ -856,9 +968,48 @@ mod tests {
         }
     }
 
+    const MOTORES: [Engine; 19] = [
+        Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4,
+        Engine::RingAm, Engine::Dco, Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant,
+        Engine::FilterBank, Engine::Coupled, Engine::Noise, Engine::Resynth,
+    ];
+
+    #[test]
+    fn todos_os_motores_soam_iguais_bit_a_bit_nos_tres_modos() {
+        std::thread::scope(|sc| {
+            for eng in MOTORES {
+                sc.spawn(move || {
+                    for (i, w) in [Wave::Saw, Wave::SuperSaw, Wave::Pulse, Wave::Triangle, Wave::Sine].into_iter().enumerate() {
+                        for os in 0..3 {
+                            confere(&format!("{eng:?}, forma {i}, sobreamostragem {os}"), &|s| {
+                                s.engine = eng;
+                                s.wave = w;
+                                s.table = [0, 3, 21, 45, 62][i];
+                                s.osc_ctrl = [0.3, 0.9, 0.55, 0.7, 0.15][i];
+                                s.env_ctrl = [0.0, 0.3][i % 2];
+                                s.oversample = os;
+                            });
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn modo_rapido_muda_pouco() {
+        for eng in [Engine::Fm, Engine::RingAm, Engine::Ipd, Engine::PhaseDist, Engine::Ensemble] {
+            let f = |s: &mut KvSynth| { s.engine = eng; s.osc_ctrl = 0.4; };
+            let (a, _) = toca(0, &f);
+            let (b, _) = toca(8, &|s| { f(s); s.simd_rapido = true; });
+            let d = a.iter().zip(&b).fold(0f32, |m, (x, y)| m.max((x - y).abs()));
+            assert!(d < 1e-3, "{eng:?}: {d}");
+        }
+    }
+
     #[test]
     fn fora_do_prototipo_toca_uma_voz_por_vez() {
-        let f = |s: &mut KvSynth| s.oversample = 1;
+        let f = |s: &mut KvSynth| s.arp = Arp::Up;
         let (base, _) = toca(0, &f);
         let (som, q) = toca(8, &f);
         assert_eq!(q[1], 0);
