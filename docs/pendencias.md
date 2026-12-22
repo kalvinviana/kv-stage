@@ -2,9 +2,9 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 00:20 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 00:55 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**48 pendentes.**
+**56 pendentes.**
 
 ## No PC: tocar, ouvir e atualizar (39)
 
@@ -62,9 +62,17 @@ Planilha: Atualizada em 22/12/2026 às 00:20 (versão 0.29.0). A aba 'O que falt
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (2)
+## No repositório (dá para fazer sem o PC) (10)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
+| 107 | [Estudo] SFZ: abrir #include e tocar as variações da nota (round-robin / aleatórias) | Média | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). 1º da ordem. Hoje o #include é ignorado (biblioteca dividida em vários arquivos abre incompleta) e só uma amostra por camada de força toca, as outras são descartadas (Bank::from_regions, piano.rs). |
+| 108 | [Estudo] SFZ: choke (group / off_by) | Média | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). 2º da ordem. Hoje não é lido. |
+| 109 | [Estudo] SF2: escolher o timbre do arquivo | Média | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). 3º da ordem. sf2_read já aceita o número do timbre, mas load_bank sempre pede o primeiro (0). Falta a escolha no painel. |
+| 110 | [Estudo] Não repetir na RAM o áudio usado em várias regiões | Média | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). 4º da ordem. Hoje cada região guarda a sua cópia do áudio, já com o volume aplicado. O som não pode mudar (kv-golden). |
 | 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |
+| 111 | [Estudo] SFZ e SF2: envelope e filtro por região | Baixa | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). 5º da ordem. Hoje ignorados. Muda o som das bibliotecas que usam: ouvir. Vale também para os moduladores e efeitos do Decent Sampler, que já usa o caminho do SFZ. |
+| 112 | [Estudo] Abrir amostras OGG (e MP3, se precisar) | Baixa | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). 6º da ordem. Hoje só WAV e FLAC. Biblioteca candidata para OGG: lewton (MIT/Apache). Conferir com tools/licencas. |
+| 113 | [Estudo] Amostras no synth: interpolação sinc em vez de Hermite | Baixa | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). O piano já usa sinc de 16 pontos; as amostras nas camadas do synth usam Hermite. Medir a CPU e ouvir antes de trocar. |
+| 114 | [Estudo] Tocar amostras direto do disco (streaming) | Baixa | A fazer | 8 Recursos novos | — | Estudo de 22/12 (relatório de formatos de samples, conferido no código da 0.29.0). Último, e só se faltar RAM no PC: é a parte mais difícil e arriscada ao vivo. A thread de áudio não pode esperar o disco. |
