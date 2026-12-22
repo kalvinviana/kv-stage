@@ -15,6 +15,13 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Ajustar um parâmetro não aloca memória** (`Shared::set` montava o nome do parâmetro só para ler a faixa).
 - Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.32.0.
 
+## Sem versão nova (22/12/2026, PR #103): o X fecha o programa mesmo com o áudio parado
+- **Defeito:** com o ASIO ocupado ou a placa parada, o X da janela não fechava o `KVStage.exe` e só o Gerenciador de Tarefas resolvia. No Windows, o HISE 4.1.0 só termina de fechar dentro da rotina de áudio, que nesse caso não roda.
+- **Correção:** o X espera o áudio baixar as notas por no máximo 0,7 s e fecha. Um segundo clique fecha na hora.
+- **`build/Corrigir-HISE.ps1`** (novo) faz a mudança em um arquivo do `C:\KV\hise410`, guarda o original e tem `-Desfazer`. O `Atualizar-KV.ps1` roda ele sozinho.
+- **Precisa exportar o `.exe`**, mas não recompilar o HISE nem o nó. O motor, o som e as telas não mudam.
+- Na nuvem, com o programa compilado no Linux e o áudio parado, antes não fechava e agora fecha em 1,1 s. Falta conferir no PC com a UR22.
+
 ## 0.32.0 (22/12/2026, PR #99): REALISMO, corpo e estéreo em todos os motores
 - Pedido do Kalvin depois de ouvir as demos: "tudo está sintético, precisamos de mais realismo, o som está magro, tem grave mas não enche" e "também técnicas de estéreo e mono". Causa principal: em 20 dos 21 motores do synth cada nota era um oscilador só, em mono, e o UNISON não fazia nada neles; o Rhodes e o Wurlitzer modelados quase não tinham harmônicos.
 - **Novo no SETTINGS: REALISMO** (Desligado, Médio ou Cheio; nasce **Cheio**), igual para todos os programas e guardado no `settings.json`. O que ele faz está em `docs/realismo.md`.
