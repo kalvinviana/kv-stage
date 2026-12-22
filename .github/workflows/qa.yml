@@ -1,0 +1,73 @@
+name: QA
+# Análise estática, telas, dependências e CPU (docs/qa.md). Os testes de som ficam no "Ferramentas KV (Windows)".
+# Sem filtro de pastas: roda em todo PR, para poder ser exigido antes de juntar no main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 9 * * 1" # segunda, 6h em Brasília: falha nova publicada em dependência que já usamos
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qa-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  scripts:
+    name: Scripts e telas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --prefix tools/qa
+      - name: Fontes do simulador das telas
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-liberation fonts-dejavu-core
+      - name: Nomes repetidos, chaves e parâmetros (hise-check)
+        run: python3 tools/hise-check/check_scripts.py hise
+      - name: Análise dos scripts do HISE (ESLint)
+        run: node tools/qa/analisar-scripts.js
+      - name: Todas as telas abrem, sem erro e sem textos colados
+        run: node tools/qa/testar-telas.js telas
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: telas
+          path: telas
+          retention-days: 14
+      - name: Análise dos scripts Python (ruff)
+        run: pipx run ruff==0.14.10 check --select E9,F63,F7,F82 --exclude tools/layout-gen tools
+      - name: Análise dos scripts do PowerShell (PSScriptAnalyzer, só erros)
+        shell: pwsh
+        run: |
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Force -Scope CurrentUser }
+          $r = Get-ChildItem build -Filter *.ps1 | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Error }
+          $r | Format-Table ScriptName, Line, RuleName, Message -Wrap
+          if ($r) { exit 1 }
+  motor:
+    name: Dependências, arquivos gerados e CPU
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Falhas de segurança conhecidas nas dependências (cargo audit)
+        run: |
+          cargo install cargo-audit --locked --quiet
+          for p in kv-nord kv-biblioteca; do (cd tools/$p && cargo audit); done
+      - name: KVParams.js, kv_engine.h e params.json iguais à tabela do motor
+        working-directory: tools/kv-nord
+        run: |
+          cargo run -q --release --bin kv-params > params.json
+          python3 gen_hise.py params.json ../../hise
+          git diff --exit-code --stat
+      - name: CPU do cenário mais pesado contra o main (só em PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq valgrind
+          tools/qa/cpu.sh "origin/${{ github.base_ref }}"

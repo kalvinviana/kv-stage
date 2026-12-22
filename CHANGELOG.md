@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #107): QA completo no GitHub
+- Pedido do Kalvin: QA, QC, testes, revisão de código, análise estática, regressão, CI/CD e SQA no KV Stage. O processo está em `docs/qa.md`.
+- **Som e CPU barram o PR:** se o som de um cenário mudar, ou a CPU do cenário mais pesado passar de +3%, o PR falha, a não ser que esta lista de versões avise. As frases que o teste procura estão em `docs/qa.md`.
+- **Scripts e telas:** o ESLint confere os scripts do HISE, e 51 telas (STAGE, EDITAR e BOUTIQUE) são abertas no simulador em cada PR.
+- **Segurança:** CodeQL e `cargo audit` em cada PR e toda segunda. O `serde` do `kv-biblioteca` foi atualizado: a versão em uso tinha sido retirada pelos autores.
+- `tools/qa/conjunto.py` mostra o que daria errado ao juntar vários PRs. O motor, os scripts e o som não mudam.
+
 ## 0.32.3 (22/12/2026, PR #106): o KV toca com o driver de áudio ocupado
 - Pedido do Kalvin: "Faz o kv funcionar com drive ja ocupado".
 - **Defeito:** a troca automática para o Windows Audio, da 0.18.2, não acontecia na abertura. Com o driver fechado, o HISE não diz qual era, e o script esperava ler "ASIO". O KV ficava mudo e preso no aviso "could not be opened".
