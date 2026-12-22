@@ -91,6 +91,8 @@ painel. `ly+138` não é a direção, como se pensava, e `ly+206` não são as o
 
 No KV (`arpejo_ns4`, em `nordlib.rs`) o padrão vira o DESENHO do editor, na linha PROXIMA: acento = volume 100 e
 sem acento = 75; colcheia = metade do passo, curta = 90%, inteira = 100%. Com o PATTERN desligado, um passo só.
+Os passos 17 a 32 e os ajustes que o Nord não tem (0.34.0: suingue, escala, deslize...) entram neutros. O KB SYNC
+(`ly+139`, raro) ainda não é usado: no KV o arpejo recomeça na primeira tecla.
 
 ## 4. Morphs (roda, aftertouch, pedal)
 

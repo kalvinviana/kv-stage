@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 14:29 (versão 0.34.2). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 14:49 (versão 0.34.2). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**53 pendentes.**
+**54 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (44)
+## No PC: tocar, ouvir e atualizar (45)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -23,7 +23,8 @@ Planilha: Atualizada em 22/12/2026 às 14:29 (versão 0.34.2). A aba 'O que falt
 | 95 | Medir o SIMD no PC: C:\KV\ferramentas\avx2\kv-bench.exe simd (uns 2 a 4 minutos) | Média | Testar no PC | 3 Desempenho | PR #91 e #96 | 22/12: rodar o Atualizar-KV.ps1 antes, com o navegador fechado. Diz quanto o SIMD ganha no i7-8550U. No diag.txt deve aparecer "simd: 8 vozes do synth por vez". |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
-| 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. Depois: 32 passos, vagas de padrão, deslize, brilho, gravar tocando e a marca do passo que está soando. |
+| 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. |
+| 122 | Recursos do arpejador dos VSTs e do Nord no editor de arpejo (32 passos, vagas, suingue, deslize, escala, gravar tocando) | Média | Testar no PC | 4 Motores de síntese | PR #114 · 0.34.0 | 22/12, pedido do Kalvin: "pode colocar todos os recursos referente a arpejador que estiver aí nos VSTs". Precisa recompilar o nó do HISE e exportar o .exe. Conferir no PC: a marca do passo, o GRAVAR tocando, a troca de vaga e o deslize no FM-X. Ficou de fora: ler e gravar o desenho em arquivo MIDI, e trocar de vaga por uma tecla do teclado. |
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |

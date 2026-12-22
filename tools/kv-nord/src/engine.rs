@@ -390,7 +390,8 @@ pub const SYN2_PARAMS: [ParamInfo; 46] = [
     p("FilterDrive", 0.0, 1.0, 0.0),
     p("FineTune", -50.0, 50.0, 0.0),
     // arpejador no TEMPO: 0 LIVRE (pelo RATE), 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/2, 1/2T, 1/4T
-    p("ArpSyncMode", 0.0, 9.0, 0.0),
+    // e, desde a 0.34.0: 1/1, 1/1T, 1/1., 1/2., 1/4., 1/8., 1/16., 1/32., 1/32T, 1/64, 1/64T
+    p("ArpSyncMode", 0.0, crate::synth::ARP_SYNC_MAX as f32, 0.0),
     // MORPH: quanto a roda (Wheel), o aftertouch (At) e o pedal (Pedal) movem cada destino
     p("MorphWheelCutoff", -1.0, 1.0, 0.0),
     p("MorphWheelRes", -1.0, 1.0, 0.0),
@@ -476,11 +477,44 @@ pub const X_REALISMO: usize = X_OUT_BOOST + 1;
 /// ArpStepExtra1..16, o formato está em `synth::ArpPasso`), ZIGZAG, dureza do GATE e direção do
 /// POLY. Só tocam com o ArpPattern da camada em 9.
 pub const X_ARP_DES: usize = X_REALISMO + 1;
-const ARP_N: usize = crate::synth::ARP_PASSOS;
+const ARP_N: usize = 16;
 pub const ARP_DES_N: usize = 3 * ARP_N + 3;
 /// RITMO e PASSOS das camadas B, C e D (dois por camada). -1 e 0 = os mesmos da camada A, como era.
 pub const X_ARP_CAMADA: usize = X_ARP_DES + 4 * ARP_DES_N;
-pub const NUM_PARAMS: usize = X_ARP_CAMADA + 6;
+/// Arpejo completo (0.34.0), um bloco por camada: os passos 17 a 32 e os ajustes gerais de
+/// `synth::ARP_MAIS_PARAMS`. No fim, o GROUP do Nord: B, C e D tocam com o arpejo da camada A.
+pub const X_ARP_MAIS: usize = X_ARP_CAMADA + 6;
+pub const ARP_MAIS_N: usize = 3 * ARP_N + crate::synth::ARP_MAIS_PARAMS.len();
+pub const X_ARP_GROUP: usize = X_ARP_MAIS + 4 * ARP_MAIS_N;
+pub const NUM_PARAMS: usize = X_ARP_GROUP + 1;
+
+/// Quantos parâmetros de arpejo cada camada tem, sem o RITMO e os PASSOS (que vão por `arp_ritmos`)
+const ARP_CAMADA_N: usize = 4 + ARP_DES_N + ARP_MAIS_N;
+/// posição do ArpSyncMode em SYN2_PARAMS (um teste confere)
+const SYN2_ARP_SYNC: usize = 27;
+/// O parâmetro de arpejo `j` na camada `l` (0 = A)
+fn arp_indice(l: usize, j: usize) -> usize {
+    match j {
+        0..=2 if l == 0 => P_SYN_ARP_MODE + j,
+        0..=2 => [E_SYN_B, E_SYN_C, E_SYN_D][l - 1] + (P_SYN_ARP_MODE - SYN_LAYER_IDX[0]) + j,
+        3 => X_SYN2_BASE + l * SYN2_N + SYN2_ARP_SYNC,
+        _ if j < 4 + ARP_DES_N => X_ARP_DES + l * ARP_DES_N + j - 4,
+        _ => X_ARP_MAIS + l * ARP_MAIS_N + j - 4 - ARP_DES_N,
+    }
+}
+/// O contrário: camada e número do parâmetro de arpejo
+fn arp_lugar(i: usize) -> Option<(usize, usize)> {
+    // conta direta nos blocos grandes: abrir um programa passa por aqui com todos os parâmetros
+    if (X_ARP_MAIS..X_ARP_GROUP).contains(&i) {
+        let k = i - X_ARP_MAIS;
+        return Some((k / ARP_MAIS_N, 4 + ARP_DES_N + k % ARP_MAIS_N));
+    }
+    if (X_ARP_DES..X_ARP_DES + 4 * ARP_DES_N).contains(&i) {
+        let k = i - X_ARP_DES;
+        return Some((k / ARP_DES_N, 4 + k % ARP_DES_N));
+    }
+    (0..4).find_map(|l| (0..4).find(|&j| arp_indice(l, j) == i).map(|j| (l, j)))
+}
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
 /// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras) e
@@ -737,7 +771,9 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("VibMode", 0.0, 5.0, 0.0),
     p("VibRate", 0.5, 10.0, 5.4),
     p("VibDepth", 0.0, 100.0, 15.0),
-    p("ArpMode", 0.0, 6.0, 0.0), // Off, Up, Down, UpDown, Random, Poly, Gate
+    // Off, Up, Down, UpDown, Random, Poly, Gate; desde a 0.34.0 UpDown+ (repete as pontas), DownUp, DownUp+,
+    // Tocada, De fora, De dentro, Sorteia sem repetir, Passeia, 2x, 4x
+    p("ArpMode", 0.0, 16.0, 0.0),
     p("ArpRange", 1.0, 5.0, 1.0),
     p("ArpRate", 30.0, 300.0, 120.0),
     p("Analog", 0.0, 1.0, 0.5),
@@ -850,13 +886,30 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         if i == X_OUT_BOOST {
             return Some(("OutputBoost".into(), 0.0, 18.0, 0.0));
         }
+        if i == X_ARP_GROUP {
+            return Some(("ArpGroup".into(), 0.0, 1.0, 0.0));
+        }
+        if i >= X_ARP_MAIS {
+            use crate::synth as y;
+            let (l, k) = ((i - X_ARP_MAIS) / ARP_MAIS_N, (i - X_ARP_MAIS) % ARP_MAIS_N);
+            let pre = ["", "SynB", "SynC", "SynD"][l];
+            return Some(match (k / ARP_N, k % ARP_N) {
+                (0, s) => (format!("{pre}ArpStepNotes{}", s + 17), 0.0, y::ARP_NOTAS_MAX, y::ARP_NOTAS_DEF),
+                (1, s) => (format!("{pre}ArpStepShape{}", s + 17), 0.0, y::ARP_FORMA_MAX, y::ARP_FORMA_DEF),
+                (2, s) => (format!("{pre}ArpStepExtra{}", s + 17), 0.0, y::ARP_EXTRA_MAX, y::ARP_EXTRA_DEF),
+                _ => {
+                    let q = y::ARP_MAIS_PARAMS[k - 3 * ARP_N];
+                    (format!("{pre}{}", q.0), q.1, q.2, q.3)
+                }
+            });
+        }
         if i >= X_ARP_CAMADA {
             let (l, k) = ((i - X_ARP_CAMADA) / 2, (i - X_ARP_CAMADA) % 2);
             let pre = ["SynB", "SynC", "SynD"][l];
             return Some(if k == 0 {
                 (format!("{pre}ArpPattern"), -1.0, f32::from(crate::synth::ARP_DESENHO), -1.0)
             } else {
-                (format!("{pre}ArpPatternLength"), 0.0, ARP_N as f32, 0.0)
+                (format!("{pre}ArpPatternLength"), 0.0, crate::synth::ARP_PASSOS as f32, 0.0)
             });
         }
         if i >= X_ARP_DES {
@@ -908,7 +961,7 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
             }
             x if (X_FX_LAYERS..X_FX_LAYERS + 3).contains(&x) => (format!("{}FxLayers", secs[x - X_FX_LAYERS]), 0.0, 1.0, 0.0),
             X_ARP_PATTERN => ("ArpPattern".into(), 0.0, f32::from(crate::synth::ARP_DESENHO), 0.0),
-            X_ARP_PLEN => ("ArpPatternLength".into(), 1.0, ARP_N as f32, 8.0),
+            X_ARP_PLEN => ("ArpPatternLength".into(), 1.0, crate::synth::ARP_PASSOS as f32, 8.0),
             X_VIB_DELAY => ("VibDelay".into(), 0.0, 3.0, 0.4),
             X_MIC_INPUT => ("VocMicInput".into(), 0.0, 2.0, 0.0),
             X_MIC_GAIN => ("VocMicGain".into(), 0.0, 24.0, 0.0),
@@ -1448,6 +1501,7 @@ impl SynJob<'_> {
                 // com o arpejo o bloco vai em pedaços, para guardar o volume do desenho por amostra
                 const PEDACO: usize = 64;
                 let mut lr = [[1.0f32; 2]; PEDACO];
+                let mut bri = [0f32; PEDACO];
                 let mut ini = 0;
                 while ini < n {
                     let fim = if arp { (ini + PEDACO).min(n) } else { n };
@@ -1461,11 +1515,15 @@ impl SynJob<'_> {
                                 self.syn.arp_passa(self.fm);
                             }
                             lr[i - ini] = self.syn.arp_lr;
+                            bri[i - ini] = self.syn.arp_bri_s;
                         }
                     }
                     self.fm.render_block_simd(&mut self.l[feito..fim], simd, rapido);
                     for i in ini..fim {
                         let a = self.l[i];
+                        if arp {
+                            self.syn.arp_bri_s = bri[i - ini];
+                        }
                         let [a, b] = self.syn.abre_fm([a, a]);
                         [self.l[i], self.r[i]] = self.syn.post_filter(a, b);
                         if arp && lr[i - ini] != [1.0; 2] {
@@ -1559,6 +1617,8 @@ pub struct KvEngine {
     /// RITMO e PASSOS do arpejo pedidos em cada camada do synth (-1 e 0 = os da camada A)
     arp_ritmo: [i8; 4],
     arp_passos: [u8; 4],
+    /// GROUP do Nord: B, C e D com o arpejo da camada A
+    arp_grupo: bool,
     piano: KvPiano,
     ep: Box<KvEp>,
     /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer, CP-70, CP-80, Clavinet) lidas
@@ -1680,6 +1740,7 @@ impl KvEngine {
             sample_rate,
             arp_ritmo: [0, -1, -1, -1],
             arp_passos: [8, 0, 0, 0],
+            arp_grupo: false,
             piano: KvPiano::new(sample_rate),
             ep: Box::new(KvEp::new(sample_rate)),
             ep_rec: [0, 1, 2, 3, 4, 5].map(|_| {
@@ -1848,6 +1909,13 @@ impl KvEngine {
 
     fn apply_params(&mut self) {
         let mut any = false;
+        // a VAGA do arpejo entra antes dos passos dela: é o aviso de que o desenho de agora ainda toca
+        for l in 0..4 {
+            let i = X_ARP_MAIS + l * ARP_MAIS_N + 3 * ARP_N + 12;
+            if self.shared.dirty[i / 64].load(Ordering::Acquire) >> (i % 64) & 1 != 0 {
+                self.apply(i, self.shared.get(i));
+            }
+        }
         for w in 0..self.shared.dirty.len() {
             let mut bits = self.shared.dirty[w].swap(0, Ordering::Acquire);
             while bits != 0 {
@@ -1868,8 +1936,9 @@ impl KvEngine {
         let (r, p) = (self.arp_ritmo, self.arp_passos);
         for l in 0..4 {
             let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
-            s.set_arp_pattern(if r[l] < 0 { r[0] } else { r[l] } as u8);
-            s.arp_plen = if p[l] == 0 { p[0] } else { p[l] };
+            let g = self.arp_grupo;
+            s.set_arp_pattern(if g || r[l] < 0 { r[0] } else { r[l] } as u8);
+            s.arp_plen = if g || p[l] == 0 { p[0] } else { p[l] };
         }
     }
 
@@ -1898,7 +1967,28 @@ impl KvEngine {
             }
             return;
         }
+        if self.arp_grupo {
+            if let Some((l, j)) = arp_lugar(i) {
+                if l > 0 {
+                    return;
+                }
+                for m in 1..4 {
+                    self.apply_other(arp_indice(m, j), v);
+                }
+            }
+        }
         self.apply_other(i, v);
+    }
+
+    /// GROUP ligado ou desligado: B, C e D recebem o arpejo da camada A ou voltam ao delas.
+    fn arp_todas(&mut self) {
+        for l in 1..4 {
+            for j in 0..ARP_CAMADA_N {
+                let v = self.shared.get(arp_indice(if self.arp_grupo { 0 } else { l }, j));
+                self.apply_other(arp_indice(l, j), v);
+            }
+        }
+        self.arp_ritmos();
     }
 
     /// Quantas vozes do synth (e contas dos efeitos) são calculadas juntas em SIMD: 8 com AVX2, 4 sem.
@@ -2112,7 +2202,7 @@ impl KvEngine {
             "Accent" => s.accent = v,
             "FilterDrive" => s.drive = v,
             "FineTune" => s.fine_cents = v,
-            "ArpSyncMode" => s.arp_sync = idx.clamp(0, 9) as u8,
+            "ArpSyncMode" => s.arp_sync = idx.clamp(0, crate::synth::ARP_SYNC_MAX as i32) as u8,
             n if n.starts_with("Morph") => {
                 let src = if n.starts_with("MorphWheel") { 0 } else if n.starts_with("MorphAt") { 1 } else { 2 };
                 let d = match n.trim_start_matches("MorphWheel").trim_start_matches("MorphAt").trim_start_matches("MorphPedal") {
@@ -2260,15 +2350,29 @@ impl KvEngine {
                 self.arp_ritmos();
             }
             X_ARP_PLEN => {
-                self.arp_passos[0] = idx.clamp(1, ARP_N as i32) as u8;
+                self.arp_passos[0] = idx.clamp(1, crate::synth::ARP_PASSOS as i32) as u8;
                 self.arp_ritmos();
+            }
+            X_ARP_GROUP => {
+                self.arp_grupo = on;
+                self.arp_todas();
+            }
+            x if x >= X_ARP_MAIS => {
+                let (l, k) = ((x - X_ARP_MAIS) / ARP_MAIS_N, (x - X_ARP_MAIS) % ARP_MAIS_N);
+                let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+                match (k / ARP_N, k % ARP_N) {
+                    (0, p) => s.arp_desenho[ARP_N + p].set_notas(v),
+                    (1, p) => s.arp_desenho[ARP_N + p].set_forma(v),
+                    (2, p) => s.arp_desenho[ARP_N + p].set_extra(v),
+                    _ => s.set_arp_mais(k - 3 * ARP_N, v),
+                }
             }
             x if x >= X_ARP_CAMADA => {
                 let l = 1 + (x - X_ARP_CAMADA) / 2;
                 if (x - X_ARP_CAMADA) % 2 == 0 {
                     self.arp_ritmo[l] = idx.clamp(-1, i32::from(crate::synth::ARP_DESENHO)) as i8;
                 } else {
-                    self.arp_passos[l] = idx.clamp(0, ARP_N as i32) as u8;
+                    self.arp_passos[l] = idx.clamp(0, crate::synth::ARP_PASSOS as i32) as u8;
                 }
                 self.arp_ritmos();
             }
@@ -2583,15 +2687,7 @@ impl KvEngine {
                 self.va.vib_depth = v;
             }
             P_SYN_ARP_MODE => {
-                let a = match idx {
-                    1 => ksyn::Arp::Up,
-                    2 => ksyn::Arp::Down,
-                    3 => ksyn::Arp::UpDown,
-                    4 => ksyn::Arp::Random,
-                    5 => ksyn::Arp::Poly,
-                    6 => ksyn::Arp::Gate,
-                    _ => ksyn::Arp::Off,
-                };
+                let a = ksyn::Arp::do_valor(idx);
                 if a != self.va.arp {
                     self.va.all_notes_off();
                     self.fm.solta(None);
@@ -4042,6 +4138,28 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn arpejo_em_grupo_segue_a_camada_a() {
+        let mut e = KvEngine::new(48000.0);
+        let bloco = |e: &mut KvEngine| e.render_add(&mut [0.0; 64], &mut [0.0; 64]);
+        for (k, v) in [("ArpMode", 1.0), ("SynBArpMode", 2.0), ("ArpSwing", 0.5), ("SynBArpSwing", 0.2), ("SynCArpPattern", 9.0), ("SynDArpStepNotes20", 5.0)] {
+            e.set_param(idx(k), v);
+        }
+        bloco(&mut e);
+        assert_eq!((e.syn_l[0].arp, e.syn_l[0].arp_mais.swing, e.syn_l[1].arp_pattern), (ksyn::Arp::Down, 0.2, 9));
+        e.set_param(idx("ArpGroup"), 1.0);
+        bloco(&mut e);
+        e.set_param(idx("SynBArpMode"), 4.0); // guardado para depois
+        e.set_param(idx("ArpRate"), 77.0);
+        bloco(&mut e);
+        for s in &e.syn_l {
+            assert_eq!((s.arp, s.arp_mais.swing, s.arp_pattern, s.arp_bpm, s.arp_desenho[19].linhas), (ksyn::Arp::Up, 0.5, 0, 77.0, 0));
+        }
+        e.set_param(idx("ArpGroup"), 0.0);
+        bloco(&mut e);
+        assert_eq!((e.syn_l[0].arp, e.syn_l[0].arp_mais.swing, e.syn_l[1].arp_pattern, e.syn_l[2].arp_desenho[19].linhas), (ksyn::Arp::Random, 0.2, 9, 5));
+    }
+
+    #[test]
     fn arpejo_no_fmx_igual_com_e_sem_simd() {
         // o bloco cortado na nota do arpejo dá o mesmo som, bit a bit, que uma amostra por vez
         let run = |simd: u8, os: f32| {
@@ -4395,7 +4513,19 @@ pub(crate) mod tests {
         assert_eq!(idx("ArpStepNotes1"), X_ARP_DES);
         assert_eq!(idx("SynBArpStepExtra16"), X_ARP_DES + ARP_DES_N + 47);
         assert_eq!(idx("SynDArpPolyDir"), X_ARP_CAMADA - 1);
-        assert_eq!(idx("SynDArpPatternLength"), NUM_PARAMS - 1);
+        assert_eq!(idx("SynDArpPatternLength"), X_ARP_MAIS - 1);
+        assert_eq!(idx("ArpStepNotes17"), X_ARP_MAIS);
+        assert_eq!(idx("SynCArpSlot"), X_ARP_MAIS + 2 * ARP_MAIS_N + 48 + 12);
+        assert_eq!(idx("ArpGroup"), NUM_PARAMS - 1);
+        // o GROUP leva cada ajuste de arpejo ao mesmo ajuste das outras camadas
+        for j in 0..ARP_CAMADA_N {
+            let a = param_info(arp_indice(0, j)).unwrap().0;
+            assert!(a.starts_with("Arp"), "{a}");
+            for (l, p) in ["SynB", "SynC", "SynD"].iter().enumerate() {
+                assert_eq!(param_info(arp_indice(l + 1, j)).unwrap().0, format!("{p}{a}"));
+                assert_eq!(arp_lugar(arp_indice(l + 1, j)), Some((l + 1, j)));
+            }
+        }
         assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
         assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }
