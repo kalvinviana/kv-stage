@@ -754,6 +754,9 @@ troca_filtros 555a9bcc4c349569
 troca_ondas ccd2b87257fca634
 troca_unison c16c56b5bfeb2900
 troca_sobreamostragem 6ab98453dadc5fa5
+master_mono 69759d20957dd17d
+master_grave_mono 15a80853cc89e08c
+troca_master_mono_troca 0de47fb0c1f27b8d
 syn_w0_f0_u3_c0.6@os_eco d9452268be478437
 syn_mode1@os_eco fbf1749969a3d4c9
 syn_mode2@os_eco 91640b559ffa9115
@@ -909,6 +912,7 @@ troca_filtros@os_eco d87923013569c2df
 troca_ondas@os_eco 96c9b9b5d979836c
 troca_unison@os_eco f840476b70a378f8
 troca_sobreamostragem@os_eco 0a7c676d385f3c9d
+troca_master_mono_troca@os_eco 7a5c81b49f4e1a59
 syn_w0_f0_u3_c0.6@os_max 7be87dfd18a87f07
 syn_mode1@os_max cd8de2ddda025855
 syn_mode2@os_max 89bd00f5b86fff89
@@ -1064,6 +1068,7 @@ troca_filtros@os_max eb5b770b2a0669c7
 troca_ondas@os_max b58f9f8edfb89cd6
 troca_unison@os_max 727f1e2d87cecfdf
 troca_sobreamostragem@os_max 24f684913c9d74c1
+troca_master_mono_troca@os_max f7034346cde1844e
 syn_w0_f0_u3_c0.6@44k 3b307223b26ab03e
 syn_mode1@44k 3e3ed80655271685
 syn_mode2@44k 914db090ee3ed415
