@@ -77,13 +77,16 @@ jobs:
           ./target-avx2/release/kv-golden.exe hashes | tr -d '\r' > target/golden-ref-avx2.txt
           echo "$(wc -l < target/golden-ref.txt) cenários"
           diff target/golden-ref.txt target/golden-ref-avx2.txt && echo "dll AVX2: mesmo som bit a bit"
-      - name: O que mudou no som desde o último build publicado (só informa, não para o build)
+      - name: O som só muda com aviso no CHANGELOG ("O som muda"), contra o último build publicado
         working-directory: tools/kv-nord
         shell: bash
-        continue-on-error: true
         run: |
           if git fetch -q --depth=1 origin builds && git show FETCH_HEAD:kv-nord/golden-ref.txt | tr -d '\r' > target/golden-anterior.txt; then
-            python som_mudou.py target/golden-anterior.txt target/golden-ref.txt "$GITHUB_STEP_SUMMARY"
+            # o CHANGELOG do commit que gerou aquele build (o número está no versao.txt)
+            C=$(git show FETCH_HEAD:kv-nord/versao.txt | sed -n 's/.*(\([0-9a-f]\{7\}\)).*/\1/p')
+            git fetch -q --filter=blob:none --unshallow origin main
+            git show "$C:CHANGELOG.md" > target/changelog-anterior.md
+            python som_mudou.py target/golden-anterior.txt target/golden-ref.txt "$GITHUB_STEP_SUMMARY" --changelog target/changelog-anterior.md ../../CHANGELOG.md
           else
             echo "sem build publicado para comparar"
           fi
