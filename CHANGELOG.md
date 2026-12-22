@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.31.0 (22/12/2026, PR #96): mais volume, com o VOLUME DA SAIDA
+## 0.31.0 (22/12/2026, PR #97): mais volume, com o VOLUME DA SAIDA
 - Pedido do Kalvin: "os motores estão com o volume baixo mesmo deixando os faders no máximo". Medido: num acorde de força 100, com o fader no máximo e o MASTER onde ele nasce (-3,2 dB), os pianos elétricos e o CP ficam perto de -20 LUFS e sobra pico de 7 a 13 dB. Faltava ganho na saída.
 - **Novo no SETTINGS: VOLUME DA SAIDA** (0, +3, +6, +9 ou +12 dB; nasce em **+6 dB**). Vem depois do MASTER e antes da proteção de pico, vale para todos os programas e fica guardado no `settings.json`. O equilíbrio entre os motores e entre os programas não muda.
 - **1 parâmetro novo no fim da tabela (agora 893):** `OutputBoost`, em dB. No motor o padrão é 0, o som de antes: as 1766 assinaturas antigas do `kv-golden hashes` são as mesmas, bit a bit. 2 cenários novos (`saida_6db_rhodes`, `saida_12db_b3`). Tabela congelada em `compat/tabela-0.31.0.txt`. **Precisa recompilar o nó do HISE** e exportar o `.exe`.
