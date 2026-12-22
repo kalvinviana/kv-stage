@@ -21,6 +21,26 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- situacao:fim -->
 
+### Quanto da auditoria está feito
+
+<!-- progresso:inicio -->
+
+**Auditoria concluída: 51%** (27 de 53 itens fechados).
+
+| Parte | Fechados | Total | Feito |
+|---|---|---|---|
+| Achados | 9 | 11 | 82% |
+| Correções | 11 | 24 | 46% |
+| Problemas no PC | 2 | 6 | 33% |
+| Decisões do Kalvin | 5 | 12 | 42% |
+| **Total** | **27** | **53** | **51%** |
+
+Esperando só o teste no PC: 8 (6.12, 6.14, 6.17, 6.18, 6.19, P1, P2, P4). Com eles aprovados, o total vai a 66%.
+
+Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
+
+<!-- progresso:fim -->
+
 ---
 
 ## 1. Resumo executivo
