@@ -1,6 +1,7 @@
 //! Demos musicais de teste: uma música curta por motor do KV (21 do synth, pianos, elétricos,
 //! Clavinet e órgãos), tocada pelo próprio motor, com efeitos, arpejador e modulação.
 //! Uso: kv-demos <pasta> [filtro] [--piano arquivo.npno|.sfz]
+//!      kv-demos --eventos notas.txt saida.wav segundos [--piano ...]  (usado por tools/banda)
 //!      kv-demos --cobertura        (o que as demos usam de cada lista: efeitos, filtros, arpejo...)
 //! Cada demo é uma gravação em pistas: cada pista é um KvEngine com o seu programa (baixo, pad,
 //! arpejo, solo, bateria), o volume é acertado pela medida e a soma passa pela PROTEÇÃO DE PICO.
@@ -30,7 +31,7 @@ fn humano(b: f64, x: &Ev) -> f64 {
     }
 }
 
-fn tocar(t: &Pista, bpm: f64, total: usize, piano: Option<&Path>) -> [Vec<f32>; 2] {
+fn tocar(t: &Pista, bpm: f64, solto: bool, total: usize, piano: Option<&Path>) -> [Vec<f32>; 2] {
     let mut e = KvEngine::new(SR as f32);
     e.set_param(idx("TempoBpm").unwrap(), bpm as f32);
     // KV_REALISMO=0 grava com o som de antes (para comparar)
@@ -45,7 +46,24 @@ fn tocar(t: &Pista, bpm: f64, total: usize, piano: Option<&Path>) -> [Vec<f32>; 
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
     }
-    let mut ev: Vec<(usize, u8, Ev)> = t.ev.iter().map(|(b, x)| (((b.max(0.0) * 60.0 / bpm + humano(*b, x)).max(0.0) * SR as f64) as usize, x.ordem(), x.clone())).collect();
+    // `--piano "EPn|arquivo"`: gravação de piano elétrico no modelo n, como o painel faz com as da Nord
+    if let Some(m) = piano.and_then(|p| p.to_str()).and_then(|p| p.strip_prefix("EP")).and_then(|p| p.split('|').next()).and_then(|m| m.parse().ok()) {
+        let n = kv_nord::engine::ep_rec_slot(m).expect("modelo sem gravação");
+        e.load_piano(piano.unwrap());
+        while e.ep_rec_status(n) != kv_nord::piano::STATUS_READY {
+            assert!(e.ep_rec_status(n) != kv_nord::piano::STATUS_ERROR, "a gravação não abriu");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    // `--piano "SL1|arquivo"`: amostra na camada A do synth
+    if piano.and_then(|p| p.to_str()).is_some_and(|p| p.starts_with("SL1|")) {
+        e.load_piano(piano.unwrap());
+        while e.synth_sample_status(0) != kv_nord::piano::STATUS_READY {
+            assert!(e.synth_sample_status(0) != kv_nord::piano::STATUS_ERROR, "a amostra não abriu");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    let mut ev: Vec<(usize, u8, Ev)> = t.ev.iter().map(|(b, x)| (((b.max(0.0) * 60.0 / bpm + if solto { humano(*b, x) } else { 0.0 }).max(0.0) * SR as f64) as usize, x.ordem(), x.clone())).collect();
     ev.sort_by_key(|x| (x.0, x.1));
     let (mut l, mut r) = (vec![0f32; total], vec![0f32; total]);
     let (mut c, mut j) = (0, 0);
@@ -96,7 +114,7 @@ fn gravar(d: &Demo, pasta: &Path, piano: Option<&Path>) -> String {
     let mut mix = [vec![0f32; total], vec![0f32; total]];
     let mut info = String::new();
     for t in &d.pistas {
-        let b = tocar(t, d.bpm, total, piano);
+        let b = tocar(t, d.bpm, true, total, piano);
         assert!(b[0].iter().chain(&b[1]).all(|x| x.is_finite()), "{}: {} deu NaN", d.nome, t.nome);
         // KV_DEMOS_PISTAS=pasta: grava também cada pista e as notas dela (para conferir)
         if let Ok(dir) = std::env::var("KV_DEMOS_PISTAS") {
@@ -150,6 +168,28 @@ fn cobertura(ds: &[Demo]) {
     }
 }
 
+/// Uma pista a partir de texto. Linhas: `param NOME v`, `on t nota força`, `off t nota`, `cc t n v`,
+/// `bend t x`, `p t NOME v` (tempos em segundos). Sem humanizar nada: quem escreve os tempos é que toca.
+fn eventos(txt: &str, saida: &Path, seg: f64, piano: Option<&Path>) {
+    let mut t = Pista { nome: "eventos".into(), params: vec![], ev: vec![], nivel: 0.0, pico: false };
+    for l in txt.lines() {
+        let c: Vec<&str> = l.split_whitespace().collect();
+        let n = |i: usize| c[i].parse::<f64>().unwrap_or_else(|_| panic!("número em {l}"));
+        match c.first() {
+            Some(&"param") => t.params.push((c[1].into(), n(2) as f32)),
+            Some(&"on") => t.ev.push((n(1), Ev::On(n(2) as u8, n(3) as u8))),
+            Some(&"off") => t.ev.push((n(1), Ev::Off(n(2) as u8))),
+            Some(&"cc") => t.ev.push((n(1), Ev::Cc(n(2) as u8, n(3) as u8))),
+            Some(&"bend") => t.ev.push((n(1), Ev::Bend(n(2) as f32))),
+            Some(&"p") => t.ev.push((n(1), Ev::P(c[2].into(), n(3) as f32))),
+            _ => {}
+        }
+    }
+    // a 60 bpm um tempo é um segundo; o andamento dos efeitos vai em `param TempoBpm`
+    let b = tocar(&t, 60.0, false, (seg * SR as f64) as usize, piano);
+    kv_nord::wav::write_pcm(saida, SR as u32, 24, &[&b[0], &b[1]], None).unwrap();
+}
+
 fn main() {
     // as pistas já são divididas entre os núcleos aqui; cada motor usa um só
     std::env::set_var("KV_NUCLEOS", "1");
@@ -158,6 +198,11 @@ fn main() {
     if let Some(i) = a.iter().position(|x| x == "--piano") {
         piano = a.get(i + 1).map(PathBuf::from);
         a.drain(i..(i + 2).min(a.len()));
+    }
+    // `kv-demos --eventos entrada.txt saida.wav segundos`: toca uma lista de eventos feita fora daqui
+    if a.first().map(String::as_str) == Some("--eventos") {
+        let txt = std::fs::read_to_string(&a[1]).unwrap();
+        return eventos(&txt, Path::new(&a[2]), a[3].parse().unwrap(), piano.as_deref());
     }
     let todas = partituras::todas();
     if a.first().map(String::as_str) == Some("--cobertura") { return cobertura(&todas); }

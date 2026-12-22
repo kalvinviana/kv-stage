@@ -13,6 +13,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **CPU na nuvem, 12 notas, sem efeitos:** a maioria dos motores gasta até o dobro; a RESSÍNTESE, 4 vezes (3,5% para 13,7% de um núcleo). As cópias também usam o SIMD, iguais bit a bit ao caminho de uma voz por vez. Falta medir no PC.
 - **1 parâmetro novo no fim da tabela (agora 894):** `Realism`, de 0 a 1. No motor o padrão é 0: as 1768 assinaturas antigas do `kv-golden hashes` são as mesmas. 29 cenários novos e tabela congelada em `compat/tabela-0.32.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
 - **Ferramenta nova `kv-demos`:** 33 músicas curtas, uma por motor, com efeitos e arpejador, só para teste (`KV_REALISMO=0` grava o som antigo). Os áudios não vão para o git.
+- **Músicas de teste em banda (`tools/banda`):** o Kalvin ouviu as 33 demos e disse que "parece toque de celular". São 11 músicas novas, com bateria e baixo gravados, batida de bateristas de verdade e o KV nos teclados, cordas e synths. O `kv-demos` ganhou `--eventos` (toca uma lista de notas) e aceita gravações com `--piano "EPn|arquivo"` e `--piano "SL1|arquivo"`.
 - O arpejador não age no FM-X (tarefa 105). Falta o Kalvin ouvir tudo.
 
 ## Sem versão nova (22/12/2026, PR #100): manutenção, segunda rodada
