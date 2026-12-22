@@ -75,7 +75,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-46 tarefas pendentes (38 no PC, 6 esperando decisão sua, 2 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 24 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+49 tarefas pendentes (38 no PC, 7 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 24 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -87,6 +87,7 @@ Prioridade alta:
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Decidir se o repositório kv-stage continua público (Aguardando você)
+- FLAUTA do motor FÍSICO: corrigir (sai chiado perto de 24 kHz no lugar da nota) (A fazer)
 
 <!-- pendencias:fim -->
 
@@ -223,6 +224,15 @@ cada voz, em [`docs/cpu-ficha.md`](docs/cpu-ficha.md)). No PC, as mesmas ferrame
 ramo `builds` (o atualizador baixa para `C:\KV\ferramentas`), junto com o `kv-engine-teste.exe`, que mede a
 CPU do motor sem o HISE e grava 4 sons para ouvir. O programa também escreve um `diag.txt` com a versão do
 motor, a taxa, o tamanho do bloco, o tempo que o motor leva em cada bloco de áudio e quantos núcleos ele usa.
+
+Para ouvir, `kv-demos` grava uma música curta por motor (33: os 21 do synth, 7 pianos e 5 órgãos), com
+efeitos e arpejador, tocada pelo próprio motor. Só para teste; os áudios não vão para o git:
+
+```
+cargo run --release --bin kv-demos -- pasta --piano piano.npno   # todas (o --piano é para a do piano acústico)
+cargo run --release --bin kv-demos -- pasta 08                   # só uma
+cargo run --release --bin kv-demos -- --lista                    # nome, motor, estilo e o que cada uma usa
+```
 
 ## Tela Boutique
 

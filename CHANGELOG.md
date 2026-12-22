@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #95): demos musicais de cada motor (`kv-demos`)
+- Pedido do Kalvin: uma demo de cada motor usando efeitos, arpejador e o que mais o KV tem, de forma musical, só para teste.
+- Ferramenta nova `tools/kv-nord/src/bin/kv-demos`: 33 músicas curtas e originais (21 motores do synth, 7 pianos, 5 órgãos) tocadas pelo próprio motor, em pistas, com efeitos, arpejador, modulação e bateria feita no synth. Grava WAV numa pasta; os áudios não vão para o git.
+- Achados anotados em `docs/limites-conhecidos.md` e na planilha: a FLAUTA do FÍSICO não toca a nota, e o arpejador não age no FM-X.
+- O programa, o som e o motor não mudam. Não precisa recompilar o nó nem exportar o `.exe`.
+
 ## Sem versão nova (22/12/2026, PR #94): repositório e PC organizados
 - Pedido do Kalvin: "deixar tudo organizado tanto no pc como no github, deixa de modo profissional". O som, os parâmetros e as telas não mudam.
 - **PC:** `build/Organizar-PC.ps1` mostra as sobras de `C:\KV`; com `-Aplicar` move para `C:\KV\arquivo` e com `-Desfazer` põe de volta. Nunca apaga.
