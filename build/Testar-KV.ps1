@@ -251,7 +251,7 @@ try {
         foreach ($r in Import-Csv $arqAnterior) { $anterior[$r.cenario] = Num $r.uso; if ($r.ghz) { $ghzAnterior[$r.cenario] = Num $r.ghz }; $quandoAnterior = $r.quando }
     }
     $medidas = @()
-    $sensores = if ($temSensores) { @(LerArquivoSensores $arqSensores) } else { @() }
+    $sensores = @(if ($temSensores) { LerArquivoSensores $arqSensores })
     foreach ($l in $saidaBench) {
         if ($l -match '^(.+?)\s+([0-9]+\.[0-9]+)% (de um|do tempo)') {
             $m = [pscustomobject]@{ cenario = $Matches[1].Trim(); uso = (Num $Matches[2]); ghz = $null; temp = $null }
@@ -357,7 +357,7 @@ try {
 
     # 4d. Calor, velocidade do processador e ventoinha durante o teste
     Passo 'Calor, velocidade do processador e ventoinha'
-    $sensores = if ($temSensores) { @(LerArquivoSensores $arqSensores) } else { @() }
+    $sensores = @(if ($temSensores) { LerArquivoSensores $arqSensores })
     $temps = @($sensores | Where-Object { $null -ne $_.temp } | ForEach-Object { $_.temp })
     $rpms = @($sensores | Where-Object { $null -ne $_.rpm } | ForEach-Object { $_.rpm })
     $velocidades = @($medidas | Where-Object { $_.ghz } | ForEach-Object { $_.ghz })
