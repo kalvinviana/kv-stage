@@ -1,0 +1,20 @@
+Macros do Stage (pacote V4, dezembro de 2026)
+=============================================
+
+Protótipo dos 8 slots de macro na lateral e da janela PROMOVER A MACRO (UI-04 e UI-05).
+Estava na pasta Scripts/ da raiz, que saiu quando os scripts ficaram só em hise/Scripts
+(item 6.16 da auditoria). Nenhuma tela do programa usa estes arquivos.
+
+- MacroSidebarController.js ... os 8 slots e a troca de contexto (ANALOG, FM, WAVETABLE, PIANO, ORGAN)
+- KV_MacroSlot.js ............. desenho de cada slot
+- KV_PromoteModal.js .......... janela de promover / editar um macro
+- BoutiqueTheme_And_LAF.js .... cores
+- contextual_macros.json ...... macros sugeridos em cada contexto
+- i18n_kv.json ................ textos em inglês, português e espanhol
+
+Antes de usar:
+- os scripts chamam KVEngineFFI (bindMacroTarget, setParamTier), que não existe no motor de hoje;
+- os números em "paramId" não são os da tabela atual (tools/kv-nord/params.json): use o "paramName";
+- LayerGain, FmOp2Level, FmOp4Level e Drawbar16 também não existem com esse nome na tabela.
+
+As imagens das etiquetas (pill_*.svg) e o estilo_macros_status.json continuam em Images/kv/.

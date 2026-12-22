@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.29.0 (22/12/2026, PR #87): telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 26 (2 de 11 achados, 11 de 21 correções, 4 de 6 problemas, 9 de 11 decisões) |
+| Itens da auditoria em aberto | 24 (2 de 11 achados, 10 de 21 correções, 4 de 6 problemas, 8 de 11 decisões) |
 | Tarefas pendentes | 43, 7 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 21/12/2026 às 22:22 (versão 0.29.0) |
+| Planilha | Atualizada em 21/12/2026 às 22:26 (versão 0.29.0) |
 
 <!-- situacao:fim -->
 
@@ -85,6 +85,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 21/12/2026 | #90 | — | — | uma cópia só dos scripts, em `hise/Scripts/` |
 | 0.29.0 | 22/12/2026 | #87 | 52312dd | — | telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | sem versão | 21 e 22/12/2026 | #83 a #86 | 026a28d a b0a9716 | — | pendências, planilha de tarefas e README |
 | 0.28.0 | 21/12/2026 | #81 | 76100d9 | 196 | ano / modelo dos Rhodes, Wurlitzer e Clavinet |
@@ -232,7 +233,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | **A fazer** (tarefa 22) | — | — |
 | 6.14 | Direção e oitavas do arpejo e afinação fina do .ns4p | 2 ou 3 arquivos .ns4p | **Testar no PC** (tarefa 20) | — | — |
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
-| 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Esperando decisão** | — | — |
+| 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Feito** | — | PR #90: os scripts ficam só em hise/Scripts/; o protótipo dos macros foi para layout/macros-v4/. O PC já usava hise/Scripts (conferido em 21/12) |
 | 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | **Testar no PC** (tarefas 58, 61, 62, 63, 64) | 0.20.0 e 0.21.0 | FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE no synth |
 
 <!-- correcoes:fim -->
@@ -275,7 +276,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | 8.7 | Desejos da Boutique (EQ dinâmico, compressor de grupo, M/S) | Depois da tela montada (6.12) | **Aguardando você** | — |
 | 8.8 | Padrão da SOBREAMOSTRAGEM e do ZDF | Depois de ouvir (7.3) | **Aguardando você** | — |
 | 8.9 | AMP sempre a 4x | — | **Decidida** | Sim, feito na 0.17.0 |
-| 8.10 | Qual cópia dos scripts é a oficial | hise/Scripts/ (já é a usada no PC) | **Aguardando você** | — |
+| 8.10 | Qual cópia dos scripts é a oficial | hise/Scripts/ (já é a usada no PC) | **Decidida** | hise/Scripts/, decidido em 21/12 e feito no PR #90 |
 | 8.11 | Baixar os volumes internos | Ouvir o teste 5.4 antes | **Aguardando você** | — |
 
 <!-- decisoes:fim -->
@@ -295,7 +296,7 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
 6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
-8. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.10, 8.11
+8. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11
 
 <!-- proximos:fim -->
 

@@ -137,12 +137,8 @@ Ok "kv_nord.dll trocada: $versao$(if ($usarAvx2) { ' (AVX2)' } else { ' (comum)'
 if (-not $SemScripts) {
     Passo "Copiando os scripts para $scriptsKV"
     $novos = Join-Path (Join-Path $Repo 'hise') 'Scripts'
-    $antigos = Join-Path $Repo 'Scripts'
-    $atual = Join-Path $scriptsKV 'KVMotor.js'
     if (-not (Test-Path $novos)) {
         Aviso "nao achei $novos; scripts nao copiados"
-    } elseif ((MesmoArquivo $atual (Join-Path $antigos 'KVMotor.js')) -and -not (MesmoArquivo $atual (Join-Path $novos 'KVMotor.js'))) {
-        Aviso 'o projeto do PC usa a copia antiga dos scripts (pasta Scripts da raiz). Nao copiei nada: veja a Etapa 1.3 e a decisao 8.10 do plano.'
     } else {
         New-Item -ItemType Directory -Force $scriptsKV | Out-Null
         Copy-Item -Recurse -Force (Join-Path $novos '*') $scriptsKV
