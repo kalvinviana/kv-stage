@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.32.4** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.33.1** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -86,7 +86,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-51 tarefas pendentes (42 no PC, 5 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+52 tarefas pendentes (42 no PC, 5 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -213,6 +213,7 @@ C:\KV\ferramentas\avx2\kv-bench.exe simd
 | `kv-bench simd motores` (ou `vozes`, `tudo`, `efeitos`) | só uma parte |
 | `kv-golden simd` | confere o som bit a bit em todos os cenários |
 | `kv-golden trocas 200` | sorteia 200 histórias com tudo mudando enquanto as notas soam; se uma falha, mostra só o que causa o erro |
+| `kv-golden sujeira 150` | abre cada programa depois de outro e confere se soa como num motor novo |
 | `KV_SIMD=0` | variável de ambiente que desliga o SIMD, no KV Stage e nas ferramentas (4 e 8 escolhem quantas por vez) |
 | `KV_SIMD_RAPIDO=1` | seno e exponencial por aproximação: ajuda o FM-X, mas muda o som em até -120 dBFS nos motores. Desligado |
 
@@ -339,6 +340,8 @@ cargo test --release --lib
 cargo run --release --bin kv-golden -- render antes     # antes da mudança
 cargo run --release --bin kv-golden -- render depois    # depois
 cargo run --release --bin kv-golden -- compare antes depois
+cargo run --release --bin kv-golden -- analisar antes depois            # volume, pico, estéreo, estalos
+cargo run --release --bin kv-golden -- pagina antes depois mudou.html  # ouvir e ver o que mudou
 cargo run --release --bin kv-golden -- blocos           # mesmo som com qualquer tamanho de bloco
 ```
 

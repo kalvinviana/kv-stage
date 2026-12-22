@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.33.1 (22/12/2026, PR #115): kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos
+- Pedido do Kalvin: "pega o que tem de melhor de cada ferramenta de análise e vamos colocar dentro do KV Gold". O que cada comando faz está em `docs/testes-audio.md`.
+- **Bend, roda e pedal presos (erro antigo, corrigido):** ao abrir um programa com ACEITAR BEND ou ACEITAR SUSTAIN desligado enquanto o bend estava puxado ou o pedal pisado, a afinação ficava torta ou as notas não paravam. O gesto de soltar era ignorado. Agora o motor solta sozinho. O aftertouch tinha o mesmo problema.
+- **`kv-golden sujeira`:** abre cada cenário num motor que já tocou de tudo e compara com um motor novo: nota presa, volume e timbre. Mostra só o que causa a diferença. Foi ele que achou o erro acima.
+- **`kv-golden analisar`:** volume percebido (LUFS), pico entre as amostras, estéreo, perda em mono, nível parado, corte no teto e estalos. Com duas pastas, sai com erro se apareceu um defeito que não havia.
+- **`kv-golden pagina`:** uma página para ouvir antes, depois e só a diferença, com a forma da onda e o espectrograma.
+- **`kv-golden midi`:** toca um arquivo MIDI em qualquer cenário e grava um WAV. **`kv-golden compare a b -100`:** falha se a diferença passar do limite.
+- O som não muda: todas as assinaturas do `kv-golden hashes` são as mesmas. Só a `kv_nord.dll` muda, sem parâmetro novo.
+
 ## 0.32.4 (22/12/2026, PR #102): correções da revisão do SIMD
 - Pedido do Kalvin: "passar por revisão". O código do SIMD (PRs #91 e #96) foi relido e um teste novo troca parâmetros, efeitos e motores ao acaso com notas soando, e compara o som com o SIMD desligado, em 4 e em 8.
 - **ENSEMBLE logo depois do SPIN (erro do SIMD, desde a 0.30.0):** o lado direito tocava com o atraso errado e podia estalar.

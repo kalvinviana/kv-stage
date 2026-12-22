@@ -129,6 +129,10 @@ jobs:
         working-directory: tools/kv-nord
         shell: bash
         run: ./target/release/kv-golden.exe trocas 200
+      - name: Um programa aberto depois de outro soa igual, sem nota, bend ou pedal preso (kv-golden sujeira)
+        working-directory: tools/kv-nord
+        shell: bash
+        run: ./target/release/kv-golden.exe sujeira 150
       - name: SIMD igual bit a bit ao trocar parâmetros, efeitos e motores com notas soando
         working-directory: tools/kv-nord
         run: cargo test --release --test simd_trocas
