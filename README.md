@@ -65,6 +65,25 @@ Em aberto:
 As pendências da auditoria estão na seção 8 do [relatório da auditoria](docs/relatorio-auditoria.md) e o
 que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](docs/limites-conhecidos.md).
 
+<!-- pendencias:inicio -->
+
+**O que falta (gerado da planilha):**
+
+42 tarefas pendentes (36 no PC, 4 esperando decisão sua, 2 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Este trecho é gerado por `tools/tarefas/gerar.py`.
+
+Prioridade alta:
+
+- Atualizar o PC para o main 0.28.0: recompilar o nó do HISE, conferir o kv_engine.h, gerar o exe e ouvir o que mudou (Em andamento)
+- Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha (Testar no PC)
+- Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Testar no PC)
+- Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Testar no PC)
+- Tocar o synth no teclado para confirmar que não está mudo (Testar no PC)
+- Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC)
+- Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
+- Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
+
+<!-- pendencias:fim -->
+
 ## Atualizar o PC
 
 O KV Stage tem três peças, e as três precisam ser da mesma versão:
@@ -211,12 +230,13 @@ desenhadas pelo próprio script num simulador, e o esboço que serviu de modelo 
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
 | `tools/licencas/` | Checagem das licenças das dependências |
+| `tools/tarefas/` | `gerar.py`: faz o `docs/pendencias.md`, o trecho "O que falta" deste README e a aba "O que falta" a partir da planilha de tarefas; o CI confere se estão iguais |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
 | `layout/` | Layout oficial do painel, imagens e esboço da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
-| `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre e as pendências |
+| `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
 | `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
 | `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31). O projeto que vai para o PC é o de `hise/` |
