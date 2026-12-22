@@ -53,6 +53,15 @@ jobs:
           $r = Get-ChildItem build -Filter *.ps1 | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Error }
           $r | Format-Table ScriptName, Line, RuleName, Message -Wrap
           if ($r) { exit 1 }
+  comando:
+    name: Comando único do PC (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Atualizar-Tudo.ps1 do começo ao fim, com HISE e GitHub de mentira
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\qa\testar-atualizar-tudo.ps1
   motor:
     name: Dependências, arquivos gerados e CPU
     runs-on: ubuntu-latest

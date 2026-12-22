@@ -62,7 +62,7 @@ Pronto:
 - [x] Arpejador e MORPH (roda, aftertouch e pedal)
 - [x] Som com o ASIO da UR22, proteção de pico no master e motor dividido entre os núcleos do processador
 - [x] SOBREAMOSTRAGEM (desligada, econômica e máxima), que troca tocando sem estalo
-- [x] Scripts para atualizar, testar e preparar o PC (`build/`)
+- [x] Um comando só para atualizar, compilar, testar e conferir o PC (`build/Atualizar-Tudo.ps1`)
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
@@ -92,7 +92,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-57 tarefas pendentes (48 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 28 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+58 tarefas pendentes (49 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -105,10 +105,39 @@ Prioridade alta:
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
+- Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere (Testar no PC)
 
 <!-- pendencias:fim -->
 
 ## Atualizar o PC
+
+**Um comando só faz tudo.** Feche o HISE e o KV Stage, ligue o carregador e rode no PowerShell:
+
+```powershell
+cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-Tudo.ps1 }
+```
+
+Ele pergunta tudo no começo e depois trabalha sozinho: atualiza o motor, os scripts, as imagens e as ferramentas,
+compila o nó, gera o `KVStage.exe`, abre o programa para ver se o motor carrega, otimiza o Windows, testa som e CPU,
+confere tudo e deixa o KV Stage aberto. O que já está em dia ele pula. Se algo falha, ele para e diz o que fazer; rode
+o mesmo comando para continuar de onde parou. O resumo fica em `C:\KV\testes\atualizar-tudo.txt`.
+
+Para só ver se ficou algo pendente, sem mudar nada, ponha `-SoVer` no fim:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-Tudo.ps1 -SoVer
+```
+
+| Opção | O que faz |
+|---|---|
+| `-SoVer` | só mostra o que está em dia e o que falta |
+| `-Rapido` | teste mais curto |
+| `-SemTestar` | não testa som e CPU |
+| `-SemPerguntar` | não pergunta nada; fecha os navegadores na hora de medir |
+| `-Refazer` | refaz tudo, mesmo o que já está em dia |
+| `-NaoAbrir` | não deixa o KV Stage aberto no fim |
+
+O resto desta seção explica cada passo, para fazer à mão se o comando parar em algum.
 
 O KV Stage tem três peças, e as três precisam ser da mesma versão:
 
@@ -132,7 +161,8 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 
 O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
-copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se nada mudou desde o
+copia os scripts e as imagens para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se o GitHub ainda
+estiver gerando a dll desta versão, ele espera antes de trocar qualquer coisa. Se nada mudou desde o
 último backup, não cria outro. Ele também corrige três arquivos do HISE em `C:\KV\hise410`, para o X fechar o programa sem áudio e para o
 programa abrir com som quando o driver está ocupado (`build/Corrigir-HISE.ps1`; `-Desfazer` volta como era). Ele não compila o nó nem gera o `.exe`.
 
@@ -402,7 +432,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), corrigir no HISE o X da janela e a abertura com o driver ocupado (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), fazer tudo de uma vez (`Atualizar-Tudo.ps1`), só atualizar os arquivos (`Atualizar-KV.ps1`), corrigir no HISE o X da janela e a abertura com o driver ocupado (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4, de 15/12 (PR #31) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua

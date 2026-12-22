@@ -1,7 +1,7 @@
 # Organização: onde fica cada coisa
 
 Uma regra vale para os dois lugares: **a mudança entra primeiro no GitHub (ramo, PR, main) e só depois vai para o
-PC**, pelo `build/Atualizar-KV.ps1`.
+PC**, pelo `build/Atualizar-Tudo.ps1` (que chama o `build/Atualizar-KV.ps1`).
 
 ## No GitHub
 

@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.36.0 (22/12/2026, PR #117): MONO e GRAVE MONO no master |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 28 (2 de 11 achados, 15 de 28 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 57, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 19:04 (versão 0.36.0) |
+| Itens da auditoria em aberto | 29 (2 de 11 achados, 16 de 29 correções, 4 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 58, 10 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 19:53 (versão 0.36.0) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 51%** (29 de 57 itens fechados).
+**Auditoria concluída: 50%** (29 de 58 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 13 | 28 | 46% |
+| Correções | 13 | 29 | 45% |
 | Problemas no PC | 2 | 6 | 33% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **29** | **57** | **51%** |
+| **Total** | **29** | **58** | **50%** |
 
-Esperando só o teste no PC: 10 (6.12, 6.14, 6.17, 6.18, 6.19, 6.22, 6.24, P1, P2, P4). Com eles aprovados, o total vai a 68%.
+Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.18, 6.19, 6.22, 6.24, 6.26, P1, P2, P4). Com eles aprovados, o total vai a 69%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 22/12/2026 | #120 | — | — | um comando só para atualizar, compilar, testar e conferir o PC |
 | 0.36.0 | 22/12/2026 | #117 | — | — | MONO e GRAVE MONO no master |
 | 0.35.0 | 22/12/2026 | #116 | — | — | luzes do STAGE e visores da BOUTIQUE ao vivo |
 | 0.34.2 | 22/12/2026 | #115 | — | — | kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos |
@@ -377,6 +378,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.22 | Botões, listas e visores do STAGE, EDITAR, SETTINGS e BOUTIQUE: duplo clique, LEDs, valores velhos no STAGE e espaçamento | PR #113 | **Testar no PC** (tarefa 126) | 0.34.1 | 22/12: achados pelo teste que clica em tudo; o som não muda |
 | 6.23 | Bend, roda e pedal presos ao abrir um programa que não os aceita | PR #115 | **Feito** | 0.34.2 | 22/12: achado pelo kv-golden sujeira. O gesto de soltar era ignorado; agora o motor solta sozinho quando o programa deixa de aceitar. |
 | 6.24 | Botões do painel: borda do fader cortada, sombra de um quadro vazando no seguinte, sombra girando com o knob | PR #116 | **Testar no PC** (tarefa 127) | 0.35.0 | 22/12: achados pelo Kalvin no fader do SYN D; tools/qa/sombras.py confere todas as tiras em todo PR |
+| 6.26 | Atualizador: imagens do painel não chegavam ao PC, e scripts novos entravam com a dll velha enquanto o GitHub gerava a nova | PR #120 | **Testar no PC** (tarefa 130) | sem versão | 22/12: as 12 tiras de imagem da 0.35.0 estavam faltando em C:\KV\KVStage\Images; agora o atualizador copia as imagens e espera a dll da versão certa |
 
 <!-- correcoes:fim -->
 
@@ -441,7 +443,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
 9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-10. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+10. Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere (Testar no PC, tarefa 130)
+11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
@@ -449,13 +452,13 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 
 ## 11. Como atualizar o PC depois de cada mudança
 
-Feche o HISE e rode no PowerShell:
+Feche o HISE e o KV Stage e rode no PowerShell. Este comando faz tudo: atualiza, compila o nó, gera o `KVStage.exe`, testa e confere (com `-SoVer` no fim, só mostra o que falta):
 
 ```powershell
-cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-KV.ps1 }
+cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-Tudo.ps1 }
 ```
 
-O `git pull` vem antes porque o PowerShell lê o script inteiro ao começar: sem ele, a versão nova do atualizador só valeria na rodada seguinte. O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`, copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Depois, abra o HISE e confira a versão no SETTINGS. Cole a saída no chat para conferir se houve erro de sincronização.
+O `git pull` vem antes porque o PowerShell lê o script inteiro ao começar: sem ele, a versão nova do atualizador só valeria na rodada seguinte. O atualizador (`build/Atualizar-KV.ps1`, que o comando único chama) guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`, copia os scripts e as imagens para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. O resumo de tudo fica em `C:\KV\testes\atualizar-tudo.txt`; cole no chat se algo ficar pendente.
 
 ---
 
@@ -466,6 +469,7 @@ O `git pull` vem antes porque o PowerShell lê o script inteiro ao começar: sem
 - [docs/threads-e-alocacoes.md](threads-e-alocacoes.md): motor sem pedir memória durante o som.
 - [docs/plano-mestre-status.md](plano-mestre-status.md): quadro do plano mestre (STAGE e BOUTIQUE).
 - [docs/decisoes.md](decisoes.md): decisões de cada parte.
+- [build/Atualizar-Tudo.ps1](../build/Atualizar-Tudo.ps1): um comando só para atualizar, compilar, testar e conferir.
 - [build/Atualizar-KV.ps1](../build/Atualizar-KV.ps1): atualizador do PC.
 - [build/Otimizar-Windows.ps1](../build/Otimizar-Windows.ps1): prepara o Windows para tocar (e `-Desfazer`).
 - Ferramentas no ramo `builds`: `kv_nord.dll`, `kv-engine-teste.exe`, `kv-bench.exe`, `kv-golden.exe`, `kv-aliasing.exe`, `kv-nord-teste.exe`, `kv-nord-info.exe`, `kv-biblioteca.exe`.
