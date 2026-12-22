@@ -697,7 +697,7 @@ impl KvSynth {
                 Vibrato::Ctrl => c(self.vibrato_ctrl),
             };
             let env_osc = if usa_env_osc { c(self.osc_env) * fe * c(1200.0) } else { c(0.0) };
-            let cents = desvio + c(self.analog * 4.0) * drift + vib_amt * c(self.vib_depth) * c(x.vib_wave) + env_osc;
+            let cents = desvio + c(self.analog * 4.0 + self.realismo * 1.6) * drift + vib_amt * c(self.vib_depth) * c(x.vib_wave) + env_osc;
             let cents = if self.lfo_dest == LfoDest::Pitch { cents + c(x.cents_lfo) } else { cents };
             let ctrl = if self.env_ctrl != 0.0 { (c(x.ctrl) + c(self.env_ctrl) * fe).max(c(0.0)).min(c(1.0)) } else { c(x.ctrl) };
             let f = freq * bend * vexp2(cents * c(1.0 / 1200.0));
@@ -801,7 +801,7 @@ impl KvSynth {
             if self.filter_on {
                 let keytrack = vexp2(c(b.kt) * vlog2(f * c(1.0 / 261.6)));
                 let env_oct = c(x.fenv_amt) * fe * c(b.fe_sign) * c(7.0);
-                let vel_oct = (vel - c(0.7)) * c(0.6) * c(b.vel_filter);
+                let vel_oct = (vel - c(0.7)) * c(0.6) * c(b.vel_filter) + ((vel - c(0.75)) * c(self.realismo * 0.8) + drift * c(self.realismo * 0.07));
                 let acc_oct = c(self.accent) * acc_cap * c(2.5);
                 let fc = (c(self.cutoff) * keytrack.min(c(b.kt_lim)).max(c(1.0 / b.kt_lim)) * vexp2(env_oct + c(x.cut_oct) + vel_oct + acc_oct + c(self.analog * 0.08 + self.realismo * 0.1) * cut_var))
                     .max(c(20.0))

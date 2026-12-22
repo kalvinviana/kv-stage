@@ -2225,6 +2225,10 @@ impl KvEngine {
                 self.realismo = v.clamp(0.0, 1.0);
                 self.corpo.amount = self.realismo;
                 self.va.realismo = self.realismo;
+                self.b3.set_realismo(self.realismo);
+                self.b3_b.set_realismo(self.realismo);
+                self.clav.realismo = self.realismo;
+                self.cp.realismo = self.realismo;
                 for s in self.syn_l.iter_mut() {
                     s.realismo = self.realismo;
                 }
@@ -2262,7 +2266,7 @@ impl KvEngine {
                 if m != self.b3.model {
                     self.b3.all_off();
                 }
-                self.b3.model = m;
+                self.b3.set_model(m);
             }
             x if (P_ORG_DRAWBAR1..P_ORG_DRAWBAR1 + 9).contains(&x) => {
                 self.b3.drawbars[x - P_ORG_DRAWBAR1] = v.clamp(0.0, 8.0);

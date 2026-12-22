@@ -61,7 +61,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
-- [ ] REALISMO em todos os motores, com o Rhodes e o Wurlitzer refeitos (0.32.0)
+- [ ] REALISMO em todos os motores, com o Rhodes, o Wurlitzer, o Clavinet e os órgãos refeitos (0.32.0)
 - [ ] VOLUME DA SAIDA em +6 dB (0.31.0)
 - [ ] Telas sem textos colados e BOUTIQUE que se ajusta à janela (0.29.0)
 - [ ] Ano / modelo dos Rhodes, Wurlitzer e Clavinet (0.28.0)

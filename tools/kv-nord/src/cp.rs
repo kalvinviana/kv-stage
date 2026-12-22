@@ -246,6 +246,8 @@ pub struct KvCp {
     pub damper: f32,
     pub noise_level: f32,
     pub variation: f32,
+    /// REALISMO: cada batida sai um pouco diferente e o abafador faz barulho (0 = como antes)
+    pub realismo: f32,
     pre: [Biquad; 3],
     pre_on: bool,
     eq: [Biquad; 2],
@@ -274,6 +276,7 @@ impl KvCp {
             damper: 0.5,
             noise_level: 0.5,
             variation: 0.5,
+            realismo: 0.0,
             pre: [Biquad::flat(); 3],
             pre_on: false,
             eq: [Biquad::flat(); 2],
@@ -438,6 +441,11 @@ impl KvCp {
         let nyq = sr * 0.45;
         self.clock += 1;
         let seed = self.seed();
+        let real = self.realismo;
+        // o martelo nunca bate duas vezes igual: dureza e volume de cada batida, e o ponto da corda
+        let mut dado = seed;
+        let tilt = tilt + if real > 0.0 { 0.09 * real * noise(&mut dado) } else { 0.0 };
+        let level = if real > 0.0 { level * 10f32.powf(0.6 * real * noise(&mut dado) / 20.0) * 10f32.powf(0.9 * real * key_rand(k, 5) / 20.0) } else { level };
         let v = &mut self.voices[idx];
         *v = Voice::default();
         v.rng = seed;
@@ -456,6 +464,9 @@ impl KvCp {
                 continue;
             }
             let mut a = c.amp * level * c.n.powf(tilt);
+            if real > 0.0 && c.n > 1.5 {
+                a *= 10f32.powf(1.2 * real * noise(&mut dado) / 20.0);
+            }
             if cp70 && f < 160.0 {
                 // menos fundamental no grave (bordões curtos)
                 a *= (f / 160.0).powf(0.8);
@@ -510,7 +521,8 @@ impl KvCp {
             }
         }
         // feltro encostando
-        v.noise = v.noise.max(0.0015 * nl * TRIM * 8.0);
+        let soma: f32 = if self.realismo > 0.0 { v.y1[..v.nc].iter().map(|y| y.abs()).sum() } else { 0.0 };
+        v.noise = v.noise.max(0.0015 * nl * TRIM * 8.0) + 0.02 * self.realismo * nl * soma.min(0.2);
         v.noise_mul = (-1.0 / (0.01 * sr)).exp();
     }
 

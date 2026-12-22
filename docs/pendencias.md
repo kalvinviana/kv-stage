@@ -2,7 +2,7 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 07:11 (versão 0.32.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 08:19 (versão 0.32.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **52 pendentes.**
 
@@ -69,6 +69,6 @@ Planilha: Atualizada em 22/12/2026 às 07:11 (versão 0.32.0). A aba 'O que falt
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
 | 105 | Arpejador no motor FM-X: hoje ligar não faz nada | Média | A fazer | 4 Motores de síntese | main 0.31.0 | 22/12: achado ao fazer as demos. As notas do FM-X vão direto para o KvFm, sem passar pelo arpejador. |
-| 116 | Refazer o timbre do Clavinet e dos órgãos a partir de gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: no REALISMO eles só ganharam o estágio da mixagem. Falta achar gravações livres do Clavinet, do B3, do Vox e do Farfisa; há órgão de tubos no VCSL (CC0). |
+| 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
 | 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |

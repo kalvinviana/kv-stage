@@ -15,9 +15,15 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 | Rhodes e Wurlitzer sem gravação Nord | parciais e ataque medidos em gravações | `cp.rs`, `rhodes_data.bin`, `wurli_data.bin` |
 | Synth, notas abaixo de 210 Hz | 2º e 3º harmônicos de cada nota, para o grave encher | `enche_grave` em `synth.rs` |
 | Synth, cada nota | corte do filtro até 0,1 oitava diferente | `cut_var` em `synth.rs` |
+| Synth, cada nota (2ª parte) | afinação anda devagar (até 1,6 cent), o corte do filtro respira e tocar forte abre o filtro | `cents` e `vel_oct` em `synth.rs` e `synth_simd.rs` |
+| Rhodes, Wurlitzer e CP | cada batida tem dureza, volume e parciais um pouco diferentes; o abafador faz barulho conforme a corda ainda soa | `note_on` e `damp` em `cp.rs` |
+| Clavinet | segunda corda por nota (queda em dois tempos), rigidez da corda, pancada da ponta, corda solta ao tirar o dedo, bobina do captador | `clav.rs` |
+| Órgãos de tubos | parciais medidos em 42 tubos gravados, ar no ataque, tubo grave que demora a encher, vento e lugar no estéreo (sem a Leslie) | `tubo_data.bin`, `dividers` em `organ.rs` |
+| B3 | mais vazamento entre rodas, teclas que dividem o sinal, corneta da Leslie com 5 caminhos dentro da caixa, cada um com o seu Doppler | `leslie` em `organ.rs` |
+| Vox e Farfisa | 12 osciladores com divisores presos na fase, pares baixos no Vox, filtros fixos no Farfisa | `vida` e `dividers` em `organ.rs` |
 | Mixagem (todos) | grave abaixo de 130 Hz no centro, reflexões de 5 a 40 ms, corpo (200 a 500 Hz) e presença. Só contas lineares: saturar a mixagem inteira distorce os acordes | `corpo.rs` |
 
-Os dados do Rhodes e do Wurlitzer saem do `ep_analise.py`. Mudou a conta de uma voz em `synth.rs`, mude também em
+Os dados do Rhodes e do Wurlitzer saem do `ep_analise.py`, e os dos tubos, do `tubo_analise.py`. Mudou a conta de uma voz em `synth.rs`, mude também em
 `synth_simd.rs`: o teste `com_realismo_tambem_e_igual_bit_a_bit` compara os dois.
 
 ## Medidas (33 músicas do kv-demos, 22/12/2026)
@@ -31,5 +37,5 @@ Os dados do Rhodes e do Wurlitzer saem do `ep_analise.py`. Mudou a conta de uma 
 
 ## O que falta
 
-- Clavinet, CP e órgãos só ganharam a parte da mixagem.
+- Clavinet, B3, Vox e Farfisa seguem a física do instrumento, sem gravação para comparar: não achamos nenhuma com licença livre.
 - As cópias da RESSÍNTESE custam caro; se pesar no PC, usar o REALISMO Médio não adianta (o custo é o mesmo): desligar.

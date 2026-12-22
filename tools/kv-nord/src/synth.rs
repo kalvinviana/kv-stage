@@ -1336,7 +1336,7 @@ impl KvSynth {
                 Vibrato::Delay => ((v.vib_time - self.vib_delay) / 0.6).clamp(0.0, 1.0),
                 Vibrato::Ctrl => self.vibrato_ctrl,
             };
-            let mut cents = v.desvio + self.analog * 4.0 * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
+            let mut cents = v.desvio + (self.analog * 4.0 + self.realismo * 1.6) * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
             let mut ctrl = (self.osc_ctrl + mo[MORPH_CTRL]).clamp(0.0, 1.0);
             let mut cut_oct = mo[MORPH_CUTOFF] * 5.0;
             match self.lfo_dest {
@@ -1482,7 +1482,8 @@ impl KvSynth {
             let (l, rr) = if self.filter_on {
                 let keytrack = crate::fastmath::exp2(kt * crate::fastmath::log2(f * (1.0 / 261.6)));
                 let env_oct = fenv_amt * fe * fe_sign * 7.0;
-                let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter;
+                // REALISMO: tocar forte abre o filtro e o corte respira devagar
+                let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter + ((v.vel - 0.75) * (self.realismo * 0.8) + v.drift * (self.realismo * 0.07));
                 let acc_oct = self.accent * v.acc_cap * 2.5;
                 let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + (self.analog * 0.08 + self.realismo * 0.1) * v.cut_var))
                     .clamp(20.0, sr * 0.45);

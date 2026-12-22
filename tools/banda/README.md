@@ -8,6 +8,8 @@ Só para teste, não faz parte do KV Stage. Cada música é uma função de `can
 
 Saída em `/tmp/novas/`. Músicas: soul, samba, funk, gospel, jazz, balada, sintese, cinema, noturno, preludio, orgao.
 
+`python3 solos.py pasta` grava uma frase por teclado, sem mais nada em volta; `KV_BANDA_KV=` escolhe outro `kv-demos`, para comparar versões.
+
 Nada das gravações vai para o git. Pastas esperadas em `KV_BANDA_REF`:
 
 | Pasta | O que é | Licença |
