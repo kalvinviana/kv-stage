@@ -1435,6 +1435,8 @@ const var KVP = {
     SynDArpLenDelay: 1433,
     ArpGroup: 1434
 };
+// o que a tela quer ver ao vivo: depois dos parâmetros do motor (só o nó 0.35.0 em diante tem)
+const var KVP_VISORES = 1435;
 const var KVP_OFFSET = 2;
 const var KVP_RANGE = [
     [0, 1000, 0],

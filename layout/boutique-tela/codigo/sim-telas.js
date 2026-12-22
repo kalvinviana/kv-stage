@@ -4,6 +4,7 @@
 // uso: node sim-telas.js <pasta Scripts> <saida.png> '<json>'
 //   json: tela   "stage", "edit:piano" (ou outra página do EDITAR) ou "boutique:2" (número da aba)
 //         janela [largura, altura] da janela em pontos (só a BOUTIQUE muda de proporção)
+//         vivo   {} liga um som de mentira nas luzes e nos visores (ver quadroVivo)
 //         vals   {parâmetro: valor}   bq {estado da BOUTIQUE}   js 'código antes de abrir'   monitor [largura, altura]
 //         juntos true = conta os textos que encostam um no outro (sem desenhar por cima)
 //         arquivos {caminho: conteúdo} arquivos de mentira que o script encontra no disco
@@ -151,6 +152,19 @@ const copia = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v))
 const chamados = []; // o que o script pediu ao HISE (parâmetros do motor, janelas de escolher arquivo...)
 function gravarPreset(nome) { const o = {}; for (const c of lista) if (c.props.saveInPreset !== false) o[c.id] = copia(c.v); disco['PRESETS/' + nome + '.preset'] = JSON.stringify(o); }
 function abrirPreset(f) { const o = f.loadAsObject(); for (const c of lista) if (o[c.id] !== undefined) { c.v = copia(o[c.id]); if (c.cb) c.cb.call(c, c, c.v); } }
+// o quadro que o motor manda para a tela (tools/kv-nord/src/visores.rs). cfg.vivo = {nivel: [8], secao: [4], corte, env: [estágio, valor], fenv, lfo: [fase, valor], hz}
+const atributos = {};
+let nQuadro = 0;
+function quadroVivo(b) {
+  const v = cfg.vivo; if (!v) return;
+  b.fill(0); b[0] = 1; b[1] = atributos[novoModo()]; b[22] = v.parado ? 7 : ++nQuadro % 1000;
+  (v.nivel || [.5, .3, .6, .4, .2, .1, .5, .3]).forEach((x, i) => { b[2 + i] = x; }); (v.secao || [.3, .5, .2, .6]).forEach((x, i) => { b[10 + i] = x; });
+  b[14] = v.corte === undefined ? 1500 : v.corte; [b[15], b[16]] = v.env || [2, .8]; [b[17], b[18]] = v.fenv || [2, .7]; [b[19], b[20]] = v.lfo || [.3, .8]; b[21] = v.hz || 220;
+  const a = v.onda === undefined ? .3 : v.onda;
+  for (let i = 0; i < 256; i++) { let s = 0; for (let k = 1; k < 12; k++) s += Math.sin(4 * Math.PI * k * i / 256) / k; b[64 + i] = a * s / 1.8; }
+  for (let i = 0; i < 64; i++) { const f = 20 * 1000 ** ((i + .5) / 64); b[320 + i] = a ? Math.max(0, f < 180 ? 0 : .95 - Math.log10(f / 200) * .45 + .12 * Math.cos(i * 2.1)) : 0; }
+}
+const novoModo = () => Object.keys(atributos).map(Number).filter((i) => i > 100).pop();
 const amb = {
   Content, G, comp, include() {},
   Colours: { white: 0xFFFFFFFF, black: 0xFF000000, withAlpha: (c, a) => (((Math.round(a * 255) & 255) << 24) | (c & 0xFFFFFF)) >>> 0, mix: (a) => a },
@@ -161,7 +175,8 @@ const amb = {
     findFiles: (d, mascara) => Object.keys(disco).filter((k) => k.startsWith(d.toString(0) + '/') && k.endsWith(mascara.replace('*', ''))).map(arquivo),
     browse: () => chamados.push('escolher arquivo'), browseForDirectory: () => chamados.push('escolher pasta'),
   }, semNada),
-  Synth: { getEffect: () => ({ setAttribute: (i, v) => chamados.push(`motor ${i} = ${v}`) }), getChildSynth: () => nada(), addVolumeFade() {}, isKeyDown: () => false }, Message: nada(), Console: { print() {} },
+  Synth: { getEffect: () => ({ setAttribute: (i, v) => { atributos[i] = v; chamados.push(`motor ${i} = ${v}`); }, getNumAttributes: () => cfg.noVelho ? 0 : 1e6 }), getDisplayBufferSource: () => ({ getDisplayBuffer: () => ({ setRingBufferProperties() { cfg.tamVivo = 1024; }, getReadBuffer: () => ({ length: cfg.tamVivo || 512 }), copyReadBuffer(b) { quadroVivo(b); } }) }), getChildSynth: () => nada(), addVolumeFade() {}, isKeyDown: () => false }, Message: nada(), Console: { print() {} },
+  Buffer: { create: (n) => new Float32Array(n) },
   isDefined: (v) => v !== undefined && v !== null, __it: (o) => Array.isArray(o) ? o : Object.keys(o),
 };
 function js(src) {
@@ -209,6 +224,7 @@ const ordenar = () => lista.map((c, i) => [c, i]).sort((a, b) => (nivel[a[0].z] 
 async function main() {
   if (cfg.roteiro) return require(path.resolve(cfg.roteiro))({ cfg, amb, G, lista, porId, disco, chamados, recomecar, abrirTela, ordenar, passar, copia, cssFont, estado: () => ({ ui, zoom, agora }) });
   const app = novoApp(), tela = abrirTela(app);
+  if (cfg.vivo) { ctx = createCanvas(9, 9).getContext('2d'); if (tela == 'boutique') porId.BqPanel.paint.call(porId.BqPanel, G); textos = []; passar(cfg.vivo.ms || 400); }
   const canvas = createCanvas(Math.round(ui[0] * zoom), Math.round(ui[1] * zoom));
   ctx = canvas.getContext('2d'); ctx.scale(zoom, zoom); ctx.fillStyle = '#111'; ctx.fillRect(0, 0, ui[0], ui[1]);
   const imgs = {};

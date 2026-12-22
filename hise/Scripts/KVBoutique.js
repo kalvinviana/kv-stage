@@ -54,6 +54,17 @@ const var BQ = {
 	arp: false, arpAba: 0, arpPasso: -1, arpClip: [], arpG: {}, arpPag: 0, arpGer: 0, arpGro: 0, arpTrava: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], grupo: 0, my: 0, mdbl: false
 };
 const var BQ_VERSAO = Engine.getVersion();
+// ---------- ao vivo: o que o motor manda para a tela (o desenho está no fim do arquivo) ----------
+// O nó 0.35.0 tem um DisplayBuffer; o anterior não tem, e aí os visores ficam calculados, como antes.
+// Na abertura o HISE só deixa pedir o DisplayBuffer no onInit, por isso a conferência é aqui.
+const var VIVO = {novo: KV.getNumAttributes() > KVP_VISORES, pinta: false, vis: [], modo: -1, conta: -1, parado: 99, ok: false,
+	som: 0, ganho: 1.0, esp: [], nivel: [0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0], segura: [0, 0, 0, 0],
+	env: [{e: 0, v0: 0.0, t: 0.0}, {e: 0, v0: 0.0, t: 0.0}]};
+// cada visor desta página diz onde está; o relógio põe um painel pequeno por cima e só ele redesenha
+inline function bqVivo(tipo, x, y, w, h, title, pre)
+{
+	if (VIVO.novo && !VIVO.pinta && !BQ.palco && BQ.pop == "") VIVO.vis.push({tipo: tipo, x: x, y: y, w: w, h: h, title: title, pre: pre});
+}
 
 // ---------- escala: tudo é escrito nas coordenadas do esboço ----------
 inline function bqA(x, y, w, h) { return [x * BQS, BQOY + y * BQS, w * BQS, h * BQS]; }
@@ -767,6 +778,51 @@ inline function bqVizBox(g, x, y, w, h, title)
 	for (i = 1; i < 4; i++) bqLine(g, x + 10, y + 30 + (h - 40) * i / 4, x + w - 10, y + 30 + (h - 40) * i / 4, BQC.grid, 1);
 	for (i = 1; i < 6; i++) bqLine(g, x + 10 + (w - 20) * i / 6, y + 30, x + 10 + (w - 20) * i / 6, y + h - 10, BQC.grid, 1);
 }
+// ---- pedaços ao vivo (VIVO_Q é o último quadro do motor; as posições estão em tools/kv-nord/src/visores.rs) ----
+const var VIVO_Q = Buffer.create(1024);
+const var VIVO_NOMES = ["PIANO", "SYNTH", "ORGAO", "MASTER"];
+const var VIVO_PTS = [];
+// espectro de verdade: 64 faixas de 20 Hz a 20 kHz, de -72 a 0 dB, com a marca do pico
+inline function vivoEspectro(g, x, y, w, h, col, marca)
+{
+	local i = 0;
+	local bw = (w - 20) / 64;
+	local gy = y + h - 10;
+	for (i = 0; i < VIVO.esp.length; i++)
+	{
+		if (VIVO_Q[320 + i] > 0.01) bqRect(g, x + 10 + i * bw, gy - (h - 40) * VIVO_Q[320 + i], x + 9 + (i + 1) * bw, gy, col);
+		if (marca && VIVO.esp[i] > 0.02) bqRect(g, x + 10 + i * bw, gy - (h - 40) * VIVO.esp[i] - 2, x + 9 + (i + 1) * bw, gy - (h - 40) * VIVO.esp[i], BQC.macro);
+	}
+}
+inline function vivoOnda(g, x, y, w, h)
+{
+	local i = 0;
+	VIVO_PTS.clear();
+	for (i = 0; i < 256; i += 2)
+	{
+		VIVO_PTS.push(i / 254);
+		VIVO_PTS.push(VIVO.som > 0 ? Math.range(0.5 - 0.46 * VIVO.ganho * VIVO_Q[64 + i], 0, 1) : 0.5);
+	}
+	bqPoly(g, VIVO_PTS, x, y, w, h, BQC.grn, 2);
+}
+// quatro medidores (piano, synth, órgão, master) com o pico em laranja, e o osciloscópio ao lado
+inline function vivoNivel(g, x, y, w, h)
+{
+	local mw = Math.min(330, w * 0.55);
+	local i = 0;
+	local k = 0;
+	local n = Math.floor((h - 84) / 10);
+	local xx = 0.0;
+	local gy = y + h - 34;
+	for (i = 0; i < 4; i++)
+	{
+		xx = x + 14 + i * (mw - 14) / 4;
+		for (k = 0; k < n; k++) bqRect(g, xx + 14, gy - k * 10 - 7, xx + 44, gy - k * 10, k < VIVO.nivel[i] * n ? (k >= n * 0.92 ? BQC.red : BQC.visible) : 0xFF141818);
+		if (VIVO.pico[i] > 0.01) bqRect(g, xx + 11, gy - VIVO.pico[i] * n * 10 - 2, xx + 47, gy - VIVO.pico[i] * n * 10 + 1, 0xFFFF9A1F);
+		bqText(g, VIVO_NOMES[i], xx - 8, y + h - 26, 74, 11, true, false, BQC.txt3, "centred");
+	}
+	vivoOnda(g, x + mw + 8, y + 32, w - mw - 20, h - 44);
+}
 // forma de onda de um período (fase 0..1) para o motor e a forma escolhidos
 inline function bqWaveAt(ph, wf, ctrl)
 {
@@ -785,6 +841,7 @@ inline function bqVizWave(g, x, y, w, h, title)
 	local i = 0;
 	local ph = 0.0;
 	local t = 0.0;
+	bqVivo("onda", x, y, w, h, title, "");
 	bqVizBox(g, x, y, w, h, title);
 	if (om != 0) wf = om == 1 || om == 11 || om == 12 ? 5 : 4;
 	BQ_PTS.clear();
@@ -800,25 +857,21 @@ inline function bqVizWave(g, x, y, w, h, title)
 	bqPoly(g, BQ_PTS, x + 10, y + 30, w - 20, h - 40, BQC.grn, 2);
 }
 // curva do filtro: passa-baixas de 2 ou 4 polos com ressonância (aproximada), passa-altas e banda
-inline function bqVizFilter(g, x, y, w, h, title)
+inline function bqFilterPts(fc)
 {
-	local fc = bqGet("Cutoff");
 	local q = bqGet("Resonance");
 	local ft = Math.round(bqGet("FilterType"));
 	local on = bqGet("FilterOn") > 0.5;
 	local i = 0;
-	local f = 0.0;
 	local r = 0.0;
 	local m = 0.0;
 	local d = 0.0;
 	local dmp = 0.707 - 0.62 * q + 0.03;
 	local poles = ft == 0 || ft == 5 ? 1 : 2;
-	bqVizBox(g, x, y, w, h, title);
 	BQ_PTS.clear();
 	for (i = 0; i < 100; i++)
 	{
-		f = 20 * Math.pow(1000, i / 99);
-		r = f / fc;
+		r = 20 * Math.pow(1000, i / 99) / fc;
 		m = 1.0 / Math.sqrt(Math.pow(1 - r * r, 2) + Math.pow(r * 2 * dmp, 2));
 		if (ft == 4) m = m * r * r;
 		if (ft == 3) m = m * r * 2 * dmp;
@@ -828,10 +881,24 @@ inline function bqVizFilter(g, x, y, w, h, title)
 		BQ_PTS.push(i / 99);
 		BQ_PTS.push(Math.range(1 - (d + 48) / 66, 0, 1));
 	}
+}
+// vivo = corte que está soando agora (0 = nenhum): a curva do ajuste fica apagada atrás
+inline function bqVizFilter(g, x, y, w, h, title, vivo)
+{
+	local fc = vivo > 0 ? vivo : bqGet("Cutoff");
+	local f = Math.range(Math.log(fc / 20) / Math.log(1000), 0.05, 0.85);
+	bqVivo("filtro", x, y, w, h, title, "");
+	bqVizBox(g, x, y, w, h, title);
+	if (vivo > 0)
+	{
+		vivoEspectro(g, x, y, w, h, 0x4046AA78, false);
+		bqFilterPts(bqGet("Cutoff"));
+		bqPoly(g, BQ_PTS, x + 10, y + 30, w - 20, h - 40, Colours.withAlpha(BQC.grn, 0.35), 1);
+	}
+	bqFilterPts(fc);
 	bqPoly(g, BQ_PTS, x + 10, y + 30, w - 20, h - 40, BQC.grn, 2);
 	bqText(g, "20 Hz", x + 14, y + h - 26, 60, 11, false, true, BQC.txt3, "left");
 	bqText(g, "20 kHz", x + w - 64, y + h - 26, 60, 11, false, true, BQC.txt3, "left");
-	f = Math.range(Math.log(fc / 20) / Math.log(1000), 0.05, 0.85);
 	bqText(g, bqFmt(fc, "hz"), x + 10 + (w - 20) * f - 20, y + 32, 80, 11, false, true, BQC.yel, "left");
 }
 inline function bqEnvPts(a, d, s, r, sc, top)
@@ -854,6 +921,7 @@ inline function bqVizEnv(g, x, y, w, h, title)
 	local r = Math.min(4, bqGet("Release"));
 	local fo = bqGet("FEnvOn") > 0.5;
 	local tot = 0.0;
+	bqVivo("env", x, y, w, h, title, "");
 	bqVizBox(g, x, y, w, h, title);
 	if (fo) bqEnvPts(Math.min(3, bqGet("FEnvAttack")), Math.min(6, bqGet("FEnvDecay")), bqGet("FEnvSustain"), Math.min(4, bqGet("FEnvRelease")), 0.55, 0);
 	else bqEnvPts(a, d, s, r, 0.55 * Math.max(0.05, bqGet("FilterEnv")), 0);
@@ -880,6 +948,7 @@ inline function bqVizSpec(g, x, y, w, h, title)
 	local gx0 = x + 10;
 	local gx1 = x + w - 10;
 	local gy1 = y + h - 10;
+	bqVivo("espectro", x, y, w, h, title, "");
 	bqVizBox(g, x, y, w, h, title);
 	for (k = 1; k <= 60; k++)
 	{
@@ -902,6 +971,7 @@ inline function bqVizLfo(g, x, y, w, h, title)
 	local t = 0.0;
 	local p = 0.0;
 	local v = 0.0;
+	bqVivo("lfo", x, y, w, h, title, "");
 	bqVizBox(g, x, y, w, h, title);
 	BQ_PTS.clear();
 	for (i = 0; i < 160; i++)
@@ -1001,6 +1071,7 @@ inline function bqVizEq(g, x, y, w, h, title, pre)
 	local i = 0;
 	local f = 0.0;
 	local d = 0.0;
+	bqVivo("eq", x, y, w, h, title, pre);
 	bqVizBox(g, x, y, w, h, title);
 	BQ_PTS.clear();
 	for (i = 0; i < 100; i++)
@@ -1014,11 +1085,13 @@ inline function bqVizEq(g, x, y, w, h, title, pre)
 	bqText(g, "+18 dB", x + 14, y + 32, 60, 11, false, true, BQC.txt3, "left");
 	bqText(g, "-18 dB", x + 14, y + h - 26, 60, 11, false, true, BQC.txt3, "left");
 }
-// visor que precisa do motor mandar o som (nível, espectro real): cinza
+// nível de cada seção e osciloscópio: precisa do nó 0.35.0 (cinza no anterior)
 inline function bqVizLive(g, x, y, w, h, title)
 {
 	local i = 0;
+	bqVivo("nivel", x, y, w, h, title, "");
 	bqVizBox(g, x, y, w, h, title);
+	if (VIVO.novo) { vivoNivel(g, x, y, w, h); return; }
 	for (i = 0; i < 4; i++)
 	{
 		bqRect(g, x + 30 + i * (w - 40) / 4, y + 40, x + 56 + i * (w - 40) / 4, y + h - 30, 0xFF141818);
@@ -1569,7 +1642,7 @@ inline function bqPageSynthSom(g)
 	bl.push(["ROTEAMENTO", [], {}, "route", 330]);
 	plan = bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 420);
 	bqVizWave(g, x0, y, vw, BQG.vz, "FORMA DE ONDA");
-	bqVizFilter(g, x0 + vw + 10, y, vw, BQG.vz, "CURVA DO FILTRO");
+	bqVizFilter(g, x0 + vw + 10, y, vw, BQG.vz, "CURVA DO FILTRO", 0);
 	bqVizEnv(g, x0 + 2 * (vw + 10), y, vw, BQG.vz, "ENVELOPES");
 	bqVizSpec(g, x0 + 3 * (vw + 10), y, vw, BQG.vz, "ESPECTRO (calculado)");
 	bqPlanDraw(g, plan, y + BQG.vz + 10);
@@ -2742,6 +2815,7 @@ inline function bqPopup(g)
 BqPanel.setPaintRoutine(function(g)
 {
 	this.data.hits.clear();
+	VIVO.vis.clear();
 	BQG.oy = 0;
 	BQ.lab = {};
 	BQ.pageParams.clear();
@@ -3206,3 +3280,246 @@ inline function onBqOpenBtn(component, value)
 	bqOpen(isDefined(BQ_FROM_EDIT[editPage]) ? BQ_FROM_EDIT[editPage] : 2);
 }
 BqOpenBtn.setControlCallback(onBqOpenBtn);
+
+// ---------- ao vivo: luzes do STAGE e visores da BOUTIQUE ----------
+// Só a tela aberta anima. O modo diz ao motor o que montar: 1 = luzes do STAGE; 10 a 13 = camada do synth;
+// 14 = synth inteiro; 20 = piano; 30 = órgão; 40 = saída; 0 = nada (MODO PALCO).
+const var VIVO_DT = 0.033;
+const var VIVO_RB = VIVO.novo ? Synth.getDisplayBufferSource("HardcodedMasterFX1").getDisplayBuffer(0) : 0;
+const var LUZ = {fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
+const var LUZ_ON = [["PianoOn", "PianoLayerAOn"], ["PianoOn", "PianoLayerBOn"], ["SynthOn", "SynthLayerAOn"], ["SynthOn", "SynthLayerBOn"],
+	["SynthOn", "SynthLayerCOn"], ["SynthOn", "SynthLayerDOn"], ["OrganOn", "OrganLayerAOn"], ["OrganOn", "OrganLayerBOn"]];
+// barrinha laranja: segura meio segundo e cai 6,5 luzes por segundo; com a camada desligada, 3 (bem devagar)
+const var LUZ_SEGURA = 0.5;
+const var LUZ_CAI = 6.5;
+const var LUZ_CAI_OFF = 3.0;
+
+inline function luzLigada(i) { return kvValues[KVP[LUZ_ON[i][0]] - KVP_OFFSET] > 0.5 && kvValues[KVP[LUZ_ON[i][1]] - KVP_OFFSET] > 0.5; }
+// nível (1 = 0 dB) em 0..1, com 48 dB de alcance
+inline function vivoDb(v) { return v < 0.004 ? 0.0 : Math.range(1 + 20 * Math.log(v) / Math.log(10) / 48, 0, 1); }
+
+for (i = 0; i < 8; i++)
+{
+	LUZES[i].data.i = i;
+	LUZES[i].setPaintRoutine(function(g)
+	{
+		var f = LUZ.fila[this.data.i];
+		var p = LUZ.pico[this.data.i];
+		var n = 0;
+		var y = 0;
+		for (n = 0; n < 11 && n < f; n++)
+		{
+			y = 3 + (10 - n) * 12;
+			g.setColour(Colours.withAlpha(0xFF5DFF5D, 0.22 * Math.min(1, f - n)));
+			g.fillRoundedRectangle([0, y - 2, 16, 12], 3);
+			g.setColour(Colours.withAlpha(0xFF5DFF5D, Math.min(1, f - n)));
+			g.fillRect([2, y, 12, 8]);
+		}
+		if (p > 0.05)
+		{
+			g.setColour(0xFFFF9A1F);
+			g.fillRect([0.5, Math.max(0, 129.5 - p * 12), 15, 3]);
+		}
+	});
+}
+inline function luzesPasso()
+{
+	local i = 0;
+	local f = 0.0;
+	local p = 0.0;
+	for (i = 0; i < 8; i++)
+	{
+		f = VIVO.ok ? 11 * vivoDb(VIVO_Q[2 + i]) : 0.0;
+		p = LUZ.pico[i];
+		if (f >= p) { p = f; LUZ.segura[i] = LUZ_SEGURA; }
+		else if (LUZ.segura[i] > 0) LUZ.segura[i] = LUZ.segura[i] - VIVO_DT;
+		else p = Math.max(f, p - (luzLigada(i) ? LUZ_CAI : LUZ_CAI_OFF) * VIVO_DT);
+		// parada não redesenha
+		if (Math.abs(f - LUZ.fila[i]) > 0.02 || Math.abs(p - LUZ.pico[i]) > 0.001 || (f == 0 && LUZ.fila[i] > 0))
+		{
+			LUZ.fila[i] = f;
+			LUZ.pico[i] = p;
+			LUZES[i].repaint();
+		}
+	}
+}
+
+// ---- BOUTIQUE ----
+inline function vivoModo()
+{
+	if (!BqPanel.get("visible")) return 1;
+	if (BQ.palco) return 0;
+	if (BQ.tab == 0) return 20;
+	if (BQ.tab == 1) return 30;
+	if (BQ.tab == 2 || BQ.tab == 3) return 10 + LAYER.syn;
+	if (BQ.tab == 4) return 14;
+	if (BQ.tab == 5) return BQ.fxChain < 2 ? 20 : (BQ.fxChain < 6 ? 8 + BQ.fxChain : (BQ.fxChain < 8 ? 30 : 40));
+	return BQ.amSec == 0 ? 20 : (BQ.amSec == 1 ? 14 : (BQ.amSec == 2 ? 30 : 40));
+}
+// ponto que anda na curva do envelope: j = 0 volume, 1 filtro
+inline function vivoPonto(g, x, y, w, h, j, a, d, s, r, sc, col)
+{
+	local E = VIVO.env[j];
+	local v = VIVO_Q[16 + 2 * j];
+	local tot = Math.max(0.05, a + d + 0.6 + r);
+	local t = 0.0;
+	local px = 0.0;
+	local py = 0.0;
+	if (E.e == 0) return;
+	if (E.e == 1) t = a * v;
+	else if (E.e == 2)
+	{
+		t = s > 0.98 || v <= s + 0.002 ? 1.0 : Math.range(-0.25 * Math.log((v - s) / (1 - s)), 0, 1);
+		t = a + d * t + (t >= 0.95 ? E.t : 0);
+	}
+	else t = a + d + 0.6 + r * (E.v0 > 0.001 && v > 0.00001 ? Math.range(-0.25 * Math.log(v / E.v0), 0, 1) : 1);
+	px = x + 10 + (w - 20) * Math.min(1, t / tot);
+	py = y + 30 + (h - 40) * (1 - 0.92 * sc * Math.range(v, 0, 1));
+	bqDisc(g, px - 9, py - 9, px + 9, py + 9, Colours.withAlpha(col, 0.3));
+	bqDisc(g, px - 5, py - 5, px + 5, py + 5, col);
+}
+inline function vivoEnv(g, x, y, w, h)
+{
+	local a = Math.min(3, bqGet("Attack"));
+	local d = Math.min(6, bqGet("Decay"));
+	local s = bqGet("Sustain");
+	local r = Math.min(4, bqGet("Release"));
+	if (bqGet("FEnvOn") > 0.5) vivoPonto(g, x, y, w, h, 1, Math.min(3, bqGet("FEnvAttack")), Math.min(6, bqGet("FEnvDecay")), bqGet("FEnvSustain"), Math.min(4, bqGet("FEnvRelease")), 0.55, BQC.macro);
+	else vivoPonto(g, x, y, w, h, 1, a, d, s, r, 0.55 * Math.max(0.05, bqGet("FilterEnv")), BQC.macro);
+	vivoPonto(g, x, y, w, h, 0, a, d, s, r, 1.0, BQC.grn);
+}
+// o visor tem o que mostrar agora? Sem som fica o desenho calculado, que é da página
+inline function vivoTem(tipo)
+{
+	if (!VIVO.ok) return false;
+	if (tipo == "nivel") return true;
+	if (tipo == "filtro") return VIVO_Q[14] > 0;
+	if (tipo == "env" || tipo == "lfo") return VIVO.env[0].e > 0;
+	return VIVO.som > 0;
+}
+inline function vivoPinta(g, d)
+{
+	local px = 0.0;
+	local py = 0.0;
+	VIVO.pinta = true;
+	g.fillAll(BQC.bg);
+	if (d.tipo == "onda")
+	{
+		bqVizBox(g, 0, 0, d.w, d.h, d.title);
+		vivoOnda(g, 10, 30, d.w - 20, d.h - 40);
+	}
+	else if (d.tipo == "espectro")
+	{
+		bqVizBox(g, 0, 0, d.w, d.h, "ESPECTRO (ao vivo)");
+		vivoEspectro(g, 0, 0, d.w, d.h, 0xFF46AA78, true);
+	}
+	else if (d.tipo == "filtro") bqVizFilter(g, 0, 0, d.w, d.h, d.title, VIVO_Q[14]);
+	else if (d.tipo == "env")
+	{
+		bqVizEnv(g, 0, 0, d.w, d.h, d.title);
+		vivoEnv(g, 0, 0, d.w, d.h);
+	}
+	else if (d.tipo == "lfo")
+	{
+		bqVizLfo(g, 0, 0, d.w, d.h, d.title);
+		px = 10 + (d.w - 20) * VIVO_Q[19] * 0.5;
+		py = 30 + (d.h - 40) * (0.5 - 0.4 * VIVO_Q[20] * Math.max(0.15, bqGet("LfoAmount")));
+		bqDisc(g, px - 9, py - 9, px + 9, py + 9, Colours.withAlpha(BQC.yel, 0.3));
+		bqDisc(g, px - 5, py - 5, px + 5, py + 5, BQC.yel);
+	}
+	else if (d.tipo == "eq")
+	{
+		bqVizEq(g, 0, 0, d.w, d.h, d.title, d.pre);
+		vivoEspectro(g, 0, 0, d.w, d.h, 0x5046AA78, false);
+	}
+	else bqVizLive(g, 0, 0, d.w, d.h, d.title);
+	VIVO.pinta = false;
+}
+const var VIVO_P = [];
+for (i = 0; i < 4; i++)
+{
+	VIVO_P.push(Content.addPanel("BqVivo" + (i + 1), 0, 0));
+	VIVO_P[i].set("parentComponent", "BqPanel");
+	VIVO_P[i].set("saveInPreset", false);
+	VIVO_P[i].set("enabled", false); // o clique passa para a BOUTIQUE
+	VIVO_P[i].set("opaque", true);   // redesenha só ele, não a página que está atrás
+	VIVO_P[i].set("visible", false);
+	VIVO_P[i].data.pronto = false;
+	VIVO_P[i].setPaintRoutine(function(g) { if (this.data.pronto) vivoPinta(g, this.data.d); });
+}
+// números que os desenhos usam, uma vez por quadro
+inline function vivoConta()
+{
+	local i = 0;
+	local m = 0.0;
+	local e = 0;
+	for (i = 0; i < 256; i += 2) m = Math.max(m, Math.abs(VIVO_Q[64 + i]));
+	VIVO.som = m > 0.0005 && VIVO.ok ? 30 : Math.max(0, VIVO.som - 1);
+	// o traço cresce com o volume, mas o som baixo também aparece
+	if (m > 0.0005) VIVO.ganho = VIVO.ganho + 0.25 * (1 / Math.sqrt(Math.max(0.002, m)) - VIVO.ganho);
+	for (i = 0; i < 4; i++)
+	{
+		m = VIVO.ok ? vivoDb(VIVO_Q[10 + i]) : 0.0;
+		VIVO.nivel[i] = m;
+		if (m >= VIVO.pico[i]) { VIVO.pico[i] = m; VIVO.segura[i] = LUZ_SEGURA; }
+		else if (VIVO.segura[i] > 0) VIVO.segura[i] = VIVO.segura[i] - VIVO_DT;
+		else VIVO.pico[i] = Math.max(m, VIVO.pico[i] - LUZ_CAI / 11 * VIVO_DT);
+	}
+	for (i = 0; i < 64; i++) VIVO.esp[i] = Math.max(VIVO_Q[320 + i], VIVO.esp[i] - 0.012);
+	for (i = 0; i < 2; i++)
+	{
+		e = VIVO.ok ? Math.round(VIVO_Q[15 + 2 * i]) : 0;
+		if (e != VIVO.env[i].e)
+		{
+			VIVO.env[i].e = e;
+			VIVO.env[i].t = 0.0;
+			VIVO.env[i].v0 = VIVO_Q[16 + 2 * i];
+		}
+		else if (e == 2) VIVO.env[i].t = Math.min(0.6, VIVO.env[i].t + VIVO_DT);
+	}
+}
+inline function vivoPasso()
+{
+	local m = vivoModo();
+	local i = 0;
+	local d = 0;
+	local P = 0;
+	if (m != VIVO.modo)
+	{
+		VIVO.modo = m;
+		KV.setAttribute(KVP_VISORES, m);
+		for (i = 0; i < 4; i++) VIVO_P[i].set("visible", false);
+	}
+	// se o HISE mudar o tamanho (ao trocar a placa de som, por exemplo), pede de novo em vez de dar erro
+	if (VIVO_RB.getReadBuffer().length != 1024) { VIVO_RB.setRingBufferProperties({"BufferLength": 1024, "NumChannels": 1}); return; }
+	VIVO_RB.copyReadBuffer(VIVO_Q);
+	// quadro de outro modo ou que não anda mais (áudio parado): nada a mostrar
+	VIVO.parado = VIVO_Q[22] == VIVO.conta ? VIVO.parado + 1 : 0;
+	VIVO.conta = VIVO_Q[22];
+	VIVO.ok = VIVO_Q[0] > 0.5 && Math.round(VIVO_Q[1]) == m && VIVO.parado < 10;
+	if (m == 1) { luzesPasso(); return; }
+	vivoConta();
+	for (i = 0; i < 4; i++)
+	{
+		P = VIVO_P[i];
+		if (m > 1 && i < VIVO.vis.length && vivoTem(VIVO.vis[i].tipo))
+		{
+			d = VIVO.vis[i];
+			P.data.d = d;
+			P.data.pronto = true;
+			if (P.get("x") != Math.round(d.x * BQS) || P.get("y") != Math.round(d.y * BQS) || P.get("width") != Math.round(d.w * BQS) || P.get("height") != Math.round(d.h * BQS))
+				P.setPosition(Math.round(d.x * BQS), Math.round(d.y * BQS), Math.round(d.w * BQS), Math.round(d.h * BQS));
+			if (!P.get("visible")) P.set("visible", true);
+			P.repaint();
+		}
+		else if (P.get("visible")) P.set("visible", false);
+	}
+}
+const var VivoTimer = Engine.createTimerObject();
+VivoTimer.setTimerCallback(function() { vivoPasso(); });
+if (VIVO.novo)
+{
+	for (i = 0; i < 64; i++) VIVO.esp.push(0.0);
+	VIVO_RB.setRingBufferProperties({"BufferLength": 1024, "NumChannels": 1});
+	VivoTimer.startTimer(33);
+}

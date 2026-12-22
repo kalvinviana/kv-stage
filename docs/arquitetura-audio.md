@@ -22,3 +22,16 @@ Sem alocar memória, sem travas que possam esperar, sem disco: o que precisa dis
 ## Como se confere
 
 `docs/testes-audio.md` (testes), `docs/algoritmos.md` (motores), `docs/compatibilidade-presets.md` (presets), `docs/benchmark-pc-alvo.md` (CPU no PC), `docs/limites-conhecidos.md`.
+
+## Som para a tela (0.35.0)
+
+As luzes do STAGE e os visores da BOUTIQUE recebem do motor um quadro de 1024 números, umas 30 vezes por segundo.
+
+1. O script diz o que quer ver pelo parâmetro "Visores" do nó, que não faz parte da tabela do motor nem dos programas:
+   0 nada, 1 luzes do STAGE, 10 a 13 uma camada do synth, 14 synth inteiro, 20 piano, 30 órgão, 40 saída.
+2. `tools/kv-nord/src/visores.rs` mede e monta o quadro (posições no alto do arquivo) sem alocar memória. No modo 0
+   não faz conta; no modo 1 mede só o nível de cada camada.
+3. O nó (`kv_engine.h`) grava o quadro no DisplayBuffer 0 do HISE. O nó troca o tipo padrão do DisplayBuffer, que não
+   aceita menos de 4096 números e giraria o quadro.
+4. O fim do `KVBoutique.js` lê o quadro a cada 33 ms e redesenha só as luzes que mudaram ou os visores da página aberta.
+   Com um nó anterior à 0.35.0, sem DisplayBuffer, nada disso liga.

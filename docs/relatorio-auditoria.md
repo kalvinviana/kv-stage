@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.34.2 (22/12/2026, PR #115): kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos |
+| Versão | 0.35.0 (22/12/2026, PR #116): luzes do STAGE e visores da BOUTIQUE ao vivo |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 27 (2 de 11 achados, 14 de 27 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 55, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 18:04 (versão 0.34.2) |
+| Itens da auditoria em aberto | 28 (2 de 11 achados, 15 de 28 correções, 4 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 56, 9 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 18:28 (versão 0.35.0) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 52%** (29 de 56 itens fechados).
+**Auditoria concluída: 51%** (29 de 57 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 13 | 27 | 48% |
+| Correções | 13 | 28 | 46% |
 | Problemas no PC | 2 | 6 | 33% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **29** | **56** | **52%** |
+| **Total** | **29** | **57** | **51%** |
 
-Esperando só o teste no PC: 9 (6.12, 6.14, 6.17, 6.18, 6.19, 6.22, P1, P2, P4). Com eles aprovados, o total vai a 68%.
+Esperando só o teste no PC: 10 (6.12, 6.14, 6.17, 6.18, 6.19, 6.22, 6.24, P1, P2, P4). Com eles aprovados, o total vai a 68%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.35.0 | 22/12/2026 | #116 | — | — | luzes do STAGE e visores da BOUTIQUE ao vivo |
 | 0.34.2 | 22/12/2026 | #115 | — | — | kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos |
 | 0.34.1 | 22/12/2026 | #113 | — | — | todos os botões e telas testados e corrigidos |
 | sem versão | 22/12/2026 | #112 | — | — | manutenção, terceira rodada |
@@ -374,6 +375,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.21 | Revisão do SIMD: ENSEMBLE depois do SPIN, REALISMO com notas roubadas, FÍSICO agudo e FORMANTES para BANCO DE FILTROS | PR #102 | **Feito** | 0.32.4 | 22/12: achados na revisão do código e nas trocas sorteadas do kv-golden; o resto do som é igual bit a bit |
 | 6.22 | Botões, listas e visores do STAGE, EDITAR, SETTINGS e BOUTIQUE: duplo clique, LEDs, valores velhos no STAGE e espaçamento | PR #113 | **Testar no PC** (tarefa 126) | 0.34.1 | 22/12: achados pelo teste que clica em tudo; o som não muda |
 | 6.23 | Bend, roda e pedal presos ao abrir um programa que não os aceita | PR #115 | **Feito** | 0.34.2 | 22/12: achado pelo kv-golden sujeira. O gesto de soltar era ignorado; agora o motor solta sozinho quando o programa deixa de aceitar. |
+| 6.24 | Botões do painel: borda do fader cortada, sombra de um quadro vazando no seguinte, sombra girando com o knob | PR #116 | **Testar no PC** (tarefa 127) | 0.35.0 | 22/12: achados pelo Kalvin no fader do SYN D; tools/qa/sombras.py confere todas as tiras em todo PR |
 
 <!-- correcoes:fim -->
 

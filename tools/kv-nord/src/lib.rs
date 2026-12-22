@@ -35,6 +35,7 @@ pub mod tape;
 pub mod trafo;
 pub mod vafilter;
 pub mod versao;
+pub mod visores;
 pub mod vocoder;
 pub mod corpo;
 pub mod cp;
@@ -581,6 +582,35 @@ pub unsafe extern "C" fn kve_render(e: *mut engine::KvEngine, left: *mut f32, ri
 #[no_mangle]
 pub unsafe extern "C" fn kve_render_input(e: *mut engine::KvEngine, left: *mut f32, right: *mut f32, frames: u32) {
     render_guarded(e, left, right, frames, "kve_render_input", engine::KvEngine::render_with_input);
+}
+
+/// O que a tela quer ver ao vivo: 0 nada, 1 luzes do STAGE, 10 ou mais os visores da BOUTIQUE
+/// (ver `visores`). Pode ser chamado de qualquer thread.
+///
+/// # Safety
+/// `e` veio de `kve_new`.
+#[no_mangle]
+pub unsafe extern "C" fn kve_visores_modo(e: *const engine::KvEngine, modo: u32) {
+    guard::run("kve_visores_modo", (), || {
+        if let Some(e) = e.as_ref() {
+            e.visores.pede(modo);
+        }
+    })
+}
+
+/// Depois de cada bloco de `frames` amostras: 1 se `out` (`tam` floats) recebeu um quadro novo.
+///
+/// # Safety
+/// `e` veio de `kve_new`; chamar do mesmo thread do áudio; `out` tem `tam` floats.
+#[no_mangle]
+pub unsafe extern "C" fn kve_visores(e: *mut engine::KvEngine, frames: u32, out: *mut f32, tam: u32) -> i32 {
+    guard::run("kve_visores", 0, || {
+        let Some(e) = e.as_mut() else { return 0 };
+        if out.is_null() || (tam as usize) < visores::QUADRO {
+            return 0;
+        }
+        i32::from(e.visores.quadro(frames as usize, std::slice::from_raw_parts_mut(out, tam as usize)))
+    })
 }
 
 /// Erros seguidos no áudio até o motor se calar (até o HISE criar outro).
