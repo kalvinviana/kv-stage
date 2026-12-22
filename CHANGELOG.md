@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.29.0 (22/12/2026): telas sem textos colados e BOUTIQUE que se ajusta à janela
+- Pedido do Kalvin: "otimizar as telas para telas maiores, tem coisas juntas" e "o app fazer ajustes automáticos quando deixa a janela grande e quando diminui". Só as telas mudam: som, parâmetros (892) e programas salvos continuam iguais. Não precisa recompilar o nó do HISE; precisa atualizar os scripts e exportar o `.exe`.
+- **BOUTIQUE:** cada página distribui os blocos sozinha conforme o tamanho da janela (mais blocos lado a lado na janela larga, mais fileiras na alta), com espaço entre os nomes. Ganhou o canto de arrastar embaixo à direita, que antes ficava escondido por trás dela; duplo clique volta ao tamanho do STAGE. Ao voltar ao STAGE, a janela volta ao tamanho que tinha.
+- **EDITAR:** os botões do rodapé da página do synth não ficam mais um em cima do outro (SAIDA, MORPH, ABRIR BOUTIQUE e RESTAURAR); a linha de ajuda não passa mais por baixo do botão CLASSICOS; as colunas se abrem até usar a largura da fileira; nomes compridos do CLASSICOS quebram em duas linhas.
+- **STAGE:** continua crescendo por inteiro, com a mesma proporção, pelo canto de arrastar.
+- A versão mostrada na BOUTIQUE agora é a do programa (estava fixa em 0.27.0).
+- Simulador novo `layout/boutique-tela/codigo/sim-telas.js` (no lugar do `sim.js`): desenha STAGE, EDITAR e BOUTIQUE em qualquer tamanho de janela e lista textos que se encostam. Conferido só no simulador; falta ver no PC.
+
 ## 0.28.0 (21/12/2026): ano / modelo dos Rhodes, Wurlitzer e Clavinet
 - Pedido do Kalvin: "todos os modelos" de Rhodes, Wurlitzer e Clavinet; escolhido "variante dentro de cada modelo". A lista de modelos do piano não muda e os programas salvos abrem iguais.
 - **3 parâmetros novos no fim da tabela (agora 892):** `RhodesVariant` (Sparkletop, Mk I 71-75 e 76-79, Mk II, Mk V, Mk 7, Mk 8, Piano Bass), `WurliVariant` (112, 120, 140, 140B, 200, 200A tardio, 270, 206/214) e `ClavVariant` (D6, C, E7, Duo, I/II). Mudam martelo, sino, rosnado, sustentação, captador, pré e alto-falante do modelo físico; o Piano Bass toca só de E1 a B3. Detalhes e fontes em `docs/pianos-variantes.md`.
