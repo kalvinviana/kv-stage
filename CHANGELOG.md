@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #107): QA completo no GitHub
+- Pedido do Kalvin: QA, QC, testes, revisão de código, análise estática, regressão, CI/CD e SQA no KV Stage. O processo está em `docs/qa.md`.
+- **Som e CPU barram o PR:** se o som de um cenário mudar, ou a CPU do cenário mais pesado passar de +3%, o PR falha, a não ser que esta lista de versões avise. As frases que o teste procura estão em `docs/qa.md`.
+- **Scripts e telas:** o ESLint confere os scripts do HISE, e 51 telas (STAGE, EDITAR e BOUTIQUE) são abertas no simulador em cada PR.
+- **Segurança:** CodeQL e `cargo audit` em cada PR e toda segunda. O `serde` do `kv-biblioteca` foi atualizado: a versão em uso tinha sido retirada pelos autores.
+- `tools/qa/conjunto.py` mostra o que daria errado ao juntar vários PRs. O motor, os scripts e o som não mudam.
+
 ## 0.32.0 (22/12/2026, PR #99): REALISMO, corpo e estéreo em todos os motores
 - Pedido do Kalvin depois de ouvir as demos: "tudo está sintético, precisamos de mais realismo, o som está magro, tem grave mas não enche" e "também técnicas de estéreo e mono". Causa principal: em 20 dos 21 motores do synth cada nota era um oscilador só, em mono, e o UNISON não fazia nada neles; o Rhodes e o Wurlitzer modelados quase não tinham harmônicos.
 - **Novo no SETTINGS: REALISMO** (Desligado, Médio ou Cheio; nasce **Cheio**), igual para todos os programas e guardado no `settings.json`. O que ele faz está em `docs/realismo.md`.
