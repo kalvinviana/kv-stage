@@ -1,5 +1,8 @@
-Prévias da tela Boutique (0.27.0) desenhadas pelo próprio KVBoutique.js, fora do HISE.
-sim.js imita o pedaço do HISE que a tela usa (painel, desenho, caminhos) com o canvas do Node.
-Como rodar (Node 18+):  npm install @napi-rs/canvas   e depois   bash run.sh
+Prévias das telas do KV Stage, desenhadas pelos próprios scripts, fora do HISE.
+sim-telas.js roda o KVInterface.js, o KVMotor.js e o KVBoutique.js com um HISE de mentira e desenha
+o STAGE, uma página do EDITAR ou uma aba da BOUTIQUE em qualquer tamanho de janela (o alto do arquivo
+explica as opções). Com "juntos":true ele lista os textos que encostam um no outro; no EDITAR aparecem
+também textos do painel que está por baixo, que não contam.
+Como rodar (Node 18+):  npm install @napi-rs/canvas   e depois   bash run.sh   (refaz as imagens daqui)
 As fontes são Liberation Sans (no lugar da Arial) e DejaVu Sans Mono (no lugar da Consolas):
-no HISE do PC as letras ficam um pouco diferentes.
+no HISE do PC as letras ficam um pouco diferentes. A borda e o arrastar da janela não são simulados.

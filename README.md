@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.28.0** (21/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.29.0** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -26,6 +26,9 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   estão explicados em [`docs/motores.md`](docs/motores.md).
 - **Telas:** STAGE (o painel de tocar), EDITAR (ajustes finos de cada seção) e BOUTIQUE (todos os ajustes
   do motor, em 7 abas; abre pelo botão ABRIR BOUTIQUE no rodapé do EDITAR).
+- **Tamanho da janela:** arraste o canto de baixo à direita (três riscos). O STAGE cresce por inteiro, com
+  a mesma proporção; a BOUTIQUE redistribui os blocos conforme a largura e a altura. A borda normal da
+  janela não dá para puxar (limite do HISE).
 - **Parâmetros:** 892, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
   painel do palco, só na edição fina ou escondido). A tabela só cresce no fim, para os presets antigos
   abrirem igual (um teste confere; regras em
@@ -51,6 +54,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] Telas sem textos colados e BOUTIQUE que se ajusta à janela (0.29.0)
 - [ ] Ano / modelo dos Rhodes, Wurlitzer e Clavinet (0.28.0)
 - [ ] Tela Boutique (0.27.0); o que o motor ainda não faz aparece em cinza, "EM DESENVOLVIMENTO"
 - [ ] Refino de som do ANALOG, DCO, ENSEMBLE, PHASE DIST, WAVETABLE, PPG e VETOR, e ajustes por operador
@@ -69,7 +73,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-42 tarefas pendentes (35 no PC, 4 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Este trecho é gerado por `tools/tarefas/gerar.py`.
+44 tarefas pendentes (36 no PC, 5 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -216,8 +220,9 @@ motor, a taxa, o tamanho do bloco, o tempo que o motor leva em cada bloco de áu
 
 ## Tela Boutique
 
-O código está em `hise/Scripts/KVBoutique.js`. As imagens de cada aba estão em `layout/boutique-tela/`,
-desenhadas pelo próprio script num simulador, e o esboço que serviu de modelo em
+O código está em `hise/Scripts/KVBoutique.js`. As imagens de cada aba, em janela normal, larga e pequena,
+estão em `layout/boutique-tela/`, desenhadas pelos próprios scripts num simulador (`sim-telas.js`, que também
+desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de modelo em
 `layout/boutique-esboco-3/`. Cada pasta tem um `LEIA-ME.txt` (na primeira, dentro de `codigo/`).
 
 ## Pastas

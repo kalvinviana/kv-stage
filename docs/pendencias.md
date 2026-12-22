@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 00:35 (resultado do Testar-KV.ps1 de 21/12). A aba 'O que falta', o docs/pendencias.md e o README saem desta aba pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 00:47 (telas da 0.29.0). A aba 'O que falta', o docs/pendencias.md e o README saem desta aba pelo tools/tarefas/gerar.py.
 
-**42 pendentes.**
+**44 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (35)
+## No PC: tocar, ouvir e atualizar (36)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -31,6 +31,7 @@ Planilha: Atualizada em 22/12/2026 às 00:35 (resultado do Testar-KV.ps1 de 21/1
 | 77 | Fase 7: testar MIDI (CC64, CC11, CC7, CC1, pitch bend, aftertouch, clock, program change) e notas presas | Média | Testar no PC | 7 Performance e integração | — | Plano mestre 15/12. |
 | 84 | Ver a tela Boutique (7 abas, todos os motores) no exe novo | Média | Testar no PC | 7 Performance e integração | PR #79 · 0.27.0 | 21/12: o que o motor ainda não faz aparece em cinza 'EM DESENVOLVIMENTO'. |
 | 90 | O X do exe não fecha o programa (hoje: fechar pelo Gerenciador de Tarefas) | Média | A fazer | 7 Performance e integração | — | 22/12: em aberto no README. |
+| 93 | Ver no exe novo as telas da 0.29.0: textos, rodapé do EDITAR do synth e o canto de arrastar da BOUTIQUE | Média | Testar no PC | 7 Performance e integração | PR #87 · 0.29.0 | 22/12: precisa atualizar os scripts e exportar o exe (não precisa recompilar o nó). |
 | 51 | Latência do arpejador e do LFO (guia 0.6.3): documentar e ouvir com buffer 128 | Baixa | Testar no PC | 3 Desempenho | — | Guia de síntese 15/12. Conferido no código: arpejador e LFO andam amostra a amostra dentro do motor. A única latência é a do buffer de áudio (a nota MIDI entra no começo do bloco). Não precisa de pré-disparo, a não ser que se perceba no palco. |
 | 24 | Ouvir os filtros ZDF antes de trocar a escada atual | Baixa | Testar no PC | 4 Motores de síntese | — | ZDF soa diferente da escada (-13,5 dB). Não trocar sem ouvir. |
 | 20 | Conferir com o Nord a direção e as oitavas do arpejo dos programas Stage 4 | Baixa | Testar no PC | 6 Instrumentos | 0.11.0 | Hoje ficam neutras (para cima, 1 oitava). Escala da afinação fina e da velocidade do arpejo é aproximada. |
@@ -46,10 +47,11 @@ Planilha: Atualizada em 22/12/2026 às 00:35 (resultado do Testar-KV.ps1 de 21/1
 | 65 | [P2] Modelagem de circuitos: falta só um pedal de drive (estilo Tube Screamer) na cadeia do synth | Baixa | Testar no PC | 8 Recursos novos | PR #70 | Guia de síntese 15/12. Divergência: boa parte já existe: AMP com pré 12AX7 e transistor e amplificadores (ampsim.rs), fita, transformador Neve, CALOR e drive. Fica como efeito, não como modo do oscilador. Sobreamostragem obrigatória (1ª linha do guia). 21/12: AMP PEDAL OD estilo Tube Screamer (4x + ADAA). |
 | 82 | Fase 9: teste prolongado de várias horas, regressão completa e versão candidata | Baixa | A fazer | 9 Homologação | — | Plano mestre 15/12. |
 
-## Esperando uma decisão sua (4)
+## Esperando uma decisão sua (5)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
+| 92 | Telas sem textos colados e BOUTIQUE que se ajusta ao tamanho da janela | Média | Aguardando você | 7 Performance e integração | PR #87 · 0.29.0 | 22/12: conferido no simulador em janela pequena, normal e larga. Falta juntar o PR. |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |

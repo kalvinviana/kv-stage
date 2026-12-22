@@ -1,0 +1,184 @@
+// Simulador das telas do KV Stage (STAGE, EDITAR e BOUTIQUE) fora do HISE, em qualquer tamanho
+// de janela. Roda os scripts de verdade (KVInterface, KVMotor e KVBoutique) com um HISE de mentira
+// e desenha no canvas do Node.
+// uso: node sim-telas.js <pasta Scripts> <saida.png> '<json>'
+//   json: tela   "stage", "edit:piano" (ou outra página do EDITAR) ou "boutique:2" (número da aba)
+//         janela [largura, altura] da janela em pontos (só a BOUTIQUE muda de proporção)
+//         vals   {parâmetro: valor}   bq {estado da BOUTIQUE}   js 'código antes de abrir'   monitor [largura, altura]
+//         juntos true = conta os textos que encostam um no outro (sem desenhar por cima)
+const fs = require('fs');
+const path = require('path');
+const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas');
+const F = '/usr/share/fonts/truetype/';
+GlobalFonts.registerFromPath(F + 'liberation/LiberationSans-Regular.ttf', 'KvArial');
+GlobalFonts.registerFromPath(F + 'liberation/LiberationSans-Bold.ttf', 'KvArialBold');
+GlobalFonts.registerFromPath(F + 'dejavu/DejaVuSansMono.ttf', 'KvMono');
+GlobalFonts.registerFromPath(F + 'dejavu/DejaVuSansMono-Bold.ttf', 'KvMonoBold');
+
+const [, , SCR, OUT, CFG] = process.argv;
+const VERSAO = (/<Version value="([^"]+)/.exec(fs.readFileSync(path.join(__dirname, '../../../hise/project_info.xml'), 'utf8')) || [])[1] || '0';
+const cfg = Object.assign({ tela: 'stage', janela: [1540, 1236], monitor: [2576, 1488], vals: {}, bq: {}, js: '' }, JSON.parse(CFG || '{}'));
+const IMG = path.join(SCR, '..', 'Images', 'kv');
+let ui = [1540, 1236], zoom = 1;
+let ctx = createCanvas(8, 8).getContext('2d');
+
+const argb = (c) => { c = Number(c) >>> 0; return `rgba(${(c >>> 16) & 255},${(c >>> 8) & 255},${c & 255},${((c >>> 24) & 255) / 255})`; };
+let font = { name: 'Arial', size: 12 };
+const cssFont = (n, s) => `${s}px ${/Consolas|Source Code|Mono/i.test(n) ? (/Bold/i.test(n) ? 'KvMonoBold' : 'KvMono') : (/Bold/i.test(n) ? 'KvArialBold' : 'KvArial')}`;
+let textos = [], origem = [0, 0];
+function textIn(t, a, al, lines, minSc) {
+  t = String(t); ctx.font = cssFont(font.name, font.size); ctx.textBaseline = 'middle';
+  const [x, y, w, h] = a;
+  let rows = [t];
+  if (lines > 1) {
+    rows = []; let cur = '';
+    for (const word of t.split(' ')) { const tt = (cur + ' ' + word).trim(); if (ctx.measureText(tt).width <= w || !cur) cur = tt; else { rows.push(cur); cur = word; } }
+    if (cur) rows.push(cur);
+    rows = rows.slice(0, lines);
+  }
+  const lh = font.size * 1.1, y0 = /Top/.test(al) ? y + lh / 2 : y + h / 2 - (rows.length - 1) * lh / 2;
+  rows.forEach((s, i) => {
+    const tw = ctx.measureText(s).width;
+    const sc = lines >= 1 && minSc && tw > w ? Math.max(minSc, w / tw) : 1;
+    const xx = /left/i.test(al) ? x : (/right/i.test(al) ? x + w - tw * sc : x + w / 2 - tw * sc / 2);
+    ctx.save(); ctx.translate(xx, y0 + i * lh); ctx.scale(sc, 1); ctx.textAlign = 'left'; ctx.fillText(s, 0, 0); ctx.restore();
+    if (s.trim()) textos.push({ t: s, x0: origem[0] + xx, x1: origem[0] + xx + tw * sc, y: origem[1] + y0 + i * lh, h: font.size });
+  });
+}
+class Path {
+  constructor() { this.segs = []; }
+  clear() { this.segs = []; }
+  startNewSubPath(x, y) { this.segs.push([[x, y]]); }
+  lineTo(x, y) { if (!this.segs.length) this.segs.push([]); this.segs[this.segs.length - 1].push([x, y]); }
+  closeSubPath() {}
+  addArc(a, f, t) { const [x, y, w, h] = a, s = []; for (let i = 0; i <= 48; i++) { const n = f + (t - f) * i / 48; s.push([x + w / 2 + Math.sin(n) * w / 2, y + h / 2 - Math.cos(n) * h / 2]); } this.segs.push(s); }
+  bounds() { let b = [1e9, 1e9, -1e9, -1e9]; for (const s of this.segs) for (const [x, y] of s) b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; return b; }
+}
+const pathTo = (p, a) => {
+  const [x0, y0, x1, y1] = p.bounds(), sx = a[2] / Math.max(1e-9, x1 - x0), sy = a[3] / Math.max(1e-9, y1 - y0);
+  ctx.beginPath();
+  for (const s of p.segs) if (s.length > 1) s.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](a[0] + (x - x0) * sx, a[1] + (y - y0) * sy));
+};
+const G = {
+  setColour(c) { ctx.fillStyle = argb(c); ctx.strokeStyle = argb(c); },
+  setGradientFill(a) { const g = ctx.createLinearGradient(a[1], a[2], a[4], a[5]); g.addColorStop(0, argb(a[0])); g.addColorStop(1, argb(a[3])); ctx.fillStyle = g; },
+  fillAll(c) { ctx.fillStyle = argb(c); ctx.fillRect(0, 0, 9999, 9999); },
+  fillRect(a) { ctx.fillRect(...a); },
+  drawRect(a, t) { ctx.lineWidth = t; ctx.strokeRect(...a); },
+  fillRoundedRectangle(a, r) { ctx.beginPath(); ctx.roundRect(...a, Math.max(0, r)); ctx.fill(); },
+  drawRoundedRectangle(a, r, t) { ctx.lineWidth = t; ctx.beginPath(); ctx.roundRect(a[0] + t / 2, a[1] + t / 2, a[2] - t, a[3] - t, r); ctx.stroke(); },
+  fillEllipse(a) { ctx.beginPath(); ctx.ellipse(a[0] + a[2] / 2, a[1] + a[3] / 2, a[2] / 2, a[3] / 2, 0, 0, 7); ctx.fill(); },
+  drawEllipse(a, t) { ctx.lineWidth = t; ctx.beginPath(); ctx.ellipse(a[0] + a[2] / 2, a[1] + a[3] / 2, Math.max(0, a[2] / 2 - t / 2), Math.max(0, a[3] / 2 - t / 2), 0, 0, 7); ctx.stroke(); },
+  drawLine(x1, x2, y1, y2, t) { ctx.lineWidth = t; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); },
+  setFont(n, s) { font = { name: n, size: s }; },
+  drawAlignedText(t, a, al) { textIn(t, a, al, 1); },
+  drawText(t, a) { textIn(t, a, 'centred', 1); },
+  drawFittedText(t, a, al, lines, sc) { textIn(t, a, al, lines, sc); },
+  drawPath(p, a, t) { pathTo(p, a); ctx.lineWidth = t; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(); },
+  fillPath(p, a) { pathTo(p, a); ctx.fill(); },
+  fillTriangle(a, ang) { ctx.save(); ctx.translate(a[0] + a[2] / 2, a[1] + a[3] / 2); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(0, -a[3] / 2); ctx.lineTo(a[2] / 2, a[3] / 2); ctx.lineTo(-a[2] / 2, a[3] / 2); ctx.fill(); ctx.restore(); },
+};
+
+// o que o script pedir e não existir aqui não faz nada (e devolve um objeto igual)
+const nada = (nome) => new Proxy(function () {}, { get: (o, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? undefined : (k in o && k !== 'name' && k !== 'length' ? o[k] : nada(k)), apply: () => undefined });
+const lista = [];
+const porId = {};
+function comp(id, tipo, x, y) {
+  if (porId[id]) return porId[id];
+  const c = {
+    id, tipo, props: { x: x || 0, y: y || 0, width: 128, height: 48, visible: true, text: '', parentComponent: '', fontName: 'Arial', fontSize: 13, min: 0, max: 1 }, data: {}, v: 0,
+    set(k, v) { this.props[k] = v; }, get(k) { return k == 'id' ? id : this.props[k]; },
+    setPosition(px, py, w, h) { Object.assign(this.props, { x: px, y: py, width: w, height: h }); },
+    getWidth() { return this.props.width; }, getHeight() { return this.props.height; },
+    setValue(v) { this.v = v; }, getValue() { return this.v; },
+    setZLevel(z) { this.z = z; }, setPaintRoutine(f) { this.paint = f; }, setMouseCallback(f) { this.mouse = f; }, setTimerCallback(f) { this.timer = f; }, setControlCallback(f) { this.cb = f; },
+    repaint() {}, startTimer() {}, stopTimer() {}, isTimerRunning() { return false; }, grabFocus() {}, addItem(t) { this.props.items = (this.props.items || '') + '\n' + t; }, changed() {}, sendRepaintMessage() {},
+  };
+  const px = new Proxy(c, { get: (o, k) => k in o ? o[k] : (typeof k == 'string' && /^(set|get|is|load|register|add|show|fade|start|stop|update|link|attach|create)/.test(k) ? () => undefined : undefined) });
+  porId[id] = px; lista.push(px);
+  return px;
+}
+const mk = (t) => (id, x, y) => comp(id, t, x, y);
+const Content = {
+  addPanel: mk('panel'), addLabel: mk('label'), addButton: mk('button'), addKnob: mk('knob'), addImage: mk('image'), addComboBox: mk('combo'), addFloatingTile: mk('tile'),
+  createPath: () => new Path(), getComponent: (id) => comp(id, 'panel'), makeFrontInterface(w, h) { ui = [w, h]; }, setWidth(w) { ui[0] = w; }, setHeight(h) { ui[1] = h; },
+  getScreenBounds: () => [0, 0, cfg.monitor[0], cfg.monitor[1]],
+};
+const arquivo = () => new Proxy({ isFile: () => false, isDirectory: () => false, loadAsObject: () => undefined, loadAsString: () => '', toString: () => '', getChildFile: () => arquivo(), writeString: () => true, writeObject: () => true, createDirectory: () => arquivo() }, { get: (o, k) => k in o ? o[k] : () => undefined });
+Math.range = (v, a, b) => Math.min(b, Math.max(a, v)); Math.randInt = (a) => a;
+Array.prototype.clear = function () { this.length = 0; };
+Array.prototype.removeElement = function (i) { this.splice(i, 1); };
+Array.prototype.remove = function (v) { const i = this.indexOf(v); if (i >= 0) this.splice(i, 1); };
+Array.prototype.insert = function (i, v) { this.splice(i, 0, v); };
+Array.prototype.contains = function (v) { return this.indexOf(v) >= 0; };
+Array.prototype.reserve = function () {};
+Array.prototype.clone = function () { return this.slice(); };
+String.prototype.contains = function (v) { return this.indexOf(v) >= 0; };
+for (const p of [Array.prototype, String.prototype]) for (const k of ['clear', 'removeElement', 'remove', 'insert', 'contains', 'reserve', 'clone']) if (Object.getOwnPropertyDescriptor(p, k)) Object.defineProperty(p, k, { enumerable: false });
+const cronometro = () => ({ setTimerCallback() {}, startTimer() {}, stopTimer() {}, isTimerRunning: () => false });
+const amb = {
+  Content, G, comp, include() {},
+  Colours: { white: 0xFFFFFFFF, black: 0xFF000000, withAlpha: (c, a) => (((Math.round(a * 255) & 255) << 24) | (c & 0xFFFFFF)) >>> 0, mix: (a) => a },
+  Engine: new Proxy({ getCpuUsage: () => 18, doubleToString: (v, d) => Number(v).toFixed(d), createTimerObject: cronometro, getUptime: () => 0, getVersion: () => VERSAO, isPlugin: () => false, getStringWidth: (t, n, s, sp) => { ctx.font = cssFont(n, s); return ctx.measureText(t).width; } }, { get: (o, k) => k in o ? o[k] : () => undefined }),
+  Settings: new Proxy({ getZoomLevel: () => zoom, setZoomLevel(z) { zoom = z; }, getAvailableDeviceTypes: () => [], getAvailableDeviceNames: () => [], getAvailableBufferSizes: () => [], getAvailableSampleRates: () => [], getCurrentAudioDevice: () => 'UR22', getCurrentAudioDeviceType: () => 'ASIO', getCurrentSampleRate: () => 48000 }, { get: (o, k) => k in o ? o[k] : () => undefined }),
+  FileSystem: new Proxy({ fromAbsolutePath: arquivo, getFolder: arquivo, findFiles: () => [] }, { get: (o, k) => k in o ? o[k] : () => undefined }),
+  Synth: { getEffect: () => nada(), getChildSynth: () => nada(), addVolumeFade() {} }, Message: nada(), Console: { print() {} },
+  isDefined: (v) => v !== undefined && v !== null, __it: (o) => Array.isArray(o) ? o : Object.keys(o),
+};
+function js(src) {
+  return src.replace(/^\s*\/\/.*$/gm, '').replace(/for\s*\((var |local )?(\w+) in ([^\n]+?)\)(?=\s*(?:\n|for|if|\{|[\w.]+))/g, (m, v, a, b) => `for (${v ? 'var ' : ''}${a} of __it(${b}))`)
+    .replace(/inline function/g, 'function').replace(/\bconst var\b/g, 'var').replace(/\blocal /g, 'var ').replace(/\breg /g, 'var ').replace(/^include\(.*$/gm, '');
+}
+const ler = (f) => js(fs.readFileSync(path.join(SCR, f), 'utf8'));
+const code = ler('KVInterface.js') + '\n' + ler('KVParams.js') + '\n' + ler('KVMotor.js') + '\n' + ler('KVBoutique.js') + `
+;return {eval: function (s) { return eval(s); }};`;
+
+(async () => {
+  const app = new Function(...Object.keys(amb), code)(...Object.values(amb));
+  for (const [k, v] of Object.entries(cfg.vals)) app.eval(`kvSet(${JSON.stringify(k)}, ${JSON.stringify(v)})`);
+  const [tela, arg] = cfg.tela.split(':');
+  if (cfg.js) app.eval(cfg.js);
+  if (tela == 'edit') app.eval(`editOpen(${JSON.stringify(arg)})`);
+  if (tela == 'boutique') {
+    app.eval(`editPage = "synth"; bqOpen(${Number(arg)}); for (var kk in ${JSON.stringify(cfg.bq)}) BQ[kk] = ${JSON.stringify(cfg.bq)}[kk];`);
+    if (app.eval('typeof bqJanela') == 'function') app.eval(`bqJanela(${cfg.janela[0]}, ${cfg.janela[1]})`);
+    else zoom = Math.min(cfg.janela[0] / ui[0], cfg.janela[1] / ui[1]);
+  } else zoom = Math.min(cfg.janela[0] / ui[0], cfg.janela[1] / ui[1]);
+  const canvas = createCanvas(Math.round(ui[0] * zoom), Math.round(ui[1] * zoom));
+  ctx = canvas.getContext('2d'); ctx.scale(zoom, zoom); ctx.fillStyle = '#111'; ctx.fillRect(0, 0, ui[0], ui[1]);
+  const imgs = {};
+  const img = async (n) => { n = path.basename(String(n || '')); if (!n) return null; if (!(n in imgs)) imgs[n] = fs.existsSync(path.join(IMG, n)) ? await loadImage(path.join(IMG, n)) : null; return imgs[n]; };
+  async function desenha(c) {
+    const p = c.props;
+    if (!p.visible || p.visible === 0) return;
+    ctx.save(); ctx.translate(p.x, p.y); origem = [origem[0] + p.x, origem[1] + p.y];
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, p.width, p.height); ctx.clip();
+    if (c.paint) c.paint.call(c, G);
+    else if (c.tipo == 'image') { const i = await img(p.fileName); if (i) ctx.drawImage(i, 0, 0, p.width, p.height); }
+    else if (c.tipo == 'knob' && p.filmstripImage) {
+      const i = await img(p.filmstripImage), n = p.numStrips || 1;
+      if (i) { const f = Math.round(Math.range((Number(c.v) - p.min) / ((p.max - p.min) || 1), 0, 1) * (n - 1)), fh = i.height / n; ctx.drawImage(i, 0, f * fh, i.width, fh, 0, 0, p.width, p.height); }
+    } else if (c.tipo == 'button') {
+      const i = p.filmstripImage ? await img(p.filmstripImage) : null;
+      if (i) ctx.drawImage(i, 0, 0, i.width, i.height / 2, 0, 0, p.width, p.height);
+      else { G.setColour(0xFF141414); G.fillRoundedRectangle([0, 0, p.width, p.height], 4); G.setFont('Arial Bold', 12); G.setColour(0xFFFFFFFF); G.drawFittedText(p.text, [4, 0, p.width - 8, p.height], 'centred', 1, 0.7); }
+    } else if (c.tipo == 'label') { G.setFont((p.fontName || 'Arial') + (p.fontStyle == 'Bold' ? ' Bold' : ''), p.fontSize); G.setColour(p.textColour || 0xFFFFFFFF); G.drawAlignedText(p.text, [4, 0, p.width - 8, p.height], p.alignment || 'centred'); }
+    ctx.restore();
+    for (const f of ordem.filter((o) => o.props.parentComponent == c.id)) await desenha(f);
+    ctx.restore(); origem = [origem[0] - p.x, origem[1] - p.y];
+  }
+  const nivel = { Back: -1, Front: 1, AlwaysOnTop: 2 };
+  const ordem = lista.map((c, i) => [c, i]).sort((a, b) => (nivel[a[0].z] || 0) - (nivel[b[0].z] || 0) || a[1] - b[1]).map((a) => a[0]);
+  const topo = tela == 'boutique' ? [porId.BqPanel] : ordem.filter((o) => !o.props.parentComponent && o.id != 'BqPanel');
+  for (const c of topo) await desenha(c);
+  // textos que encostam: mesma linha e menos de 6 pontos da interface entre um e outro
+  const juntos = [];
+  for (let i = 0; i < textos.length; i++) for (let j = 0; j < textos.length; j++) {
+    const a = textos[i], b = textos[j];
+    if (i == j || Math.abs(a.y - b.y) > 2 || a.x0 > b.x0 || (a.x0 == b.x0 && i > j)) continue;
+    if (/^[<>]$/.test(a.t.trim()) || /^[<>]$/.test(b.t.trim())) continue;
+    if (b.x0 - a.x1 < 6 && b.x0 - a.x1 > -200) juntos.push(`${a.t} | ${b.t} (${(b.x0 - a.x1).toFixed(0)})`);
+  }
+  fs.writeFileSync(OUT, canvas.toBuffer('image/png'));
+  console.log(path.basename(OUT), `interface ${ui[0]}x${ui[1]} zoom ${zoom.toFixed(3)} textos juntos: ${juntos.length}` + (cfg.juntos ? '\n  ' + juntos.join('\n  ') : ''));
+})();
