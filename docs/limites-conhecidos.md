@@ -11,7 +11,6 @@ O que se sabe que não está perfeito, medido, e o que fazer. Atualizar quando u
 | WAVETABLE/VETOR/PPG sem sobreamostragem | mips de oitava: perde até meia oitava do topo | A5: até 13 kHz | ECO/MAX usam mips de meia oitava (até 19 kHz) |
 | FÍSICO | filtros do laço afinados a 48 kHz | a 96 kHz, ~1,5 dB de diferença na cauda depois de 0,9 s | ok para uso; tocar a 48 kHz |
 | FÍSICO, onda FLAUTA, com o REALISMO desligado | não toca a nota: oscila perto de 24 kHz | 90 a 100% da energia acima de 15 kHz na maioria das notas | corrigido com o REALISMO ligado (0.32.0); desligado fica como era |
-| FM-X | o ARPEJADOR não age: as notas vão direto para o `KvFm` | som igual com ele ligado ou desligado | passar as notas do FM-X pelo arpejador |
 | WURLITZER sem gravação Nord, com o REALISMO desligado | modelo quase sem harmônicos | 2 a 6 kHz abaixo de -58 dB | ligar o REALISMO, ou carregar a gravação Nord |
 | CPU com MÁXIMA e todas as camadas | alguns blocos passam de 100% no PC | 6 em 138 s (0.18.0) | ECONÔMICA no show |
 | Programas do Electro 6, Piano 4/5, Grand 2, Wave 2 | formato não decifrado | só pelos pacotes (`meta.xml`) | precisa de exemplos desses arquivos |

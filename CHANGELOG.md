@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.32.5 (22/12/2026, PR #105): o arpejador funciona no FM-X
+- Pedido do Kalvin (tarefa 105). Com o motor FM-X, ligar o arpejador não mudava nada: as notas iam direto para o FM. Agora passam pelo mesmo arpejador dos outros motores, nas camadas A a D: UP, DOWN, UP/DN, RND, POLY, GATE, RANGE, RATE, NO TEMPO, PATTERN e KB HOLD.
+- O pedal de sustain segura o acorde que está sendo arpejado, e não cada nota do arpejo, como nos outros motores.
+- **PANIC (erro antigo, em todos os motores do synth):** na camada A ele não parava o arpejo preso pelo KB HOLD. Agora para.
+- Programas em FM-X gravados com o arpejador ligado soavam sem ele; agora vão arpejar.
+- **O resto do som não muda:** as 1797 assinaturas do `kv-golden hashes` são as mesmas, bit a bit. 4 cenários novos (`syn_fmx_arp_*`), iguais com e sem o SIMD.
+- Só a `kv_nord.dll` muda. Nenhum parâmetro novo. Falta o Kalvin tocar no PC.
+
 ## 0.32.4 (22/12/2026, PR #102): correções da revisão do SIMD
 - Pedido do Kalvin: "passar por revisão". O código do SIMD (PRs #91 e #96) foi relido e um teste novo troca parâmetros, efeitos e motores ao acaso com notas soando, e compara o som com o SIMD desligado, em 4 e em 8.
 - **ENSEMBLE logo depois do SPIN (erro do SIMD, desde a 0.30.0):** o lado direito tocava com o atraso errado e podia estalar.
