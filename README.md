@@ -91,7 +91,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-54 tarefas pendentes (46 no PC, 4 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+55 tarefas pendentes (47 no PC, 4 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 27 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -388,7 +388,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
-| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
+| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |

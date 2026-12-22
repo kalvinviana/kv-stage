@@ -635,6 +635,7 @@ inline function stepDisp(id, dir)
 		kvSet(name, r[0] + ((kvGet(name) - r[0] + dir + n) % n));
 	if (name == "OrganModel" && LAYER.org == 0) irRecall("Organ");
 	showDisp(id);
+	if (id == "Disp_44") updateScreens();
 	if (id == "Disp_15") { showDisp("Disp_33"); showDisp("Disp_35"); showDisp("Disp_36"); showFmName(); }
 }
 
@@ -663,6 +664,8 @@ function onDispMouse(event)
 		if (!isDefined(SPECIAL[id]))
 		{
 			var e = entryOf(id);
+			// nas listas, dois cliques rápidos são dois passos (o HISE manda os dois cliques antes deste)
+			if (isDefined(e.list)) return;
 			var name = paramOf(e);
 			kvSet(name, KVP_RANGE[KVP[name]][2]);
 			showDisp(id);
@@ -1204,11 +1207,15 @@ CONTROL["Synth_Pan"] = function(v) { kvSet("SynthPan", v * 2 - 1); };
 CONTROL["Organ_Pan"] = function(v) { kvSet("OrganPan", v * 2 - 1); };
 CONTROL["MasterLevel"] = function(v) { kvSet("MasterGain", v * 1.5); };
 
+inline function showOct(s)
+{
+	local o = Math.round(kvGet(s + "Octave"));
+	Content.getComponent(SECTION[s].oct).set("text", "OCT:" + (o > 0 ? "+" : "") + fmtNum(o, 0));
+}
 inline function octStep(s, dir)
 {
-	local o = Math.range(kvGet(s + "Octave") + dir, -2, 2);
-	kvSet(s + "Octave", o);
-	Content.getComponent(SECTION[s].oct).set("text", "OCT:" + (o > 0 ? "+" : "") + fmtNum(o, 0));
+	kvSet(s + "Octave", Math.range(kvGet(s + "Octave") + dir, -2, 2));
+	showOct(s);
 }
 CONTROL["Btn_OctDown_1"] = function(v) { if (v > 0.5) octStep("Piano", -1); };
 CONTROL["Btn_OctUp_1"] = function(v) { if (v > 0.5) octStep("Piano", 1); };
@@ -1518,10 +1525,8 @@ inline function catalogReady()
 	for (m = 0; m < EP_FILE.length; m++) if (EP_FILE[m] != oldEp[m]) changed = true;
 	if (changed) { epLoadStep = 0; EpLoadTimer.startTimer(1500); }
 	// o piano que está tocando continua escolhido (acha a posição dele na lista nova)
-	local cur = KVPianoPath.getValue();
 	if (pianoIndex >= MODELS.length || pianoIndex >= PIANOS.length) pianoIndex = -1;
-	if (isDefined(cur) && typeof(cur) == "string" && cur != "")
-		for (m = 0; m < PIANOS.length; m++) if (PIANOS[m].path == cur) pianoIndex = m;
+	if (isDefined(HOOK.pianoResync)) HOOK.pianoResync();
 	local t = "NORD: " + fmtNum(PIANOS.length - MODELS.length, 0) + " pianos, " + fmtNum(NORD_SMP.length, 0) + " amostras, "
 		+ fmtNum(CAT.programas.length, 0) + " programas";
 	if (PIANOS.length == MODELS.length && NORD_SMP.length == 0) t = CAT.erros.length > 0 ? CAT.erros[0] : "NORD: nada encontrado (tocando os modelos)";
@@ -1559,17 +1564,17 @@ inline function loadPianoB(path)
 	kvSend("PB|" + path);
 }
 const var PianoTimer = Engine.createTimerObject();
+// camadas à espera do carregamento: dá para mexer na A e escolher a B antes de o tempo acabar
+const var PNO_PEND = {a: false, b: false};
 PianoTimer.setTimerCallback(function()
 {
 	this.stopTimer();
-	if (pianoIndex < 0) return;
-	if (LAYER.pno == 1)
-	{
-		// camada B: outro piano de amostras
-		if (NAMES.pnoBIdx < 0) return;
-		loadPianoB(PIANOS[NAMES.pnoBIdx].path);
-		return;
-	}
+	// camada B: outro piano de amostras
+	if (PNO_PEND.b && NAMES.pnoBIdx >= 0 && NAMES.pnoBIdx < PIANOS.length) loadPianoB(PIANOS[NAMES.pnoBIdx].path);
+	PNO_PEND.b = false;
+	if (!PNO_PEND.a) return;
+	PNO_PEND.a = false;
+	if (pianoIndex < 0 || pianoIndex >= PIANOS.length) return;
 	var p = PIANOS[pianoIndex];
 	kvSet("PianoModel", p.model);
 	irRecall("Piano");
@@ -1590,15 +1595,18 @@ inline function pianoBStep(dir)
 	NAMES.pnoBIdx = i;
 	showPiano(PIANOS[i].nome, PIANOS[i].cat);
 	kvTela("Screen_2_L3", "Camada B   " + fmtNum(i + 1, 0) + " / " + fmtNum(n, 0));
+	PNO_PEND.b = true;
 	PianoTimer.startTimer(700);
 }
 HOOK.pianoLayer = function()
 {
 	if (LAYER.pno == 1)
 	{
-		kvTela("Screen_2_L1", "<  Camada B  >");
+		var ib = NAMES.pnoBIdx;
+		var tem = ib >= 0 && ib < PIANOS.length && PIANOS[ib].nome == NAMES.pnoB;
+		kvTela("Screen_2_L1", "<  " + (tem ? PIANOS[ib].cat : "Camada B") + "  >");
 		kvTela("Screen_2_L2", "<  " + (NAMES.pnoB == "" ? "escolha com SAVE/+" : NAMES.pnoB) + "  >");
-		kvTela("Screen_2_L3", "Camada B");
+		kvTela("Screen_2_L3", "Camada B" + (tem ? "   " + fmtNum(ib + 1, 0) + " / " + fmtNum(PIANOS.length, 0) : ""));
 	}
 	else if (pianoIndex >= 0)
 	{
@@ -1607,6 +1615,67 @@ HOOK.pianoLayer = function()
 		kvTela("Screen_2_L3", "Camada A   " + fmtNum(pianoIndex + 1, 0) + " / " + fmtNum(PIANOS.length, 0));
 	}
 };
+// acha na lista os pianos que estão valendo (depois de abrir um programa ou de ler a pasta de novo)
+inline function pianoResync()
+{
+	local m = Math.round(kvGet("PianoModel"));
+	local cur = KVPianoPath.getValue();
+	local j = 0;
+	PNO_PEND.a = false;
+	PNO_PEND.b = false;
+	if (m > 0) pianoIndex = m <= MODELS.length ? m - 1 : -1;
+	else if (isDefined(cur) && typeof(cur) == "string" && cur != "")
+	{
+		pianoIndex = -1;
+		for (j = 0; j < PIANOS.length; j++) if (PIANOS[j].model == 0 && PIANOS[j].path == cur) pianoIndex = j;
+	}
+	if (pianoIndex >= 0 && (m > 0 || (isDefined(cur) && cur != ""))) NAMES.pnoA = PIANOS[pianoIndex].nome;
+	if (NAMES.pnoBPath != "")
+	{
+		NAMES.pnoBIdx = -1;
+		for (j = 0; j < PIANOS.length; j++) if (PIANOS[j].model == 0 && PIANOS[j].path == NAMES.pnoBPath) NAMES.pnoBIdx = j;
+	}
+}
+HOOK.pianoResync = function() { pianoResync(); };
+// o painel inteiro mostra o que está valendo: usado ao abrir um programa e quando a BOUTIQUE ou o
+// EDITAR mudam um ajuste que também tem botão, knob ou visor no STAGE
+inline function syncPainel()
+{
+	local arr = [];
+	local j = 0;
+	for (sn in LAYERS)
+	{
+		arr = LAYERS[sn];
+		for (j = 0; j < arr.length; j++)
+		{
+			Content.getComponent(arr[j].f).setValue(kvGet(sn + "Layer" + LAYER_ABC[j] + "Gain") / 1.4);
+			setBtn(arr[j].on, kvGet(sn + "Layer" + LAYER_ABC[j] + "On"));
+		}
+		setBtn(SECTION[sn].on, kvGet(sn + "On"));
+		Content.getComponent(SECTION[sn].pan).setValue((kvGet(sn + "Pan") + 1) / 2);
+		showOct(sn);
+	}
+	local sm = Math.round(kvGet("SoloMask"));
+	setBtn("Piano_Solo", sm % 2);
+	setBtn("Synth_Solo", Math.floor(sm / 2) % 2);
+	setBtn("Organ_Solo", Math.floor(sm / 4) % 2);
+	setBtn("Btn_3", kvGet("MasterFxOn"));
+	setBtn("Btn_27", kvGet("EffectsOn"));
+	setBtn("Btn_18", kvGet("ArpHold"));
+	setBtn("Btn_20", kvGet("OscEnvOn"));
+	setBtn("Btn_25", kvGet("RotaryOn"));
+	setBtn("Btn_26", kvGet("RotaryFast"));
+	Content.getComponent("Led_33").setValue(1 - kvGet("RotaryFast"));
+	Content.getComponent("Led_34").setValue(kvGet("RotaryFast"));
+	Content.getComponent("Led_32").setValue(kvGet("RotaryOn"));
+	Content.getComponent("MasterLevel").setValue(kvGet("MasterGain") / 1.5);
+	showTranspose();
+	syncSynthPanel();
+	syncOrganPanel();
+	refreshFx();
+	HOOK.pianoLayer();
+	updateScreens();
+}
 
 inline function pianoStep(dir)
 {
@@ -1615,6 +1684,7 @@ inline function pianoStep(dir)
 	pianoIndex = (pianoIndex + dir + PIANOS.length) % PIANOS.length;
 	showPiano(PIANOS[pianoIndex].nome, PIANOS[pianoIndex].cat);
 	kvTela("Screen_2_L3", "Camada A   " + fmtNum(pianoIndex + 1, 0) + " / " + fmtNum(PIANOS.length, 0));
+	PNO_PEND.a = true;
 	PianoTimer.startTimer(700);
 }
 CONTROL["Btn_SAVE_1"] = function(v) { if (v > 0.5) pianoStep(1); };
@@ -1652,9 +1722,9 @@ inline function initFromPanel()
 	selectLayer("Piano", 0);
 	selectLayer("Synth", 0);
 	selectLayer("Organ", 0);
-	showTranspose();
 	// o desenho começa com o synth e o órgão ligados; o piano liga quando houver arquivo
 	kvSet("Analog", 0.5);
+	syncPainel();
 }
 
 // ajustes do SETTINGS: ficam no arquivo de ajustes, não nos presets (trocar de preset não os muda)
@@ -1772,37 +1842,12 @@ inline function onState(component, value)
 	pushAll();
 	LAYER.pno = 0; LAYER.syn = 0; LAYER.org = 0;
 	for (j = 1; j < 4; j++) FX_SEL[j] = kvGet(FX_CHAIN[j] + "FxLayers") > 0.5 ? 1 : 0;
-	refreshDisplays();
-	refreshFx();
 	// os controles do painel mostram o que foi restaurado
-	local arr = [];
-	for (sn in LAYERS)
-	{
-		arr = LAYERS[sn];
-		for (j = 0; j < arr.length; j++)
-		{
-			Content.getComponent(arr[j].f).setValue(kvValues[KVP[sn + "Layer" + LAYER_ABC[j] + "Gain"] - KVP_OFFSET] / 1.4);
-			setBtn(arr[j].on, kvValues[KVP[sn + "Layer" + LAYER_ABC[j] + "On"] - KVP_OFFSET]);
-		}
-	}
-	local sm = Math.round(kvGet("SoloMask"));
-	setBtn("Piano_Solo", sm % 2);
-	setBtn("Synth_Solo", Math.floor(sm / 2) % 2);
-	setBtn("Organ_Solo", Math.floor(sm / 4) % 2);
-	setBtn("Btn_3", kvGet("MasterFxOn"));
-	setBtn("Btn_27", kvGet("EffectsOn"));
-	setBtn("Btn_18", kvGet("ArpHold"));
-	setBtn("Btn_20", kvGet("OscEnvOn"));
-	showTranspose();
+	pianoResync();
 	selectLayer("Piano", 0);
 	selectLayer("Synth", 0);
 	selectLayer("Organ", 0);
-	Content.getComponent("Piano_Pan").setValue((kvGet("PianoPan") + 1) / 2);
-	Content.getComponent("Synth_Pan").setValue((kvGet("SynthPan") + 1) / 2);
-	Content.getComponent("Organ_Pan").setValue((kvGet("OrganPan") + 1) / 2);
-	Content.getComponent("MasterLevel").setValue(kvGet("MasterGain") / 1.5);
-	local d = 1;
-	for (d = 1; d <= 9; d++) Content.getComponent("Drawbar_" + d).setValue(kvGet("Drawbar" + d));
+	syncPainel();
 	mkStart();
 }
 KVState.setControlCallback(onState);
@@ -1828,6 +1873,8 @@ inline function onNames(component, value)
 		synSample(l, l < smp.length ? smp[l] : "");
 	}
 	if (NAMES.pnoBPath != "") loadPianoB(NAMES.pnoBPath);
+	pianoResync();
+	HOOK.pianoLayer();
 	mkStart();
 	updateScreens();
 	// (showProgram fica mais adiante, com os programas)
@@ -1840,8 +1887,11 @@ inline function onPianoPath(component, value)
 	if (isDefined(value) && value != "" && typeof(value) == "string")
 	{
 		loadPianoPath(value);
-		local n = value.substring(value.lastIndexOf("/") + 1, value.length).replace(".npno", "");
-		showPiano(n, "");
+		// o nome vai para a tela; se o som é de um piano modelado, a gravação fica só guardada
+		if (kvGet("PianoModel") < 0.5) NAMES.pnoA = value.substring(value.lastIndexOf("/") + 1, value.length).replace(".npno", "");
+		pianoResync();
+		HOOK.pianoLayer();
+		updateScreens();
 	}
 }
 KVPianoPath.setControlCallback(onPianoPath);
@@ -2053,8 +2103,8 @@ const var EditOrgan = makeEditButton("EditOrgan", 112, 736);
 // ---------- a página (desenho) ----------
 // data: title, sub, info, boxes [[x, y, w, h, nome]], labels [[x, y, w, texto]], fx [[ligado, nome, tipo, valores]],
 // fxTitle, amp (true/false), ampLine (preset e o que está escolhido)
-const var EDIT_W = 1170;
-const var EDIT_H = 700;
+const var EDIT_W = 1180; // cobre as seções de baixo até a borda
+const var EDIT_H = 708;
 const var EditPanel = Content.addPanel("EditPanel", 10, 10);
 EditPanel.setPosition(10, 10, EDIT_W, EDIT_H);
 EditPanel.set("saveInPreset", false);
@@ -3221,6 +3271,25 @@ inline function synRestore()
 inline function ampSection() { return EDIT_AMP_SEC[editPage]; }
 inline function ampPresetCount() { return AMP_FACTORY.length + AMP_USER.length; }
 inline function ampPreset(i) { return i < AMP_FACTORY.length ? AMP_FACTORY[i] : AMP_USER[i - AMP_FACTORY.length]; }
+// posição do preset igual ao que está valendo na seção (-1 = ajuste livre): cada seção tem o seu
+inline function ampFind(s)
+{
+	local i = 0;
+	local k = 0;
+	local j = 0;
+	local igual = true;
+	local n = ampPresetCount();
+	for (k = 0; k < n; k++)
+	{
+		// começa pelo último escolhido: dois presets podem ter os mesmos valores
+		i = (ampPresetIndex + k) % n;
+		igual = true;
+		for (j = 0; j < AMP_FIELDS.length; j++)
+			if (igual && Math.abs(kvGet(s + AMP_FIELDS[j][0]) - ampPreset(i).v[j]) > 0.002) igual = false;
+		if (igual) return i;
+	}
+	return -1;
+}
 // linha do AMP: preset e os nomes do que está escolhido (os botões TIPO giram por número)
 inline function ampInfo()
 {
@@ -3230,7 +3299,9 @@ inline function ampInfo()
 	local cab = AMP_CAB_NAMES[Math.round(kvGet(s + "RigAmpType"))];
 	local mic = AMP_MIC_NAMES[Math.round(kvGet(s + "RigMicType"))];
 	local on = kvGet(s + "RigOn") > 0.5 ? "" : "  (DESLIGADO)";
-	EditPanel.data.ampLine = ampPreset(ampPresetIndex).nome + on + "  |  " + pre + " > " + cab + " > " + mic;
+	local ip = ampFind(s);
+	if (ip >= 0) ampPresetIndex = ip;
+	EditPanel.data.ampLine = (ip >= 0 ? ampPreset(ip).nome : "Ajuste livre") + on + "  |  " + pre + " > " + cab + " > " + mic;
 }
 inline function ampRefreshKnobs()
 {
@@ -3708,7 +3779,7 @@ inline function editLayout(page)
 		gi++;
 		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : ks + 34);
 		local bw = n * cw + 16;
-		local bh = ih + 34;
+		local bh = ih + (g[2] == "r" ? 28 : 34); // as chaves do D6 já são altas
 		if (x + bw > 744) { x = 28; y += rowH + 12; rowH = 0; }
 		boxes.push([x, y, bw, bh, g[0]]);
 		for (j = 0; j < n; j++)
@@ -3788,10 +3859,10 @@ inline function editLayout(page)
 				ak.set("visible", true);
 				labels.push([ax + 8 + j * 64, 494 + AK_SIZE + 4, 64, f[1], 26]);
 			}
-			ax += bw2 + 14;
+			ax += bw2 + 12;
 		}
 		// IR do falante, à direita do AMP
-		irPlace(0, 930, 466, boxes, labels);
+		irPlace(0, 922, 466, boxes, labels);
 	}
 	// IR da Leslie, ao lado do bloco LESLIE
 	if (page == "organ") irPlace(1, lesEnd + 12, lesY, boxes, labels);
@@ -3846,6 +3917,7 @@ inline function editOpen(page)
 	editFxRows();
 	ampInfo();
 	irInfo();
+	syncPainel();
 	EditPanel.set("visible", true);
 	EditPanel.repaint();
 	EditPanel.startTimer(250);
@@ -3857,8 +3929,8 @@ inline function onEditKnob(component, value)
 	if (editPage == "synth") { synKnob(i, value); return; }
 	local list = EDIT_PAGES[editPage];
 	if (i >= 0 && i < list.length) kvSet(list[i][0], value);
-	// TIMBRE/ACOUSTICS no painel também mostram o resultado
-	if (editPage == "piano") showDisp("Disp_10");
+	// os visores do painel que ficam à vista também mostram o resultado
+	refreshDisplays();
 }
 for (k in EDIT_KNOBS) k.setControlCallback(onEditKnob);
 
@@ -3878,8 +3950,8 @@ inline function onEditClose(component, value)
 	if (value < 0.5) return;
 	EditPanel.stopTimer();
 	EditPanel.set("visible", false);
-	if (editPage == "synth" || editPage == "synthx" || editPage == "synthc" || editPage == "synthm") syncSynthPanel();
 	editPage = "";
+	syncPainel();
 }
 EditClose.setControlCallback(onEditClose);
 
@@ -3973,7 +4045,7 @@ SettingsPanel.set("visible", false);
 SettingsPanel.setZLevel("AlwaysOnTop");
 SettingsPanel.setPaintRoutine(function(g)
 {
-	g.fillAll(0xF8161616);
+	g.fillAll(0xFF161616);
 	g.setColour(0xFFD52B2B);
 	g.drawRect([0, 0, this.getWidth(), this.getHeight()], 2);
 	g.setFont("Arial Bold", 26);
@@ -4436,7 +4508,7 @@ ARROW["Screen_3_L2"] = function(dir)
 ARROW["Screen_3_L3"] = function(dir) { soundGroupStep("syn", dir); };
 // órgão: linha 1 = som, linha 2 = modelo (B3, Vox, Farfisa, tubos)
 ARROW["Screen_4_L1"] = function(dir) { soundStep("org", dir); };
-ARROW["Screen_4_L2"] = function(dir) { stepDisp("Disp_44", dir); updateScreens(); };
+ARROW["Screen_4_L2"] = function(dir) { stepDisp("Disp_44", dir); };
 
 // ---------- LISTAS NAS TELAS (como no OD Stage) ----------
 // Clique no meio de uma frase: a lista abre dentro da tela, no nível daquela linha.
@@ -4849,6 +4921,7 @@ inline function tlAct(i)
 	else if (a == "model")
 	{
 		kvSet(paramOf(entryOf("Disp_44")), v);
+		if (LAYER.org == 0) irRecall("Organ");
 		showDisp("Disp_44");
 		updateScreens();
 	}
@@ -5249,6 +5322,8 @@ inline function applyNordProgram(p, arm)
 	if (i >= 0)
 	{
 		pianoIndex = i;
+		PNO_PEND.a = false;
+		PNO_PEND.b = false;
 		kvSet("PianoModel", PIANOS[i].model);
 		if (PIANOS[i].model == 0) loadPianoPath(PIANOS[i].path);
 		else KVPianoPath.setValue("");
@@ -5335,7 +5410,7 @@ inline function applyNordProgram(p, arm)
 	KVState.setValue(kvValues);
 	saveNames();
 	mkStart();
-	updateScreens();
+	syncPainel();
 	if (!arm) return;
 	// grava num programa do KV: escolha o número (como o STORE), com o nome do programa Nord
 	storeStart(p.nome);
