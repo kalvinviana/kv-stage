@@ -22,8 +22,8 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
 1. **Sobras:** arquivos repetidos (`git ls-files -s | sort -k2`), cópias velhas, arquivos que ninguém usa.
 2. **Código:** funções e constantes sem uso, trechos repetidos, `allow(dead_code)`, avisos do `cargo clippy`.
 3. **CPU:** compilar o commit da última rodada e o de agora e comparar os dois na mesma máquina. O número que
-   vale é o de instruções, que não oscila:
-   `KV_NUCLEOS=1 KV_BENCH_SEG=1 KV_BENCH_FILTRO="máxima, bloco 128" valgrind --tool=callgrind kv-bench`.
+   vale é o de instruções da rotina de áudio, que não oscila: `tools/qa/cpu.sh <commit da última rodada>`. Ele mede com o
+   REALISMO desligado e no Cheio. Não conte o programa inteiro: a preparação das wavetables muda de uma vez para outra.
    Se subiu mais de 3% sem um motivo anotado no CHANGELOG, achar a causa.
 4. **Testes:** o que mudou tem teste e cenário no `kv-golden`? Um motor, efeito ou modelo novo entrou também no
    `kv-bench ficha`?
@@ -59,5 +59,6 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
 
 | Rodada | Data | Até o PR | Commit revisado | CPU (instruções) | O que mudou | O que ficou como tarefa |
 |---|---|---|---|---|---|---|
-| 1 | 21/12/2026 | #90 | f6ee5c9 | 11,38 bilhões na 0.19.1, 11,51 na 0.29.0 (+1,2%) | 5 funções sem uso tiradas do motor; os 5 motores novos do synth na ficha de CPU e em `docs/motores.md`; cópias antigas do pacote V4 apagadas da raiz (tarefa 97, com o sim do Kalvin) | nada |
-| 2 | 22/12/2026 | #97 | cacbf08 | 7,37 bilhões na 0.31.0 (-36% que na 0.29.0, pelo SIMD); com `KV_SIMD=0`, 11,47 (igual à rodada 1) | 3 listas de nomes sem uso tiradas do motor; ficha de CPU com o synth medido de novo com o SIMD; arquitetura e memória do áudio em dia com o SIMD e o VOLUME DA SAIDA | nada |
+| 1 | 21/12/2026 | #90 | f6ee5c9 | 7,11 bilhões na 0.19.1, 7,14 na 0.29.0 (+0,4%) | 5 funções sem uso tiradas do motor; os 5 motores novos do synth na ficha de CPU e em `docs/motores.md`; cópias antigas do pacote V4 apagadas da raiz (tarefa 97, com o sim do Kalvin) | nada |
+| 2 | 22/12/2026 | #97 | cacbf08 | 3,79 bilhões na 0.31.0 (-47% que na 0.29.0, pelo SIMD); com `KV_SIMD=0`, 7,19 | 3 listas de nomes sem uso tiradas do motor; ficha de CPU com o synth medido de novo com o SIMD; arquitetura e memória do áudio em dia com o SIMD e o VOLUME DA SAIDA | nada |
+| 3 | 22/12/2026 | #110 | cb9f45e | 3,84 bilhões na 0.32.3 com o REALISMO desligado (+1,4%); 4,33 com ele no Cheio (+14%, motivo no CHANGELOG da 0.32.0) | a conta de CPU do PR mede também com o REALISMO; ficha de CPU com ele; números das rodadas 1 e 2 refeitos só com a rotina de áudio | 125 |

@@ -11,6 +11,13 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **`kv-golden midi`:** toca um arquivo MIDI em qualquer cenário e grava um WAV. **`kv-golden compare a b -100`:** falha se a diferença passar do limite.
 - O som não muda: todas as assinaturas do `kv-golden hashes` são as mesmas. Só a `kv_nord.dll` muda, sem parâmetro novo.
 
+## Sem versão nova (22/12/2026, PR #112): manutenção, terceira rodada
+- Rodada automática depois de 9 PRs juntados (#99, #101, #103, #104 e #106 a #110). O motor, o som, os parâmetros e as telas não mudam.
+- **Conta de CPU dos PRs:** `tools/qa/cpu.sh` mede também com o REALISMO no Cheio, que é como o programa nasce. Antes, um PR podia deixar o REALISMO mais pesado sem o teste acusar.
+- **CPU:** o cenário mais pesado gasta 1,4% mais que na 0.31.0 com o REALISMO desligado e 14% mais com ele no Cheio, custo já esperado da 0.32.0.
+- **Correção de números:** as rodadas 1 e 2 contavam também a preparação das wavetables, que oscila. Só com a rotina de áudio, o ganho do SIMD no cenário mais pesado é de 47%, e não 36%. Da 0.19.1 para a 0.29.0 a diferença é de 0,4%: a conclusão da tarefa 91 não muda.
+- **Documentos:** a ficha de CPU ganhou os motores com o REALISMO; VETOR e PPG são os que mais pesam com ele (tarefa 125). A trava do main está anotada como ligada.
+
 ## 0.34.0 (22/12/2026, PR #114): todos os recursos de arpejo do Nord e dos VSTs
 - Pedido do Kalvin: "colocar os parâmetros" do Nord e "todos os recursos referente a arpejador" dos VSTs do mercado. A lista saiu do Nord Stage 4, Omnisphere, Serum 2, Pigments, Cthulhu, Stepic, Avenger, Cream, Spire e Hydrasynth. Tudo em BOUTIQUE > SYNTH · MOVIMENTO > EDITAR PASSOS, um por camada, e vale também no FM-X.
 - **Desenho:** até 32 passos (duas páginas) e 12 vagas por camada, gravadas com o programa. A troca de vaga tocando espera o passo, o tempo ou o fim do desenho.

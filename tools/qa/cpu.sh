@@ -3,6 +3,8 @@
 # com a máquina. Falha se subir mais que o limite, a não ser que o CHANGELOG novo diga "A CPU sobe".
 # Só conta a rotina de áudio (render_add): a thread que prepara as wavetables ao abrir faz mais ou menos
 # contas conforme a máquina e já deu +49% falso.
+# Mede com o REALISMO desligado (o padrão do motor) e no Cheio (como o programa nasce).
+# Um commit de base anterior à 0.32.0 não tem o REALISMO: ali a segunda conta mostra o que ele custa.
 # uso: tools/qa/cpu.sh [commit de base, padrão origin/main] [limite em %, padrão 3]
 set -euo pipefail
 BASE=${1:-origin/main}; LIMITE=${2:-3}
@@ -12,21 +14,29 @@ git -C "$RAIZ" worktree add -q --detach "$T/base" "$BASE"
 export KV_NUCLEOS=1 KV_BENCH_SEG=1 KV_BENCH_FILTRO="máxima, bloco 128"
 medir() { # pasta do repositório, nome
   (cd "$1/tools/kv-nord" && cargo build -q --release --bin kv-bench)
-  (cd "$T" && valgrind --tool=callgrind --toggle-collect='*KvEngine*render_add*' --callgrind-out-file="$2.cg" "$1/tools/kv-nord/target/release/kv-bench" > "$2.txt" 2> "$2.log") || { cat "$T/$2.log"; exit 1; }
-  sed -n 's/^\(summary\|totals\): *\([0-9]*\).*/\2/p' "$T/$2.cg" | tail -1 > "$T/$2.n"
-  [ "$(cat "$T/$2.n")" -gt 1000000 ] 2>/dev/null || { echo "callgrind não contou nada em $2: render_add mudou de nome?"; exit 1; }
+  local r n
+  for r in 0 1; do
+    n="$2$r"
+    (cd "$T" && KV_REALISMO=$r valgrind --tool=callgrind --toggle-collect='*KvEngine*render_add*' --callgrind-out-file="$n.cg" "$1/tools/kv-nord/target/release/kv-bench" > "$n.txt" 2> "$n.log") || { cat "$T/$n.log"; exit 1; }
+    sed -n 's/^\(summary\|totals\): *\([0-9]*\).*/\2/p' "$T/$n.cg" | tail -1 > "$T/$n.n"
+    [ "$(cat "$T/$n.n")" -gt 1000000 ] 2>/dev/null || { echo "callgrind não contou nada em $n: render_add mudou de nome?"; exit 1; }
+  done
 }
 medir "$T/base" antes & P=$!
 medir "$RAIZ" agora
 wait $P
 AVISO=0
 git -C "$RAIZ" diff "$BASE" -- CHANGELOG.md | grep -q '^+.*A CPU sobe' && AVISO=1
-python3 - "$(cat "$T/antes.n")" "$(cat "$T/agora.n")" "$LIMITE" "$AVISO" <<'PY'
+python3 - "$LIMITE" "$AVISO" "$(cat "$T/antes0.n")" "$(cat "$T/agora0.n")" "$(cat "$T/antes1.n")" "$(cat "$T/agora1.n")" <<'PY'
 import os, sys
-a, b, lim, aviso = int(sys.argv[1]), int(sys.argv[2]), float(sys.argv[3]), sys.argv[4] == "1"
-d = (b / a - 1) * 100
-texto = f"CPU no cenário mais pesado: {a/1e9:.2f} bilhões de instruções antes, {b/1e9:.2f} agora ({d:+.1f}%, limite +{lim:g}%)"
-falhou = d > lim and not aviso
+lim, aviso = float(sys.argv[1]), sys.argv[2] == "1"
+n = [int(x) for x in sys.argv[3:7]]
+linhas, falhou = ["CPU no cenário mais pesado, em bilhões de instruções (limite +%g%%):" % lim], False
+for nome, a, b in (("REALISMO desligado", n[0], n[1]), ("REALISMO Cheio", n[2], n[3])):
+    d = (b / a - 1) * 100
+    falhou = falhou or (d > lim and not aviso)
+    linhas.append(f"- {nome}: {a/1e9:.2f} antes, {b/1e9:.2f} agora ({d:+.1f}%)")
+texto = "\n".join(linhas)
 if falhou:
     texto += '\nSe for de propósito, escreva "A CPU sobe" e o motivo na entrada nova do CHANGELOG.'
 print(texto)

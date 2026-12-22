@@ -105,6 +105,51 @@ então vale a proporção. O custo por voz deixou de ser fixo, porque as notas s
 | ANALOG, unison máximo | 1,87 | 5,35 | 2,15 (-60%) |
 | ANALOG, máxima | 2,69 | 8,77 | 4,48 (-49%) |
 
+### Com o REALISMO (0.32.3)
+
+Medido na nuvem em 22/12/2026 (manutenção, rodada 3), na dll comum e um núcleo, sem efeitos, com o SIMD: % de um
+núcleo. O programa nasce com o REALISMO Cheio. Para repetir: `KV_NUCLEOS=1 KV_REALISMO=1 KV_BENCH_FILTRO="VOZ" kv-bench ficha`.
+
+| Instrumento | 12 notas, desligado | 12 notas, Cheio |
+|---|---|---|
+| synth ANALOG | 1,61 | 1,86 (1,2x) |
+| synth WAVETABLE | 3,12 | 6,82 (2,2x) |
+| synth FM 2 op | 1,98 | 3,19 (1,6x) |
+| synth FM-X | 2,88 | 4,40 (1,5x) |
+| synth PHASE DIST | 1,78 | 3,03 (1,7x) |
+| synth ADITIVO | 2,82 | 6,20 (2,2x) |
+| synth GRANULAR | 2,21 | 4,73 (2,1x) |
+| synth FÍSICO | 1,92 | 5,12 (2,7x) |
+| synth FM 4 op | 2,85 | 5,85 (2,1x) |
+| synth RING/AM | 1,99 | 3,30 (1,7x) |
+| synth DCO | 1,62 | 2,09 (1,3x) |
+| synth PPG | 3,17 | 10,31 (3,3x) |
+| synth VETOR | 3,69 | 13,60 (3,7x) |
+| synth LA | 1,84 | 4,11 (2,2x) |
+| synth iPD | 2,24 | 4,07 (1,8x) |
+| synth ENSEMBLE | 2,63 | 5,26 (2,0x) |
+| synth FORMANTES | 1,89 | 3,20 (1,7x) |
+| synth BANCO DE FILTROS | 3,05 | 7,19 (2,4x) |
+| synth ACOPLADOS | 1,79 | 2,85 (1,6x) |
+| synth RUÍDO | 1,57 | 2,01 (1,3x) |
+| synth RESSÍNTESE | 3,10 | 6,53 (2,1x) |
+| synth ANALOG, unison máximo | 1,65 | 2,09 (1,3x) |
+| synth ANALOG, máxima | 2,62 | 2,90 (1,1x) |
+| piano Rhodes Mk1 (modelado) | 0,46 | 1,87 (4,1x) |
+| piano Rhodes Suitcase (modelado) | 0,48 | 1,95 (4,1x) |
+| piano Wurlitzer (modelado) | 0,55 | 2,17 (3,9x) |
+| piano Clavinet (modelado) | 0,55 | 0,88 (1,6x) |
+| piano CP-70 (modelado) | 1,83 | 2,24 (1,2x) |
+| piano CP-80 (modelado) | 1,95 | 2,28 (1,2x) |
+| órgão B3 (com Leslie) | 2,74 | 2,94 (1,1x) |
+| órgão Vox (com Leslie) | 4,03 | 3,72 (0,9x) |
+| órgão Farfisa (com Leslie) | 2,24 | 3,16 (1,4x) |
+| órgão Pipe 1 (com Leslie) | 4,64 | 4,75 (1,0x) |
+| órgão Pipe 2 (com Leslie) | 3,49 | 5,09 (1,5x) |
+
+O VETOR e o PPG são os que mais pesam com ele (tarefa 125). No VETOR as instruções sobem só 1,7 vez e o tempo 3,7 vezes:
+provavelmente é espera pela memória, na leitura das tabelas das duas cópias de cada nota.
+
 Resumo (sem o SIMD): uma nota do synth custa de 0,3 a 0,6 ponto, umas 5 a 10 vezes uma nota de piano modelado
 ou de órgão. Por isso o pior caso do PC é o synth com as 4 camadas (A a D), cada uma com até 12 notas
 e unison: as notas do synth são quase todo o trabalho (o estudo da 0.18.6 já tinha medido uns 70%).
