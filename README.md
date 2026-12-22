@@ -86,7 +86,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-52 tarefas pendentes (43 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+51 tarefas pendentes (42 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -368,7 +368,7 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 
 | Pasta | O que tem |
 |---|---|
-| `hise/` | Cópia do projeto HISE (scripts, redes DSP, imagens, `project_info.xml`) |
+| `hise/` | Cópia do projeto HISE (scripts, redes DSP, imagens, mapas de amostras do piano, `project_info.xml`) |
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
