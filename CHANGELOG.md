@@ -2,6 +2,10 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #119): SIMD medido no PC de palco
+- O Kalvin rodou o `kv-bench simd` no i7-8550U, com o Chrome aberto. O ganho da nuvem se confirma: 12 notas gastam de 29% a 79% menos conforme o motor, e tudo ligado na MÁXIMA cai de 146% para 52% de um núcleo.
+- Tabelas completas em `docs/simd-vozes.md`. Só documentos e planilha: o som e o programa não mudam, e não precisa atualizar o PC.
+
 ## 0.35.0 (22/12/2026, PR #116): luzes do STAGE e visores da BOUTIQUE ao vivo
 - Pedido do Kalvin, com esboço aprovado: as luzes ao lado dos faders eram só pintura e os visores eram calculados dos ajustes. Agora o motor manda o som para a tela.
 - **STAGE:** uma coluna verde por fader, que cresce com o volume da camada, com uma barrinha laranja na ponta que guarda o ponto mais alto e desce atrasada. Com a camada ou o motor desligado, ela cai devagar até o final.

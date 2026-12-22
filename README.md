@@ -91,7 +91,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-56 tarefas pendentes (47 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 28 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+54 tarefas pendentes (45 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -195,7 +195,7 @@ o motor calcula 4 ou 8 juntas. Nos efeitos não há notas para juntar, mas algun
 canais, as bandas do VOCODER, as linhas do REVERB.
 
 **Situação.** Ligado no motor desde a 0.30.0, sem nada para configurar: ele vê o processador e escolhe 4 ou 8. O
-`diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). Falta medir no PC de palco.
+`diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). No PC de palco (22/12, com o Chrome aberto), 12 notas gastam de 29% a 79% menos conforme o motor, e o caso "tudo ligado" caiu de 78% para 33% de um núcleo na DESLIGADA e de 146% para 52% na MÁXIMA.
 
 **O som.** Igual, bit a bit, ao de uma nota por vez: as 1766 assinaturas do `kv-golden hashes` não mudaram, e os 2058
 casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou
@@ -221,6 +221,21 @@ C:\KV\ferramentas\avx2\kv-bench.exe simd
 | `kv-golden sujeira 150` | abre cada programa depois de outro e confere se soa como num motor novo |
 | `KV_SIMD=0` | variável de ambiente que desliga o SIMD, no KV Stage e nas ferramentas (4 e 8 escolhem quantas por vez) |
 | `KV_SIMD_RAPIDO=1` | seno e exponencial por aproximação: ajuda o FM-X, mas muda o som em até -120 dBFS nos motores. Desligado |
+
+**Resultado no PC de palco (22/12/2026, 0.34.2, com o Chrome aberto).** Em % de um núcleo, com 12 notas. O navegador aberto
+aumenta os números, então vale a proporção:
+
+| Cenário | 1 por vez | 4 por vez | 8 por vez |
+|---|---|---|---|
+| só o synth A-D e os efeitos, desligada | 69,25 | 30,75 (-56%) | 24,96 (-64%) |
+| piano, órgão, synth A-D e efeitos, desligada | 78,01 | 37,37 (-52%) | 32,95 (-58%) |
+| só o synth A-D e os efeitos, econômica | 83,05 | 38,33 (-54%) | 31,18 (-62%) |
+| piano, órgão, synth A-D e efeitos, econômica | 99,20 | 44,89 (-55%) | 38,87 (-61%) |
+| só o synth A-D e os efeitos, máxima | 136,39 | 51,13 (-63%) | 41,54 (-70%) |
+| piano, órgão, synth A-D e efeitos, máxima | 145,77 | 58,13 (-60%) | 51,54 (-65%) |
+
+O motor que menos ganha é o BANCO DE FILTROS (29% a 46% menos). As tabelas completas do PC estão em
+[`docs/simd-vozes.md`](docs/simd-vozes.md).
 
 **Resultado na nuvem (22/12/2026).** Em % de um núcleo, com 12 notas, a 48 kHz. Os números variam entre
 rodadas e o processador é outro, então vale a proporção.
@@ -294,7 +309,7 @@ Cada efeito (o custo é o mesmo nos 3 modos da SOBREAMOSTRAGEM):
 
 Estes ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremolo, MOD1 AutoPan, MOD1 RingMod, MOD1 Pump, MOD1 Suitcase, MOD2 Chorus, MOD2 Flanger, MOD2 Spin, MOD2 Detune, COMP + DELAY.
 
-**O que falta.** Medir no PC (tarefa 95) e ouvir se nada mudou tocando. Mais detalhes, como o ganho por quantidade de
+**O que falta.** Ouvir se nada mudou tocando. Mais detalhes, como o ganho por quantidade de
 notas e os arquivos do código, em [`docs/simd-vozes.md`](docs/simd-vozes.md).
 
 ### Núcleos do processador
