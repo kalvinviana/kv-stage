@@ -21,7 +21,9 @@ como verde. Ligada em 22/12/2026, em Settings > Rules > Rulesets, sem exceção:
 também é recusado. O arquivo [`trava-do-main.json`](trava-do-main.json) é a cópia da regra, para importar de novo se for
 preciso. Só o Kalvin muda ou desliga a trava, na mesma tela.
 
-O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não é automática.
+O nó e o `KVStage.exe` só podem ser gerados no PC, onde está o HISE. O `build/Atualizar-Tudo.ps1` faz isso sem abrir o HISE,
+junto com a atualização, os testes e a conferência; quem roda o comando é o Kalvin. O próprio comando é testado em todo PR
+num Windows do GitHub (`tools/qa/testar-atualizar-tudo.ps1`, trabalho "Comando único do PC (Windows)"), com um HISE de mentira.
 
 ## O que o CI passou a barrar
 
@@ -47,7 +49,7 @@ Cada PR passa sozinho; o defeito costuma aparecer na soma. Antes de levar uma ve
    `node tools/qa/testar-telas.js`, `node tools/qa/testar-botoes.js` e `tools/qa/cpu.sh`.
 3. Leitura do que os PRs mudam, procurando o que um estraga no outro.
 4. O defeito achado vai para a conversa do PR dele e volta ao passo 1 depois de corrigido.
-5. No PC: `Atualizar-KV.ps1`, exportar o `.exe` e `Testar-KV.ps1`. O som e o toque quem aprova é o Kalvin.
+5. No PC: `build/Atualizar-Tudo.ps1`. O som e o toque quem aprova é o Kalvin.
 6. A linha da rodada entra na tabela abaixo.
 
 ## Como rodar aqui
