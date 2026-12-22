@@ -17,4 +17,4 @@ Antes de usar:
 - os números em "paramId" não são os da tabela atual (tools/kv-nord/params.json): use o "paramName";
 - LayerGain, FmOp2Level, FmOp4Level e Drawbar16 também não existem com esse nome na tabela.
 
-As imagens das etiquetas (pill_*.svg) e o estilo_macros_status.json continuam em Images/kv/.
+- pill_*.svg e estilo_macros_status.json ... etiquetas de situacao dos macros (estavam em Images/kv/ da raiz)

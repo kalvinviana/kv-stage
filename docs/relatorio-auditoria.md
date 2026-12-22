@@ -16,8 +16,8 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Versão | 0.29.0 (22/12/2026, PR #87): telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 11 de 22 correções, 4 de 6 problemas, 9 de 12 decisões) |
-| Tarefas pendentes | 45, 7 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 00:11 (versão 0.29.0) |
+| Tarefas pendentes | 48, 8 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 00:20 (versão 0.29.0) |
 
 <!-- situacao:fim -->
 
@@ -88,6 +88,8 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | sem versão | 22/12/2026 | #91 | — | — | simulação de SIMD nos 21 motores do synth e nos efeitos, nas ferramentas de teste |
+| sem versão | 22/12/2026 | #94 | — | — | repositório e PC organizados |
+| sem versão | 21/12/2026 | #92 | — | — | manutenção a cada 5 PRs, primeira rodada |
 | sem versão | 21/12/2026 | #90 | — | — | uma cópia só dos scripts, em `hise/Scripts/` |
 | 0.29.0 | 22/12/2026 | #87 | 52312dd | — | telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | sem versão | 21 e 22/12/2026 | #83 a #86 | 026a28d a b0a9716 | — | pendências, planilha de tarefas e README |
@@ -338,7 +340,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | P1 | O X não fecha o programa (4.2) | **A fazer** (tarefa 90) | — | A correção é no HISE compilado no PC. Contorno: fechar pelo Gerenciador de Tarefas |
 | P2 | ASIO ocupado pelo navegador | **Testar no PC** (tarefa 87) | 0.18.2 | O KV tenta de novo e, se não der, toca pelo Windows Audio na UR22 e avisa; SETTINGS > TENTAR ASIO volta. Para evitar: outro aparelho na saída de som do Windows, ou a UR22 a 48000 Hz sem modo exclusivo |
 | P3 | Navegador pesando durante o show | **Contorno** | 0.18.0 | Tirar tempo do processador faz blocos atrasarem na MAX. No palco: navegador fechado, carregador ligado e build/Otimizar-Windows.ps1 (-Desfazer volta tudo) |
-| P4 | Bloco 128 mais pesado na 0.28.0 (52,8% para 65,2%) | **A fazer** (tarefa 91) | — | TUDO + synth A-D na MÁXIMA, no Testar-KV.ps1 de 21/12; o bloco 64 não subiu |
+| P4 | Bloco 128 mais pesado na 0.28.0 (52,8% para 65,2%) | **Testar no PC** (tarefa 91) | — | TUDO + synth A-D na MÁXIMA, no Testar-KV.ps1 de 21/12; o bloco 64 não subiu |
 | P5 | Texto do SETTINGS que confunde | **Feito** | 0.19.1 | O aviso diz se o velho é o programa (gerar o .exe) ou o motor (rodar o Atualizar-KV.ps1) |
 | P6 | Núcleos extras repetindo um trabalho | **Feito** | 0.19.1 | Um núcleo atrasado podia rodar uma parte do som duas vezes no mesmo bloco, ou depois do bloco. No PC desde 21/12; vale notar se algum estalo ocasional sumiu |
 
@@ -388,7 +390,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
 6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
-8. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11, 8.12
+8. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
+9. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11, 8.12
 
 <!-- proximos:fim -->
 

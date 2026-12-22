@@ -11,7 +11,7 @@
 `KvEngine::render_add` corta o bloco onde há rampa de volume ou troca de SOBREAMOSTRAGEM e chama `render_block`:
 
 1. **Trabalhos independentes, divididos entre os núcleos** (desde a 0.18.0): cada camada do synth, o órgão inteiro e o piano inteiro rodam em paralelo (`pool.rs`). A soma é feita depois, sempre na mesma ordem, então o som é o mesmo bit a bit com qualquer número de núcleos.
-2. **Cada seção**: piano (amostras Nord ou modelos Rhodes/Wurli/Clav/CP), synth (até 4 camadas, 16 motores, `synth.rs` e `synth_engines.rs`), órgão (`organ.rs`, Leslie).
+2. **Cada seção**: piano (amostras Nord ou modelos Rhodes/Wurli/Clav/CP), synth (até 4 camadas, 21 motores, `synth.rs` e `synth_engines.rs`), órgão (`organ.rs`, Leslie).
 3. **Atraso de alinhamento**: com a sobreamostragem ligada, cada caminho é atrasado até o mais lento, para tudo sair junto.
 4. **AMP e efeitos de cada seção** (`ampsim.rs`, `kvfx.rs`, IRs em `irconv.rs`), depois o **master**: efeitos, fita (`tape.rs`), transformador (`trafo.rs`), CALOR (`warmth.rs`).
 

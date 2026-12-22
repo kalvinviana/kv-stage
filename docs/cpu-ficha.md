@@ -9,6 +9,8 @@ com o navegador fechado):
 C:\KV\ferramentas\kv-bench.exe ficha
 ```
 
+Para medir só uma parte, ponha antes `$env:KV_BENCH_FILTRO = "VOZ synth"` (só as linhas com esse texto).
+
 ## Como ler
 
 - **Efeito**: o synth analógico com 8 notas e mais nada (sem efeitos, sem CALOR, sem sobreamostragem)
@@ -62,7 +64,11 @@ medida, mais ruidosa, dá a mesma ordem.
 | synth DCO | 0,33 | | órgão Pipe 2 | 0,07 |
 | synth PPG | 0,35 | | | |
 | synth VETOR | 0,48 | | | |
-| synth LA | 0,26 | | | |
+| synth LA | 0,26 | | synth FORMANTES * | 0,38 |
+| synth BANCO DE FILTROS * | 0,38 | | synth ACOPLADOS * | 0,31 |
+| synth RUÍDO * | 0,28 | | synth RESSÍNTESE * | 0,39 |
+
+\* medidos depois, na 0.29.0 (manutenção de 21/12/2026), em outra máquina da nuvem, onde o ANALOG também deu 0,34.
 
 Resumo: uma nota do synth custa de 0,3 a 0,6 ponto, umas 5 a 10 vezes uma nota de piano modelado
 ou de órgão. Por isso o pior caso do PC é o synth com as 4 camadas (A a D), cada uma com até 12 notas

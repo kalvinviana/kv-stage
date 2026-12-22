@@ -466,10 +466,6 @@ pub const NUM_PARAMS: usize = X_RHODES_VAR + 3;
 const OS_FADE_SECONDS: f32 = 0.005;
 /// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
 const OS_HOLD_SECONDS: f32 = 0.003;
-/// índice do parâmetro `name` do bloco dos clássicos na camada `l` (0 = A .. 3 = D)
-pub fn syn2_idx(l: usize, name: &str) -> usize {
-    X_SYN2_BASE + l * SYN2_N + SYN2_PARAMS.iter().position(|q| q.name == name).expect(name)
-}
 pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
 pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
 pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;

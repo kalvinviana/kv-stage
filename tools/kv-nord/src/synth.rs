@@ -739,11 +739,6 @@ impl KvSynth {
         osc + drive + out
     }
 
-    /// A camada toca uma amostra no lugar do oscilador?
-    pub fn has_sample(&self) -> bool {
-        self.smp.is_some()
-    }
-
     fn note_freq(&self, n: u8) -> f32 {
         440.0 * 2f32.powf((f32::from(n) - 69.0 + self.pitch_semis + self.fine_cents * 0.01) / 12.0)
     }
@@ -1833,13 +1828,6 @@ fn svf_run(st: &mut [f32; 2], x: f32, c: SvfCoef) -> (f32, f32, f32) {
         st[1] = 0.0;
     }
     (v2, v1, x - c.k * v1 - v2)
-}
-
-/// Os dois canais (ou os dois estágios) usam o mesmo corte: a tangente é calculada uma vez.
-#[inline]
-#[allow(dead_code)]
-fn svf(st: &mut [f32; 2], x: f32, f: f32, q: f32, sr: f32) -> (f32, f32, f32) {
-    svf_run(st, x, svf_coef(svf_g(f, sr), q))
 }
 
 /// Escada do Moog (4 estágios com saturação, modelo de Huovilainen), 2x sobreamostrado.
