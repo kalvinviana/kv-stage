@@ -799,23 +799,25 @@ mod tests {
     fn render_survives_engine_panic_and_mutes_after_repeats() {
         unsafe {
             let e = kve_new(48_000.0);
+            // se o motor não abriu, o teste para aqui em vez de usar um ponteiro nulo
+            let motor = || e.as_mut().expect("o motor não abriu");
             let mut l = vec![0.5f32; 256];
             let mut r = vec![0.5f32; 256];
-            (*e).test_panic = true;
+            motor().test_panic = true;
             kve_render(e, l.as_mut_ptr(), r.as_mut_ptr(), 256);
             // o bloco com erro sai em silêncio
             assert!(l.iter().chain(&r).all(|x| *x == 0.0));
-            assert_eq!((*e).render_faults, 1);
+            assert_eq!(motor().render_faults, 1);
             // voltou ao normal: zera a contagem
-            (*e).test_panic = false;
+            motor().test_panic = false;
             kve_render(e, l.as_mut_ptr(), r.as_mut_ptr(), 256);
-            assert_eq!((*e).render_faults, 0);
+            assert_eq!(motor().render_faults, 0);
             // erros seguidos: o motor se cala e não chama mais o render
-            (*e).test_panic = true;
+            motor().test_panic = true;
             for _ in 0..MAX_RENDER_FAULTS {
                 kve_render(e, l.as_mut_ptr(), r.as_mut_ptr(), 256);
             }
-            assert_eq!((*e).render_faults, MAX_RENDER_FAULTS);
+            assert_eq!(motor().render_faults, MAX_RENDER_FAULTS);
             l.fill(0.25);
             kve_render_input(e, l.as_mut_ptr(), r.as_mut_ptr(), 256);
             assert!(l.iter().all(|x| *x == 0.25));

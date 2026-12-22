@@ -70,6 +70,19 @@ tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrin
 - **Ouvido:** a máquina diz se o som mudou, não se ficou melhor.
 - **C++ do nó e do HISE:** só é compilado no PC.
 
+## Alertas do CodeQL
+
+Os alertas ficam em Security > Code scanning e não travam o PR. Cada um é lido no código antes de mexer:
+
+- **Falha de verdade:** correção em PR, com teste.
+- **Alarme falso:** se um nome ou um teste confunde a análise, ele muda, desde que o som fique igual bit a bit. Senão, o alerta
+  é fechado no GitHub com o motivo escrito.
+
+Em 22/12/2026 a primeira análise deu 8 alertas, todos falsos: 7 "Hard-coded cryptographic value" nos pianos elétricos
+(`ep.rs`) e no CP-70/CP-80 (`cp.rs`), porque o número que separa os sorteios de cada tecla se chamava `salt`, e 1
+"Access of invalid pointer" num teste (`lib.rs`) que não conferia se o motor abriu. Evitar `salt`, `key`, `password` e
+`nonce` como nome de coisas do som.
+
 ## Rodadas
 
 | Data | O que foi conferido | Resultado | Defeitos achados |

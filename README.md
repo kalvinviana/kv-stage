@@ -46,7 +46,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   Na última (22/12/2026, 0.32.3) o cenário mais pesado gastou 46% menos CPU que na 0.29.0 com o REALISMO desligado,
   e 39% menos com ele no Cheio.
 - **QA:** o que cobre testes, revisão, análise estática, regressão e CI/CD, e o que barra um PR, está em
-  [`docs/qa.md`](docs/qa.md).
+  [`docs/qa.md`](docs/qa.md). Os alertas de segurança do GitHub (CodeQL) também são explicados lá.
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança
   no main, publica a `kv_nord.dll` e as ferramentas no ramo `builds`. O `.exe` do KV Stage é gerado no
   HISE, no PC.
