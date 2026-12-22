@@ -50,6 +50,12 @@ for (let c = 0; c < 9; c++) casos.push([`boutique:5 cadeia ${c}`, {}, { fxChain:
 for (let s = 1; s < 5; s++) casos.push([`boutique:6 secao ${s}`, {}, { amSec: s }, '', 'boutique:6', PAGINA]);
 casos.push(['boutique:0 camada B', {}, {}, 'selectLayer("Piano", 1);', 'boutique:0'], ['boutique:1 camada B', {}, {}, 'selectLayer("Organ", 1);', 'boutique:1'], ['boutique:2 camada C', {}, {}, 'selectLayer("Synth", 2);', 'boutique:2']);
 casos.push(['boutique:3 arpejo', { ArpMode: 1 }, { arp: 1 }, '', 'boutique:3']);
+for (let a = 1; a < 4; a++) casos.push([`boutique:3 arpejo gerais ${a}`, { ArpMode: 1 }, { arp: 1, arpGer: a }, '', 'boutique:3', PAGINA]);
+for (let a = 1; a < 10; a++) casos.push([`boutique:3 arpejo faixa ${a}`, { ArpMode: 1, ArpPattern: 9 }, { arp: 1, arpAba: a }, '', 'boutique:3', '^ar[av]$']);
+casos.push(['boutique:3 arpejo passos 17-32', { ArpMode: 1, ArpPattern: 9, ArpPatternLength: 32 }, { arp: 1, arpPag: 1 }, '', 'boutique:3', '^ar']);
+casos.push(['boutique:3 arpejo camada C', { ArpMode: 1 }, { arp: 1 }, 'selectLayer("Synth", 2);', 'boutique:3', PAGINA]);
+casos.push(['boutique:3 arpejo gravando', { ArpMode: 1 }, { arp: 1 }, 'BqPanel.set("visible", true); ardGrava(true);', 'boutique:3', '^ar[fa]$']);
+for (const [j, w, h] of [['pequena', 900, 640], ['larga', 1880, 950], ['alta', 900, 1000]]) casos.push([`boutique:3 arpejo janela ${j}`, { ArpMode: 1 }, { arp: 1 }, `BQG.jw = ${w}; BQG.jh = ${h};`, 'boutique:3', '']);
 for (const [j, w, h] of [['pequena', 900, 640], ['larga', 1880, 950], ['alta', 900, 1000]]) for (const aba of [0, 2, 3, 5, 6]) casos.push([`boutique:${aba} janela ${j}`, {}, {}, `BQG.jw = ${w}; BQG.jh = ${h};`, `boutique:${aba}`, '']);
 casos.push(['boutique:5 tier', {}, { editTier: true }, '', 'boutique:5']);
 for (const p of ['ring', 'voz', 'pnolay']) casos.push([`boutique popup ${p}`, {}, { pop: p, popTitle: p }, '', `boutique:${p == 'pnolay' ? 0 : 2}`]);

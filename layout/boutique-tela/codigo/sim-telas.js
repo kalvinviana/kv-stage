@@ -161,7 +161,7 @@ const amb = {
     findFiles: (d, mascara) => Object.keys(disco).filter((k) => k.startsWith(d.toString(0) + '/') && k.endsWith(mascara.replace('*', ''))).map(arquivo),
     browse: () => chamados.push('escolher arquivo'), browseForDirectory: () => chamados.push('escolher pasta'),
   }, semNada),
-  Synth: { getEffect: () => ({ setAttribute: (i, v) => chamados.push(`motor ${i} = ${v}`) }), getChildSynth: () => nada(), addVolumeFade() {} }, Message: nada(), Console: { print() {} },
+  Synth: { getEffect: () => ({ setAttribute: (i, v) => chamados.push(`motor ${i} = ${v}`) }), getChildSynth: () => nada(), addVolumeFade() {}, isKeyDown: () => false }, Message: nada(), Console: { print() {} },
   isDefined: (v) => v !== undefined && v !== null, __it: (o) => Array.isArray(o) ? o : Object.keys(o),
 };
 function js(src) {

@@ -11,7 +11,7 @@
 //! aparece em caminhos do Windows). Os backups da Nord são ZIP sem compressão: o timbre é lido
 //! direto do backup, sem extrair nem converter nada.
 
-use crate::synth::{ArpPasso, ARP_DESENHO, ARP_PASSOS};
+use crate::synth::{ArpPasso, ARP_DESENHO, ARP_MAIS_PARAMS, ARP_PASSOS};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -582,6 +582,9 @@ fn arp_passo_nome(k: usize, s: usize) -> &'static str {
     &N[k * ARP_PASSOS + s]
 }
 
+/// Passos do padrão no Stage 4
+const NORD_PASSOS: usize = 16;
+
 /// Arpejador do Stage 4 (docs/ns4p-formato.md, seção 3) -> DESENHO do arpejo do KV. Sem PATTERN é
 /// um passo só, que se repete. Os passos ficam no arquivo de trás para a frente.
 fn arpejo_ns4(syn: &[u8], ly: usize, v: &mut Vec<(&'static str, f32)>) {
@@ -590,6 +593,8 @@ fn arpejo_ns4(syn: &[u8], ly: usize, v: &mut Vec<(&'static str, f32)>) {
         v.push(("ArpMode", 0.0));
         return;
     }
+    // o que o Nord não tem (suingue, escala...) volta ao neutro
+    v.extend(ARP_MAIS_PARAMS.iter().map(|q| (q.0, q.3)));
     let modo = b(136, 2);
     let dir = b(171, 2) as f32; // Up, Down, Up/Down, Random: a ordem do KV
     v.push(("ArpMode", match modo { 1 => 5.0, 2 => 6.0, _ => 1.0 + dir }));
@@ -612,12 +617,12 @@ fn arpejo_ns4(syn: &[u8], ly: usize, v: &mut Vec<(&'static str, f32)>) {
     // sem o clock: 0..127 -> 30..300 do KV (aproximado: a escala do Nord não foi conferida)
     v.push(("ArpRate", 30.0 + rate as f32 * 270.0 / 127.0));
     let padrao = b(138, 1) != 0;
-    let n = if padrao { (b(206, 4) as usize + 2).min(ARP_PASSOS) } else { 1 };
+    let n = if padrao { (b(206, 4) as usize + 2).min(NORD_PASSOS) } else { 1 };
     v.push(("ArpPattern", f32::from(ARP_DESENHO)));
     v.push(("ArpPatternLength", n as f32));
     let campo = |at: usize, s: usize| if padrao { b(at + 2 * (15 - s), 2) } else { 0 };
     let acentos = (0..n).any(|s| campo(210, s) != 0);
-    for s in 0..ARP_PASSOS {
+    for s in 0..NORD_PASSOS {
         let (acento, corte, pan) = (campo(210, s) != 0, campo(242, s), campo(274, s));
         // 0 = colcheia (padrão), 1 = semínima curta, 2 = semínima ligada ao próximo passo, 3 = pausa
         let dura = [10, 18, 20, 10][corte as usize];

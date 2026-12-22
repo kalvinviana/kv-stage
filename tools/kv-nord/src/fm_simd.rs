@@ -76,7 +76,7 @@ impl KvFm {
     pub fn render_block_simd(&mut self, out: &mut [f32], largura: u8, rapido: bool) {
         for o in out.chunks_mut(CHUNK) {
             // uma voz só: o caminho de uma por vez é mais leve (o som é o mesmo)
-            if self.voices.iter().filter(|v| v.active).count() == 1 {
+            if self.voices.iter().filter(|v| v.active).count() == 1 || self.desliza_agora() {
                 o.iter_mut().for_each(|x| *x = self.render_frame()[0]);
                 continue;
             }

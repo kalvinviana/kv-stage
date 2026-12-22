@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.33.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
+## 0.34.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
 - Pedido do Kalvin: testar todos os botões de todas as telas (STAGE e BOUTIQUE), ver se está tudo bem espaçado e corrigir o que não funciona. Um teste novo clica em cada botão, knob, seletor, lista e visor de 111 telas (STAGE, EDITAR, SETTINGS e BOUTIQUE): 7.833 ações, nenhuma com defeito depois das correções. Ele roda em todo PR.
 - **Duplo clique:** nas listas pulava um passo a mais ou abria a coisa errada; na BOUTIQUE, o duplo clique que volta o knob ao padrão, o do canto da janela e o do arpejo não funcionavam no HISE.
 - **O STAGE mostra o que está valendo:** depois de abrir um programa Nord ou de mexer na BOUTIQUE ou no EDITAR, os botões (ROTARY, por exemplo), os knobs e os visores do STAGE ficavam com o valor antigo.
@@ -13,6 +13,19 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **LEDs:** clicar em cima da luz agora aciona o botão; antes ela acendia ou apagava sozinha, sem mudar nada.
 - **Espaço e textos:** luzes, visores e nomes do STAGE afastados (havia texto debaixo de knob e um PAN repetido); o EDITAR cobre as seções de baixo até a borda; o SETTINGS não deixa ver o painel atrás; na BOUTIQUE as fileiras vão até a borda e os visores do AMP ficaram maiores.
 - **O som não muda** e a `kv_nord.dll` é igual, fora o número da versão. Nenhum parâmetro novo. **Precisa exportar o `.exe` de novo.** O teste roda num simulador: falta ver no HISE de verdade.
+
+## 0.34.0 (22/12/2026, PR #114): todos os recursos de arpejo do Nord e dos VSTs
+- Pedido do Kalvin: "colocar os parâmetros" do Nord e "todos os recursos referente a arpejador" dos VSTs do mercado. A lista saiu do Nord Stage 4, Omnisphere, Serum 2, Pigments, Cthulhu, Stepic, Avenger, Cream, Spire e Hydrasynth. Tudo em BOUTIQUE > SYNTH · MOVIMENTO > EDITAR PASSOS, um por camada, e vale também no FM-X.
+- **Desenho:** até 32 passos (duas páginas) e 12 vagas por camada, gravadas com o programa. A troca de vaga tocando espera o passo, o tempo ou o fim do desenho.
+- **Por passo, além do que já havia:** BRILHO (abre ou fecha o filtro), ATRASO, DESLIZE e QUANDO (toca em voltas alternadas, uma volta de cada quatro ou só na primeira). Cada faixa pode ter um tamanho diferente do desenho.
+- **ORDEM:** mais 10 (UP/DN +, DN/UP, DN/UP +, TOCADA, DE FORA, DE DENTRO, RND sem repetir, PASSEIA, 2 VEZES, 4 VEZES), também no painel do Stage. Desenho para a frente, para trás, vai e volta, sorteado ou passeando, a partir de qualquer passo.
+- **TEMPO:** mais 11 divisões, de 1/1 a 1/64, com ponto e tercina. SUINGUE, DURACAO, ESPALHAR o acorde, HUMANO e RECOMECA (na 1ª tecla, em cada tecla ou seguindo o RELOGIO).
+- **NOTAS:** ACORDE POR TECLA com inversões, ESCALA (12) e TOM, SOBE POR VOLTA, VARIAR, FORCA DA TECLA, COMECA NA NOTA e o que fazer quando o desenho pede uma nota que falta no acorde.
+- **Mais:** VOLTAS antes de parar, SOME / CRESCE nas repetições, SEGURA E SOMA, FORA DO SEGURA (o EXCLUDE do Nord) e GRUPO (as quatro camadas tocam o arpejo da A, o GROUP do Nord).
+- **Ferramentas:** EUCLIDES, GROOVE, DOBRAR, SORTEAR por faixa e TRAVAR, GRAVAR tocando (uma nota ou acorde por passo) e a marca do passo que está soando. A marca é calculada pela tela e some no RELOGIO e nas ordens sorteadas de passo.
+- **O som muda** só nos desenhos com CHANCE ou ORDEM RND da 0.33.0: o sorteio do desenho agora é próprio do arpejo, para sair igual nas camadas em GRUPO (`syn_arp_desenho`, `syn_arp_desenho_rnd` e `syn_fmx_arp_desenho`). As outras 1866 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
+- **329 parâmetros novos no fim da tabela (agora 1433)**; tabela congelada em `compat/tabela-0.34.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+- Ficou de fora: ler e gravar o desenho em arquivo MIDI, e trocar de vaga por uma tecla do teclado. Falta tocar no PC.
 
 ## 0.33.0 (22/12/2026, PR #111): editor de arpejo em passos, compatível com o Nord
 - Pedido do Kalvin: um editor de arpejo no KV, "tem que ser compatível com os teclados" Nord, com recursos a mais.
