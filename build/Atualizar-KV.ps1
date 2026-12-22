@@ -22,8 +22,9 @@ O que faz:
   5. Copia o project_info.xml (a versao) e o codigo do no (kv_engine.h e kv_piano.h), com backup.
   6. Poe a coluna SYN D antes do EDITAR e do SETTINGS na lista de pecas do projeto do HISE
      (XmlPresetBackups\KVStageUIData\KVStageDesktop.xml), para ela ficar atras dos menus.
-  7. Baixa as ferramentas de teste para C:\KV\ferramentas.
-  8. Mostra a versao baixada e avisa se o no do HISE precisa ser recompilado.
+  7. Corrige o X da janela no codigo do HISE (build\Corrigir-HISE.ps1); vale no proximo export.
+  8. Baixa as ferramentas de teste para C:\KV\ferramentas.
+  9. Mostra a versao baixada e avisa se o no do HISE precisa ser recompilado.
 Nada e apagado: o que foi trocado fica no backup. Para guardar os backups velhos fora do caminho:
 build\Organizar-PC.ps1.
 #>
@@ -237,6 +238,15 @@ if (-not $SemScripts) {
             }
         }
     }
+}
+
+# 4c. X da janela: correcao no codigo do HISE que entra no KVStage.exe (nao precisa compilar o HISE)
+Passo 'Conferindo a correcao do X da janela no codigo do HISE'
+$corrigir = Join-Path $PSScriptRoot 'Corrigir-HISE.ps1'
+if (-not (Test-Path $corrigir)) {
+    Aviso "nao achei $corrigir"
+} else {
+    try { & $corrigir -Raiz $Raiz } catch { Aviso "nao consegui corrigir ($($_.Exception.Message))" }
 }
 
 # 5. Ferramentas de teste
