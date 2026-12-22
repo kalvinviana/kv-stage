@@ -1388,10 +1388,11 @@ loadLibrary();
 
 // gravações que dão voz aos pianos elétricos (como no Keyscape: o som é a gravação,
 // os ajustes do EDITAR moldam). Procura na biblioteca pelo nome, na ordem de preferência.
-// Índice = modelo (4, o Clavinet, não tem gravação). Sem gravação, toca o modelo físico.
+// Índice = modelo (4 = Clavinet, que só toca a gravação com o REALISMO ligado). Sem gravação,
+// toca o modelo físico.
 const var EP_FILE = ["", "", "", "", "", "", ""];
-const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre", "suitcase", "ep2"], ["wurlitzer 2", "wurlitzer", "wurli"], [],
-	["cp70", "cp-70", "cp 70"], ["cp80", "cp-80", "cp 80", "egrand", "electric grand", "e-grand"]];
+const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre", "suitcase", "ep2"], ["wurlitzer 2", "wurlitzer", "wurli"], ["clavinet d6", "clavinet"],
+	["cp70", "cp-70", "cp 70"], ["egrand 3 sml", "cp80", "cp-80", "cp 80", "egrand", "electric grand", "e-grand"]];
 // nomes que não servem para o modelo (o "EGrand" genérico do CP-80 não pode pegar um CP-70)
 const var EP_SKIP = [[], [], [], [], [], [], ["cp70", "cp-70", "cp 70"]];
 inline function epNameOk(m, nome)
@@ -1626,7 +1627,7 @@ inline function initFromPanel()
 }
 
 // ajustes do SETTINGS: ficam no arquivo de ajustes, não nos presets (trocar de preset não os muda)
-const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain", "OutputBoost"];
+const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain", "OutputBoost", "Realism"];
 const var SET_KEEP = [];
 
 // ---------- MARCAS DE ALTERAÇÃO (*) ----------
@@ -3958,6 +3959,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawAlignedText("ACEITAR DO TECLADO", [30, 590, 400, 24], "left");
 	g.drawAlignedText("MICROFONE DO VOCODER", [30, 474, 400, 24], "left");
 	g.drawAlignedText("VOLUME DA SAIDA", [30, 672, 240, 24], "left");
+	g.drawAlignedText("REALISMO", [450, 672, 240, 24], "left");
 	g.setColour(0x40FFFFFF);
 	g.drawLine(480, 480, 66, 570, 1);
 	g.drawLine(770, 770, 66, 570, 1);
@@ -4001,7 +4003,8 @@ SettingsPanel.setPaintRoutine(function(g)
 	// microfone: vem da entrada do dispositivo escolhido em AUDIO
 	g.setFont("Arial", 12);
 	g.drawMultiLineText("O mic e a entrada do dispositivo acima (ASIO: entradas 1-2 da interface; Windows Audio: o mic padrao de gravacao do Windows).", [30, 546], 440, "left", 1);
-	g.drawMultiLineText("Vale para todos os programas. Se o som apertar com tudo ligado, use um valor menor.", [290, 710], 560, "left", 1);
+	g.drawMultiLineText("Vale para todos os programas. Se o som apertar com tudo ligado, use um valor menor.", [240, 698], 190, "left", 1);
+	g.drawMultiLineText("Corpo, estereo e variacao entre as notas em todos os motores. Usa mais CPU.", [662, 698], 220, "left", 1);
 });
 
 // relê a lista de pianos e as gravações dos pianos elétricos
@@ -5294,9 +5297,14 @@ inline function settingsSave()
 // 0 (o som de antes); no painel nasce em +6 e o que o usuário escolher fica no settings.json
 const var SET_SAIDA_DB = [0, 3, 6, 9, 12];
 const var SET_SAIDA_PADRAO = 6;
+// REALISMO (0.32.0): no motor o padrão é 0 (o som de antes); no painel nasce CHEIO, igual para todos
+// os programas
+const var SET_REAL = [0, 0.5, 1];
+const var SET_REAL_PADRAO = 1;
 inline function settingsLoad()
 {
 	kvSet("OutputBoost", SET_SAIDA_PADRAO);
+	kvSet("Realism", SET_REAL_PADRAO);
 	if (!isDefined(SETTINGS_FILE) || !SETTINGS_FILE.isFile()) return;
 	local o = SETTINGS_FILE.loadAsObject();
 	if (!isDefined(o)) return;
@@ -5389,7 +5397,7 @@ inline function onSetMic(component, value)
 SetMicIn.setControlCallback(onSetMic);
 SetMicGain.setControlCallback(onSetMic);
 
-const var SetSaida = setCombo("SetSaida", "0 dB (como antes)\n+3 dB\n+6 dB (padrao)\n+9 dB\n+12 dB", 30, 700, 240);
+const var SetSaida = setCombo("SetSaida", "0 dB (como antes)\n+3 dB\n+6 dB (padrao)\n+9 dB\n+12 dB", 30, 700, 200);
 inline function onSetSaida(component, value)
 {
 	kvSet("OutputBoost", SET_SAIDA_DB[Math.range(Math.round(value) - 1, 0, 4)]);
@@ -5397,9 +5405,18 @@ inline function onSetSaida(component, value)
 }
 SetSaida.setControlCallback(onSetSaida);
 
+const var SetReal = setCombo("SetReal", "Desligado (som antigo)\nMedio\nCheio (padrao)", 450, 700, 200);
+inline function onSetReal(component, value)
+{
+	kvSet("Realism", SET_REAL[Math.range(Math.round(value) - 1, 0, 2)]);
+	settingsSave();
+}
+SetReal.setControlCallback(onSetReal);
+
 inline function settingsShow()
 {
 	SetSaida.setValue(Math.range(Math.round(kvGet("OutputBoost") / 3), 0, 4) + 1);
+	SetReal.setValue(Math.range(Math.round(kvGet("Realism") * 2), 0, 2) + 1);
 	SetMulti.setValue(kvGet("MidiMulti"));
 	for (i = 0; i < 3; i++)
 	{

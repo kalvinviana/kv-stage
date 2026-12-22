@@ -32,6 +32,8 @@ fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_p
     let mut e = KvEngine::new(sr as f32);
     e.simd_do_ambiente();
     setup(&e);
+    // KV_REALISMO=0 a 1: mede com o REALISMO ligado
+    if let Some(v) = std::env::var("KV_REALISMO").ok().and_then(|v| v.parse().ok()) { e.set_param(idx("Realism"), v); }
     // acordes grandes segurados (notas espalhadas), como tocar com pedal
     let keys: Vec<u8> = (0..notes).map(|i| 36 + (i as u8 * 5) % 60).collect();
     // KV_BENCH_SEG=n: segundos de áudio por cenário (padrão 20; menos para medir com o callgrind)

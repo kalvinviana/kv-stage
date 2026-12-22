@@ -69,6 +69,21 @@ struct Voice {
     age: u64,
     click: f32,
     click_mul: f32,
+    /// REALISMO: a mesma corda vibrando no outro plano (afinação e sustentação um pouco diferentes)
+    b2: Vec<f32>,
+    w2: usize,
+    len2: usize,
+    frac2: f32,
+    g2: f32,
+    lp2: f32,
+    ap2: [f32; 2],
+    /// rigidez da corda (passa-tudo no laço): os parciais agudos ficam mais altos
+    rig: f32,
+    rz: [[f32; 4]; 2],
+    /// pancada da ponta na bigorna e corda solta ao tirar o dedo: fase, passo, volume, queda
+    bate: [f32; 4],
+    ruido_lp: f32,
+    ruido_a: f32,
     /// sorteio do ruído desta nota (cada nota tem o seu: o som não depende do tamanho do bloco)
     rng: u32,
 }
@@ -81,6 +96,18 @@ fn noise(rng: &mut u32) -> f32 {
     *rng ^= *rng >> 17;
     *rng ^= *rng << 5;
     (*rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+}
+
+/// Dois passa-tudo iguais em série: atraso menor nos agudos, como na corda rígida.
+#[inline]
+fn rigidez(c: f32, z: &mut [f32; 4], x: f32) -> f32 {
+    let a = c * x + z[0] - c * z[1];
+    z[0] = x;
+    z[1] = a;
+    let b = c * a + z[2] - c * z[3];
+    z[2] = a;
+    z[3] = b;
+    b
 }
 
 pub struct KvClav {
@@ -113,6 +140,11 @@ pub struct KvClav {
     fal_lp_a: f32,
     fal_hp: [f32; 2],
     fal_lp: f32,
+    /// REALISMO (0 = o Clavinet de antes, bit a bit)
+    pub realismo: f32,
+    /// ressonância da bobina dos captadores com o cabo
+    bob: [f32; 5],
+    bob_z: [f32; 2],
 }
 
 impl KvClav {
@@ -120,7 +152,7 @@ impl KvClav {
         Self {
             sr: sample_rate,
             // a nota mais grave (tecla 24, 32,7 Hz) é a corda mais longa
-            voices: (0..MAX_VOICES).map(|_| Voice { buf: vec![0.0; (sample_rate / 32.0) as usize + 8], ..Default::default() }).collect(),
+            voices: (0..MAX_VOICES).map(|_| Voice { buf: vec![0.0; (sample_rate / 32.0) as usize + 8], b2: vec![0.0; (sample_rate / 32.0) as usize + 8], ..Default::default() }).collect(),
             pedal: false,
             clock: 0,
             rng: 0xC1A7_0001,
@@ -140,6 +172,15 @@ impl KvClav {
             fal_lp_a: 0.0,
             fal_hp: [0.0; 2],
             fal_lp: 0.0,
+            realismo: 0.0,
+            bob: {
+                // passa-baixas largo em 2,8 kHz (medido contra gravações de um D6)
+                let w = TAU * 2800.0 / sample_rate;
+                let (c, al) = (w.cos(), w.sin() / (2.0 * 0.6));
+                let a0 = 1.0 + al;
+                [(1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0, -2.0 * c / a0, (1.0 - al) / a0]
+            },
+            bob_z: [0.0; 2],
         }
     }
 
@@ -187,6 +228,7 @@ impl KvClav {
         // filtro do laço: brilho cai do grave ao agudo; mais forte = mais brilho na excitação
         let cv = self.var;
         let lp_a = (0.07 + 0.3 * t - 0.1 * self.brightness + cv.escuro).clamp(0.01, 0.8);
+        let lp_a = if self.realismo > 0.0 { lp_a * 0.6 } else { lp_a };
         // MUTE: a régua de feltro encurta o som e tira o brilho
         let mute = self.mute.clamp(0.0, 1.0);
         let lp_a = (lp_a + 0.45 * mute).min(0.92);
@@ -195,7 +237,7 @@ impl KvClav {
         let fl = total.floor().max(4.0);
         let (len, d) = if total - fl >= 0.5 { (fl as usize, total - fl) } else { (fl as usize - 1, total - fl + 1.0) };
         let frac_ap = (1.0 - d) / (1.0 + d);
-        let t60 = (6.0 * (0.9f32 / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute) * cv.sustenta;
+        let t60 = (6.0 * ((if self.realismo > 0.0 { 4.0 } else { 0.9f32 }) / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute) * cv.sustenta;
         let g = 10f32.powf(-3.0 / (t60 * f0));
         let td = 0.05 * 3f32.powf((self.damper - 0.5) * 2.0);
         let g_damped = 10f32.powf(-3.0 / (td * f0));
@@ -208,6 +250,7 @@ impl KvClav {
             .unwrap_or_else(|| self.voices.iter().enumerate().min_by_key(|(_, x)| x.age).map(|(i, _)| i).unwrap_or(0));
         self.clock += 1;
         // excitação: a ponta bate e prende a corda: pulso curto e brilhante, mais forte = mais curto
+        let mut b2 = std::mem::take(&mut self.voices[idx].b2);
         let mut buf = std::mem::take(&mut self.voices[idx].buf);
         if buf.len() < len + 2 {
             // só se a taxa mudar ou a reserva for pequena (não acontece na thread de áudio)
@@ -215,18 +258,68 @@ impl KvClav {
         }
         buf[..len + 2].fill(0.0);
         let width = ((1.0 - 0.6 * v) * 0.18 + 0.02) * len as f32;
+        let (width, ex) = if self.realismo > 0.0 { (width.max(0.4 * sr / 1000.0), 2.3) } else { (width, 1.3) };
         let pos = 0.12 * len as f32;
         for (i, b) in buf.iter_mut().enumerate().take(len) {
             let x = (i as f32 - pos) / width.max(1.0);
-            *b = (-x * x).exp() * v.powf(1.3) * 0.9;
+            *b = (-x * x).exp() * v.powf(ex) * 0.9;
         }
         // um pouco de ruído (ataque "duro" do Clavinet)
         let mut rng = self.seed();
+        let ruido = if self.realismo > 0.0 { 0.0075 * v } else { 0.05 };
         for b in buf.iter_mut().take(len) {
-            *b += noise(&mut rng) * 0.05 * v * (0.5 + self.brightness) * cv.ruido;
+            *b += noise(&mut rng) * ruido * v * (0.5 + self.brightness) * cv.ruido;
         }
         let (pa, pb) = ((len as f32 * (0.07 * cv.cap_a)) as usize, (len as f32 * (0.16 * cv.cap_b)) as usize);
         let nl = self.noise_level * cv.ruido;
+        let mut nova = Voice::default();
+        if self.realismo > 0.0 {
+            let r = self.realismo;
+            if b2.len() < len + 10 {
+                b2.resize(len + 10, 0.0);
+            }
+            let w0 = TAU * f0 / sr;
+            // corda grave encapada: mais rígida
+            let rig = -(0.42 - 0.3 * t) * r;
+            // atraso exato de um passa-tudo de 1 polo nesta nota, em amostras
+            let pd_ap = |c: f32| ((w0.sin() * (1.0 - c * c)).atan2((1.0 + c * c) * w0.cos() + 2.0 * c)) / w0;
+            let pd_lp = (lp_a * w0.sin()).atan2(1.0 - lp_a * w0.cos()) / w0;
+            // duas cordas do mesmo laço: a segunda até 1,2 cent mais alta, conforme a tecla
+            let sorte = |k: u32| ((u32::from(key) * 2_654_435_761u32.wrapping_mul(k)) >> 16 & 255) as f32 / 255.0;
+            let calc = |cents: f32| {
+                let tt = (sr / (f0 * 2f32.powf(cents / 1200.0)) - pd_lp - 2.0 * pd_ap(rig)).max(5.2);
+                let l = (tt - 0.5).floor();
+                let mut c = (1.0 - (tt - l)) / (1.0 + (tt - l));
+                for _ in 0..4 {
+                    // acerta o passa-tudo na frequência da nota (nas agudas a conta simples erra)
+                    c = (c + (pd_ap(c) - (tt - l)) * 0.4).clamp(-0.5, 0.5);
+                }
+                (l as usize, c)
+            };
+            let (l1, c1) = calc(0.0);
+            let (l2, c2) = calc((0.5 + 0.7 * sorte(3)) * r);
+            let ciclo = 1.0 / f0;
+            nova.len = l1.min(len + 1);
+            nova.frac_ap = c1;
+            // cai depressa no começo e devagar depois: a soma dos dois planos
+            nova.g = 10f32.powf(-3.0 * ciclo / (t60 * (1.0 - 0.45 * r)));
+            nova.g2 = 10f32.powf(-3.0 * ciclo / (t60 * (1.0 + 0.5 * r)));
+            nova.len2 = l2.min(len + 1);
+            nova.frac2 = c2;
+            nova.rig = rig;
+            let vol = 1.0 + 0.12 * r * (sorte(7) - 0.5);
+            // a ponta de borracha não bate sempre igual
+            let agora = 1.0 + 0.1 * r * noise(&mut rng);
+            for i in 0..len {
+                b2[i] = buf[i] * 0.38 * r * vol * agora;
+                buf[i] *= vol * (1.0 - 0.1 * r);
+            }
+            b2[len..].fill(0.0);
+            nova.bate = [0.0, 165.0 + 60.0 * sorte(5), 0.05 * v * v.sqrt() * r * 2.0 * nl, (-1.0 / (0.011 * sr)).exp()];
+            nova.bate[1] /= sr;
+            nova.ruido_a = 1.0 - (-TAU * (900.0 + 2600.0 * v) / sr).exp();
+        }
+        let (nova_len, nova_ap, nova_g) = (nova.len, nova.frac_ap, nova.g);
         let vc = &mut self.voices[idx];
         *vc = Voice {
             active: true,
@@ -247,13 +340,21 @@ impl KvClav {
             click: 0.02 * v * 2.0 * nl,
             click_mul: (-1.0 / (0.002 * sr)).exp(),
             rng,
-            ..Default::default()
+            b2,
+            ..nova
         };
+        if self.realismo > 0.0 {
+            // os campos que o REALISMO muda voltam por cima
+            vc.len = nova_len;
+            vc.frac_ap = nova_ap;
+            vc.g = nova_g;
+        }
     }
 
     fn damp(&mut self, i: usize) {
         let nl = self.noise_level;
         let sr = self.sr;
+        let r = self.realismo;
         let v = &mut self.voices[i];
         v.damping = true;
         v.held = false;
@@ -261,6 +362,13 @@ impl KvClav {
         // soltura: a lã encosta (som curto)
         v.click = v.click.max(0.006 * 2.0 * nl);
         v.click_mul = (-1.0 / (0.004 * sr)).exp();
+        if r > 0.0 {
+            // a corda descola da bigorna e soa inteira, com a lã: um "tchk" mais grave que a nota
+            let f = (440.0 * 2f32.powf((f32::from(v.key) - 69.0) / 12.0) * 0.62).clamp(70.0, 900.0);
+            v.bate = [0.0, f / sr, 0.022 * r * 2.0 * nl, (-1.0 / (0.016 * sr)).exp()];
+            v.click = v.click.max(0.014 * 2.0 * nl * r);
+            v.click_mul = (-1.0 / (0.009 * sr)).exp();
+        }
     }
 
     pub fn note_off(&mut self, key: u8) {
@@ -322,6 +430,7 @@ impl KvClav {
         let n = out.len();
         let pickup = self.pickup;
         let drive = 1.0 + 6.0 * self.drive * self.var.sat;
+        let real = self.realismo;
         for v in self.voices.iter_mut().filter(|v| v.active) {
             let len = v.len;
             let blen = v.blen;
@@ -330,8 +439,9 @@ impl KvClav {
                 let r = (v.w + blen - len) % blen;
                 let x = v.buf[r];
                 v.lp = x + (v.lp - x) * v.lp_a;
-                let ap = v.frac_ap * v.lp + v.ap_x1 - v.frac_ap * v.ap_y1;
-                v.ap_x1 = v.lp;
+                let ent = if real > 0.0 { rigidez(v.rig, &mut v.rz[0], v.lp) } else { v.lp };
+                let ap = v.frac_ap * ent + v.ap_x1 - v.frac_ap * v.ap_y1;
+                v.ap_x1 = ent;
                 v.ap_y1 = ap;
                 let g = if v.damping { v.g_damped } else { v.g };
                 let y = ap * g;
@@ -346,9 +456,39 @@ impl KvClav {
                     3 => (b - a) * 1.4,
                     _ => a + b,
                 };
+                if real > 0.0 && v.len2 > 0 {
+                    let x = v.b2[(v.w2 + blen - v.len2) % blen];
+                    v.lp2 = x + (v.lp2 - x) * v.lp_a;
+                    let e = rigidez(v.rig, &mut v.rz[1], v.lp2);
+                    let ap = v.frac2 * e + v.ap2[0] - v.frac2 * v.ap2[1];
+                    v.ap2 = [e, ap];
+                    let y2 = ap * if v.damping { v.g_damped } else { v.g2 };
+                    v.b2[v.w2] = if y2.abs() < 1e-20 { 0.0 } else { y2 };
+                    let at = |d: usize| v.b2[(v.w2 + blen - d.min(blen - 1)) % blen];
+                    let (a, b) = (y2 - at(v.pick_a), y2 - at(v.pick_b));
+                    o += match pickup {
+                        0 => b,
+                        1 => a * 1.6,
+                        3 => (b - a) * 1.4,
+                        _ => a + b,
+                    };
+                    v.w2 = (v.w2 + 1) % blen;
+                    // a corda anda perto do ímã: a volta de cima e a de baixo não são iguais
+                    o += 0.35 * real * o * o;
+                    if v.bate[2] > 1e-6 {
+                        v.bate[0] = (v.bate[0] + v.bate[1]).fract();
+                        o += (TAU * v.bate[0]).sin() * v.bate[2];
+                        v.bate[2] *= v.bate[3];
+                    }
+                }
                 v.w = (v.w + 1) % blen;
                 if v.click > 1e-6 {
-                    o += noise(&mut v.rng) * v.click;
+                    let mut c = noise(&mut v.rng) * v.click;
+                    if real > 0.0 && v.ruido_a > 0.0 {
+                        v.ruido_lp += (c - v.ruido_lp) * v.ruido_a;
+                        c = v.ruido_lp * 1.6;
+                    }
+                    o += c;
                     v.click *= v.click_mul;
                 }
                 // captador magnético: leve saturação
@@ -372,6 +512,13 @@ impl KvClav {
             let y = x - self.hp[0] + k * self.hp[1];
             self.hp = [x, if y.abs() < 1e-20 { 0.0 } else { y }];
             let mut y = y;
+            if real > 0.0 {
+                let (k, z) = (self.bob, &mut self.bob_z);
+                let v = k[0] * y + z[0];
+                z[0] = k[1] * y - k[3] * v + z[1];
+                z[1] = k[2] * y - k[4] * v;
+                y += (v * 0.85 - y) * real;
+            }
             // chaves de tom (em série, como no D6)
             for k in 0..4 {
                 if !self.tone[k] {
@@ -417,6 +564,24 @@ mod tests {
     fn rms(x: &[f32]) -> f32 {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt()
     }
+    #[test]
+    fn realismo_afinado_e_a_nota_acaba() {
+        for key in [29u8, 40, 52, 64, 76, 88] {
+            let mut c = KvClav::new(SR);
+            c.realismo = 1.0;
+            c.note_on(key, 100);
+            render(&mut c, 4800);
+            let x = render(&mut c, 48_000 / 3);
+            let f0 = 440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0);
+            let j: Vec<f32> = x.iter().enumerate().map(|(i, v)| v * (0.5 - 0.5 * (TAU * i as f32 / x.len() as f32).cos())).collect();
+            let c_max: i32 = (-30..=30).max_by(|a, b| mag(&j, f0 * 2f32.powf(*a as f32 / 1200.0)).total_cmp(&mag(&j, f0 * 2f32.powf(*b as f32 / 1200.0)))).unwrap();
+            assert!(c_max.abs() <= 6, "tecla {key}: {c_max} cents");
+            c.note_off(key);
+            render(&mut c, 48_000);
+            assert_eq!(c.active_voices(), 0, "tecla {key} não parou");
+        }
+    }
+
     fn mag(x: &[f32], f: f32) -> f32 {
         let (mut a, mut b) = (0f32, 0f32);
         for (i, v) in x.iter().enumerate() {
