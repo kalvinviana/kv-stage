@@ -1,19 +1,25 @@
 name: tarefas
 
-# Confere se a planilha de tarefas, o docs/pendencias.md e o README estão iguais.
+# Confere se a planilha de tarefas, o docs/pendencias.md, o README e o relatório da auditoria estão iguais.
 on:
   push:
     branches: [main]
     paths:
       - "README.md"
+      - "CHANGELOG.md"
+      - "hise/project_info.xml"
       - "docs/pendencias.md"
+      - "docs/relatorio-auditoria.md"
       - "docs/tarefas/**"
       - "tools/tarefas/**"
       - ".github/workflows/tarefas.yml"
   pull_request:
     paths:
       - "README.md"
+      - "CHANGELOG.md"
+      - "hise/project_info.xml"
       - "docs/pendencias.md"
+      - "docs/relatorio-auditoria.md"
       - "docs/tarefas/**"
       - "tools/tarefas/**"
       - ".github/workflows/tarefas.yml"
