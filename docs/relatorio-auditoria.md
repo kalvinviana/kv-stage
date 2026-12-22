@@ -4,16 +4,28 @@
 |---|---|
 | **Projeto** | KV Stage (instrumento de palco em HISE 4.1.0 com motor próprio em Rust) |
 | **Repositório** | `kalvinviana/kv-stage` |
-| **Data** | 20/12/2026 (horário de Brasília), atualizado a cada entrega |
-| **Versão no main** | 0.18.7 (PR #59, commit ed3bbb7, build 153); a 0.18.8 é a próxima |
 | **Base do trabalho** | Auditoria técnica consolidada v2.0, tabela "KV Stage: tarefas comparadas com o Git" e o plano em 9 etapas "KV Stage: plano para concluir a auditoria e as tarefas" (17/12/2026) |
 | **Elaborado por** | Claude (código, medições e documentação), com os testes no PC feitos por Kalvin Viana |
+
+As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `tools/tarefas/gerar.py` a partir da [planilha](tarefas/KV-Stage-Tarefas.xlsx) (abas Tarefas, Auditoria e Testes no PC) e do [CHANGELOG](../CHANGELOG.md). Não editar à mão. O resto do texto é escrito.
+
+<!-- situacao:inicio -->
+
+| Hoje |  |
+|---|---|
+| Versão | 0.29.0 (22/12/2026, PR #87): telas sem textos colados e BOUTIQUE que se ajusta à janela |
+| Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
+| Itens da auditoria em aberto | 26 (2 de 11 achados, 11 de 21 correções, 4 de 6 problemas, 9 de 11 decisões) |
+| Tarefas pendentes | 43, 7 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 21/12/2026 às 22:22 (versão 0.29.0) |
+
+<!-- situacao:fim -->
 
 ---
 
 ## 1. Resumo executivo
 
-Desde a auditoria v2.0 (16/12/2026), o KV Stage passou da versão 0.13.0 para a 0.18.0, em dez entregas juntadas no main. Os problemas reais que a auditoria, as medições e os testes no PC acharam no motor de som estão corrigidos:
+Desde a auditoria v2.0 (16/12/2026), o KV Stage saiu da versão 0.13.0 e recebeu as entregas listadas na seção 4. Os problemas reais que a auditoria, as medições e os testes no PC acharam no motor de som estão corrigidos:
 
 1. **Lentidão no silêncio (denormais):** com a FITA ou o TRAFO ligados, o motor ficava até 17 vezes mais lento depois de soltar as notas. Corrigido na 0.14.0: de cerca de 183 para 12 µs por bloco.
 2. **Pico sem proteção:** um acorde forte com piano, synth e órgão chegava a +5 dBFS e a placa cortava seco. Corrigido na 0.14.0: a saída nunca passa de 0 dBFS.
@@ -22,9 +34,9 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage passou da versão 0.13.0 para a 
 5. **Estalo ao trocar a SOBREAMOSTRAGEM tocando** (achado no PC em 18/12). Corrigido na 0.17.2: a troca acontece num silêncio de ~13 ms.
 6. **Chiado rápido na MAX com tudo ligado** (achado no PC em 18/12). O `diag.txt` mostrou 101 blocos de áudio passando de 100% do tempo (pior 167%), mais quando o navegador pesa. O motor rodava num núcleo só. Na 0.18.0 (PR #46, juntada) ele se divide entre os núcleos: o mesmo cenário cai de 68% para 28% do tempo real na nuvem, com o som idêntico bit a bit.
 
-No PC de palco, a versão 0.18.0 está instalada (`kv_nord.dll` build 127, commit 6e38142, atualizada em 18/12). Com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usa 26,6% de um núcleo e nenhum bloco atrasa. Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0); a média ficou parecida (43,1%), e a 0.18.1 mostra no `diag.txt` se os núcleos extras estão trabalhando. O `.exe` do PC ainda é o de 15/12 (a tela mostra 0.11) e precisa ser gerado de novo no HISE. O som com o ASIO da UR22 voltou a funcionar.
+No PC de palco, com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usou 26,6% de um núcleo e nenhum bloco atrasou (18/12). Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0). Os testes seguintes estão na seção 5.
 
-Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não fecha o programa (depende da sessão do Claude no PC, a partir de 21/12/2026), os testes de escuta e de longa duração no PC e as decisões listadas na seção 9.
+O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa duração no PC, as correções que esperam medição ou material e as decisões do Kalvin.
 
 ---
 
@@ -45,19 +57,23 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 
 ## 3. Achados da auditoria e situação de cada um
 
+<!-- achados:inicio -->
+
 | # | Achado | Como foi confirmado | O que foi feito | Versão | Situação |
 |---|---|---|---|---|---|
 | A1 | Denormais na FITA e no TRAFO deixam o motor lento no silêncio | Medido: FITA 161 µs e TRAFO 135 µs por bloco no silêncio, contra 9 µs sem eles | FTZ/DAZ só durante o bloco do motor e limpeza nos filtros da fita e do trafo | 0.14.0 | **Feito** |
-| A2 | Soma das camadas sem limitador | Medido: piano + synth + órgão, acorde de 10 notas na força máxima, pico +5,0 dBFS, 3,6% das amostras acima de 0 dBFS | PROTEÇÃO DE PICO no fim do master (age acima de -1 dBFS) | 0.14.0 | **Feito.** Baixar os volumes internos é a decisão 8.11 |
-| A3 | Serrilhado do AMP dos efeitos com a SOBREAMOSTRAGEM DESLIGADA | Medido: -57 dB a 3520 Hz e -66 dB a 1760 Hz com drive alto | Válvula do AMP sempre a 4x | 0.17.0 | **Feito** (detalhes na seção 6) |
+| A2 | Soma das camadas sem limitador | Medido: piano + synth + órgão, acorde de 10 notas na força máxima, pico +5,0 dBFS, 3,6% das amostras acima de 0 dBFS | PROTEÇÃO DE PICO no fim do master (age acima de -1 dBFS). Baixar os volumes internos é a decisão 8.11 | 0.14.0 | **Feito** |
+| A3 | Serrilhado do AMP dos efeitos com a SOBREAMOSTRAGEM DESLIGADA | Medido: -57 dB a 3520 Hz e -66 dB a 1760 Hz com drive alto | Válvula do AMP sempre a 4x | 0.17.0 | **Feito** |
 | A4 | Serrilhado da FITA com drive alto em notas agudas | Medido: -65 dB a 1760 Hz e -26 dB a 3520 Hz com +12 dB de drive | Curva da fita a 2x (correção 6.4) | — | **Pendente** |
 | A5 | Seções com atrasos diferentes (sobreamostragem) | Leitura do código: 36 amostras a 4x e 31 a 2x, a 48 kHz | Alinhar o atraso entre as seções (correção 6.2) | 0.17.1 | **Feito** |
+| A6 | Troca de IR pode estalar | Leitura do código | No AMP, a troca de IR passa pelo som seco em rampa de 10 + 10 ms (PR #10). Nos IRs da Leslie e do corpo do piano ainda é direta (correção 6.3) | 0.3.0 | **Em parte** |
+| A7 | Medir o tempo por bloco em vez da média de CPU | Pedido da auditoria | Tempo médio e pior bloco no diag.txt | 0.15.0 | **Feito** |
+| A8 | Alocações e travas no áudio | Leitura e teste automático | Motor sem pedir memória durante o som, teste de 209 cenários no GitHub (antes da auditoria) | 0.13.0 | **Feito** |
+| A9 | TRAFO, CALOR, DELAY e ring mod com sobreamostragem | Medido: já ficam entre -80 e -104 dB sem ela | Nenhuma mudança necessária (decisão 8.6) | — | **Fechado por medição** |
 | A10 | Estalo ao trocar a SOBREAMOSTRAGEM tocando (achado no PC) | Medido: salto de ~8 vezes o passo normal da onda; já existia na 0.17.0 | Volume desce, troca no silêncio, espera os filtros e volta (~13 ms) | 0.17.2 | **Feito** |
-| A11 | Chiado rápido na MAX com tudo ligado (achado no PC) | `diag.txt` do PC: 101 blocos acima de 100%, pior 167%; nuvem: o synth com 4 camadas é 58% de 69% | Motor dividido entre os núcleos do processador | 0.18.0 | **Feito** (no PC: 6 blocos acima de 100% em 138 s; a 0.18.1 confere os núcleos) |
-| A6 | Troca de IR pode estalar | Leitura do código | Troca de IR suave (correção 6.3) | — | **Pendente** (precisa dos IRs em `C:\KV\IR`) |
-| A7 | Medir o tempo por bloco em vez da média de CPU | Pedido da auditoria | Tempo médio e pior bloco no `diag.txt` | 0.15.0 | **Feito** |
-| A8 | Alocações e travas no áudio | Leitura e teste automático | Motor sem pedir memória durante o som, teste de 209 cenários no GitHub | 0.13.0 | **Feito** (antes da auditoria) |
-| A9 | TRAFO, CALOR, DELAY e ring mod com sobreamostragem | Medido: já ficam entre -80 e -104 dB sem ela | Nenhuma mudança necessária | — | **Fechado por medição** (decisão 8.6) |
+| A11 | Chiado rápido na MAX com tudo ligado (achado no PC) | diag.txt do PC: 101 blocos acima de 100%, pior 167%; nuvem: o synth com 4 camadas é 58% de 69% | Motor dividido entre os núcleos do processador. No PC, na 0.18.0: 6 blocos acima de 100% em 138 s (eram 101 em 176 s) | 0.18.0 | **Feito** |
+
+<!-- achados:fim -->
 
 **Pontos em que a auditoria errou**, confirmados por medição: as estimativas de CPU estavam de 20 a 50 vezes altas (a fita custa cerca de 0,1% de um núcleo, não 5 a 20%). O teste mínimo sugerido (440 Hz, harmônicos 2 a 5) não acha o serrilhado, que só aparece em notas agudas. O atraso da sobreamostragem não é N/8. O coeficiente do integrador a 4x é a^(1/4), não a^4. O comparativo completo, item por item, fica fora do repositório, na pasta do projeto `kv-stage-auditoria/`.
 
@@ -65,34 +81,54 @@ Ainda faltam: as outras correções da Etapa 6 (6.1 e 6.2 feitas), o X que não 
 
 ## 4. Versões entregues desde a auditoria
 
+<!-- versoes:inicio -->
+
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.14.0 | 16/12 | #35 | 727397a | 104 | Fim da lentidão no silêncio (A1) e proteção de pico (A2) |
-| 0.15.0 | 17/12 | #36 | 4a0dbb6 | 106 | Ferramentas de medir no PC (`kv-bench`, `kv-golden`, `kv-aliasing`), tempo por bloco no `diag.txt`, atualizador `build/Atualizar-KV.ps1` |
-| 0.15.1 | 17/12 | #37 | e39f6ff | — | Teclado de 88 teclas ocupando o quadro inteiro; botões de efeito que não mudavam nada |
-| 0.16.0 | 17/12 | #38 | ac442ab | 111 | Synth com 4 colunas (SYN A a D) |
-| 0.16.1 | 17/12 | #39 | 95aa694 | 113 | SETTINGS sempre na frente (primeira tentativa para a coluna SYN D) |
-| 0.16.2 | 17/12 | #40 | 9688bc3 | 115 | Coluna SYN D escondida com os menus abertos (segunda tentativa) |
-| 0.16.3 | 17/12 | #41 | 9d08a17 | 117 | Coluna SYN D atrás dos menus, pela ordem das peças no projeto do PC (causa real) |
-| 0.17.0 | 17/12 | #42 | 158bcb8 | 119 | Válvula do AMP sempre a 4x (A3, correção 6.1) |
-| 0.17.1 | 18/12 | #44 | 418daca | 121 | Seções e camadas alinhadas no tempo (A5, correção 6.2) |
-| 0.17.2 | 18/12 | #45 | a73d7b1 | 123 | Sem estalo ao trocar a SOBREAMOSTRAGEM tocando (A10, achado no PC) |
-| 0.18.0 | 18/12 | #46 | d45bf3a | 125 | Motor dividido entre os núcleos do processador (A11, chiado na MAX) |
-| sem versão | 18/12 | #47 | 6e38142 | 127 | Otimizador do Windows (`build/Otimizar-Windows.ps1`) |
-| 0.18.1 | 19/12 | #48 | 2a28dc6 | 129 | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
-| 0.18.2 | 19/12 | #49 | 1a95dfe | 131 | ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso |
-| sem versão | 19/12 | #50 | b34ba3a | 133 | Atualizador instala a dll AVX2 quando o processador tem AVX2 (mesmo som, até 11% mais rápida) |
-| sem versão | 19/12 | #51 | dd9b029 | 135 | AVX2 conferido direto no processador (`kv-cpu.exe`), com a pergunta ao Windows de reserva |
-| sem versão | 19/12 | #52 | 6e9d34f | 139 | Um comando para testar o PC (`build/Testar-KV.ps1`): som igual ao oficial bit a bit, CPU por cenário, diag.txt e .exe, num relatório só |
-| sem versão | 19/12 | #53 | 42c2bbd | 141 | `Testar-KV.ps1 -Limpar`: fecha o que atrapalha antes de medir; aviso falso do navegador corrigido; avisos de Windows Update e bateria |
-| 0.18.3 | 19/12 | #54 | 779856a | 143 | Núcleos extras presos em núcleos físicos diferentes (`KV_NUCLEOS_FIXOS`, desligado), com a medida soltos x presos no teste do PC (no PC, soltos ganharam) |
-| 0.18.4 | 19/12 | #55 | caad722 | 145 | Mesmo som com qualquer tamanho de bloco (correção 6.5): rampa das camadas na grade de 256 e ruído do Rhodes/Wurlitzer por nota, conferido pelo `kv-golden blocos` no GitHub |
-| 0.18.5 | 19/12 | #56 | 29928c7 | 147 | 75 cenários novos (CP-70 e CP-80, botões do piano, Rhodes, Wurlitzer e Clavinet, registros e percussão do órgão, efeitos do piano e do órgão), 510 assinaturas; CP e Clavinet corrigidos para soar igual com qualquer bloco |
-| 0.18.6 | 19/12 | #57 | 31f35b5 | 149 | Synth uns 15% mais leve na SOBREAMOSTRAGEM MÁXIMA (canais esquerdo e direito juntos nos pontos a 4x de cada voz), mesmo som nas 510 assinaturas; no PC, o cenário mais pesado de 52,3% para 44,7% |
-| sem versão | 19/12 | #58 | 02552ca | 151 | `Testar-KV.ps1 -Limpar` espera até 15 s antes de dizer que um programa não fechou (o aviso "nao fecharam: chrome" aparecia com o Chrome já fechado) |
-| 0.18.7 | 19/12 | #59 | ed3bbb7 | 153 | Válvula do AMP e synth na ECONÔMICA com os canais esquerdo e direito juntos: ECONÔMICA uns 11% mais leve, MÁXIMA uns 3%, mesmo som nas 510 assinaturas; no PC, a ECONÔMICA de 40,0% para 35,3% |
-| sem versão | 20/12 | #60 | 0aa7a6d | — | Item 6.7 fechado por medição: o CALOR pesa uns 1% de um núcleo no total e a FITA uns 0,15% (só documentos) |
-| 0.18.8 | 20/12 | próxima | | | Versão do KV Stage gravada dentro de cada programa, com aviso ao abrir um programa de versão mais nova (6.9) |
+| 0.29.0 | 22/12/2026 | #87 | 52312dd | — | telas sem textos colados e BOUTIQUE que se ajusta à janela |
+| sem versão | 21 e 22/12/2026 | #83 a #86 | 026a28d a b0a9716 | — | pendências, planilha de tarefas e README |
+| 0.28.0 | 21/12/2026 | #81 | 76100d9 | 196 | ano / modelo dos Rhodes, Wurlitzer e Clavinet |
+| 0.27.0 | 21/12/2026 | #79 | 0a8055e | 194 | tela Boutique igual ao esboço 3 |
+| 0.26.0 | 21/12/2026 | #78 | 0a8055e | 194 | refino dos motores, ANALOG com menos serrilhado e mais cenários no kv-golden |
+| 0.25.0 | 21/12/2026 | #77 | 0a8055e | 194 | ENSEMBLE mais escuro e DCO com menos serrilhado |
+| 0.24.0 | 21/12/2026 | #76 | 0a8055e | 194 | PHASE DIST sem serrilhado nas notas agudas |
+| 0.23.0 | 21/12/2026 | #75 | 0a8055e | 194 | FM 4 op com ajustes por operador |
+| 0.22.0 | 21/12/2026 | #74 | 0a8055e | 194 | WAVETABLE sem degrau de brilho no glide e no vibrato |
+| 0.21.1 | 21/12/2026 | #80 | b3e1ba3 | 189 | kv-golden com roteiros e piano de amostras; análise dos pianos |
+| sem versão | 21/12/2026 | #70 e #71 | 9d29058 | 181 | pedal de overdrive e formas MISC |
+| 0.21.0 | 21/12/2026 | #72 | 07b02f6 | 178 | RESSÍNTESE |
+| sem versão | 21/12/2026 | #63 a #68 | d8d4d5f a 11f18a0 | — | testes, CI e documentos |
+| 0.20.0 | 21/12/2026 | #69 | 77c9ecc | — | quatro motores novos no synth |
+| 0.19.1 | 21/12/2026 | #73 | 0942520 | 169 | o que dava para fazer sem o PC |
+| 0.19.0 | 20/12/2026 | #62 | 0e9ff7f | 157 | marcas de alteração (*) |
+| 0.18.8 | 20/12/2026 | #61 | c400010 | 155 | versão gravada dentro de cada programa (correção 6.9) |
+| sem versão | 20/12/2026 | #60 | 0aa7a6d | — | item 6.7 fechado por medição |
+| 0.18.7 | 19/12/2026 | #59 | ed3bbb7 | 153 | AMP e SOBREAMOSTRAGEM ECONÔMICA mais leves, com o mesmo som |
+| sem versão | 19/12/2026 | #58 | 02552ca | 151 | aviso do Chrome no `Testar-KV.ps1 -Limpar` |
+| 0.18.6 | 19/12/2026 | #57 | 31f35b5 | 149 | synth mais leve na SOBREAMOSTRAGEM MÁXIMA, com o mesmo som |
+| 0.18.5 | 19/12/2026 | #56 | 29928c7 | 147 | cenários de teste para todos os instrumentos |
+| 0.18.4 | 19/12/2026 | #55 | caad722 | 145 | o mesmo som com qualquer tamanho de bloco (correção 6.5) |
+| 0.18.3 | 19/12/2026 | #54 | 779856a | 143 | escolher os núcleos do processador (`KV_NUCLEOS_FIXOS`) |
+| sem versão | 19/12/2026 | #53 | 42c2bbd | 141 | o teste limpa o PC antes de medir (`Testar-KV.ps1 -Limpar`) |
+| sem versão | 19/12/2026 | #52 | 6e9d34f | 139 | um comando para testar o PC (`build/Testar-KV.ps1`) |
+| sem versão | 19/12/2026 | #51 | dd9b029 | 135 | teste de AVX2 direto no processador |
+| sem versão | 19/12/2026 | #50 | b34ba3a | 133 | dll AVX2 automática no atualizador |
+| 0.18.2 | 19/12/2026 | #49 | 1a95dfe | 131 | ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso |
+| 0.18.1 | 19/12/2026 | #48 | 2a28dc6 | 129 | `diag.txt` com versão, núcleos e trabalhos dos núcleos extras |
+| sem versão | 18/12/2026 | #47 | 6e38142 | 127 | otimizador do Windows |
+| 0.18.0 | 18/12/2026 | #46 | d45bf3a | 125 | Motor dividido entre os núcleos do processador (A11, chiado na MAX) |
+| 0.17.2 | 18/12/2026 | #45 | a73d7b1 | 123 | Sem estalo ao trocar a SOBREAMOSTRAGEM tocando (A10, achado no PC) |
+| 0.17.1 | 18/12/2026 | #44 | 418daca | 121 | Seções e camadas alinhadas no tempo (A5, correção 6.2) |
+| 0.17.0 | 17/12/2026 | #42 | 158bcb8 | 119 | Válvula do AMP sempre a 4x (A3, correção 6.1) |
+| 0.16.3 | 17/12/2026 | #41 | 9d08a17 | 117 | Coluna SYN D atrás dos menus, pela ordem das peças no projeto do PC (causa real) |
+| 0.16.2 | 17/12/2026 | #40 | 9688bc3 | 115 | Coluna SYN D escondida com os menus abertos (segunda tentativa) |
+| 0.16.1 | 17/12/2026 | #39 | 95aa694 | 113 | SETTINGS sempre na frente (primeira tentativa para a coluna SYN D) |
+| 0.16.0 | 17/12/2026 | #38 | ac442ab | 111 | Synth com 4 colunas (SYN A a D) |
+| 0.15.1 | 17/12/2026 | #37 | e39f6ff | — | Teclado de 88 teclas ocupando o quadro inteiro; botões de efeito que não mudavam nada |
+| 0.15.0 | 17/12/2026 | #36 | 4a0dbb6 | 106 | Ferramentas de medir no PC (`kv-bench`, `kv-golden`, `kv-aliasing`), tempo por bloco no `diag.txt`, atualizador `build/Atualizar-KV.ps1` |
+| 0.14.0 | 16/12/2026 | #35 | 727397a | 104 | Fim da lentidão no silêncio (A1) e proteção de pico (A2) |
+
+<!-- versoes:fim -->
 
 O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md).
 
@@ -102,21 +138,29 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 ## 5. Testes no PC de palco
 
-| Teste | Resultado | Situação |
-|---|---|---|
-| Versão instalada | `kv_nord.dll` 0.18.2 build 131 (1a95dfe), atualizada em 19/12 (backup em `C:\KV\backup\20261218-2218`). `.exe` gerado de novo no HISE em 19/12 | Ok; falta conferir a versão na tela e o `diag.txt` na MAX |
-| Gerar o `.exe` no HISE (2.3, 19/12) | O export parou em "Hardcoded FX Sanity check failed / Missing parameter: PianoBodyIR": o projeto tinha aberto sem a dll do efeito compilada, e o HISE guardou os parâmetros antigos. Compilar a dll, salvar, fechar e abrir o HISE de novo resolveu | Ok |
-| `build/Otimizar-Windows.ps1` (18/12) | Ligou o Alto desempenho, desligou a suspensão do USB, avisou do Chrome e do Edge abertos e abriu o KV Stage com prioridade alta; `-Desfazer` voltou tudo | Ok |
-| Som com o ASIO da UR22 | Toca normalmente ("Ouço o som") | Ok (pendência antiga resolvida) |
-| `diag.txt` | 48 kHz, bloco de 480 amostras (10 ms), pior bloco 33% do tempo disponível, 6% com piano tocando, nenhum bloco atrasado | Ok |
-| Alinhamento das seções (0.17.1) | Atualizado e tocando | Ok |
-| Trocar a SOBREAMOSTRAGEM tocando | Na 0.17.1 estalava; na 0.17.2 se ouve só uma pausa curta | Ok (pausa esperada) |
-| MAX com todas as camadas de cada seção (18/12) | Chiado rápido às vezes, mais ao usar o navegador. `diag.txt` (176 s, 16 notas): média 40,6%, pior do último segundo 53,5%, 101 blocos acima de 100% desde que abriu, pior 167% | **Melhorou muito na 0.18.0**: `diag.txt` na MAX com tudo (138 s, 281 notas): média 43,1%, pior do último segundo 79,2%, 6 blocos acima de 100%, pior 114,6%. A 0.18.1 mostra se os núcleos extras estão trabalhando |
-| Coluna SYN D | Atrás do EDITAR e do SETTINGS | Ok |
-| Teclado da tela | 88 teclas no quadro inteiro | Ok |
-| `kv-engine-teste.exe` (Etapa 5.1) | Tudo ligado 26,6% de um núcleo (24,8% na segunda rodada); órgão B3 5,7%; pad do synth 14,4%; FM de 8 operadores 10,4%, no pior caso 26,1% | Ok, com folga |
-| Escuta dos 4 WAV do teste | Nenhum estalo, corte ou chiado | Ok |
-| ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X; em 19/12 de novo, com o navegador aberto | **Na 0.18.2**: tenta o ASIO de novo e passa para o Windows Audio com aviso (falta o `.exe` novo e conferir no PC). O X é a 4.2 |
+<!-- testes:inicio -->
+
+| Data | Versão | Teste | Resultado | Situação |
+|---|---|---|---|---|
+| 21/12/2026 | 0.28.0 build 196 | build/Testar-KV.ps1 (21:23) | 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) | Ok; ver o bloco 128 (tarefa 91) |
+| 21/12/2026 | 0.28.0 build 196 | Atualizar o PC | Motor e scripts atualizados, nó do HISE compilado (20:57) e KVStage.exe gerado (21:18) | Ok |
+| 19/12/2026 | 0.18.3 build 143 | build/Testar-KV.ps1 -Limpar | 9 OK, 2 ATENÇÃO, 0 FALHOU. Núcleos soltos 61% contra 64% presos. Na MAX com o .exe novo, nenhum bloco acima de 100% (pior 85,8%), som limpo no ouvido do Kalvin | Ok |
+| 19/12/2026 | build 141 | build/Testar-KV.ps1 -Limpar | 8 OK, 2 ATENÇÃO, 0 FALHOU. O cenário mais pesado em 54% (73% com o Chrome aberto) | Ok |
+| 19/12/2026 | build 139 | build/Testar-KV.ps1, com o Chrome aberto | 7 OK, 2 ATENÇÃO, 0 FALHOU. Som igual nos 419 cenários; tudo na MAX com bloco 480 a 56%, 96 kHz a 114% | Ok; 96 kHz não cabe na MAX |
+| 19/12/2026 | 0.18.2 | Gerar o .exe no HISE | O export parou em "Hardcoded FX Sanity check failed / Missing parameter: PianoBodyIR": o projeto tinha aberto sem a dll do efeito compilada, e o HISE guardou os parâmetros antigos. Compilar a dll, salvar, fechar e abrir o HISE de novo resolveu | Ok |
+| 19/12/2026 | 0.18.2 | ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X; em 19/12 de novo, com o navegador aberto | Na 0.18.2: tenta o ASIO de novo e passa para o Windows Audio com aviso (falta conferir no PC). |
+| 18/12/2026 | build 127 | build/Otimizar-Windows.ps1 | Ligou o Alto desempenho, desligou a suspensão do USB, avisou do Chrome e do Edge abertos e abriu o KV Stage com prioridade alta; -Desfazer voltou tudo | Ok |
+| 18/12/2026 | 0.17.1 | Alinhamento das seções (0.17.1) | Atualizado e tocando | Ok |
+| 18/12/2026 | 0.17.2 | Trocar a SOBREAMOSTRAGEM tocando | Na 0.17.1 estalava; na 0.17.2 se ouve só uma pausa curta | Ok (pausa esperada) |
+| 18/12/2026 | 0.17.2 e 0.18.0 | MAX com todas as camadas de cada seção | Chiado rápido às vezes, mais ao usar o navegador. diag.txt (176 s, 16 notas): média 40,6%, pior do último segundo 53,5%, 101 blocos acima de 100% desde que abriu, pior 167% | Melhorou muito na 0.18.0: diag.txt na MAX com tudo (138 s, 281 notas): média 43,1%, pior do último segundo 79,2%, 6 blocos acima de 100%, pior 114,6%. A 0.18.1 mostra se os núcleos extras estão trabalhando |
+| 17/12/2026 | 0.16.3 | Coluna SYN D | Atrás do EDITAR e do SETTINGS | Ok |
+| — | — | Som com o ASIO da UR22 | Toca normalmente ("Ouço o som") | Ok (pendência antiga resolvida) |
+| — | — | diag.txt | 48 kHz, bloco de 480 amostras (10 ms), pior bloco 33% do tempo disponível, 6% com piano tocando, nenhum bloco atrasado | Ok |
+| — | — | Teclado da tela | 88 teclas no quadro inteiro | Ok |
+| — | — | kv-engine-teste.exe (Etapa 5.1) | Tudo ligado 26,6% de um núcleo (24,8% na segunda rodada); órgão B3 5,7%; pad do synth 14,4%; FM de 8 operadores 10,4%, no pior caso 26,1% | Ok, com folga |
+| — | — | Escuta dos 4 WAV do teste | Nenhum estalo, corte ou chiado | Ok |
+
+<!-- testes:fim -->
 
 ---
 
@@ -124,7 +168,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 **Problema.** A válvula do AMP das cadeias de efeitos só rodava a 4x com a SOBREAMOSTRAGEM em ECONÔMICA ou MÁXIMA. Com a chave DESLIGADA, que é o padrão, as notas agudas com drive alto ganhavam um chiado metálico (serrilhado).
 
-**Mudança.** A válvula passa a rodar sempre a 4x, com qualquer valor da SOBREAMOSTRAGEM. O pré-filtro, o gabinete e o EQ continuam na taxa normal, porque são lineares e não serrilham. Só a `kv_nord.dll` muda; os scripts e os 801 parâmetros são os mesmos.
+**Mudança.** A válvula passa a rodar sempre a 4x, com qualquer valor da SOBREAMOSTRAGEM. O pré-filtro, o gabinete e o EQ continuam na taxa normal, porque são lineares e não serrilham. Só a `kv_nord.dll` muda; os scripts e os parâmetros são os mesmos.
 
 | Medição | Antes | Depois |
 |---|---|---|
@@ -143,17 +187,21 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 ## 7. Situação do plano por etapa
 
-| Etapa | Descrição | Situação |
-|---|---|---|
-| 1 | Preparar o PC uma vez | **Feita em parte.** Cópias antigas movidas para `C:\KV\backup\antigos`; o projeto do HISE passou a usar `hise/Scripts`. Falta anotar o PC (1.4) |
-| 2 | Destravar: sincronizar, recompilar, gerar o .exe | **Em parte.** Sincronização feita (0.16.3) e `.exe` novo gerado (2.3, 19/12). Falta conferir tudo no `.exe` (2.4) e levar para o Git o que só existe no PC (2.5) |
-| 3 | Ferramentas para testar sem o Claude | **Feita** (0.15.0). Desde 19/12 um comando só roda todas e dá a nota: `build/Testar-KV.ps1` |
-| 4 | Pendências antigas | 4.1 som no ASIO: **resolvido**; conflito com o navegador: contorno conhecido. 4.2 X que não fecha: **espera 21/12**. 4.3 synth mudo e 4.4 tirar a UR22 tocando: **testes pendentes** |
-| 5 | Medir no PC | 5.1 **feita**. 5.2 CPU no HISE: **começada** (MAX com tudo ligado, 18/12: blocos atrasados, levou à 0.18.0). 5.3 silêncio, 5.4 pico, 5.5 taxas: **pendentes**. 5.6 `kv-bench` e `kv-aliasing`: o `build/Testar-KV.ps1` roda os dois e grava no relatório; primeira rodada no PC em 19/12 (build 139, com o Chrome aberto): som igual nos 419 cenários, tudo na MAX com bloco 480 a 56%, 96 kHz a 114%; repetido com `-Limpar` (build 141): o mais pesado 54% (antes 73% com o Chrome aberto); na 0.18.3 (build 143, `-Limpar`): 9 OK, 2 ATENCAO, 0 FALHOU, núcleos soltos 61% contra 64% presos, e tocando na MAX com o `.exe` novo nenhum bloco acima de 100% (o pior 85,8%), som limpo no ouvido do Kalvin |
-| 6 | Correções de código, uma PR por vez | 6.1 **feita** (0.17.0), 6.2 **feita** (0.17.1). Fora da lista, achados no PC: estalo da troca (0.17.2) e núcleos (0.18.0). As outras na seção 8 |
-| 7 | Ouvir e conferir | **Pendente** |
-| 8 | Decisões | **Pendentes** (seção 9) |
-| 9 | Teste de várias horas e versão candidata | **Pendente** (é a última) |
+<!-- etapas:inicio -->
+
+| Etapa | Descrição | Situação | Observação |
+|---|---|---|---|
+| 1 | Preparar o PC uma vez | **Em parte** | Cópias antigas em C:\KV\backup\antigos e o projeto do HISE usando hise/Scripts. Falta anotar o PC (1.4) |
+| 2 | Destravar: sincronizar, recompilar, gerar o .exe | **Em parte** | Em 21/12 o PC recebeu o motor 0.28.0 (build 196), o nó do HISE foi compilado e o .exe foi gerado. Falta conferir tudo no .exe (2.4) |
+| 3 | Ferramentas para testar sem o Claude | **Feito** | Um comando só roda todas e dá a nota: build/Testar-KV.ps1 |
+| 4 | Pendências antigas | **Em parte** | 4.1 som no ASIO: resolvido. 4.2 X que não fecha: tarefa 90. 4.3 synth mudo: tarefa 6. 4.4 tirar a UR22 tocando: não testado |
+| 5 | Medir no PC | **Em parte** | 5.1 e 5.6 feitas (Testar-KV.ps1). 5.2 CPU no HISE: tarefas 49 e 71. 5.3 silêncio, 5.4 pico e 5.5 taxas: pendentes |
+| 6 | Correções de código, uma PR por vez | **Em parte** | Ver a seção 8 |
+| 7 | Ouvir e conferir | **Pendente** | As tarefas "Testar no PC" da planilha |
+| 8 | Decisões | **Em parte** | Ver a seção 9 |
+| 9 | Teste de várias horas e versão candidata | **A fazer** (tarefa 82) | É a última |
+
+<!-- etapas:fim -->
 
 ---
 
@@ -161,74 +209,95 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 ### Correções de código (Etapa 6)
 
-| Item | O que é | Precisa antes | Situação |
-|---|---|---|---|
-| 6.1 | Válvula do AMP sempre a 4x (A3) | Nada | **Feita** na 0.17.0 |
-| 6.2 | Alinhar o atraso entre as seções (36 amostras) | Nada | **Feita** na 0.17.1 |
-| extra | Troca da SOBREAMOSTRAGEM sem estalo (A10) | Nada | **Feita** na 0.17.2 |
-| extra | Motor dividido entre os núcleos (A11) | Nada | **Feito** (0.18.0) |
-| extra | Otimizador do Windows (`build/Otimizar-Windows.ps1`) | Nada | **Feito** (PR #47, 6e38142; testado no PC) |
-| extra | Um comando de testes com relatório (`build/Testar-KV.ps1`) e o som do PC comparado com o oficial, bit a bit | Nada | **Feito**. Rodado no PC em 19/12: 7 OK, 2 ATENCAO, 0 FALHOU; com `-Limpar` (build 141) 8 OK, 2 ATENCAO, 0 FALHOU |
-| 6.3 | Troca de IR suave, sem estalo | IRs em `C:\KV\IR` (7.1) | Espera os IRs |
-| 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | Espera a 5.2 |
-| 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | Nada | **Feita** (PR #52 e 0.18.4): o `kv-golden hashes` e o kv-bench rodam com 44,1 e 96 kHz e blocos de 32 a 512; o `kv-golden blocos` confere no GitHub que o som é o mesmo entre blocos diferentes (1026 comparações, a pior a -95,7 dB do sinal); dois casos que mudavam com o bloco foram corrigidos (rampa das camadas e ruído do Rhodes/Wurlitzer); na 0.18.5, com 75 cenários novos de todos os instrumentos (1476 comparações), mais dois (CP-70/CP-80 e Clavinet) |
-| 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | Nada | **Feita** (PR #52 e 0.19.1): cenários de limites e de roubo de vozes no kv-golden e no kv-bench; um cenário por algoritmo do FM; a cada build o GitHub lista os cenários cujo som mudou desde o último publicado; leitores testados com arquivos estragados |
-| 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | **Fechado por medição** (20/12): o CALOR gasta uns 0,25% de um núcleo em cada um dos 4 lugares onde vem ligado (piano, synth, órgão e master), uns 1% no total, e a FITA uns 0,15% quando ligada; deixar os dois mais leves ganharia no máximo meio ponto. O mesmo tipo de ganho foi feito onde pesava: no synth da MÁXIMA (0.18.6, uns 15% a menos) e no AMP e na ECONÔMICA (0.18.7, uns 11% a menos na ECONÔMICA), com som idêntico |
-| 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | **Feita na nuvem** (0.19.1): `kv-bench ficha`, resultado em `docs/cpu-ficha.md`; falta rodar no PC (uns 30 min) |
-| 6.9 | Versão gravada dentro do preset | Nada | **Feita** na 0.18.8 (cada programa guarda a versão que o gravou; aviso ao abrir um programa de versão mais nova); falta o teste no PC |
-| 6.10 | Registrar as decisões e o atraso de cada seção em `docs/decisoes.md` | Decisões da seção 9 | Espera decisões |
-| 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | Espera material |
-| 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | **Feita** (0.27.0, igual ao esboço 3, `KVBoutique.js`, o que o motor não faz em cinza); falta conferir no PC |
-| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | Espera arquivos |
-| 6.14 | Direção e oitavas do arpejo e afinação fina do `.ns4p` | 2 ou 3 arquivos `.ns4p` | Espera arquivos |
-| 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | Espera testes |
-| 6.16 | Juntar as duas cópias dos scripts (`Scripts/` e `hise/Scripts/`) | Decisão 8.10 | Espera decisão |
-| 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | Espera |
+<!-- correcoes:inicio -->
 
-### Problemas em aberto no PC
+| Item | O que é | Precisa antes | Situação | Versão | Observação |
+|---|---|---|---|---|---|
+| 6.1 | Válvula do AMP sempre a 4x (A3) | — | **Feito** | 0.17.0 | — |
+| 6.2 | Alinhar o atraso entre as seções (36 amostras) | — | **Feito** | 0.17.1 | — |
+| extra 1 | Troca da SOBREAMOSTRAGEM sem estalo (A10) | — | **Feito** | 0.17.2 | — |
+| extra 2 | Motor dividido entre os núcleos (A11) | — | **Feito** | 0.18.0 | — |
+| extra 3 | Otimizador do Windows (build/Otimizar-Windows.ps1) | — | **Feito** | — | PR #47; testado no PC |
+| extra 4 | Um comando de testes com relatório (build/Testar-KV.ps1) e o som do PC comparado com o oficial, bit a bit | — | **Feito** | — | PR #52. As rodadas no PC estão na seção 5 |
+| 6.3 | Troca de IR suave, sem estalo | IRs em C:\KV\IR (7.1) | **Em parte** | 0.3.0 | AMP feito (rampa de 10 + 10 ms, PR #10). Faltam os IRs da Leslie e do corpo do piano. O estalo no PC é a tarefa 12 |
+| 6.4 | Curva da fita a 2x (A4) | Medição 5.2 | **Esperando medição** | — | Espera a CPU no PC (tarefas 49 e 71) |
+| 6.5 | Testes automáticos com buffers de 32 a 512 e taxas de 44,1 a 96 kHz | — | **Feito** | 0.18.4 | PR #52 e 0.18.4: o kv-golden hashes e o kv-bench rodam com 44,1 e 96 kHz e blocos de 32 a 512; o kv-golden blocos confere no GitHub que o som é o mesmo entre blocos diferentes (1026 comparações, a pior a -95,7 dB do sinal); dois casos que mudavam com o bloco foram corrigidos (rampa das camadas e ruído do Rhodes/Wurlitzer); na 0.18.5, com 75 cenários novos de todos os instrumentos (1476 comparações), mais dois (CP-70/CP-80 e Clavinet) |
+| 6.6 | Testes que não mudam o som (limites, roubo de vozes, comparação com o som anterior) | — | **Feito** | 0.19.1 | PR #52 e 0.19.1: cenários de limites e de roubo de vozes no kv-golden e no kv-bench; um cenário por algoritmo do FM; a cada build o GitHub lista os cenários cujo som mudou desde o último publicado; leitores testados com arquivos estragados |
+| 6.7 | Pequenos ganhos de CPU no CALOR e na FITA, com som idêntico | Etapa 3 (feita) | **Fechado por medição** | — | 20/12: o CALOR gasta uns 0,25% de um núcleo em cada um dos 4 lugares onde vem ligado (piano, synth, órgão e master), uns 1% no total, e a FITA uns 0,15% quando ligada; deixar os dois mais leves ganharia no máximo meio ponto. O mesmo tipo de ganho foi feito onde pesava: no synth da MÁXIMA (0.18.6, uns 15% a menos) e no AMP e na ECONÔMICA (0.18.7, uns 11% a menos na ECONÔMICA), com som idêntico |
+| 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | **Em parte** | — | Feita na nuvem: kv-bench ficha, resultado em docs/cpu-ficha.md. Falta rodar no PC (uns 30 min) |
+| 6.9 | Versão gravada dentro do preset | — | **Feito** | 0.18.8 | Cada programa guarda a versão que o gravou e avisa ao abrir um de versão mais nova. Falta conferir no PC |
+| 6.10 | Registrar as decisões e o atraso de cada seção em docs/decisoes.md | Decisões da seção 9 | **Em parte** | — | CPU, atrasos e onde ficam a fita e o trafo já estão no docs/decisoes.md (PR #68). As decisões da seção 9 entram quando forem tomadas |
+| 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | **A fazer** (tarefa 23) | — | — |
+| 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | **Testar no PC** (tarefa 84) | 0.27.0 | Igual ao esboço 3 (KVBoutique.js); desde a 0.29.0 se ajusta à janela |
+| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | **A fazer** (tarefa 22) | — | — |
+| 6.14 | Direção e oitavas do arpejo e afinação fina do .ns4p | 2 ou 3 arquivos .ns4p | **Testar no PC** (tarefa 20) | — | — |
+| 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
+| 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Esperando decisão** | — | — |
+| 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | **Testar no PC** (tarefas 58, 61, 62, 63, 64) | 0.20.0 e 0.21.0 | FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE no synth |
 
-- **Navegador pesando durante o show.** Trocar de página no navegador tira tempo do processador; na 0.17.2 isso fazia blocos atrasarem na MAX. A 0.18.0 dá aos núcleos extras a prioridade de áudio do Windows. Mesmo assim, o melhor no palco é deixar o navegador fechado e o Windows em "Melhor desempenho" com o carregador ligado. O `build/Otimizar-Windows.ps1` faz esses ajustes de energia e USB, avisa do navegador e abre o KV Stage com prioridade alta; `-Desfazer` volta tudo.
-- **ASIO ocupado pelo navegador.** Se o navegador estiver tocando som pela UR22 quando o KV abre, o ASIO não abre. Na 0.18.2 o KV tenta de novo e, se não der, toca pelo Windows Audio na UR22 (um pouco mais de atraso) e avisa; SETTINGS > TENTAR ASIO volta. Para evitar de vez: escolher outro aparelho na saída de som do Windows, ou deixar a UR22 a 48000 Hz sem modo exclusivo.
-- **O X não fecha o programa** (4.2). A correção é no HISE compilado no PC e depende da sessão do Claude no PC, que volta em 21/12/2026. Contorno: fechar pelo Gerenciador de Tarefas.
-- **Texto do SETTINGS que confunde.** Corrigido na 0.19.1: o aviso diz se o velho é o programa (gerar o `.exe` no HISE) ou o motor (rodar o `Atualizar-KV.ps1`). Falta gerar o `.exe` para aparecer.
+<!-- correcoes:fim -->
 
-- **Núcleos extras repetindo um trabalho** (achado em 21/12, corrigido na 0.19.1): um núcleo atrasado podia rodar uma parte do som duas vezes no mesmo bloco, ou depois do bloco. Falta só gerar o `.exe` com a dll nova; vale prestar atenção se algum estalo que aparecia de vez em quando sumiu.
+### Problemas no PC
+
+<!-- problemas:inicio -->
+
+| # | Problema | Situação | Versão | Observação |
+|---|---|---|---|---|
+| P1 | O X não fecha o programa (4.2) | **A fazer** (tarefa 90) | — | A correção é no HISE compilado no PC. Contorno: fechar pelo Gerenciador de Tarefas |
+| P2 | ASIO ocupado pelo navegador | **Testar no PC** (tarefa 87) | 0.18.2 | O KV tenta de novo e, se não der, toca pelo Windows Audio na UR22 e avisa; SETTINGS > TENTAR ASIO volta. Para evitar: outro aparelho na saída de som do Windows, ou a UR22 a 48000 Hz sem modo exclusivo |
+| P3 | Navegador pesando durante o show | **Contorno** | 0.18.0 | Tirar tempo do processador faz blocos atrasarem na MAX. No palco: navegador fechado, carregador ligado e build/Otimizar-Windows.ps1 (-Desfazer volta tudo) |
+| P4 | Bloco 128 mais pesado na 0.28.0 (52,8% para 65,2%) | **A fazer** (tarefa 91) | — | TUDO + synth A-D na MÁXIMA, no Testar-KV.ps1 de 21/12; o bloco 64 não subiu |
+| P5 | Texto do SETTINGS que confunde | **Feito** | 0.19.1 | O aviso diz se o velho é o programa (gerar o .exe) ou o motor (rodar o Atualizar-KV.ps1) |
+| P6 | Núcleos extras repetindo um trabalho | **Feito** | 0.19.1 | Um núcleo atrasado podia rodar uma parte do som duas vezes no mesmo bloco, ou depois do bloco. No PC desde 21/12; vale notar se algum estalo ocasional sumiu |
+
+<!-- problemas:fim -->
 
 ### Riscos
 
 - Os números de CPU da nuvem não valem para o PC de palco (o notebook mediu cerca de 1,2 vez a nuvem). Toda decisão de CPU usa as medições do PC (Etapa 5).
-- Cada mudança nos scripts do HISE só chega ao programa de palco quando o `.exe` é gerado de novo no HISE (como na 2.3, feita em 19/12).
+- Cada mudança nos scripts do HISE só chega ao programa de palco quando o `.exe` é gerado de novo no HISE.
 - Com a proteção de pico sempre ligada, 72 de 159 cenários de teste passam de -1 dBFS e são segurados por ela. O som fica protegido, mas baixar os volumes internos (8.11) deixaria o som mais aberto.
 
 ---
 
-## 9. Decisões pendentes do Kalvin
+## 9. Decisões do Kalvin
 
-| # | Decisão | Sugestão |
-|---|---|---|
-| 8.1 | Quais motores do synth ganham melhorias de som primeiro | Wavetable, FM4 e Phase Dist |
-| 8.2 | Ajustes próprios de cada filtro | Depois da Etapa 5 |
-| 8.3 | Sobras do ND, sala limpa, histórico e licença | Conversar antes de apagar qualquer coisa |
-| 8.4 | Marcas de versão (tags) no GitHub | Criar na versão candidata da Etapa 9 (só pelo site, o Claude não consegue) |
-| 8.5 | Modos novos de síntese e ideias maiores | Só depois da Etapa 5 |
-| 8.6 | Itens fechados por medição | Aceitar como estão |
-| 8.7 | Desejos da Boutique (EQ dinâmico, compressor de grupo, M/S) | Depois da tela montada (6.12) |
-| 8.8 | Padrão da SOBREAMOSTRAGEM e do ZDF | Depois de ouvir (7.3) |
-| 8.9 | AMP sempre a 4x | **Decidida: sim** (feito na 0.17.0) |
-| 8.10 | Qual cópia dos scripts é a oficial | `hise/Scripts/` (já é a usada no PC) |
-| 8.11 | Baixar os volumes internos | Ouvir o teste 5.4 antes |
+<!-- decisoes:inicio -->
+
+| # | Decisão | Sugestão | Situação | Observação |
+|---|---|---|---|---|
+| 8.1 | Quais motores do synth ganham melhorias de som primeiro | Wavetable, FM4 e Phase Dist | **Decidida** | Wavetable, FM 4 op e Phase Dist (0.22.0 a 0.24.0), depois ENSEMBLE, DCO e ANALOG (0.25.0 e 0.26.0). Falta ouvir: tarefas 73 e 85 |
+| 8.2 | Ajustes próprios de cada filtro | Depois da Etapa 5 | **Aguardando você** | — |
+| 8.3 | Sobras do ND, sala limpa, histórico e licença | Conversar antes de apagar qualquer coisa | **Aguardando você** | — |
+| 8.4 | Marcas de versão (tags) no GitHub | Criar na versão candidata da Etapa 9 (só pelo site, o Claude não consegue) | **Aguardando você** (tarefa 28) | — |
+| 8.5 | Modos novos de síntese e ideias maiores | Só depois da Etapa 5 | **Decidida em parte** | Os modos novos entraram a pedido do Kalvin (6.17). Faltam as ideias maiores: tarefas 60, 66 e 67 |
+| 8.6 | Itens fechados por medição | Aceitar como estão | **Aguardando você** | — |
+| 8.7 | Desejos da Boutique (EQ dinâmico, compressor de grupo, M/S) | Depois da tela montada (6.12) | **Aguardando você** | — |
+| 8.8 | Padrão da SOBREAMOSTRAGEM e do ZDF | Depois de ouvir (7.3) | **Aguardando você** | — |
+| 8.9 | AMP sempre a 4x | — | **Decidida** | Sim, feito na 0.17.0 |
+| 8.10 | Qual cópia dos scripts é a oficial | hise/Scripts/ (já é a usada no PC) | **Aguardando você** | — |
+| 8.11 | Baixar os volumes internos | Ouvir o teste 5.4 antes | **Aguardando você** | — |
+
+<!-- decisoes:fim -->
 
 ---
 
 ## 10. Próximos passos, em ordem
 
-1. Atualizar o PC para a 0.18.1, rodar o `build/Otimizar-Windows.ps1`, fechar o navegador e tocar na MAX com tudo ligado; colar o `diag.txt` (as linhas `processador:` e `trabalhos no ultimo segundo:` dizem se os núcleos extras estão ajudando).
-2. Conferir no PC o chiado do AMP nos agudos (seção 6), que ainda não foi testado.
-3. Correções 6.5 e 6.6 (testes automáticos que não mudam o som).
-4. Medições 5.2 a 5.6 no PC; com a 5.2, a correção 6.4 (fita a 2x).
-5. A partir de 21/12/2026: o X que não fecha (4.2), com a sessão do Claude no PC.
-6. Gerar o `.exe` novo (2.3) e fazer a conferência e a escuta (2.4 e Etapa 7).
-7. Teste de várias horas e versão candidata (Etapa 9).
+O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois fazer os ajustes finos na modulação dos instrumentos. Pela planilha, na frente estão as tarefas de prioridade alta:
+
+<!-- proximos:inicio -->
+
+1. Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha (Testar no PC, tarefa 48)
+2. Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Em andamento, tarefa 49)
+3. Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Em andamento, tarefa 71)
+4. Tocar o synth no teclado para confirmar que não está mudo (Testar no PC, tarefa 6)
+5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
+6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
+7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
+8. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.10, 8.11
+
+<!-- proximos:fim -->
 
 ---
 

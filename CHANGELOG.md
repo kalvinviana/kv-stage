@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.29.0 (22/12/2026): telas sem textos colados e BOUTIQUE que se ajusta à janela
+## 0.29.0 (22/12/2026, PR #87, commit 52312dd): telas sem textos colados e BOUTIQUE que se ajusta à janela
 - Pedido do Kalvin: "otimizar as telas para telas maiores, tem coisas juntas" e "o app fazer ajustes automáticos quando deixa a janela grande e quando diminui". Só as telas mudam: som, parâmetros (892) e programas salvos continuam iguais. Não precisa recompilar o nó do HISE; precisa atualizar os scripts e exportar o `.exe`.
 - **BOUTIQUE:** cada página distribui os blocos sozinha conforme o tamanho da janela (mais blocos lado a lado na janela larga, mais fileiras na alta), com espaço entre os nomes. Ganhou o canto de arrastar embaixo à direita, que antes ficava escondido por trás dela; duplo clique volta ao tamanho do STAGE. Ao voltar ao STAGE, a janela volta ao tamanho que tinha.
 - **EDITAR:** os botões do rodapé da página do synth não ficam mais um em cima do outro (SAIDA, MORPH, ABRIR BOUTIQUE e RESTAURAR); a linha de ajuda não passa mais por baixo do botão CLASSICOS; as colunas se abrem até usar a largura da fileira; nomes compridos do CLASSICOS quebram em duas linhas.
@@ -10,7 +10,10 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - A versão mostrada na BOUTIQUE agora é a do programa (estava fixa em 0.27.0).
 - Simulador novo `layout/boutique-tela/codigo/sim-telas.js` (no lugar do `sim.js`): desenha STAGE, EDITAR e BOUTIQUE em qualquer tamanho de janela e lista textos que se encostam. Conferido só no simulador; falta ver no PC.
 
-## 0.28.0 (21/12/2026): ano / modelo dos Rhodes, Wurlitzer e Clavinet
+## Sem versão nova (21 e 22/12/2026, PRs #83 a #86, commits 026a28d a b0a9716): pendências, planilha de tarefas e README
+- Só documentos e a planilha de tarefas: `docs/pendencias.md`, README na 0.28.0 com os passos para atualizar o PC, planilha, pendências e README gerados juntos, e o teste do PC de 21/12 (0.28.0 build 196) anotado na planilha. O som e o motor não mudam.
+
+## 0.28.0 (21/12/2026, PR #81, commit 76100d9, build 196): ano / modelo dos Rhodes, Wurlitzer e Clavinet
 - Pedido do Kalvin: "todos os modelos" de Rhodes, Wurlitzer e Clavinet; escolhido "variante dentro de cada modelo". A lista de modelos do piano não muda e os programas salvos abrem iguais.
 - **3 parâmetros novos no fim da tabela (agora 892):** `RhodesVariant` (Sparkletop, Mk I 71-75 e 76-79, Mk II, Mk V, Mk 7, Mk 8, Piano Bass), `WurliVariant` (112, 120, 140, 140B, 200, 200A tardio, 270, 206/214) e `ClavVariant` (D6, C, E7, Duo, I/II). Mudam martelo, sino, rosnado, sustentação, captador, pré e alto-falante do modelo físico; o Piano Bass toca só de E1 a B3. Detalhes e fontes em `docs/pianos-variantes.md`.
 - Na tela: EDITAR do piano elétrico (bloco ANO / MODELO) e do Clavinet (MODELO); na Boutique, nos blocos PIANO ELETRICO e CLAVINET D6. **Precisa recompilar o nó do HISE** (o `kv_engine.h` mudou). Tabela congelada em `compat/tabela-0.28.0.txt`.
@@ -18,7 +21,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Os números são um primeiro acerto por descrição dos instrumentos: falta ouvir no PC e comparar com Pianoteq/Kontakt.
 - `kv-golden` sem nenhum comando agora mostra o uso em vez de fechar com erro.
 
-## 0.27.0 (21/12/2026): tela Boutique igual ao esboço 3
+## 0.27.0 (21/12/2026, PR #79, commit 0a8055e, build 194): tela Boutique igual ao esboço 3
 - Pedido do Kalvin: "eu quero igual ao esboço que nós fizemos, com todos os motores, com todas as edições". A primeira tentativa (páginas no estilo do EDITAR) foi trocada pela tela do esboço 3. Só o script do HISE muda; o motor e o som são os da 0.26.0. **Precisa gerar o `.exe` no HISE e conferir no PC** (daqui não dá para abrir o HISE).
 - **Novo `hise/Scripts/KVBoutique.js`**: um painel do tamanho da janela, desenhado como o esboço 3 (1920 x 1080 posto em escala na janela de 1540 x 1236, com a altura esticada para não sobrar faixa preta). Abre pelo botão **ABRIR BOUTIQUE** no rodapé de qualquer página do EDITAR, na aba daquela página; **VOLTAR AO STAGE** fecha.
 - Moldura do esboço: faixa vermelha com o programa (< > troca), CPU e versão; abas **PIANO, ORGAO, SYNTH · SOM, SYNTH · MOVIMENTO, SYNTH · SAIDA, EFEITOS, AMP · MASTER · MIDI**; **DESFAZER / REFAZER**, **A / B** (compara duas versões do som), **COPIAR / COLAR** (os ajustes da página, para outra camada ou cadeia), **BUSCAR** ajuste, **EDITAR TIER**; lista da esquerda (motores, modelos, cadeias); painel **TIER / EXPOSICAO NO STAGE** com o ajuste escolhido, os macros do Stage da página e a contagem por tier; legenda e **MODO DEV** (mostra as marcas do esboço no lugar do cinza).
@@ -29,7 +32,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - O que o motor ainda não faz aparece em **cinza "EM DESENVOLVIMENTO"** e não responde: roteamento dos filtros, editor de formas, detune/release/teclado/força e mudo/solo por operador, LFO 2/ENV 3/matriz, série/paralelo/envio e mix/saída por efeito, mais ajustes do reverb e do delay, freio da Leslie, microfones do piano, limitador, MIDI learn.
 - `gen_hise.py` grava `KVP_TIER` (tier de cada parâmetro) no `KVParams.js`. `layout/boutique-0.27.0/` (a tentativa anterior) saiu; as prévias novas estão em `layout/boutique-tela/`, desenhadas pelo próprio script num simulador (`layout/boutique-tela/codigo/sim.js`).
 
-## 0.26.0 (21/12/2026): refino dos motores, ANALOG com menos serrilhado e mais cenários no kv-golden
+## 0.26.0 (21/12/2026, PR #78, entrou no main junto com a PR #79, commit 0a8055e, build 194): refino dos motores, ANALOG com menos serrilhado e mais cenários no kv-golden
 - Pedido do Kalvin ("todos refinamento, se der coloca mais parâmetros do kv-golden"). **Muda um pouco o som do ANALOG** (o motor padrão do synth) e de tudo que usa o oscilador dele: ouvir no PC antes de juntar.
 - **ANALOG e OSC 2:** as bordas da serra, do pulso, da super-serra, do triângulo e do OSC 2 passaram para o polyBLEP de 4 pontos (o mesmo do DCO na 0.25.0). Serrilhado na nota 93 (1760 Hz), SOBREAMOSTRAGEM desligada: serra -27 → -34 dB, pulso -28 → -35 dB, SYNC -22 → -29 dB, o motor no geral -28 → -37 dB. O topo escurece uns 2,5 dB só na banda de 16 kHz (pior caso 3,4 dB); volume e CPU iguais.
 - Tentado e desfeito: correção do salto do SYNC quando o mestre reinicia o escravo. Piorou nas razões não inteiras (a borda do escravo confunde o reinício com uma volta dele); fazer direito pede reescrever o oscilador do SYNC.
@@ -47,7 +50,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - 4 parâmetros novos no fim da tabela (889 no total); tabela congelada em `compat/tabela-0.26.0.txt`. **Recompilar o nó do HISE.**
 - Teste `sobreamostragem_tira_serrilhado_do_agudo` ajustado: a desligada melhorou com o polyBLEP de 4 pontos, então a diferença para a MÁXIMA caiu de uns 23 para 20 dB; agora ele confere também que a MÁXIMA fica abaixo de -38 dB.
 
-## 0.25.0 (21/12/2026): ENSEMBLE mais escuro e DCO com menos serrilhado
+## 0.25.0 (21/12/2026, PR #77, entrou no main junto com a PR #79, commit 0a8055e, build 194): ENSEMBLE mais escuro e DCO com menos serrilhado
 - Pedido do Kalvin (melhorias dos motores). **Muda o som do ENSEMBLE (mais escuro) e um pouco o do DCO**: ouvir no PC antes de juntar.
 - **ENSEMBLE:** as máquinas de cordas (Solina, ARP Omni...) passavam o som pelo ensemble de chips BBD, e os filtros desses chips tiravam o topo. Agora o motor tem esse filtro (dois polos em 9 kHz): -12 dB em 16 kHz, uns -4 dB em 7 kHz, volume -0,24 dB. As bordas das serras e do pulso passaram para o polyBLEP de 4 pontos.
 - **DCO:** serra, pulso e sub com o polyBLEP de 4 pontos (B-spline cúbica, duas amostras de cada lado da borda) no lugar do de 2 pontos. O topo escurece pouco: -2,75 dB só na banda de 16 kHz, volume igual.
@@ -65,7 +68,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - CPU: DCO igual; ENSEMBLE uns 0,3 ponto a mais com 12 vozes (o filtro).
 - Testes: `blep4_e_continuo`; `kv-golden`: 16 cenários novos (as 5 formas do DCO com o pulso largo e estreito e com o LFO no PWM, as 5 do ENSEMBLE com o ensemble no máximo). Das assinaturas antigas só mudaram `syn_motor10` (DCO) e `syn_motor15` (ENSEMBLE) e as variações deles.
 
-## 0.24.0 (21/12/2026): PHASE DIST sem serrilhado nas notas agudas
+## 0.24.0 (21/12/2026, PR #76, entrou no main junto com a PR #79, commit 0a8055e, build 194): PHASE DIST sem serrilhado nas notas agudas
 - Pedido do Kalvin (melhorias dos motores). **Muda o som do PHASE DIST só nas notas agudas com o DCW (OSC CTRL) alto e na forma ressonante**: ouvir no PC antes de juntar. Os cenários antigos do `kv-golden` não mudaram (nenhum chegava a esses extremos).
 - O DCW deixa a subida de cada ciclo mais curta. Com ele no máximo, a partir de umas notas médias a subida ficava menor que uma amostra e virava um degrau: no pulso, o som era quase todo serrilhado. Agora a subida nunca fica mais curta que 4 amostras (com a SOBREAMOSTRAGEM ligada isso vale na taxa interna, então ela fica mais curta e mais brilhante).
 - Forma ressonante: a "ressonância" (até 15 vezes a nota) agora para abaixo de 0,4 da taxa de saída, e a quina da janela quando o ciclo recomeça é arredondada (polyBLAMP).
@@ -82,7 +85,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - O "envelope no DCW" do plano já existia: o `EnvOscCtrl` (envelope do filtro movendo o OSC CTRL). Agora há cenários dele no `kv-golden`.
 - Testes: `dcw_maximo_nao_vira_degrau` (nenhuma forma salta de uma amostra para a outra); `kv-aliasing` com as 5 formas e o DCW no máximo; `kv-golden`: 9 cenários novos (as 5 formas com DCW 1, o DCW pelo envelope e a ressonante com a SOBREAMOSTRAGEM).
 
-## 0.23.0 (21/12/2026): FM 4 op com ajustes por operador
+## 0.23.0 (21/12/2026, PR #75, entrou no main junto com a PR #79, commit 0a8055e, build 194): FM 4 op com ajustes por operador
 - Pedido do Kalvin (melhorias dos motores). Como no TX81Z, cada um dos 4 operadores do FM 4 op agora tem ajuste próprio, em cada camada do synth (A sem prefixo, B/C/D com SynB/SynC/SynD):
   - `Fm4Op1Level` a `Fm4Op4Level` (0 a 1): na portadora é o volume; no modulador, quanto ele modula;
   - `Fm4Op1Ratio` a `Fm4Op4Ratio` (0 a 32): a razão de frequência; 0 = a da forma, como antes;
@@ -92,14 +95,14 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Ainda não há botões para eles: entram na tela Boutique (página FM 4 OP do esboço 3). Até lá, dá para mexer pelo HISE.
 - Testes novos (`testes_fm4`): moduladores com nível 0 dão o mesmo som, bit a bit, do OSC CTRL em 0; razão 2 toca uma oitava acima; o envelope próprio decai e sobe. `kv-golden`: 11 cenários novos (níveis, razões, envelopes e realimentação nos algoritmos 1 e 5, e na camada B); `blocos` sem nada acima de -90 dB. CPU igual dentro da variação da medida.
 
-## 0.22.0 (21/12/2026): WAVETABLE sem degrau de brilho no glide e no vibrato
+## 0.22.0 (21/12/2026, PR #74, entrou no main junto com a PR #79, commit 0a8055e, build 194): WAVETABLE sem degrau de brilho no glide e no vibrato
 - Pedido do Kalvin (melhorias dos motores, começando pelo Wavetable). **Muda um pouco o som** do WAVETABLE, do PPG e do VETOR (os três leem as mesmas tabelas): ouvir no PC antes de juntar.
 - Cada tabela tem versões com menos harmônicos para as notas agudas (mips). Até aqui a troca de uma para a outra era seca: num glide ou num vibrato largo, quando a nota passava do ponto, os harmônicos de cima sumiam de uma vez e o brilho dava um degrau. Agora, no último quarto de oitava antes do ponto, o motor mistura as duas versões e a troca fica gradual. Só tira harmônicos (não serrilha mais), e fora dessa faixa o som é o mesmo de antes, bit a bit.
 - Medido (teste novo `glide_nao_da_degrau_de_brilho`, um glide de 1,5 oitava medindo o brilho a cada 50 ms): o maior salto caiu de 22% para 3% (tabela 0), de 271% para 18% (tabela 44) e de 56% para 4% (tabela 56).
 - Com nota parada: diferença de no máximo 0,67 dB numa banda de 16 kHz (PPG), volume igual. CPU igual (WAVETABLE com 12 vozes: 11,3% contra 11,4%). Serrilhado (`kv-aliasing`, ECONÔMICA): WAVETABLE de -88 para -96 dB, PPG com DRIVE de -33 para -36 dB.
 - Testado e descartado: interpolação cúbica entre as amostras da tabela. Não mudou nada mensurável (a tabela tem 1024 pontos) e gastava CPU.
 - `kv-golden`: 18 cenários novos (glide e vibrato de um semitom no WAVETABLE, PPG e VETOR, nas tabelas 0, 44 e 56). Das assinaturas antigas, só mudaram as do WAVETABLE, PPG e VETOR (`syn_mode1`, `syn_motor11`, `syn_motor12` e as variações deles).
-## 0.21.1 (21/12/2026): kv-golden com roteiros e piano de amostras; análise dos pianos
+## 0.21.1 (21/12/2026, PR #80, commit b3e1ba3, build 189): kv-golden com roteiros e piano de amostras; análise dos pianos
 - Pedido do Kalvin: estudar o que dá para melhorar nos pianos (amostras, híbrido, modelagem; Rhodes, Wurlitzer, CP, acústico), com o estudo "Plano de aperfeiçoamento do motor de piano" e projetos abertos, e pôr mais testes no `kv-golden`. A análise está em [`docs/piano-analise.md`](docs/piano-analise.md): o que o motor já faz, o que vale do estudo, o que existe fora (licença de cada um), viabilidade item por item e a ordem proposta.
 - **kv-golden com roteiros.** Até aqui todo cenário tocava o mesmo arpejo. Agora há 8 roteiros: arpejo (o de sempre), pedal (com meio pedal), nota repetida, curva de força, pontas do teclado, staccato, trilo e acordes com pedal. `KV_GOLDEN_ROTEIRO=pedal` toca qualquer cenário com outro roteiro.
 - **Piano de amostras testável sem os arquivos da Nord:** o `kv-golden` gera um banco SFZ próprio (15 notas, 3 camadas, amostras com pedal e de soltura), igual bit a bit no Windows e no Linux.
@@ -108,7 +111,12 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - O teste de alocação toca os roteiros também, com as notas e o pedal contando como thread de áudio.
 - **Correções que os roteiros novos acharam** (o som mudava com o tamanho do bloco de áudio): rampa e leitura das cordas simpáticas do piano de amostras, ruído do pedal (filtro e fim), a cadeia do piano sem piano aberto (cortava a cauda do tampo), e o "filtros parados?" do Rhodes/Wurlitzer (não olhava o pré do Wurlitzer nem o EQ do Suitcase). Por essas correções, 11 cenários antigos mudaram muito pouco, só em caudas muito baixas (o pior, pno_ep_max3, -131,7 dBFS, 117 dB abaixo do sinal; os outros abaixo de -145 dBFS): pno_botoes2/3, pno_calor0/1/2, pno_ep_max1/3, pno_ep_min2/3, pno_m2, pno_m3. Não se ouve; as assinaturas deles no `kv-golden hashes` mudam. Pendência: ver "O que ainda sobra" no fim de `docs/piano-analise.md`.
 
-## 0.21.0 (21/12/2026): RESSÍNTESE
+## Sem versão nova (21/12/2026, PRs #70 e #71, commit 9d29058, build 181): pedal de overdrive e formas MISC
+- PR #70: pedal de overdrive no estilo Tube Screamer no AMP (PEDAL OD).
+- PR #71: formas MISC ESaw e ESquare no motor ANALOG do synth.
+- A versão continua 0.21.0 (a build 181 é a 0.21.0 com essas duas PRs).
+
+## 0.21.0 (21/12/2026, PR #72, commit 07b02f6, build 178): RESSÍNTESE
 - Pedido do Kalvin (lista "O que falta", item 64, e "faz tudo que não precisa do PC"): motor novo RESSÍNTESE no seletor de motor (OSC MODE 20), em todas as camadas.
 - Os parciais vêm de gravações reais, medidos fora do programa pelo `tools/kv-nord/ressintese.py`: frequência de cada um dos 32 primeiros parciais (com a inarmonicidade das cordas), nível ao longo do tempo (64 pontos, de 4 em 4 ms no ataque até 10 s) e a queda depois disso. O motor toca esses parciais como senoides na altura da nota, usando a gravação mais perto da nota.
 - Banco de fábrica: GRAND (Salamander Grand Piano), CP-80, WURLI (Wurlitzer EP200) e PIANET (Hohner Pianet T), 6 notas de cada. Gravações livres CC-BY 3.0, créditos em docs/creditos.md.
@@ -116,7 +124,15 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - CPU parecida com o ADITIVO (12 vozes: 8,8% contra 9,4%). kv-golden: os sons antigos não mudam; 6 cenários novos `syn_ressintese_*`.
 - O nó do HISE precisa ser recompilado (tabela de parâmetros: OscMode vai até 20).
 
-## 0.20.0 (21/12/2026): quatro motores novos no synth
+## Sem versão nova (21/12/2026, PRs #63 a #68, commits d8d4d5f a 11f18a0): testes, CI e documentos
+- PR #63: matriz de testes de filtros, envelopes, LFO e efeitos.
+- PR #64: o roubo de vozes tira primeiro a nota já solta mais baixa e mantém o baixo do acorde.
+- PR #65: política de compatibilidade de presets e tabela de parâmetros congelada da 0.19.0.
+- PR #66: o GitHub roda o clippy e confere as licenças das dependências.
+- PR #67: relatório do `kv-golden` com alinhamento e alertas; `kv-bench` com o tempo por bloco.
+- PR #68: documentos do plano (arquitetura, limites, CPU no PC e respostas do guia).
+
+## 0.20.0 (21/12/2026, PR #69, commit 77c9ecc, sem build própria; publicada junto com a 0.21.0): quatro motores novos no synth
 - Pedido do Kalvin (lista "O que falta", modos novos por último): FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO entram no seletor de motor (OSC MODE 16 a 19), em todas as camadas.
   - FORMANTES: uma excitação (serra, pulso glotal, sopro, sussurro ou coro) passa por 3 formantes de vogal (a tabela do vocoder). OSC CTRL vai de A a E, I, O e U; a tabela escolhe o tamanho da voz (de baixo a criança).
   - BANCO DE FILTROS: 12 ressonadores (harmônico, metal, vidro, sino ou aleatório) tocados por serra e ruído. OSC CTRL = duração e brilho das ressonâncias; a tabela muda o aleatório.
@@ -125,7 +141,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Os sons que já existiam não mudam (kv-golden: os 246 cenários iguais bit a bit; 8 cenários novos para os motores novos). CPU com 12 vozes: 5 a 9% de um núcleo na nuvem, como os outros motores.
 - A faixa do OSC MODE foi de 0-15 para 0-19: **recompilar o nó do HISE** (o `kv_engine.h` mudou). Os programas antigos abrem iguais.
 
-## 0.19.1 (21/12/2026): o que dava para fazer sem o PC
+## 0.19.1 (21/12/2026, PR #73, commit 0942520, build 169): o que dava para fazer sem o PC
 - Pedido do Kalvin ("Faz tudo que nao precisa de pc"). O som não muda: as 510 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
 - **Defeito nos núcleos do processador (desde a 0.18.0), corrigido.** O teste do GitHub desta PR falhou num teste antigo (`pool::tests::cada_trabalho_roda_uma_vez`), e ele falha também no main (20 de 120 rodadas aqui). A causa: quando um núcleo extra se atrasava (o Windows tirou ele por um momento) e o bloco seguinte tinha mais trabalhos que o anterior (por exemplo, uma camada do synth começando a soar depois de um silêncio), esse núcleo podia pegar um trabalho "a mais" com a numeração velha. O trabalho rodava duas vezes no bloco (uma camada calculada em dobro: estalo) ou depois de o bloco ter terminado, com os dados do bloco anterior (podia até fechar o programa). Agora a geração do bloco, a quantidade de trabalhos e o próximo trabalho ficam num número só, que muda de uma vez. Teste novo (`bloco_pequeno_depois_grande_nao_repete_nem_atrasa`, 30 000 blocos alternando 2 e 16 trabalhos): no código antigo falha em 17 de 30 rodadas ("trabalho 2 rodou duas vezes"); no novo, 0 de 150. O som é o mesmo (565 assinaturas iguais, também com 4 núcleos). Não dá para saber daqui se algum estalo já ouvido no PC veio disso.
 - **Arquivos Nord estragados não derrubam mais o KV.** Testes novos (`src/fuzz_leitores.rs`) passam pelos leitores milhares de versões estragadas de pianos `.npno`, amostras `.nsmp`, programas `.ns4p` e `.ns3f`, SoundFonts e backups ZIP (cortados em todo tamanho, com bytes e campos trocados) e conferem que nenhum dá pânico nem pede memória absurda. Eles acharam um caso real: um `.npno` com o número de quadros estragado pedia 8,7 GB de memória ao abrir, e o Windows fecharia o KV Stage (o `guard` só pega pânicos, não falta de memória). Agora a reserva fica limitada ao que o arquivo consegue ter. O catálogo (`scan`) também passa sem pânico com backups estragados na pasta.
@@ -137,7 +153,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **`kv-aliasing` com cada motor do synth com o DRIVE no máximo** (plano mestre, seção 9), na nota aguda. Os piores são o FM 4 op e o ADITIVO; os números estão em `docs/motores.md`.
 - **Documentos novos:** [`docs/format/README.md`](docs/format/README.md) (formato dos arquivos Nord, escrito a partir do código do KV) e [`docs/motores.md`](docs/motores.md) (o que cada um dos 16 motores do synth é, o que não tenta ser e quanto custa por voz).
 
-## 0.19.0 (20/12/2026): marcas de alteração (*)
+## 0.19.0 (20/12/2026, PR #62, commit 0e9ff7f, build 157): marcas de alteração (*)
 - Pedido do Kalvin: copiar o conceito das páginas 7 a 9 do manual do OD Stage (seção de programa); ele escolheu começar pelas marcas ("Começa pelas marcas").
 - Depois de abrir ou gravar um programa, o KV Stage compara o que está tocando com o programa como foi aberto e marca o que mudou com um asterisco:
   - nome do programa (tela de programas, linha 2): um * por seção mudada (*** = piano, synth e órgão);
@@ -213,56 +229,56 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - GitHub: `actions/checkout@v5` e `actions/upload-artifact@v6`, que rodam no Node.js 24 (o aviso "Node.js 20 is deprecated" sai do build; o Node.js 20 foi tirado dos runners em 23/09/2026).
 - O programa e o som são os mesmos, por isso a versão continua 0.18.2.
 
-## Sem versão nova (19/12/2026, PR #51, commit dd9b029): teste de AVX2 direto no processador
+## Sem versão nova (19/12/2026, PR #51, commit dd9b029, build 135): teste de AVX2 direto no processador
 - O atualizador da PR #50 perguntava ao Windows (`IsProcessorFeaturePresent(40)`) se o processador tem AVX2. No PC (Intel Core i7-8550U) o Windows respondeu sim e a dll AVX2 foi instalada, mas essa pergunta diz "não" em algumas versões antigas do Windows 10 mesmo quando o processador tem AVX2. Agora quem responde é um programa novo, `kv-cpu.exe` (publicado junto com as ferramentas no ramo `builds`), que pergunta direto ao processador (CPUID) e confere se o Windows aceita AVX (XGETBV). Ele confere tudo o que a dll AVX2 usa (AVX, AVX2, FMA, BMI1/2, F16C, LZCNT, MOVBE, XSAVE) e escreve `avx2: sim` ou `avx2: nao (falta ...)`. O atualizador mostra o nome do processador e essa resposta antes de trocar a dll; a pergunta ao Windows fica só de reserva, se o `kv-cpu.exe` não baixar ou não rodar. O GitHub roda o `kv-cpu.exe` a cada build. O programa e o som são os mesmos, por isso a versão continua 0.18.2.
 
-## Sem versão nova (19/12/2026, PR #50, commit b34ba3a): dll AVX2 automática no atualizador
+## Sem versão nova (19/12/2026, PR #50, commit b34ba3a, build 133): dll AVX2 automática no atualizador
 - `build/Atualizar-KV.ps1` confere se o processador tem AVX2 (pergunta ao Windows) e, se tiver, instala a `kv_nord.dll` feita para AVX2, que o GitHub já publicava em `kv-nord/avx2/` mas só era usada com a opção `-Avx2`. Medido na nuvem num núcleo (`KV_NUCLEOS=1`): "TUDO + todas as camadas" de 30,2% para 27,9%, "IR: TUDO + IR nos 3 AMPs e na Leslie" de 21,2% para 18,8%, "OS: só órgão, máxima" de 11,3% para 10,2%; os cenários leves ficam iguais. O som é o mesmo bit a bit: kv-golden 159 de 159 idênticos entre as duas dlls, com a SOBREAMOSTRAGEM DESLIGADA e na MÁXIMA. `-SemAvx2` volta para a dll comum; `-Avx2` continua forçando a AVX2. A linha da dll na saída do atualizador diz qual foi instalada, e o `diag.txt` e o SETTINGS mostram "AVX2" no fim da linha do motor. O programa e o som são os mesmos, por isso a versão continua 0.18.2.
 - Avaliação do documento "KV Stage — Instruções de Implementação (Performance + Qualidade)": medido com o kv-bench e o callgrind no cenário "só synth (A-D), máxima". O tempo de áudio vai para os efeitos de cada seção (AMP sobreamostrado, atrasos) e para as vozes do synth; misturar, aplicar ganho e zerar buffers não aparecem na medição (o compilador já faz isso com SIMD na dll AVX2). As bandas do EQ e do AMP ficam em série (a saída de uma entra na outra), então não dá para calcular 4 ou 8 bandas juntas como o documento sugere. Somar o filtro da sobreamostragem em 8 partes (SIMD) não ganhou tempo medido e mudaria o som no último bit, por isso ficou de fora. Unison (até 4 vozes com DETUNE), IR de corpo do piano e do CP (`PianoBodyIR`) e o equilíbrio dos microfones da Leslie (`LeslieMics`) já existem.
 
-## 0.18.2 (19/12/2026, PR #49, commit 1a95dfe)
+## 0.18.2 (19/12/2026, PR #49, commit 1a95dfe, build 131): ASIO ocupado pelo navegador: tenta de novo e passa para o Windows Audio com aviso
 - ASIO ocupado sem deixar o KV Stage mudo. No PC, com o navegador usando a UR22 pelo Windows, o driver ASIO não abre ("ASIO could not be opened") e o programa ficava sem som até fechar o navegador e abrir o KV de novo. Agora o script confere a cada 1,5 s se o áudio está aberto. Se o ASIO falhar, ele tenta o ASIO mais uma vez; se falhar de novo, passa para o "Windows Audio" (que divide a placa com o navegador) na UR22 (ou outra placa Steinberg/Yamaha), a 48000 Hz e com bloco de 480 quando a placa oferece, e mostra o aviso na tela do programa. Na próxima abertura ele tenta o ASIO primeiro. No SETTINGS, ao lado de AUDIO, aparece o driver e a placa em uso (ou o aviso), e o botão TENTAR ASIO volta para o ASIO quando o navegador largar a placa. Quem escolhe o Windows Audio no SETTINGS por conta própria não é mudado. O Windows Audio tem um pouco mais de atraso que o ASIO, por isso é só a reserva. Só os scripts do HISE mudam (`hise/Scripts/KVMotor.js`); entram no programa quando o `.exe` é gerado de novo no HISE. O motor e o som são os mesmos.
 
-## 0.18.1 (19/12/2026, PR #48, commit 2a28dc6)
+## 0.18.1 (19/12/2026, PR #48, commit 2a28dc6, build 129): `diag.txt` com versão, núcleos e trabalhos dos núcleos extras
 - O `diag.txt` passa a dizer qual motor está rodando e se os núcleos extras ajudam. Duas linhas novas logo abaixo da primeira: `versao:` (a mesma linha da tela SETTINGS: versão do motor, build do GitHub, commit, data e AVX2) e `processador:` (quantos núcleos o Windows mostra e quantos o motor usa, 1 do áudio mais os extras; com `KV_NUCLEOS` ligado, o valor aparece entre parênteses). E uma linha nova no fim: `trabalhos no ultimo segundo:`, com quantos trabalhos do bloco (camadas do synth, órgão, piano) a thread de áudio fez e quantos os núcleos extras fizeram. Se os extras ficarem em 0%, o Windows não está dando tempo a eles e o motor roda como antes, num núcleo só. O motivo: no PC, na 0.18.0 e na MAX com tudo ligado (138 s), os blocos acima de 100% caíram de 101 para 6, mas a média ficou em 43,1% (na 0.17.2 era 40,6%), e o `diag.txt` não mostrava se a divisão estava ligada. Contar os trabalhos é só somar um número por trabalho, sem pedir memória na thread de áudio. O som não muda; teste novo `versao_e_nucleos_no_diag`. Só a `kv_nord.dll` muda.
 
-## Sem versão nova (18/12/2026, PR #47, commit 6e38142): otimizador do Windows
+## Sem versão nova (18/12/2026, PR #47, commit 6e38142, build 127): otimizador do Windows
 - `build/Otimizar-Windows.ps1`: comando para rodar antes de tocar no PC. Guarda como o Windows está, liga o plano de energia "Alto desempenho", desliga a suspensão seletiva do USB nesse plano (a UR22 não é desligada para economizar energia), avisa se o navegador, o Windows Update ou a bateria podem atrapalhar, e abre o KV Stage com prioridade ALTA. Com `-Desfazer` volta o plano de energia e o USB como estavam. Não precisa ser administrador, não fecha nenhum programa e não apaga nada. O GitHub agora confere a sintaxe de todos os scripts `.ps1` de `build/`. O programa e o som são os mesmos, por isso a versão continua 0.18.0.
 
-## 0.18.0 (18/12/2026, PR #46, commit d45bf3a)
+## 0.18.0 (18/12/2026, PR #46, commit d45bf3a, build 125): Motor dividido entre os núcleos do processador (A11, chiado na MAX)
 - Motor dividido entre os núcleos do processador. No PC, com a SOBREAMOSTRAGEM na MAX e todas as camadas de cada seção ligadas, às vezes saía um chiado rápido, mais quando o navegador pesava. O `diag.txt` do PC mostrou o motivo: o motor rodava num núcleo só, e 101 blocos de áudio passaram de 100% do tempo (o pior chegou a 167%). Agora cada bloco é dividido em trabalhos que rodam ao mesmo tempo: cada camada do synth (A a D), o órgão inteiro e o piano inteiro. O resto do synth (VOCODER, AMP, efeitos) e o master continuam na thread de áudio do HISE, que também pega trabalhos e nunca espera um trabalho que ainda não começou: se o Windows atrasar os núcleos extras, o bloco sai como antes. Os núcleos extras (até 3: o processador menos um) dormem entre os blocos e, no Windows, pedem a prioridade de áudio (MMCSS "Pro Audio"). Medido na nuvem (4 núcleos), em % do tempo real: tudo com as 4 camadas do synth na MAX, de 68,0% para 27,8%; "TUDO + todas as camadas", MAX de 54,2% para 23,9% e ECO de 41,6% para 21,6%; "TUDO" sem sobreamostragem de 20,5% para 13,7%. No cenário mais leve (só o piano elétrico) a divisão custa 0,4 ponto (1,0% para 1,4%). O som é o mesmo bit a bit: kv-golden 159 de 159 idênticos à 0.17.2 com a SOBREAMOSTRAGEM DESLIGADA, ECO e MAX, e o teste novo `nucleos_extras_dao_o_mesmo_som_bit_a_bit` compara 0, 1 e 3 núcleos extras com tudo ligado. O teste sem alocação passa a contar também o que os núcleos extras fazem. Para medir num núcleo só (como antes): `KV_NUCLEOS=1` no kv-bench. Cenários novos no kv-bench: "OS: TUDO + synth A-D, máxima" e cada seção sozinha no mesmo cenário. Só a `kv_nord.dll` muda; os scripts e os 801 parâmetros são os mesmos.
 
-## 0.17.2 (18/12/2026, PR #45, commit a73d7b1)
+## 0.17.2 (18/12/2026, PR #45, commit a73d7b1, build 123): Sem estalo ao trocar a SOBREAMOSTRAGEM tocando (A10, achado no PC)
 - Sem estalo ao trocar a SOBREAMOSTRAGEM tocando (DESL / ECO / MAX, em EDITAR > MASTER > QUALIDADE). Quem ouviu foi o Kalvin no PC, na 0.17.1; o estalo já existia antes (0.17.0 igual). A causa: a troca muda o caminho do som de uma vez (outros filtros, outro atraso) e os filtros novos começam vazios, então a onda pulava. Medido com o synth tocando um acorde: trocar de ECO ou MAX para DESLIGADA saltava cerca de 8 vezes o passo normal da onda. Agora o motor abaixa o volume em 5 ms, faz a troca no silêncio, espera 3 ms os filtros novos encherem e volta o volume em 5 ms (uma pausa de ~13 ms, sem estalo). Teste novo `trocar_a_sobreamostragem_tocando_nao_estala_no_motor` (synth e órgão, 6 trocas seguidas: nenhum salto maior que 1,5 vez o normal). Fora da troca, nada muda: kv-golden 159 de 159 idênticos bit a bit à 0.17.1, com a SOBREAMOSTRAGEM desligada e em ECO; CPU igual. Só a `kv_nord.dll` muda.
 
-## 0.17.1 (18/12/2026, PR #44, commit 418daca)
+## 0.17.1 (18/12/2026, PR #44, commit 418daca, build 121): Seções e camadas alinhadas no tempo (A5, correção 6.2)
 - Seções e camadas alinhadas no tempo (correção 6.2 do plano da auditoria). A sobreamostragem e a válvula do AMP atrasam o som um pouco (36 amostras a 4x, 31 a 2x, 0,65 a 0,75 ms a 48 kHz), e esse atraso varia por caminho: o órgão com a SOBREAMOSTRAGEM ligada, cada camada do synth conforme o motor, o DRIVE e a saída, e cada cadeia de efeitos com o AMP ligado. Antes, quando piano, órgão e synth tocavam as mesmas notas, cada um saía num tempo diferente e a soma ficava com buracos no médio (no kv-golden, cenário "tudo" com ECONÔMICA: -3 dB em 403 Hz). Agora o motor mede o atraso de cada caminho ligado e segura os mais rápidos até o mais lento, separado em duas partes: as fontes (cada camada antes dos efeitos) e as cadeias de efeitos. Só os caminhos que tocam contam, então uma seção sozinha ou tudo DESLIGADO sem AMP não ganha atraso nenhum. Quando o atraso precisa mudar (ligar uma camada, trocar a SOBREAMOSTRAGEM, ligar o AMP), a troca é feita com uma passagem suave de 10 ms, sem estalo. Medido: SOBREAMOSTRAGEM DESLIGADA, 159 de 159 cenários do kv-golden idênticos bit a bit ao 0.17.0; ECONÔMICA, 158 de 159 idênticos e o "tudo" sem os buracos no médio (+3,3 dB em 403 Hz, de volta). CPU igual (kv-bench "TUDO, máxima" 47,6% antes, 47,8% depois). Testes novos: `atraso_alinha_as_secoes_pelo_caminho_mais_lento`, `atraso_alinha_as_cadeias_com_amp` e os de `latcomp.rs`. Só a `kv_nord.dll` muda; os scripts e os 801 parâmetros são os mesmos.
 
-## 0.17.0 (17/12/2026, PR #42, commit 158bcb8)
+## 0.17.0 (17/12/2026, PR #42, commit 158bcb8, build 119): Válvula do AMP sempre a 4x (A3, correção 6.1)
 - Válvula do AMP das cadeias de efeitos sempre a 4x (correção 6.1 do plano da auditoria): antes ela só rodava a 4x com a SOBREAMOSTRAGEM em ECONÔMICA ou MÁXIMA, e com a SOBREAMOSTRAGEM DESLIGADA (o padrão) as notas agudas com drive alto ganhavam um chiado metálico (serrilhado). Medido com o kv-aliasing, lá 6 (1760 Hz) a 48 kHz, válvula com drive no máximo: de -66 dB para -90 dB abaixo do sinal (inaudível). O volume e o timbre ficam iguais: no kv-golden, os cenários com o AMP mudam menos de 0,03 dB em qualquer banda, e os outros 154 de 159 saem idênticos bit a bit. Custo: com as 4 cadeias de efeitos cheias, cerca de 1 ponto a mais de um núcleo (o `kv-engine-teste` foi de ~14% para ~15% aqui). A cadeia com o AMP ligado passa a sair 36 amostras (0,75 ms a 48 kHz) depois das outras, o mesmo que já acontecia com a SOBREAMOSTRAGEM ligada; alinhar esse atraso entre as seções é a correção 6.2. Só a `kv_nord.dll` muda; os scripts e os 801 parâmetros são os mesmos.
 
-## 0.16.3 (17/12/2026, PR #41, commit 9d08a17)
+## 0.16.3 (17/12/2026, PR #41, commit 9d08a17, build 117): Coluna SYN D atrás dos menus, pela ordem das peças no projeto do PC (causa real)
 - Coluna SYN D atrás do EDITAR e do SETTINGS, sem sumir. A causa: o projeto do HISE no PC guarda a lista das peças do painel em `XmlPresetBackups/KVStageUIData/KVStageDesktop.xml` (a peça que vem depois na lista fica na frente). Essa lista é de 15/12 e não tem as 5 peças da coluna SYN D (fader, ON/OFF, SELECT e os 2 LEDs), então o HISE as punha no fim, depois do SETTINGS. O `build/Atualizar-KV.ps1` agora põe essas 5 peças logo antes do EDITAR nessa lista (guarda o arquivo antigo no backup; não mexe se já estiverem no lugar). O esconder da 0.16.2 saiu: a coluna continua visível, atrás dos menus. Só os scripts e o atualizador mudam; o som e o motor são os mesmos.
 
-## 0.16.2 (17/12/2026, PR #40, commit 9688bc3)
+## 0.16.2 (17/12/2026, PR #40, commit 9688bc3, build 115): Coluna SYN D escondida com os menus abertos (segunda tentativa)
 - Coluna SYN D escondida enquanto o EDITAR ou o SETTINGS está aberto: no PC, mesmo com a 0.16.1, a coluna SYN D (fader, ON/OFF, SELECT e LEDs) continuava aparecendo na frente do menu. Agora essas 5 peças somem quando um dos dois painéis abre e voltam quando fecha, seja qual for a ordem guardada no projeto do HISE. O fader e os botões guardam o valor; só deixam de aparecer. Só os scripts mudam; o som e o motor são os mesmos.
 
-## 0.16.1 (17/12/2026, PR #39, commit 95aa694)
+## 0.16.1 (17/12/2026, PR #39, commit 95aa694, build 113): SETTINGS sempre na frente (primeira tentativa para a coluna SYN D)
 - SETTINGS por cima de tudo: no PC, a coluna SYN D (fader, ON/OFF, SELECT e LEDs) aparecia na frente do menu SETTINGS, porque o projeto do HISE no PC guardou essas peças numa ordem antiga. Agora o SETTINGS fica sempre na frente (`setZLevel("AlwaysOnTop")`) e as páginas EDITAR na frente do painel (`setZLevel("Front")`), seja qual for a ordem guardada. Só os scripts mudam; o som e o motor são os mesmos.
 
-## 0.16.0 (17/12/2026, PR #38, commit ac442ab)
+## 0.16.0 (17/12/2026, PR #38, commit ac442ab, build 111): Synth com 4 colunas (SYN A a D)
 - Painel do synth com 4 colunas: SYN A, B, C e D, cada uma com fader, ON/OFF e SELECT (LED vermelho e verde). Era a versão feita só no PC em 15/12 (estava no pacote V4 da raiz, `Scripts/KVInterface.js` e `Images/kv/bg.png`), agora no projeto do HISE (`hise/`). O fundo `bg.png` passa a ter as 4 colunas (só a área das colunas do synth muda). Antes, a camada D dividia a 3ª coluna com a C (apertar SELECT da C de novo trocava a coluna para a D); isso saiu, cada camada tem a sua coluna. Os programas Nord continuam abrindo com a D desligada. O som e o motor não mudam.
 
-## 0.15.1 (17/12/2026, PR #37, commit e39f6ff)
+## 0.15.1 (17/12/2026, PR #37, commit e39f6ff): Teclado de 88 teclas ocupando o quadro inteiro; botões de efeito que não mudavam nada
 - Teclado da tela: o HISE desenhava um teclado menor (6 oitavas, baixo) no meio do quadro, por cima das 88 teclas do desenho do fundo. Era a opção `DefaultAppearance` ligada, que faz o HISE ignorar o tamanho pedido. Agora o teclado de 88 teclas ocupa o quadro inteiro, e a altura subiu de 119 para 122 para cobrir a faixa do desenho que aparecia embaixo. Testado no PC em 16/12. Só o desenho muda; o som e o motor são os mesmos.
 - Botões de efeito e arrastar valor nas telas: não mudavam nada e o console do HISE enchia de "KVMotor.js (607): Cannot assign to this expression". A conta que passa a posição do botão para o valor mudava um parâmetro da própria função, o que o HISE não deixa. Agora ela usa uma cópia local. Vinha desde a primeira versão no Git (já estava assim no PC).
 
-## 0.15.0 (17/12/2026, PR #36, commit 4a0dbb6)
+## 0.15.0 (17/12/2026, PR #36, commit 4a0dbb6, build 106): Ferramentas de medir no PC (`kv-bench`, `kv-golden`, `kv-aliasing`), tempo por bloco no `diag.txt`, atualizador `build/Atualizar-KV.ps1`
 - Ferramentas de medir no PC publicadas no ramo `builds`, ao lado da `kv-engine-teste.exe`: `kv-bench.exe` (quanto de um núcleo o motor usa em cada cenário pesado), `kv-golden.exe` (grava cenários fixos e compara o som de duas versões) e `kv-aliasing.exe` (mede o serrilhado de cada estágio). São as da Etapa 5 do plano da auditoria.
 - O `diag.txt` mostra o tempo que o motor leva em cada bloco de áudio: médio e pior do último segundo, quanto isso é do tempo que o bloco tinha (100% = o motor sozinho gastou o bloco todo, sem sobrar nada para o HISE) e quantos blocos passaram de 100% desde que o programa abriu, com o pior uso. Medido na fronteira com o HISE, sem pedir memória na thread de áudio. O som não muda.
 - `build/Atualizar-KV.ps1`: atualiza o PC de uma vez (puxa o main em `C:\KV\kv-stage`, guarda a dll e os scripts atuais em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`, copia os scripts do HISE, baixa as ferramentas para `C:\KV\ferramentas` e avisa se o nó do HISE precisa ser recompilado). Para se algo estiver fora do lugar, sem apagar nada. O GitHub confere a sintaxe do script a cada PR.
 
-## 0.14.0 (16/12/2026, PR #35, commit 727397a)
+## 0.14.0 (16/12/2026, PR #35, commit 727397a, build 104): Fim da lentidão no silêncio (A1) e proteção de pico (A2)
 - Motor mais leve no silêncio: com a FITA ou o TRAFO ligados no master, depois de soltar as notas, cada bloco de áudio levava até 17 vezes mais tempo (números minúsculos, os "denormais", que o processador calcula devagar). Agora o processador zera esses números enquanto o motor calcula (FTZ/DAZ, só durante o bloco do motor) e os filtros da fita e do trafo também os limpam. Medido: silêncio depois de tocar com FITA, TRAFO e CALOR ligados, de ~183 para ~12 µs por bloco de 64. O som não muda: no kv-golden, todos os cenários que ficam abaixo de -1 dBFS saem idênticos ou com diferença abaixo de -149 dB.
 - PROTEÇÃO DE PICO no fim do master: quando a soma passa de -1 dBFS, o volume abaixa sozinho (sem atraso; desce em ~1 ms e volta em ~150 ms) e a saída nunca chega a 0 dBFS. Abaixo de -1 dBFS não faz nada. Fica sempre ligada e não tem parâmetro novo (continuam 801). Antes, um acorde de 10 notas forte com piano, synth e órgão chegava a +5 dBFS e a placa cortava seco. Custo: 0,006% de um núcleo quando não age e 0,05% quando está segurando.
 
