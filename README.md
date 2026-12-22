@@ -237,7 +237,7 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
-| `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |
+| `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |

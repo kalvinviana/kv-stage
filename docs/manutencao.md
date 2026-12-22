@@ -1,7 +1,7 @@
 # Manutenção a cada 5 PRs
 
 Pedido do Kalvin (21/12/2026): a cada 5 PRs juntados no main, uma rodada de manutenção automática, para o
-projeto continuar organizado e leve antes da próxima atualização.
+projeto, no GitHub e no PC, continuar organizado e leve antes da próxima atualização.
 
 ## Quando roda
 
@@ -29,6 +29,13 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
    `kv-bench ficha`?
 5. **Documentos:** README, `docs/motores.md`, `docs/algoritmos.md`, `docs/limites-conhecidos.md`,
    `docs/arquitetura-audio.md`, planilha e relatório dizem o que o código faz hoje?
+6. **Organização do GitHub** (pedido de 21/12/2026: "deixar tudo organizado", dentro da manutenção):
+   `python3 tools/manutencao/organizar.py --ramos` mostra arquivos repetidos, gerados ou grandes demais, o que está
+   na raiz e fora do README, links quebrados e ramos que já entraram no main. O script só mostra. Os arquivos se
+   arrumam no PR da rodada. Um ramo só é apagado com o sim do Kalvin, e só se estiver na lista "já juntados".
+7. **Organização do PC** (`C:\KV`): a rotina roda na nuvem e só enxerga o PC quando ele está ligado e a pasta foi
+   liberada. Se enxergar, confere a pasta sem mudar nada. Se não, diz na resposta da rodada que o PC não foi
+   conferido. Nada no PC é apagado nem movido sem o sim do Kalvin.
 
 ## Regras
 
