@@ -5,6 +5,7 @@
 //! quando é pedida.
 
 pub mod ampsim;
+pub mod analise;
 pub mod clav;
 pub mod engine;
 pub mod fastmath;

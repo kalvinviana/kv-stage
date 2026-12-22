@@ -2405,9 +2405,21 @@ impl KvEngine {
             }
             x if (E_MIDI_CH_BASE..E_MIDI_CH_BASE + 3).contains(&x) => self.midi_ch[x - E_MIDI_CH_BASE] = idx.clamp(1, 16) as u8,
             x if (E_ACCEPT_SUS..=E_ACCEPT_EXPR).contains(&x) => {
-                self.accept[x - E_ACCEPT_SUS] = on;
-                if x == E_ACCEPT_EXPR && !on {
-                    self.expression = 1.0;
+                let era = std::mem::replace(&mut self.accept[x - E_ACCEPT_SUS], on);
+                // deixou de aceitar: solta o que estava pisado ou puxado. O gesto de soltar não vai mais
+                // chegar, e o pedal ou o bend ficavam presos (achado pelo `kv-golden sujeira`)
+                match x {
+                    E_ACCEPT_EXPR if !on => self.expression = 1.0,
+                    E_ACCEPT_SUS if era && !on => self.aplica_cc(64, 0),
+                    E_ACCEPT_PBMOD if era && !on => {
+                        self.aplica_bend(0.0);
+                        // (a aftertouch usa o mesmo vibrato: só mexe se a roda estava levantada)
+                        if self.va.morph_src[0] != 0.0 {
+                            self.aplica_cc(1, 0);
+                        }
+                    }
+                    E_ACCEPT_AT if era && !on && self.va.morph_src[1] != 0.0 => self.aftertouch(0.0),
+                    _ => {}
                 }
             }
             E_TRAFO_ON => self.trafo.on = on,
@@ -3216,14 +3228,7 @@ impl KvEngine {
             CC_AFTERTOUCH => {
                 // aftertouch: vibrato do synth, como a roda
                 if at {
-                    let v = value as f32 / 127.0;
-                    self.set_morph_src(1, v);
-                    self.va.vibrato_ctrl = v;
-                    self.fm.mod_wheel = v;
-                    for l in 0..3 {
-                        self.syn_l[l].vibrato_ctrl = v;
-                        self.fm_l[l].mod_wheel = v;
-                    }
+                    self.aftertouch(value as f32 / 127.0);
                 }
                 return;
             }
@@ -3237,6 +3242,22 @@ impl KvEngine {
             }
             _ => {}
         }
+        self.aplica_cc(number, value);
+    }
+
+    /// Aftertouch: vibrato do synth, como a roda.
+    fn aftertouch(&mut self, v: f32) {
+        self.set_morph_src(1, v);
+        self.va.vibrato_ctrl = v;
+        self.fm.mod_wheel = v;
+        for l in 0..3 {
+            self.syn_l[l].vibrato_ctrl = v;
+            self.fm_l[l].mod_wheel = v;
+        }
+    }
+
+    /// O controlador já aceito (ver `accept`).
+    fn aplica_cc(&mut self, number: u8, value: u8) {
         match number {
             64 => {
                 let down = value >= 64;
@@ -3298,6 +3319,10 @@ impl KvEngine {
         if !self.accept[1] {
             return;
         }
+        self.aplica_bend(value);
+    }
+
+    fn aplica_bend(&mut self, value: f32) {
         let c = value.clamp(-1.0, 1.0) * 200.0;
         self.va.bend_cents = c;
         self.fm.bend_semis = c / 100.0;
@@ -4329,6 +4354,35 @@ pub(crate) mod tests {
         chord(&mut e);
         let (l, _) = render(&mut e, 0.1);
         assert!(l.iter().all(|v| v.is_finite()));
+    }
+
+    #[test]
+    fn programa_que_nao_aceita_bend_ou_pedal_solta_os_dois() {
+        // o som depois de abrir um programa que não aceita: igual ao de quem nunca puxou nem pisou
+        let toca = |gesto: bool| {
+            let mut e = only(SEC_SYNTH);
+            if gesto {
+                e.pitch_bend(0.8);
+                e.controller(64, 127);
+                e.controller(1, 100);
+                e.controller(CC_AFTERTOUCH, 90);
+            }
+            for p in [E_ACCEPT_SUS, E_ACCEPT_PBMOD, E_ACCEPT_AT] {
+                e.set_param(p, 0.0);
+            }
+            render(&mut e, 0.1);
+            // o gesto de soltar chega depois e é ignorado, como na vida real
+            e.pitch_bend(0.0);
+            e.controller(64, 0);
+            e.note_on(60, 100);
+            let mut v = render(&mut e, 0.5).0;
+            e.note_off(60);
+            v.extend(render(&mut e, 1.0).0);
+            v
+        };
+        let (a, b) = (toca(false), toca(true));
+        assert!(rms(&a[..24_000]) > 1e-3 && rms(&a[60_000..]) < 1e-4);
+        assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()));
     }
 
     #[test]
