@@ -2,7 +2,7 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 21/12/2026 às 23:22 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 00:11 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **45 pendentes.**
 
@@ -52,7 +52,7 @@ Planilha: Atualizada em 21/12/2026 às 23:22 (versão 0.29.0). A aba 'O que falt
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
-| 96 | Decidir se o SIMD entra no motor que toca (vozes do synth primeiro; depois VOCODER, REVERB e válvula do AMP) | Média | Aguardando você | 3 Desempenho | PR #91 | 22/12: decidir depois da medida no PC. A simulação já cobre os 21 motores, os 3 modos da SOBREAMOSTRAGEM e os efeitos; de fora só o arpejo, as amostras Nord no synth, o piano e o órgão. Decidir à parte o modo rápido (polinômios), que ajuda o FM-X e muda o som em até -120 dBFS. |
+| 96 | Decidir se o SIMD entra no motor que toca (vozes do synth primeiro; depois VOCODER, REVERB e válvula do AMP) | Média | Aguardando você | 3 Desempenho | PR #91 | 22/12: decidir depois da medida no PC. A simulação já cobre os 21 motores, os 3 modos da SOBREAMOSTRAGEM e os efeitos; de fora só o arpejo, as amostras Nord no synth, o piano e o órgão. Decidir à parte o modo rápido, que ajuda o FM-X e muda o som em até -120 dBFS. |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
