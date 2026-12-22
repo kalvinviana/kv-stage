@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #94): repositório e PC organizados
+- Pedido do Kalvin: "deixar tudo organizado tanto no pc como no github, deixa de modo profissional". O som, os parâmetros e as telas não mudam.
+- **PC:** `build/Organizar-PC.ps1` mostra as sobras de `C:\KV`; com `-Aplicar` move para `C:\KV\arquivo` e com `-Desfazer` põe de volta. Nunca apaga.
+- **Atualizador:** copia também o `project_info.xml` e o código do nó (`kv_engine.h`, `kv_piano.h`), que antes eram copiados à mão; diz se o nó compilado é mais velho que o código, pela data; não repete um backup igual ao último; e confere a organização no fim.
+- **Repositório:** `docs/organizacao.md` tem o mapa do GitHub e do PC. O resto do pacote V4 saiu da raiz para `arquivo/pacote-v4/`, os mapas de amostras foram para `hise/SampleMaps/`, e saíram o `project_info.xml` da raiz (igual ao de `hise/`) e dois arquivos gerados pelo Python.
+
 ## Sem versão nova (21/12/2026, PR #92): manutenção a cada 5 PRs, primeira rodada
 - Pedido do Kalvin: "a cada 5 pr fazer manutençao automaticamente". `tools/manutencao/contar.py` conta os PRs juntados no main e `docs/manutencao.md` tem o roteiro, as regras e a tabela das rodadas. O som, os parâmetros e as telas não mudam.
 - **Organização na manutenção** (pedido do Kalvin): `tools/manutencao/organizar.py` mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados, e o roteiro passa a conferir também o `C:\KV`. Nada é apagado sozinho.

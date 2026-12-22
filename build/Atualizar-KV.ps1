@@ -14,15 +14,18 @@ Opcoes:
 
 O que faz:
   1. Atualiza C:\KV\kv-stage com o main do GitHub (so se nao houver mudancas locais).
-  2. Guarda a kv_nord.dll e os scripts atuais em C:\KV\backup\<data-hora>.
+  2. Guarda a kv_nord.dll e os scripts atuais em C:\KV\backup\<data-hora>. Se o ultimo backup
+     ja tem os mesmos arquivos, nao cria outro.
   3. Baixa a kv_nord.dll nova do ramo builds e poe em C:\KV\KVStage (a AVX2 se o
      processador tiver AVX2).
   4. Copia os scripts de kv-stage\hise\Scripts para C:\KV\KVStage\Scripts.
-  5. Poe a coluna SYN D antes do EDITAR e do SETTINGS na lista de pecas do projeto do HISE
+  5. Copia o project_info.xml (a versao) e o codigo do no (kv_engine.h e kv_piano.h), com backup.
+  6. Poe a coluna SYN D antes do EDITAR e do SETTINGS na lista de pecas do projeto do HISE
      (XmlPresetBackups\KVStageUIData\KVStageDesktop.xml), para ela ficar atras dos menus.
-  6. Baixa as ferramentas de teste para C:\KV\ferramentas.
-  7. Mostra a versao baixada e avisa se o no do HISE precisa ser recompilado.
-Nada e apagado: o que foi trocado fica no backup.
+  7. Baixa as ferramentas de teste para C:\KV\ferramentas.
+  8. Mostra a versao baixada e avisa se o no do HISE precisa ser recompilado.
+Nada e apagado: o que foi trocado fica no backup. Para guardar os backups velhos fora do caminho:
+build\Organizar-PC.ps1.
 #>
 param(
     [string]$Raiz = $(if ($env:KV_ROOT) { $env:KV_ROOT } else { 'C:\KV' }),
@@ -90,17 +93,38 @@ if (-not $SemGit) {
 }
 
 # 2. Backup do que vai ser trocado
-Passo "Guardando a versao atual em $Backup"
-New-Item -ItemType Directory -Force $Backup | Out-Null
-$dll = Join-Path $KV 'kv_nord.dll'
-if (Test-Path $dll) { Copy-Item $dll $Backup }
-$scriptsKV = Join-Path $KV 'Scripts'
-if (-not $SemScripts -and (Test-Path $scriptsKV)) { Copy-Item -Recurse $scriptsKV (Join-Path $Backup 'Scripts') }
-foreach ($t in 'versao-motor.txt', 'diag.txt') {
-    $f = Join-Path (Join-Path $KV 'kvnord') $t
-    if (Test-Path $f) { Copy-Item $f $Backup }
+function MesmaPasta($a, $b) {
+    if (-not ((Test-Path $a) -and (Test-Path $b))) { return ((Test-Path $a) -eq (Test-Path $b)) }
+    $la = @(Get-ChildItem -Recurse -File $a | ForEach-Object { $_.FullName.Substring($a.Length) + ' ' + (Get-FileHash $_.FullName).Hash } | Sort-Object)
+    $lb = @(Get-ChildItem -Recurse -File $b | ForEach-Object { $_.FullName.Substring($b.Length) + ' ' + (Get-FileHash $_.FullName).Hash } | Sort-Object)
+    ($la -join '|') -eq ($lb -join '|')
 }
-Ok 'backup feito'
+function Guardar($arquivo) {
+    # so para o que vai mesmo ser trocado; a pasta pode nao existir ainda
+    New-Item -ItemType Directory -Force $Backup | Out-Null
+    Copy-Item $arquivo $Backup -Force
+}
+Passo "Guardando a versao atual em $(Join-Path $Raiz 'backup')"
+$dll = Join-Path $KV 'kv_nord.dll'
+$scriptsKV = Join-Path $KV 'Scripts'
+$ultimo = Get-ChildItem -Directory (Join-Path $Raiz 'backup') -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d{8}-\d{4}$' } | Sort-Object Name | Select-Object -Last 1
+$igual = $false
+if ($ultimo -and (Test-Path $dll)) {
+    $igual = MesmoArquivo $dll (Join-Path $ultimo.FullName 'kv_nord.dll')
+    if ($igual -and -not $SemScripts) { $igual = MesmaPasta $scriptsKV (Join-Path $ultimo.FullName 'Scripts') }
+}
+if ($igual) {
+    Ok "o backup $($ultimo.Name) ja tem estes arquivos; nao criei outro"
+} else {
+    New-Item -ItemType Directory -Force $Backup | Out-Null
+    if (Test-Path $dll) { Copy-Item $dll $Backup }
+    if (-not $SemScripts -and (Test-Path $scriptsKV)) { Copy-Item -Recurse $scriptsKV (Join-Path $Backup 'Scripts') }
+    foreach ($t in 'versao-motor.txt', 'diag.txt') {
+        $f = Join-Path (Join-Path $KV 'kvnord') $t
+        if (Test-Path $f) { Copy-Item $f $Backup }
+    }
+    Ok "backup feito em $Backup"
+}
 
 # 3. Motor
 Passo 'Baixando a kv_nord.dll do ramo builds'
@@ -146,6 +170,24 @@ if (-not $SemScripts) {
     }
 }
 
+# 4a. Versao do projeto e codigo do no: antes isto era copiado a mao
+Passo 'Copiando a versao do projeto e o codigo do no'
+$hiseRepo = Join-Path $Repo 'hise'
+$pares = @('DspNetworks\ThirdParty\kv_engine.h', 'DspNetworks\ThirdParty\kv_piano.h')
+if (-not $SemScripts) { $pares = @('project_info.xml') + $pares }
+foreach ($rel in $pares) {
+    $novo = Join-Path $hiseRepo $rel
+    $atual = Join-Path $KV $rel
+    if (-not (Test-Path $novo)) { Aviso "nao achei $novo"; continue }
+    if (MesmoArquivo $novo $atual) { Ok "$rel ja esta igual"; continue }
+    if (Test-Path $atual) { Guardar $atual }
+    New-Item -ItemType Directory -Force (Split-Path $atual) | Out-Null
+    Copy-Item -Force $novo $atual
+    # a data vira a da copia, para saber depois se o no foi compilado antes ou depois dela
+    (Get-Item $atual).LastWriteTime = Get-Date
+    Ok "$rel atualizado"
+}
+
 # 4b. Ordem das pecas do painel no projeto do HISE: a peca que vem depois na lista fica na frente.
 # Pecas que nao estao na lista (as da coluna SYN D, de 17/12) o HISE poe no fim, na frente do SETTINGS.
 if (-not $SemScripts) {
@@ -184,7 +226,7 @@ if (-not $SemScripts) {
             if ($mudou -eq 0) {
                 Ok 'a coluna SYN D ja esta antes do EDITAR e do SETTINGS'
             } else {
-                Copy-Item $ui (Join-Path $Backup 'KVStageDesktop.xml')
+                Guardar $ui
                 $cfg = New-Object System.Xml.XmlWriterSettings
                 $cfg.Encoding = New-Object System.Text.UTF8Encoding($false)
                 $cfg.Indent = $true
@@ -213,18 +255,37 @@ foreach ($f in 'kv-golden.exe', 'kv-bench.exe') {
 try { Baixar 'kv-nord/golden-ref.txt' (Join-Path $Ferramentas 'golden-ref.txt'); Ok 'golden-ref.txt (assinaturas do som oficial)' } catch { Aviso "golden-ref.txt nao baixou ($($_.Exception.Message))" }
 Set-Content -Encoding ASCII -Path (Join-Path $Ferramentas 'versao.txt') -Value $versao
 
-# 6. No do HISE
+# 6. No do HISE: compara a data do no compilado com a do codigo
 Passo 'Conferindo o no do motor no HISE'
-$noNovo = Join-Path $Repo 'hise\DspNetworks\ThirdParty\kv_engine.h'
-$noPC = Join-Path $KV 'DspNetworks\ThirdParty\kv_engine.h'
-if ((Test-Path $noNovo) -and (Test-Path $noPC) -and -not (MesmoArquivo $noNovo $noPC)) {
-    Aviso 'o no do motor (kv_engine.h) do GitHub e diferente do que esta no projeto. Copie os arquivos de hise\DspNetworks\ThirdParty e, no HISE, use Export > Compile DSP networks as dll.'
+$pastaNo = Join-Path $KV 'DspNetworks\Binaries\dll\Dynamic Library'
+$no = Get-ChildItem $pastaNo -Filter 'KVStage*.dll' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^KVStage(\d*)\.dll$' } |
+    Sort-Object { [int]('0' + ($_.Name -replace '\D', '')) } | Select-Object -Last 1
+$codigo = @('kv_engine.h', 'kv_piano.h') | ForEach-Object { Join-Path $KV "DspNetworks\ThirdParty\$_" } | Where-Object { Test-Path $_ } | Get-Item | Sort-Object LastWriteTime | Select-Object -Last 1
+$recompilar = $false
+if (-not $no) {
+    $recompilar = $true
+    Aviso 'nao achei o no compilado'
+} elseif ($codigo -and $no.LastWriteTime -lt $codigo.LastWriteTime) {
+    $recompilar = $true
+    Aviso "o no compilado ($($no.Name), $($no.LastWriteTime.ToString('dd/MM HH:mm'))) e mais velho que o codigo ($($codigo.LastWriteTime.ToString('dd/MM HH:mm')))"
 } else {
-    Ok 'nao precisa recompilar o no por causa do motor'
+    Ok "o no $($no.Name) foi compilado depois do codigo atual"
+}
+if ($recompilar) { Aviso 'no HISE, use Export > Compile DSP networks as dll; depois feche e abra o HISE e exporte o KVStage.exe' }
+
+# 7. Sobras na pasta do KV: so confere (grava testes\organizacao.txt); nada e movido aqui
+$organizar = Join-Path $PSScriptRoot 'Organizar-PC.ps1'
+if (Test-Path $organizar) {
+    Passo 'Conferindo a organizacao das pastas'
+    try {
+        & $organizar -Raiz $Raiz *> $null
+        $sobras = (Get-Content (Join-Path $Raiz 'testes\organizacao.txt') | Select-String '^Sobras: (\d+)').Matches[0].Groups[1].Value
+        if ($sobras -eq '0') { Ok 'sem sobras' } else { Ok "$sobras sobra(s). Para ver: build\Organizar-PC.ps1; para guardar: build\Organizar-PC.ps1 -Aplicar" }
+    } catch { Aviso "nao consegui conferir ($($_.Exception.Message))" }
 }
 
 Write-Host ''
 Write-Host "PRONTO. Versao baixada: $versao" -ForegroundColor Green
-Write-Host "Backup em: $Backup"
+if (Test-Path $Backup) { Write-Host "Backup em: $Backup" }
 Write-Host 'Agora abra o HISE (passo 4 do roteiro) e confira a versao em SETTINGS.'
 Write-Host 'Para testar o PC: powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Testar-KV.ps1'
