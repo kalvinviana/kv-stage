@@ -1642,6 +1642,31 @@ impl KvSynth {
         self.arp_note = Some(n);
     }
 
+    /// O que a BOUTIQUE mostra ao vivo: a nota mais nova, com a mesma conta do corte do render
+    /// (sem o acento e o MORPH, que o desenho não mostra).
+    pub fn visor(&self) -> crate::visores::VisorSyn {
+        let p = self.lfo_ph;
+        let lfo = match self.lfo_shape {
+            LfoShape::Triangle => 1.0 - 4.0 * (p - 0.5).abs(),
+            LfoShape::SawUp => 2.0 * p - 1.0,
+            LfoShape::SawDown => 1.0 - 2.0 * p,
+            LfoShape::Square => if p < 0.5 { 1.0 } else { -1.0 },
+            LfoShape::SampleHold => self.lfo_sh,
+        };
+        let mut x = crate::visores::VisorSyn { lfo_fase: p, lfo_valor: lfo, ..Default::default() };
+        let Some(v) = self.voices.iter().filter(|v| v.active).max_by_key(|v| v.age) else { return x };
+        x.amp = (v.amp.stage, v.amp.v);
+        x.filtro = (v.fenv.stage, v.fenv.v);
+        x.freq = v.freq;
+        let sinal = if self.fenv_invert { -1.0 } else { 1.0 };
+        let oitavas = self.filter_env * v.fenv.v * sinal * 7.0
+            + if self.lfo_dest == LfoDest::Cutoff { lfo * self.lfo_amount * 4.0 } else { 0.0 }
+            + (v.vel - 0.7) * 0.6 * self.vel_filter.clamp(0.0, 1.0)
+            + self.key_track.clamp(0.0, 1.0) * (v.freq.max(1.0) / 261.6).log2().clamp(-4.0, 4.0);
+        x.corte = (self.cutoff * oitavas.exp2()).clamp(20.0, self.sr * 0.45);
+        x
+    }
+
     #[inline]
     fn lfo(&mut self) -> f32 {
         let prev = self.lfo_ph;

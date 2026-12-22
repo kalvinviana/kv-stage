@@ -45,6 +45,9 @@ fn idx(name: &str) -> usize {
     (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}"))
 }
 
+/// o que a tela pede ao vivo, trocando enquanto toca
+const VISORES: [u32; 7] = [0, 1, 10, 13, 20, 30, 40];
+
 /// Roda o cenário e devolve quantas alocações aconteceram dentro de `render_add`.
 fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
     // trabalhos do bloco feitos nos núcleos extras contam como áudio também
@@ -58,6 +61,7 @@ fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
     // um bloco antes, fora da conta: as wavetables/granular começam a ser geradas fora do áudio
     e.render_add(&mut l, &mut r);
     std::thread::sleep(std::time::Duration::from_millis(30));
+    let mut quadro = vec![0f32; kv_nord::visores::QUADRO];
     let antes = ALOCACOES.load(Ordering::Relaxed);
     let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84, 91, 96];
     // cenários com roteiro próprio (pedal, nota repetida, acordes...): tocam o roteiro, com os
@@ -80,8 +84,10 @@ fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
             }
             l.fill(0.0);
             r.fill(0.0);
+            e.visores.pede(VISORES[(b / 16) % VISORES.len()]);
             NO_AUDIO.with(|c| c.set(true));
             e.render_add(&mut l, &mut r);
+            e.visores.quadro(256, &mut quadro);
             NO_AUDIO.with(|c| c.set(false));
         }
         return ALOCACOES.load(Ordering::Relaxed) - antes;
@@ -103,8 +109,10 @@ fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
         }
         l.fill(0.0);
         r.fill(0.0);
+        e.visores.pede(VISORES[(b / 16) % VISORES.len()]);
         NO_AUDIO.with(|c| c.set(true));
         e.render_add(&mut l, &mut r);
+        e.visores.quadro(256, &mut quadro);
         NO_AUDIO.with(|c| c.set(false));
     }
     ALOCACOES.load(Ordering::Relaxed) - antes

@@ -1106,6 +1106,8 @@ const var KVP = {
     SynDArpPattern: 1104,
     SynDArpPatternLength: 1105
 };
+// o que a tela quer ver ao vivo: depois dos parâmetros do motor (só o nó 0.35.0 em diante tem)
+const var KVP_VISORES = 1106;
 const var KVP_OFFSET = 2;
 const var KVP_RANGE = [
     [0, 1000, 0],

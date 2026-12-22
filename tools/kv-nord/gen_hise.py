@@ -24,6 +24,9 @@ h = f'''// =====================================================================
 //   em C:\\KV\\KVStage\\kvnord\\fm.txt e muda este parâmetro; os nomes das vozes saem em
 //   C:\\KV\\KVStage\\kvnord\\fm-nomes.txt.
 // - Parâmetros 2..{N+1}: os parâmetros do motor, com o valor real (Hz, ms, dB...).
+// - Parâmetro {N+2} "Visores": o que a tela quer ver ao vivo (0 nada, 1 luzes do STAGE, 10+ visores da
+//   BOUTIQUE; ver tools/kv-nord/src/visores.rs). O motor monta um quadro umas 30 vezes por segundo
+//   e o nó o entrega ao script pelo DisplayBuffer 0.
 // ============================================================================
 #pragma once
 
@@ -51,6 +54,8 @@ struct KvEngineApi
 	using RenderFn = void (*)(void*, float*, float*, uint32_t);
 	using CountFn = uint32_t (*)();
 	using FmListFn = int32_t (*)(const void*, const char*, const char*);
+	using VisModoFn = void (*)(const void*, uint32_t);
+	using VisFn = int32_t (*)(void*, uint32_t, float*, uint32_t);
 
 	NewFn create = nullptr;
 	FreeFn destroy = nullptr;
@@ -64,6 +69,8 @@ struct KvEngineApi
 	RenderFn render = nullptr;
 	CountFn count = nullptr;
 	FmListFn loadFm = nullptr;
+	VisModoFn visModo = nullptr; // opcionais, como o setChannel
+	VisFn visores = nullptr;
 
 	bool ok() const
 	{{
@@ -86,6 +93,9 @@ private:
 		KvEngineApi a;
 #if JUCE_WINDOWS
 		auto dll = folder().getChildFile("kv_nord.dll");
+#else
+		auto dll = folder().getChildFile("libkv_nord.so"); // só para testar o nó fora do PC
+#endif
 		auto* h = new juce::DynamicLibrary(); // fica aberta enquanto o programa roda
 		if (h->open(dll.getFullPathName()))
 		{{
@@ -104,13 +114,14 @@ private:
 				a.render = (RenderFn)h->getFunction("kve_render");
 			a.count = (CountFn)h->getFunction("kve_param_count");
 			a.loadFm = (FmListFn)h->getFunction("kve_load_fm_list");
+			a.visModo = (VisModoFn)h->getFunction("kve_visores_modo");
+			a.visores = (VisFn)h->getFunction("kve_visores");
 		}}
-#endif
 		return a;
 	}}
 }};
 
-template <int NV> struct kv_engine : public data::base
+template <int NV> struct kv_engine : public data::display_buffer_base<true>
 {{
 	SNEX_NODE(kv_engine);
 
@@ -129,7 +140,8 @@ template <int NV> struct kv_engine : public data::base
 	static constexpr int NumSliderPacks = 0;
 	static constexpr int NumAudioFiles = 0;
 	static constexpr int NumFilters = 0;
-	static constexpr int NumDisplayBuffers = 0;
+	static constexpr int NumDisplayBuffers = 1;
+	static constexpr int TamVisores = 1024; // um quadro (visores::QUADRO)
 	static constexpr int NumEngineParams = {N};
 
 	kv_engine()
@@ -145,7 +157,7 @@ template <int NV> struct kv_engine : public data::base
 			KvEngineApi::get().destroy(engine);
 	}}
 
-	void prepare(PrepareSpecs specs)
+	void prepare(PrepareSpecs specs) override
 	{{
 		auto& api = KvEngineApi::get();
 		if (!api.ok())
@@ -159,6 +171,8 @@ template <int NV> struct kv_engine : public data::base
 			engine = api.create(sampleRate);
 			for (int i = 0; i < NumEngineParams; i++)
 				api.setParam(engine, (uint32_t)i, values[i]);
+			if (api.visModo != nullptr)
+				api.visModo(engine, visModo);
 			// motor novo (outra taxa de amostragem): abre de novo tudo o que estava aberto
 			for (auto& p : loadedPaths)
 				api.loadPiano(engine, p.toRawUTF8());
@@ -205,14 +219,25 @@ template <int NV> struct kv_engine : public data::base
 
 		auto& fixData = data.template as<ProcessData<2>>();
 		float** chans = fixData.getRawDataPointers();
-		api.render(engine, chans[0], chans[1], (uint32_t)fixData.getNumSamples());
+		auto n = (uint32_t)fixData.getNumSamples();
+		api.render(engine, chans[0], chans[1], n);
+
+		// quadro novo para a tela: o script deixa o DisplayBuffer com TamVisores, então cada
+		// quadro o preenche inteiro e o script lê sempre do começo
+		if (api.visores != nullptr && api.visores(engine, n, quadro, TamVisores) != 0)
+		{{
+			DataReadLock sl(this);
+			if (this->rb != nullptr && this->rb->getReadBuffer().getNumSamples() == TamVisores)
+			{{
+				const float* canais[1] = {{ quadro }};
+				this->rb->write(canais, 1, TamVisores);
+			}}
+		}}
 	}}
 
 	template <typename T> void processFrame(T& data) {{}}
 
 	int handleModulation(double& value) {{ return 0; }}
-
-	void setExternalData(const ExternalData& data, int index) {{}}
 
 	template <int P> void setParameter(double v)
 	{{
@@ -221,6 +246,8 @@ template <int NV> struct kv_engine : public data::base
 		if constexpr (P == 1)
 			loadFm();
 {cases}
+		if constexpr (P == {N+OFF})
+			setVisores(v);
 	}}
 
 	void createParameters(ParameterDataList& data)
@@ -228,6 +255,7 @@ template <int NV> struct kv_engine : public data::base
 		{{ parameter::data p("CarregarPiano", {{ 0.0, 1000.0, 1.0 }}); registerCallback<0>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }}
 		{{ parameter::data p("CarregarFM", {{ 0.0, 1000.0, 1.0 }}); registerCallback<1>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }}
 {chr(10).join(regs)}
+		{{ parameter::data p("Visores", {{ 0.0, 99.0, 1.0 }}); registerCallback<{N+OFF}>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }}
 	}}
 
 private:
@@ -237,6 +265,14 @@ private:
 		auto& api = KvEngineApi::get();
 		if (engine != nullptr && api.ok())
 			api.setParam(engine, (uint32_t)i, (float)v);
+	}}
+
+	void setVisores(double v)
+	{{
+		visModo = (uint32_t)jmax(0.0, v);
+		auto& api = KvEngineApi::get();
+		if (engine != nullptr && api.ok() && api.visModo != nullptr)
+			api.visModo(engine, visModo);
 	}}
 
 	void loadFromFile()
@@ -286,12 +322,15 @@ private:
 	StringArray loadedTags, loadedPaths;
 	String pendingScan;
 	float values[NumEngineParams];
+	uint32_t visModo = 0;
+	float quadro[TamVisores] = {{}};
 }};
 }}
 '''
 open(os.path.join(hise, 'DspNetworks/ThirdParty/kv_engine.h'), 'w', newline='\r\n').write(h)
 js = "// GERADO por tools/kv-nord/gen_hise.py: índice de cada parâmetro no módulo kv_engine\n// (0 = CarregarPiano, 1 = CarregarFM; os do motor começam em 2).\nconst var KVP = {\n"
 js += ",\n".join(f'    {p["name"]}: {i+OFF}' for i, p in enumerate(params)) + "\n};\n"
+js += f"// o que a tela quer ver ao vivo: depois dos parâmetros do motor (só o nó 0.35.0 em diante tem)\nconst var KVP_VISORES = {N+OFF};\n"
 js += "const var KVP_OFFSET = 2;\nconst var KVP_RANGE = [\n    [0, 1000, 0],\n    [0, 1000, 0],\n" + ",\n".join(f'    [{p["min"]}, {p["max"]}, {p["def"]}]' for p in params) + "\n];\n"
 # tier de cada parâmetro (Boutique: bolinhas e painel TIER): 0 macro do Stage, 1 painel do Stage,
 # 2 só na Boutique, 3 escondido; na mesma ordem do KVP_RANGE (índice = KVP[nome])

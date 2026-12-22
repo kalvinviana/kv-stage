@@ -87,10 +87,12 @@ def knob(cx, cy, size, rot, id=None):
     COMP.append(dict(type='knob', id=kid, x=cx - o / 2, y=cy - o / 2, w=o, h=o, size=size, value=round((rot + 135) / 270, 3)))
     P.append(knob_html(cx - o / 2, cy - o / 2, size, rot))
 
+# só o risco e a serrilha giram; a sombra e o brilho ficam parados, como a luz
 def knob_html(l, t, size, rot):
     o = size + 18; arc = rot + 135
     return (f'<div style="position:absolute;left:{l}px;top:{t}px;width:{o}px;height:{o}px"><div class="ring" style="background:conic-gradient(from 225deg,#ff2a2a 0deg {arc}deg,#4a0b10 {arc}deg 270deg,transparent 270deg)"></div>'
-            f'<div class="knob" style="left:9px;top:9px;width:{size}px;height:{size}px;transform:rotate({rot}deg)"><div class="ind" style="height:{max(8, size // 3)}px"></div></div></div>')
+            f'<div class="knob" style="left:9px;top:9px;width:{size}px;height:{size}px"><div class="gira serra" style="transform:rotate({rot}deg)"></div><div class="tampa"></div>'
+            f'<div class="gira" style="transform:rotate({rot}deg)"><div class="ind" style="height:{max(8, size // 3)}px"></div></div></div></div>')
 
 def box(x, y, w, h, title=None):
     a(f'<div class="box" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px"></div>')
@@ -113,7 +115,7 @@ def fader(x, top, bot, cap, meter=True, lit=0):
     fid = nid('Fader')
     COMP.append(dict(type='fader', id=fid, x=x - 15, y=top - 6, w=38, h=(bot - top) + 12, travel=bot - top, value=v))
     FADERS.append((x, top, bot))
-    P.append(f'<div class="fcap" style="left:{x-15}px;top:{cap}px"></div>')
+    P.append(f'<div class="fcap" style="left:{x-13}px;top:{cap}px"></div>')
 
 def drawbar(x, col, pull, i):
     a(f'<div class="ftrack" style="left:{x+9}px;top:824px;height:216px;width:8px"></div>')
@@ -125,7 +127,7 @@ def drawbar_html(l, t, col, pull):
     top = 826 + pull * 14
     hb = top - 820 + 20
     s = (f'<div style="position:absolute;left:{l}px;top:{t}px;width:50px;height:150px">'
-         f'<div style="position:absolute;left:2px;top:2px;width:30px;height:{hb}px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),{col};box-shadow:0 4px 6px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>')
+         f'<div style="position:absolute;left:2px;top:2px;width:30px;height:{hb}px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,rgba(0,0,0,.4),rgba(255,255,255,.28) 40%,rgba(0,0,0,.4)),{col};box-shadow:0 2px 2px rgba(0,0,0,.6),inset 0 -3px 0 rgba(0,0,0,.35)"></div>')
     for k in range(8):
         on = k < pull
         s += f'<div style="position:absolute;left:35px;top:{10+k*14}px;width:11px;height:10px;border-radius:1px;background:{"#ff2a2a" if on else "#160606"};box-shadow:inset 0 0 0 1px #000{",0 0 4px #ff2a2a" if on else ""};font:8px/10px Inter;color:{"#fff" if on else "#555"};text-align:center">{k+1}</div>'
@@ -149,8 +151,8 @@ COMP.append(dict(type='keyboard', id='Keyboard', x=94, y=1098, w=1090, h=122))
 extra_css = '''
 .ledoff,.ledon{position:absolute;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 1px 1px rgba(255,255,255,.45)}
 .ledoff.ledr{background:#4a1010}.ledoff.ledg{background:#123d12}
-.ledon.ledr{background:#ff2a2a;box-shadow:0 0 7px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)}
-.ledon.ledg{background:#5dff5d;box-shadow:0 0 7px #5dff5d,inset 0 1px 1px rgba(255,255,255,.45)}
+.ledon.ledr{background:#ff2a2a;box-shadow:0 0 4px #ff2a2a,inset 0 1px 1px rgba(255,255,255,.45)}
+.ledon.ledg{background:#5dff5d;box-shadow:0 0 4px #5dff5d,inset 0 1px 1px rgba(255,255,255,.45)}
 .btn.down{background:linear-gradient(180deg,#151515 0%,#262626 100%);box-shadow:inset 0 2px 3px rgba(0,0,0,.8),0 1px 1px rgba(0,0,0,.6)}
 '''
 CSS = css + extra_css
@@ -159,8 +161,10 @@ def page(inner, w, h, bg=FRAME_BG):
     return (f'<!doctype html><html><head><meta charset="utf-8"><style>html,body{{margin:0;background:transparent}}{CSS}</style></head>'
             f'<body><div id="root" style="position:relative;width:{w}px;height:{h}px;background:{bg};font-family:Inter,system-ui,sans-serif;overflow:hidden">{inner}</div></body></html>')
 
+# cada quadro é cortado no próprio tamanho: sem isso a sombra de um quadro aparecia no alto do seguinte
+# (risco escuro em cima do botão). As sombras têm de caber na folga do quadro: tools/qa/sombras.py confere
 def strip_page(frames, fw, fh):
-    inner = ''.join(f'<div style="position:absolute;left:0;top:{i*fh}px;width:{fw}px;height:{fh}px">{f}</div>' for i, f in enumerate(frames))
+    inner = ''.join(f'<div style="position:absolute;left:0;top:{i*fh}px;width:{fw}px;height:{fh}px;overflow:hidden">{f}</div>' for i, f in enumerate(frames))
     return page(inner, fw, fh * len(frames), bg='transparent')
 
 def shoot(browser, html, path):
@@ -190,13 +194,14 @@ with sync_playwright() as pw:
         f0 = f'<div class="ledoff led{c}" style="left:4px;top:4px"></div>'
         f1 = f'<div class="ledon led{c}" style="left:4px;top:4px"></div>'
         shoot(b, strip_page([f0, f1], 15, 15), IMG + f'/led_{c}.png')
-    # faders (um filmstrip por comprimento de trilho)
+    # faders (um filmstrip por comprimento de trilho); a peça tem 34 px com a borda, no meio dos 38:
+    # cabe inteira na imagem e sobra um vão até as luzes ao lado
     for travel in sorted({c['travel'] for c in COMP if c['type'] == 'fader'}):
         n = 48; frames = []
         for i in range(n):
             v = i / (n - 1)
-            cap = (6 - 4) + (1 - v) * ((travel - 20) - (-4))   # relativo ao topo do componente
-            frames.append(f'<div class="fcap" style="left:0;top:{cap:.2f}px"></div>')
+            cap = 2 + (1 - v) * (travel - 20)   # relativo ao topo do componente
+            frames.append(f'<div class="fcap" style="left:2px;top:{cap:.2f}px"></div>')
         shoot(b, strip_page(frames, 38, travel + 12), IMG + f'/fader{travel}.png')
     # drawbars (9 posições, 0 a 8), um por cor
     names = {'#7a4a2a': 'brown', '#f2f2f2': 'white', '#202020': 'black'}
