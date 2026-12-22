@@ -11,17 +11,9 @@ on:
       - "tools/licencas/**"
       - "build/*.ps1"
       - ".github/workflows/kv-biblioteca.yml"
-  # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada)
+  # em cada PR também: compila e roda os testes antes de juntar (sem publicar nada). Sem filtro de pastas
+  # aqui: o main exige o "build", e um PR só de documentos passa porque o job "mudou" pula o "build"
   pull_request:
-    paths:
-      - "tools/kv-biblioteca/**"
-      - "tools/kv-nord/**"
-      - "hise/DspNetworks/**"
-      - "hise/Scripts/**"
-      - "tools/hise-check/**"
-      - "tools/licencas/**"
-      - "build/*.ps1"
-      - ".github/workflows/kv-biblioteca.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -30,7 +22,26 @@ concurrency:
   group: kv-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  mudou:
+    name: O que mudou
+    runs-on: ubuntu-latest
+    outputs:
+      compilar: ${{ steps.ver.outputs.compilar }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: ver
+        # num PR, HEAD^1 é o main; fora dele compila sempre (o push já tem o filtro de pastas)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || git diff --name-only HEAD^1 HEAD | tee /dev/stderr | grep -qE '^(tools/(kv-biblioteca|kv-nord|hise-check|licencas)/|hise/(DspNetworks|Scripts)/|build/.*\.ps1$|\.github/workflows/kv-biblioteca\.yml$)'; then
+            echo "compilar=sim" >> "$GITHUB_OUTPUT"
+          else
+            echo "compilar=nao" >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: mudou
+    if: needs.mudou.outputs.compilar == 'sim'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5

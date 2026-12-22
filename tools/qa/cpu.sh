@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Compara a CPU do motor de agora com a de outro commit, em instruções (callgrind): o número não oscila
 # com a máquina. Falha se subir mais que o limite, a não ser que o CHANGELOG novo diga "A CPU sobe".
+# Só conta a rotina de áudio (render_add): a thread que prepara as wavetables ao abrir faz mais ou menos
+# contas conforme a máquina e já deu +49% falso.
 # uso: tools/qa/cpu.sh [commit de base, padrão origin/main] [limite em %, padrão 3]
 set -euo pipefail
 BASE=${1:-origin/main}; LIMITE=${2:-3}
@@ -10,8 +12,9 @@ git -C "$RAIZ" worktree add -q --detach "$T/base" "$BASE"
 export KV_NUCLEOS=1 KV_BENCH_SEG=1 KV_BENCH_FILTRO="máxima, bloco 128"
 medir() { # pasta do repositório, nome
   (cd "$1/tools/kv-nord" && cargo build -q --release --bin kv-bench)
-  (cd "$T" && valgrind --tool=callgrind --callgrind-out-file="$2.cg" "$1/tools/kv-nord/target/release/kv-bench" > "$2.txt" 2> "$2.log") || { cat "$T/$2.log"; exit 1; }
+  (cd "$T" && valgrind --tool=callgrind --toggle-collect='*KvEngine*render_add*' --callgrind-out-file="$2.cg" "$1/tools/kv-nord/target/release/kv-bench" > "$2.txt" 2> "$2.log") || { cat "$T/$2.log"; exit 1; }
   sed -n 's/^\(summary\|totals\): *\([0-9]*\).*/\2/p' "$T/$2.cg" | tail -1 > "$T/$2.n"
+  [ "$(cat "$T/$2.n")" -gt 1000000 ] 2>/dev/null || { echo "callgrind não contou nada em $2: render_add mudou de nome?"; exit 1; }
 }
 medir "$T/base" antes & P=$!
 medir "$RAIZ" agora

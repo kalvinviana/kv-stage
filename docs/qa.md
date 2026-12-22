@@ -15,6 +15,10 @@ Este documento diz o que cada termo é aqui, onde roda e o que impede um erro de
 | **Regression testing** (regressão) | Som: `kv-golden` compara cada cenário, bit a bit, com o último build publicado. CPU: instruções do cenário mais pesado contra o main. Programas salvos: tabelas congeladas em `tools/kv-nord/compat/` | todo PR | sim |
 | **CI/CD** | CI: "Ferramentas KV (Windows)", "QA", "Segurança (CodeQL)" e "tarefas". CD: com tudo verde no main, a `kv_nord.dll` e as ferramentas saem no ramo `builds`, e o `Atualizar-KV.ps1` leva para o PC | todo PR e todo main | sim |
 
+**Trava do main** (decisão do Kalvin, 22/12/2026): o GitHub só junta um PR com `build`, `Scripts e telas`,
+`Dependências, arquivos gerados e CPU` e `verificar` verdes. Num PR que não toca no código, o `build` é pulado e conta
+como verde. Para mudar: Settings > Branches, no GitHub.
+
 O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não é automática.
 
 ## O que o CI passou a barrar
@@ -60,4 +64,4 @@ tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrin
 
 | Data | O que foi conferido | Resultado | Defeitos achados |
 |---|---|---|---|
-@@RODADA@@
+| 22/12/2026 | PRs #102, #103, #105 e #106 juntos, sobre a 0.32.0 (seria a 0.32.3) | 257 testes, 500 histórias sorteadas e 741 casos de SIMD certos; os 1797 cenários da 0.32.0 iguais bit a bit; nenhum tamanho de bloco fora da tolerância; CPU -0,1%; 51 telas sem erro. Falta o PC | Nenhum no motor nem nas telas. Conflitos só em documentos e no número da versão: juntar na ordem #102, #105, #103, #106 |
