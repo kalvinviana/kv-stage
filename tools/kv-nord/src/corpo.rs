@@ -3,11 +3,12 @@
 //! 1. Estéreo: o grave (abaixo de ~130 Hz) fica no centro; em cima dele, primeiras reflexões
 //!    curtas (5 a 40 ms, como uma sala pequena), diferentes de cada lado. É o que falta aos motores
 //!    que saem secos e em mono. Não é um reverb: não deixa cauda.
-//! 2. Carne no grave: um grave de synth filtrado (ou um bumbo) quase não tem nada entre 200 e
-//!    1000 Hz: treme, mas não enche. O grave passa por uma válvula em paralelo e só os harmônicos
-//!    novos dessa faixa entram no som. O grave original não muda.
-//! 3. Brilho: harmônicos novos acima de 3 kHz, tirados do que toca entre 1,5 e 6 kHz, e um realce
-//!    largo e leve de presença (até +3 dB acima de uns 2 kHz).
+//! 2. Cor: um pouco mais de médio-grave (200 a 500 Hz, onde o som "enche") e de presença (acima
+//!    de uns 2 kHz).
+//!
+//! Tudo aqui é linear, de propósito: a primeira versão passava a mixagem por duas curvas de
+//! saturação e somava 20% de distorção aos acordes. Harmônico novo só se cria em cada nota
+//! separada (`enche_grave` em `synth.rs`).
 //!
 //! Em mono nada some: as reflexões de cada lado têm tempos diferentes e não são o inverso uma da
 //! outra. `amount` 0 = sinal intacto.
@@ -44,10 +45,7 @@ pub struct Corpo {
     entra: [Um; 2],
     sai: [Um; 2],
     lado: [Um; 2],
-    ex: [[Um; 4]; 2],
-    env: f32,
-    gr: [[Um; 5]; 2],
-    env_gr: f32,
+    cor: [[Um; 3]; 2],
     parado: u32,
 }
 
@@ -62,10 +60,7 @@ impl Corpo {
             entra: Default::default(),
             sai: Default::default(),
             lado: Default::default(),
-            ex: Default::default(),
-            env: 0.0,
-            gr: Default::default(),
-            env_gr: 0.0,
+            cor: Default::default(),
             parado: 0,
         }
     }
@@ -75,12 +70,10 @@ impl Corpo {
             return;
         }
         let k = |f: f32| 1.0 - (-TAU * f / self.sr).exp();
-        let (k_lado, k_in, k_out, k_a, k_b) = (k(130.0), k(170.0), k(5200.0), k(1500.0), k(3000.0));
-        let (sobe, desce) = (k(60.0), k(3.0));
+        let (k_lado, k_in, k_out) = (k(130.0), k(170.0), k(5200.0));
         let refl = 0.30 * self.amount;
-        let brilho = 0.55 * self.amount;
-        let (k_g, k_h, k_t, k_p) = (k(180.0), k(150.0), k(2200.0), k(2200.0));
-        let (carne, presenca) = (0.9 * self.amount, 0.42 * self.amount);
+        let (k_a, k_b, k_p) = (k(180.0), k(550.0), k(2200.0));
+        let (corpo, presenca) = (0.35 * self.amount, 0.45 * self.amount);
         for i in 0..l.len().min(r.len()) {
             let mut x = [l[i], r[i]];
             if x[0].abs() < 1e-9 && x[1].abs() < 1e-9 {
@@ -98,42 +91,21 @@ impl Corpo {
             let s = s1 - self.lado[1].lp(s1, k_lado);
             let s = s0 + (s - s0) * self.amount;
             x = [m + s, m - s];
-            // nível, para o brilho acompanhar o volume em vez de distorcer o que é forte
-            let a = x[0].abs().max(x[1].abs());
-            self.env += (a - self.env) * if a > self.env { sobe } else { desce };
-            let inv = 1.0 / (self.env + 1e-4);
             for c in 0..2 {
                 self.buf[c][self.w] = x[c] - self.entra[c].lp(x[c], k_in);
             }
-            // grave dos dois lados junto (ele já está no centro)
-            let g0 = 0.5 * (x[0] + x[1]);
-            let g1 = self.gr[0][0].lp(g0, k_g);
-            let g1 = self.gr[0][1].lp(g1, k_g);
-            let ag = g1.abs();
-            self.env_gr += (ag - self.env_gr) * if ag > self.env_gr { sobe } else { desce };
-            // (a fundamental que sobra no saturado sai no passa-altas)
-            let u = g1 / (self.env_gr + 1e-4) * 6.0;
-            let z = crate::fastmath::tanh_offset(u, 0.5, 0.462_117_16) * self.env_gr;
-            let z = z - self.gr[0][2].lp(z, k_h);
-            let z = z - self.gr[0][3].lp(z, k_h);
-            let z = self.gr[0][4].lp(z, k_t);
-            let cheio = carne * z;
             for c in 0..2 {
                 let mut y = 0.0;
                 for (j, &(_, g, de)) in REFLEXOS[c].iter().enumerate() {
                     y += g * self.buf[c ^ de][(self.w + N - self.tap[c][j]) % N];
                 }
                 let y = self.sai[c].lp(y, k_out);
-                let e = &mut self.ex[c];
-                let h = x[c] - e[0].lp(x[c], k_a);
-                let h = h - e[1].lp(h, k_a);
-                let u = h * inv * 3.0;
-                // o que a válvula acrescenta (sem a parte reta), só acima de 3 kHz
-                let z = (crate::fastmath::tanh_offset(u, 0.35, 0.336_376) / 0.886_8 - u) * self.env * (1.0 / 3.0);
-                let z = z - e[2].lp(z, k_b);
-                let z = z - e[3].lp(z, k_b);
-                let p = x[c] - self.gr[1][c].lp(x[c], k_p);
-                x[c] += refl * y + brilho * z + cheio + presenca * p;
+                let e = &mut self.cor[c];
+                // banda larga em volta de 300 Hz
+                let b = x[c] - e[0].lp(x[c], k_a);
+                let b = e[1].lp(b, k_b);
+                let p = x[c] - e[2].lp(x[c], k_p);
+                x[c] += refl * y + corpo * b + presenca * p;
             }
             self.w = (self.w + 1) % N;
             l[i] = x[0];
@@ -164,6 +136,25 @@ mod tests {
     fn desligado_nao_mexe() {
         let (x, l, r) = passa(0.0, 440.0, 1.0);
         assert!(l == x && r == x);
+    }
+
+    /// Uma nota pura sai pura: nada de harmônico novo na mixagem.
+    #[test]
+    fn nao_distorce() {
+        for f in [60.0, 440.0, 3000.0] {
+            let (_, l, _) = passa(1.0, f, 1.0);
+            let y = &l[24_000..];
+            let mag = |h: f32| {
+                let (a, b) = y.iter().enumerate().fold((0f64, 0f64), |(a, b), (i, v)| {
+                    let p = std::f64::consts::TAU * h as f64 * i as f64 / SR as f64;
+                    (a + *v as f64 * p.sin(), b + *v as f64 * p.cos())
+                });
+                (a * a + b * b).sqrt()
+            };
+            for h in [2.0, 3.0, 5.0] {
+                assert!(mag(f * h) < 1e-3 * mag(f), "{f} Hz, harmônico {h}");
+            }
+        }
     }
 
     #[test]

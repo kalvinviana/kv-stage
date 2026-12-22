@@ -13,7 +13,9 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 | Synth, cada nota | lugar no estéreo, volume (até 0,7 dB) e afinação (até 2 cents) próprios | `pan` e `desvio` em `Voice` |
 | FÍSICO, FLAUTA | sinal do filtro do tubo corrigido e tubo afinado | `physical()` em `synth_engines.rs` |
 | Rhodes e Wurlitzer sem gravação Nord | parciais e ataque medidos em gravações | `cp.rs`, `rhodes_data.bin`, `wurli_data.bin` |
-| Mixagem (todos) | grave abaixo de 130 Hz no centro, harmônicos do grave, reflexões de 5 a 40 ms, brilho | `corpo.rs` |
+| Synth, notas abaixo de 210 Hz | 2º e 3º harmônicos de cada nota, para o grave encher | `enche_grave` em `synth.rs` |
+| Synth, cada nota | corte do filtro até 0,1 oitava diferente | `cut_var` em `synth.rs` |
+| Mixagem (todos) | grave abaixo de 130 Hz no centro, reflexões de 5 a 40 ms, corpo (200 a 500 Hz) e presença. Só contas lineares: saturar a mixagem inteira distorce os acordes | `corpo.rs` |
 
 Os dados do Rhodes e do Wurlitzer saem do `ep_analise.py`. Mudou a conta de uma voz em `synth.rs`, mude também em
 `synth_simd.rs`: o teste `com_realismo_tambem_e_igual_bit_a_bit` compara os dois.
@@ -24,7 +26,8 @@ Os dados do Rhodes e do Wurlitzer saem do `ep_analise.py`. Mudou a conta de uma 
   por causa da Leslie).
 - **CPU na nuvem, 12 notas, sem efeitos:** a maioria dos motores gasta até o dobro. As maiores: RESSÍNTESE 13,7%, VETOR 9,4%,
   BANCO DE FILTROS 9,0% de um núcleo. Refazer: `KV_REALISMO=1 KV_BENCH_FILTRO="VOZ " kv-bench ficha`.
-- Tudo conferido por medida; ninguém ouviu ainda no PC.
+- **Distorção da mixagem:** abaixo de -140 dB (a primeira versão tinha -14 dB no grave, e o Kalvin ouviu como ruído).
+- O Kalvin ouviu a primeira versão nas demos em 22/12: "melhorou, mas precisamos de mais realismo". Falta ouvir a segunda e tocar no PC.
 
 ## O que falta
 

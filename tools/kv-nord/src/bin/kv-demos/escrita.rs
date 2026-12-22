@@ -28,6 +28,8 @@ pub fn programa(sec: &str, bpm: f64, s: &str) -> Vec<(String, f32)> {
     let mut v: Vec<(String, f32)> = ["Piano", "Synth", "Organ"].iter().map(|n| (format!("{n}On"), f32::from(*n == sec))).collect();
     // folga: a PROTEÇÃO DE PICO de cada pista não pode agir (o volume é acertado na mixagem)
     v.push(("MasterGain".into(), 0.4));
+    // pouca saturação somada: cada pista já tem o CALOR do motor e a mixagem junta todas
+    for (n, x) in [("PianoWarmth", 0.2), ("SynthWarmth", 0.25), ("OrganWarmth", 0.3), ("MasterWarmth", 0.1)] { v.push((n.into(), x)); }
     const M1: [&str; 7] = ["trem", "pan", "ring", "wah", "awah", "pump", "lamp"];
     const M2: [&str; 7] = ["chorus", "flanger", "phaser", "vibe", "spin", "ensemble", "detune"];
     const AMP: [&str; 7] = ["small", "jc", "twin", "rotary", "lp", "hp", "pedal"];
@@ -40,11 +42,13 @@ pub fn programa(sec: &str, bpm: f64, s: &str) -> Vec<(String, f32)> {
         let mut it = tok.split(':');
         let (nome, a) = (it.next().unwrap(), it.map(|x| x.parse::<f32>().unwrap_or_else(|_| panic!("ajuste em {tok}"))).collect::<Vec<f32>>());
         let g = |i: usize, d: f32| a.get(i).copied().unwrap_or(d);
+        // metade do DRIVE escrito na partitura: com todos no valor cheio as músicas soavam saturadas
+        const D: f32 = 0.5;
         let mut p = |k: &str, x: f32| v.push((format!("{sec}{k}"), x));
         let em = |l: &[&str]| l.iter().position(|n| *n == nome).map(|i| i as f32);
         if let Some(t) = em(&M1) { p("Mod1On", 1.0); p("Mod1Type", t); p("Mod1Rate", g(0, 4.0)); p("Mod1Amount", g(1, 0.5)); }
         else if let Some(t) = em(&M2) { p("Mod2On", 1.0); p("Mod2Type", t); p("Mod2Rate", g(0, 0.7)); p("Mod2Amount", g(1, 0.4)); }
-        else if let Some(t) = em(&AMP) { p("AmpOn", 1.0); p("AmpType", t); p("Drive", g(0, 0.3)); }
+        else if let Some(t) = em(&AMP) { p("AmpOn", 1.0); p("AmpType", t); p("Drive", D * g(0, 0.3)); }
         else if let Some(t) = em(&REV) { p("ReverbOn", 1.0); p("ReverbType", t); p("ReverbMix", g(0, 0.25)); p("ReverbColor", g(1, 0.0)); }
         else {
             match nome {
@@ -53,9 +57,9 @@ pub fn programa(sec: &str, bpm: f64, s: &str) -> Vec<(String, f32)> {
                 "comp" => { p("CompOn", 1.0); p("CompAmount", g(0, 0.5)); p("CompFast", g(1, 0.0)); }
                 // graves, médios e agudos do AMP: só agem com um AMP ligado
                 "eq" => { assert!(["small", "jc", "twin", "rotary", "lp:", "hp:", "pedal"].iter().any(|a| s.contains(a)), "eq sem AMP: {s}"); p("Bass", g(0, 0.0)); p("Mid", g(1, 0.0)); p("Treble", g(2, 0.0)); }
-                "rig" => { p("RigOn", 1.0); p("RigPreType", g(0, 1.0)); p("RigPreDrive", g(1, 0.3)); p("RigAmpType", g(2, 1.0)); p("RigAmpGain", g(3, 0.25)); p("RigMicType", g(4, 1.0)); }
-                "fita" => { v.push(("TapeOn".into(), 1.0)); v.push(("TapeDrive".into(), g(0, 2.0))); }
-                "trafo" => { v.push(("TrafoOn".into(), 1.0)); v.push(("TrafoDrive".into(), g(0, 2.0))); }
+                "rig" => { p("RigOn", 1.0); p("RigPreType", g(0, 1.0)); p("RigPreDrive", D * g(1, 0.3)); p("RigAmpType", g(2, 1.0)); p("RigAmpGain", D * g(3, 0.25)); p("RigMicType", g(4, 1.0)); }
+                "fita" => { v.push(("TapeOn".into(), 1.0)); v.push(("TapeDrive".into(), D * g(0, 2.0))); }
+                "trafo" => { v.push(("TrafoOn".into(), 1.0)); v.push(("TrafoDrive".into(), D * g(0, 2.0))); }
                 _ => panic!("efeito {nome}?"),
             }
         }
@@ -103,7 +107,7 @@ fn sorteio(i: usize) -> f64 {
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     ((z ^ (z >> 27)) % 20_001) as f64 / 10_000.0 - 1.0
 }
-fn forca(v: f64, i: usize) -> u8 { (v + 5.0 * sorteio(i)).round().clamp(1.0, 127.0) as u8 }
+fn forca(v: f64, i: usize) -> u8 { (v + 8.0 * sorteio(i)).round().clamp(1.0, 127.0) as u8 }
 
 impl Tempo {
     /// Posição da semicolcheia `i` em tempos, com o balanço nas ímpares.

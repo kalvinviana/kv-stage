@@ -394,7 +394,7 @@ fn pianos() -> Vec<Demo> {
         "timbre medido num Rhodes de 1977 gravado, PHASER, AMP TWIN, pré e gabinete com microfone de FITA, fita no master; arpejo e baixo do synth");
     let t = d.tempo;
     let p = "Ebm9 | Ab13 | Dbmaj9 | Gbmaj9,F7#9";
-    d.pno("rhodes", -1.5, "PianoModel=1 EpBark=0.9 EpPickup=0.8 EpBell=0.7 twin:0.3 phaser:0.35:0.45 rig:1:0.35:1:0.3:3 PianoRigPreTone=0.6 eq:0:1:5 room:0.18 fita:2", vec![t.acordes(p, "x-----x-..xo----", 54, 82, 0.02, 0, 12), t.acordes(p, SEG, 54, 74, 0.08, 12, 13), t.pedal(4.0, 0, 12),
+    d.pno("rhodes", -1.5, "PianoModel=1 EpBark=0.6 EpPickup=0.8 EpBell=0.7 twin:0.3 phaser:0.35:0.45 rig:1:0.35:1:0.3:3 PianoRigPreTone=0.6 eq:0:1:5 room:0.18 fita:2", vec![t.acordes(p, "x-----x-..xo----", 54, 82, 0.02, 0, 12), t.acordes(p, SEG, 54, 74, 0.08, 12, 13), t.pedal(4.0, 0, 12),
         t.melodia("-:.5 Bb5:.5 Db6:.5 Bb5:1 Ab5:.5 F5:1 | Gb5:.75 F5:.25 Eb5:1 C5:2 | -:.5 F5:.5 Ab5:.5 C6:1 Ab5:.5 Eb5:1 | F5:1 Bb5:1 A5:.5 Ab5:.5 Eb5:1 | -:.5 Db6:.5 Eb6:.5 Db6:1 Bb5:.5 F5:1 | C6:.75 Bb5:.25 Gb5:1 F5:2 | Eb5:.5 F5:.5 Ab5:.5 C6:1.5 Eb6:1 | Db6:1 Bb5:1 A5:1 Ab5:1 | Gb5,Bb5:4", 92, 4)]);
     d.syn("baixo", -4.0, "Waveform=3 SubLevel=0.3 FilterType=2 Cutoff=700 FilterEnv=0.3 Decay=0.5 Sustain=0.6 Release=0.08 VoiceMode=2 Glide=0.05 comp:0.5", vec![t.baixo(p, "R--.r-R-..5-8-n-", 31, 100, 2, 12), t.baixo(p, RR, 31, 95, 12, 13)]);
     d.syn("arpejo", -13.0, "OscMode=10 Waveform=1 OscCtrl=0.5 FilterType=6 Cutoff=1500 Decay=0.2 Sustain=0 Release=0.2 ArpMode=3 ArpRange=2 ArpSyncMode=2 delay:0.75:0.5:0.4:1 hall:0.3", vec![t.segura(p, 66, 85, 4, 12)]);
@@ -422,7 +422,7 @@ fn pianos() -> Vec<Demo> {
         "tremolo, PEDAL OD, válvula 12AX7 e combo valvulado com microfone DINÂMICO, mola; o DRIVE sobe na segunda parte");
     let t = d.tempo;
     let p = "Gm7 | Eb | Bb | Dm7,C";
-    d.pno("wurli", -0.5, "PianoModel=3 EpBark=1 EpPickup=0.9 pedal:0.5 trem:5.6:0.45 rig:5:0.35:4:0.35:1 PianoRigPreTone=0.7 PianoRigMicPos=0.1 eq:-2:2:6 spring:0.2", vec![t.acordes(p, "x-x-x-x-x-x-x-x-", 55, 84, 0.0, 0, 12), t.acordes(p, SEG, 55, 88, 0.02, 12, 13), t.gira("PianoRigPreDrive", 0.3, 0.65, 4.0, 9.0),
+    d.pno("wurli", -0.5, "PianoModel=3 EpBark=0.6 EpPickup=0.8 pedal:0.5 trem:5.6:0.45 rig:5:0.35:4:0.35:1 PianoRigPreTone=0.7 PianoRigMicPos=0.1 eq:-2:2:6 spring:0.2", vec![t.acordes(p, "x-x-x-x-x-x-x-x-", 55, 84, 0.0, 0, 12), t.acordes(p, SEG, 55, 88, 0.02, 12, 13), t.gira("PianoRigPreDrive", 0.1, 0.3, 4.0, 9.0),
         t.melodia("D6:.5 C6:.5 Bb5:1 G5:.5 Bb5:1.5 | G5:1 Bb5:1 Eb6:1.5 D6:.5 | D6:.5 C6:.5 Bb5:1 F5:2 | A5:1 F5:1 G5:1 E5:1 | D6:.5 F6:.5 D6:1 Bb5:.5 G5:1.5 | Bb5:1 C6:1 Bb5:1 G5:1 | F5:.5 Bb5:.5 D6:1 F6:2 | F6:1 D6:1 E6:1 C6:1 | D6,G5:4", 100, 4)]);
     d.syn("baixo", -3.0, "Waveform=0 FilterType=2 Cutoff=600 FilterEnv=0.3 Decay=0.5 Sustain=0.6 Release=0.06 VoiceMode=1 comp:0.5", vec![t.baixo(p, "R.R.R.R.R.R.5.n.", 31, 100, 2, 12), t.baixo(p, RR, 31, 100, 12, 13)]);
     d.syn("arpejo", -12.0, "Waveform=2 OscCtrl=0.5 FilterType=5 Cutoff=1500 FilterEnv=0.4 Decay=0.2 Sustain=0 Release=0.1 ArpMode=1 ArpRange=2 ArpSyncMode=4 ArpPattern=8 delay:0.75:0.4:0.3:1", vec![t.segura(p, 67, 85, 8, 12)]);
@@ -492,7 +492,7 @@ fn orgaos() -> Vec<Demo> {
         &format!("percussão de 3ª, vibrato C3, Leslie que acelera e freia (a rampa das cornetas), registro que se abre nos drawbars, pré valvulado; {t12}"));
     let t = d.tempo;
     let p = "C7 | F7 | C7 | G7,F7 | C7 | F7 | Am7,D7 | G7";
-    d.org("b3", 0.0, "OrganModel=0 Drawbar1=8 Drawbar2=8 Drawbar3=8 PercOn=1 PercThird=1 PercFast=1 VibOn=1 VibType=5 RotaryOn=1 RotaryFast=0 RotaryDrive=0.45 OrganWarmth=0.6 OrganReverbOn=1 OrganReverbType=1 OrganReverbMix=0.15", vec![
+    d.org("b3", 0.0, "OrganModel=0 Drawbar1=8 Drawbar2=8 Drawbar3=8 PercOn=1 PercThird=1 PercFast=1 VibOn=1 VibType=5 RotaryOn=1 RotaryFast=0 RotaryDrive=0.25 OrganWarmth=0.35 OrganReverbOn=1 OrganReverbType=1 OrganReverbMix=0.15", vec![
         t.acordes(p, "x-..x-.x-..x-...", 55, 100, 0.0, 0, 4), t.acordes(p, SEG, 55, 100, 0.0, 4, 13),
         t.melodia("-:.5 G5:.5 A5:.25 C6:.75 -:.5 A5:.25 G5:.25 Eb5:.25 E5:.75 | C6:.5 A5:.5 Eb5:.5 C5:1.5 Eb5:.5 F5:.5 | G5:.25 A5:.25 C6:1.5 Bb5:.5 G5:.5 E5:1 | D5:.5 F5:.5 B5:1 A5:.5 F5:.5 Eb5:1 | E5,G5:.5 G5,C6:.5 E5,G5:.5 G5,Bb5:2.5 | A5,C6:1 Eb6:.5 C6:.5 A5,C6:2 | E6:.5 C6:.5 A5:1 F#5:.5 A5:.5 C6:1 | B5,D6:1 F6:1 D6:.5 B5:.5 G5:1 | G5,Bb5,C6:4", 100, 4),
         t.muda("RotaryFast", 1.0, 3.5), t.muda("RotaryFast", 0.0, 5.5), t.muda("RotaryFast", 1.0, 8.0), t.muda("RotaryFast", 0.0, 12.25),

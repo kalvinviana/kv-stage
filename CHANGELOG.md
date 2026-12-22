@@ -7,7 +7,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Novo no SETTINGS: REALISMO** (Desligado, Médio ou Cheio; nasce **Cheio**), igual para todos os programas e guardado no `settings.json`. O que ele faz está em `docs/realismo.md`.
 - **Synth:** cada nota ganha duas cópias desafinadas, uma de cada lado, mais baixas no grave, e sai de um lugar, com volume e afinação um pouco diferentes da anterior. O UNISON passa a abrir as cópias. No FM-X as cópias são da soma das notas.
 - **Rhodes e Wurlitzer sem gravação Nord:** timbre medido em gravações reais (Rhodes Mk I de 1977 e Wurlitzer EP200), como já era no CP-80. Créditos em `docs/creditos.md`. Com a gravação Nord carregada, toca ela.
-- **Mixagem:** grave abaixo de 130 Hz no centro, harmônicos do grave, primeiras reflexões curtas e brilho. Clavinet, CP e órgãos só ganharam esta parte.
+- **Mixagem:** grave abaixo de 130 Hz no centro, primeiras reflexões curtas e um pouco mais de corpo (200 a 500 Hz) e de presença, tudo linear. A primeira versão saturava a mixagem e o Kalvin ouviu: "faixas que parece que está com ruído ou saturado"; medido, 20% de distorção no grave. Agora os harmônicos do grave nascem em cada nota do synth, e um teste confere que a mixagem não distorce. Clavinet, CP e órgãos só ganharam esta parte.
 - **FLAUTA do FÍSICO** corrigida com o REALISMO ligado: antes oscilava perto de 24 kHz.
 - **Soma em mono medida em 33 músicas:** o grave perde até 0,3 dB e as outras faixas até 2,5 dB.
 - **CPU na nuvem, 12 notas, sem efeitos:** a maioria dos motores gasta até o dobro; a RESSÍNTESE, 4 vezes (3,5% para 13,7% de um núcleo). As cópias também usam o SIMD, iguais bit a bit ao caminho de uma voz por vez. Falta medir no PC.

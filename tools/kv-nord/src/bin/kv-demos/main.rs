@@ -16,6 +16,20 @@ const SR: usize = 48_000;
 /// segundos depois do último compasso (a cauda do reverb), com o fim em fade
 const CAUDA: f64 = 4.0;
 
+/// Ninguém toca na grade: cada tempo cai até 6 ms fora e cada nota do acorde até 3 ms (em segundos).
+/// O fim das notas fica onde está.
+fn humano(b: f64, x: &Ev) -> f64 {
+    let s = |n: u64| {
+        let z = (n.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x51_7C_C1).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        ((z ^ (z >> 29)) % 2001) as f64 / 1000.0 - 1.0
+    };
+    let t = (b * 96.0).round() as u64;
+    match x {
+        Ev::On(k, _) => 0.006 * s(t) + 0.003 * s(t * 131 + *k as u64),
+        _ => 0.0,
+    }
+}
+
 fn tocar(t: &Pista, bpm: f64, total: usize, piano: Option<&Path>) -> [Vec<f32>; 2] {
     let mut e = KvEngine::new(SR as f32);
     e.set_param(idx("TempoBpm").unwrap(), bpm as f32);
@@ -31,7 +45,7 @@ fn tocar(t: &Pista, bpm: f64, total: usize, piano: Option<&Path>) -> [Vec<f32>; 
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
     }
-    let mut ev: Vec<(usize, u8, Ev)> = t.ev.iter().map(|(b, x)| ((b.max(0.0) * 60.0 / bpm * SR as f64) as usize, x.ordem(), x.clone())).collect();
+    let mut ev: Vec<(usize, u8, Ev)> = t.ev.iter().map(|(b, x)| (((b.max(0.0) * 60.0 / bpm + humano(*b, x)).max(0.0) * SR as f64) as usize, x.ordem(), x.clone())).collect();
     ev.sort_by_key(|x| (x.0, x.1));
     let (mut l, mut r) = (vec![0f32; total], vec![0f32; total]);
     let (mut c, mut j) = (0, 0);
@@ -99,7 +113,7 @@ fn gravar(d: &Demo, pasta: &Path, piano: Option<&Path>) -> String {
         for ch in 0..2 { for (o, x) in mix[ch].iter_mut().zip(&b[ch]) { *o += g * x; } }
     }
     // volume final igual em todas as demos, proteção de pico do KV e fade no fim da cauda
-    let g = 10f64.powf((-17.0 - volume(&mix)) / 20.0) as f32;
+    let g = 10f64.powf((-19.0 - volume(&mix)) / 20.0) as f32;
     let fade = 2 * SR;
     let [mut l, mut r] = mix;
     for x in l.iter_mut().chain(r.iter_mut()) { *x *= g; }

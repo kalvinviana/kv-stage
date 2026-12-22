@@ -1484,7 +1484,7 @@ impl KvSynth {
                 let env_oct = fenv_amt * fe * fe_sign * 7.0;
                 let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter;
                 let acc_oct = self.accent * v.acc_cap * 2.5;
-                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + self.analog * 0.08 * v.cut_var))
+                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + (self.analog * 0.08 + self.realismo * 0.1) * v.cut_var))
                     .clamp(20.0, sr * 0.45);
                 match self.filter {
                     f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
@@ -1563,6 +1563,13 @@ impl KvSynth {
             } else {
                 ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25, 1.0)
             };
+            let (l, rr) = if self.realismo > 0.0 && smp_bank.is_none() {
+                // o grave enche: harmônicos de cada nota sozinha (num acorde inteiro virariam distorção)
+                let k = self.realismo * ((210.0 - f) * (1.0 / 130.0)).clamp(0.0, 1.0);
+                (enche_grave(l, k), enche_grave(rr, k))
+            } else {
+                (l, rr)
+            };
             let acc_g = 1.0 + self.accent * 0.9 * v.acc_env;
             let g = amp * ((1.0 - vel_amp) + vel_amp * v.vel) * 0.33 * acc_g * out_g;
             // a saturação final sobreamostrada atrasa o som (filtros de fase linear): o volume
@@ -1596,6 +1603,12 @@ impl KvSynth {
         self.dc = [out_l, if yl.abs() < 1e-20 { 0.0 } else { yl }, out_r, if yr.abs() < 1e-20 { 0.0 } else { yr }];
         [yl, yr]
     }
+}
+
+/// REALISMO: 2º e 3º harmônicos de uma nota grave, para ela aparecer também acima de 200 Hz.
+#[inline(always)]
+fn enche_grave(x: f32, k: f32) -> f32 {
+    x + k * x * x * (0.3 + 0.3 * x)
 }
 
 /// REALISMO: quanto cada motor abre (cents de cada lado e volume das cópias). Os motores de cordas,

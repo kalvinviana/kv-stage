@@ -803,7 +803,7 @@ impl KvSynth {
                 let env_oct = c(x.fenv_amt) * fe * c(b.fe_sign) * c(7.0);
                 let vel_oct = (vel - c(0.7)) * c(0.6) * c(b.vel_filter);
                 let acc_oct = c(self.accent) * acc_cap * c(2.5);
-                let fc = (c(self.cutoff) * keytrack.min(c(b.kt_lim)).max(c(1.0 / b.kt_lim)) * vexp2(env_oct + c(x.cut_oct) + vel_oct + acc_oct + c(self.analog * 0.08) * cut_var))
+                let fc = (c(self.cutoff) * keytrack.min(c(b.kt_lim)).max(c(1.0 / b.kt_lim)) * vexp2(env_oct + c(x.cut_oct) + vel_oct + acc_oct + c(self.analog * 0.08 + self.realismo * 0.1) * cut_var))
                     .max(c(20.0))
                     .min(c(sr * 0.45));
                 let g = c(PI) * fc / c(sr);
@@ -869,6 +869,12 @@ impl KvSynth {
             // circuito: satura de leve os picos da ressonância
             l = satura(&mut sat_out, l, 0, c(0.8), c(1.25));
             rr = satura(&mut sat_out, rr, 1, c(0.8), c(1.25));
+            if real {
+                // `enche_grave`
+                let k = c(self.realismo) * ((c(210.0) - f) * c(1.0 / 130.0)).max(c(0.0)).min(c(1.0));
+                l = l + k * l * l * (c(0.3) + c(0.3) * l);
+                rr = rr + k * rr * rr * (c(0.3) + c(0.3) * rr);
+            }
             let acc_g = c(1.0) + c(self.accent * 0.9) * acc_env;
             let g = amp * (c(1.0 - b.vel_amp) + c(b.vel_amp) * vel) * c(0.33) * acc_g;
             gh[t % G_HIST] = g;
