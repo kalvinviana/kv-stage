@@ -18,6 +18,9 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 | Synth, cada nota (2ª parte) | afinação anda devagar (até 1,6 cent), o corte do filtro respira e tocar forte abre o filtro | `cents` e `vel_oct` em `synth.rs` e `synth_simd.rs` |
 | Rhodes, Wurlitzer e CP | cada batida tem dureza, volume e parciais um pouco diferentes; o abafador faz barulho conforme a corda ainda soa | `note_on` e `damp` em `cp.rs` |
 | Clavinet | segunda corda por nota (queda em dois tempos), rigidez da corda, pancada da ponta, corda solta ao tirar o dedo, bobina do captador | `clav.rs` |
+| Pianos Nord (`.npno`) | a gravação escolhida é a que foi tocada no volume da nota: `att` conta quantos passos de 0,375 dB ela está abaixo da mais forte. O KB TOUCH muda volume e timbre juntos | `nivel_da_forca` e `camada_do_nivel` em `piano.rs` |
+| Pianos e elétricos em SFZ | valem as faixas de força do arquivo | `camada_do_arquivo` em `piano.rs` |
+| Clavinet com gravação Nord | toca a gravação no lugar do modelo; as chaves de captador e tom não mexem nela | `ep_rec_slot` em `engine.rs` |
 | Órgãos de tubos | parciais medidos em 42 tubos gravados, ar no ataque, tubo grave que demora a encher, vento e lugar no estéreo (sem a Leslie) | `tubo_data.bin`, `dividers` em `organ.rs` |
 | B3 | mais vazamento entre rodas, teclas que dividem o sinal, corneta da Leslie com 5 caminhos dentro da caixa, cada um com o seu Doppler | `leslie` em `organ.rs` |
 | Vox e Farfisa | 12 osciladores com divisores presos na fase, pares baixos no Vox, filtros fixos no Farfisa | `vida` e `dividers` em `organ.rs` |
@@ -35,7 +38,14 @@ Os dados do Rhodes e do Wurlitzer saem do `ep_analise.py`, e os dos tubos, do `t
 - **Distorção da mixagem:** abaixo de -140 dB (a primeira versão tinha -14 dB no grave, e o Kalvin ouviu como ruído).
 - O Kalvin ouviu a primeira versão nas demos em 22/12: "melhorou, mas precisamos de mais realismo". Falta ouvir a segunda e tocar no PC.
 
+## Modelo contra gravação
+
+Erro médio por terço de oitava contra as gravações Nord do Kalvin (8 teclas, 3 forças, ataque, corpo e cauda), só para
+regular os modelos: nenhum dado delas entra no repositório. Clavinet de 10,1 para 7,3 dB; CP-80 de 6,6 para 6,1 dB.
+O passo de 0,375 dB do `att` saiu do 2º harmônico do Rhodes, que cresce com a força: 0,30 a 0,38 dB por passo.
+
 ## O que falta
 
-- Clavinet, B3, Vox e Farfisa seguem a física do instrumento, sem gravação para comparar: não achamos nenhuma com licença livre.
+- B3, Vox e Farfisa seguem a física do instrumento, sem gravação para comparar.
+- As chaves do Clavinet (captadores, tom, mute) não agem na gravação.
 - As cópias da RESSÍNTESE custam caro; se pesar no PC, usar o REALISMO Médio não adianta (o custo é o mesmo): desligar.

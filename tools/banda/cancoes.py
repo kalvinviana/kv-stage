@@ -26,7 +26,7 @@ def samba():
     c='A5/3> G5/1 E5/4 Ab5/3 G5/1 D5/4|G5/3 F#5/1 D5/4 r/1 E5/1 G5/2 Bb5/4>|A5/3 F5/1 E5/4 r/1 D5/1 F5/2 Ab5/4|G5/3 E5/1 D5/2 C5/2 A4/5 r/3|'
     a2='r/3 E5/1 A5/2 G5/1 F5/3 E5/2 D5/1 B4/3|E5/3 D5/1 G5/4~ r/2 A5/1< Bb5/1 A5/1 G5/1 F5/1 E5/1|F5/3 A5/1 C6/2 E6/1> D6/3 B5/2 G5/1 E5/3|D5/2 E5/4 r/4 G5/2 E5/2 Bb4/2|'
     frases(m,32,a+c+a2+'A5/3 F5/1 E5/2 D5/1 F5/3 Ab5/2 F5/1 D5/3|E5/6 r/4 A5/2 G5/2 E5/2|D5/16~',84)
-    x=kv('samba',{**RH,'PianoModel':2,'sfz':RH['sfz'].replace('EP1','EP2'),'PianoMod1On':1,'PianoMod1Type':6,'PianoMod1Rate':4.8,'PianoMod1Amount':.35},m.ev,D)
+    x=kv('samba',{**RH2,'PianoMod1On':1,'PianoMod1Type':6,'PianoMod1Rate':4.8,'PianoMod1Amount':.35},m.ev,D)
     ev=[]
     for p,d,c in pr[:-1]:
         k=grave(c,28);q=k+7 if k+7<43 else k-5
@@ -103,7 +103,7 @@ def sintese():
     x=kv('sinR',RH,m.ev,D,m.cc);pd=Mao(b,g,-.05)
     for (p,d,c),z in zip(pr,conduz([c for _,_,c in pr],55,74,65)):
         for k in z:pd.nota(p,d+.2,k,70)
-    y=dinamica(kv('sinP',dict(sec='Synth',OscMode=10,Waveform=0,OscCtrl=.5,FilterType=6,Cutoff=1100,Resonance=.08,Attack=.5,Release=1.2,FilterEnv=.1),pd.ev,D,ps=[(b.t(c*16),'Cutoff',1100+90*c) for c in np.arange(0,20,.25)]),b,[(0,-4),(4,-3),(12,0),(20,-2)])
+    y=dinamica((kv('sinP',{**SN('Synth/Synth Pad/Super 12 Pad_CL 4.1'),'Attack':.3,'Release':1.2},pd.ev,D) if NORD else kv('sinP',dict(sec='Synth',OscMode=10,Waveform=0,OscCtrl=.5,FilterType=6,Cutoff=1100,Resonance=.08,Attack=.5,Release=1.2,FilterEnv=.1),pd.ev,D,ps=[(b.t(c*16),'Cutoff',1100+90*c) for c in np.arange(0,20,.25)])),b,[(0,-4),(4,-3),(12,0),(20,-2)])
     l=Mao(b,g,.012);q=lambda t:' '.join(w+'~' if '/' in w else w for w in t.replace('|',' | ').split())
     s='r/4 E5/8 D5/2 C5/2|A4/12 r/4|r/4 F5/6 E5/2 C5/4|B4/6 G#4/2 E5/8|A5/10 G5/2 E5/4|C5/4 D5/2 E5/6 r/4|F5/4 E5/2 D5/2 A5/8|G#5/6 E5/2 B4/6 r/2|'
     frases(l,64,q(s+'r/2 A5/2 C6/8 B5/2 A5/2|G5/4 E5/2 C5/6 r/4|D5/2 F5/2 A5/2 C6/6 A5/4|B5/6 G#5/2 E5/6 r/2|C6/10 B5/2 G5/4|A5/4 G5/2 E5/6 r/4|F5/3 E5/1 D5/4 C5/2 D5/2 F5/4|E5/6 D5/2 B4/8|A4/16'),86)
@@ -149,5 +149,9 @@ def orgao():
     return mistura(ps,D,g,3.2)
 if __name__=='__main__':
     os.makedirs('/tmp/novas',exist_ok=True)
+    import musica
+    # REVERB do KV por música: tipo (0 Booth, 1 Room, 2 Stage, 4 Hall, 5 Cathedral) e quantidade
+    salas=dict(soul=(2,.16),samba=(1,.14),funk=(1,.1),gospel=(1,.16),jazz=(1,.14),balada=(4,.2),sintese=(4,.2),cinema=(4,.28),noturno=(4,.22),preludio=(2,.2),orgao=(5,.35))
     for a in sys.argv[1:]:
+        musica.SALA=salas[a]
         x=globals()[a]();q=np.nonzero(np.abs(x).max(1)>.0008)[0][-1];x=x[:q+int(.3*SR)];x[-int(.8*SR):]*=np.linspace(1,0,int(.8*SR))[:,None];sf.write(f'/tmp/novas/{a}.wav',x,SR,subtype='PCM_24');print(a,'%.1f s'%(len(x)/SR),flush=True)

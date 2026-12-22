@@ -58,6 +58,8 @@ const MAXC: usize = 96;
 const MAX_VOICES: usize = 48;
 /// centro de cada camada de força (PP, MP, F, FF) na escala de velocity do SFZ original
 const LAYER_VEL: [&[f32]; 3] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0]];
+/// última força de cada camada, como nos mapas SFZ das gravações (no Rhodes, o meio da passagem)
+const CORTES: [&[f32]; 3] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0]];
 /// nível de saída (casado com os outros pianos elétricos modelados)
 const TRIM: f32 = 0.28;
 /// os bancos do Rhodes e do Wurlitzer vêm com o volume igualado (0,1 de RMS)
@@ -331,6 +333,24 @@ impl KvCp {
         self.voices.iter().filter(|v| v.active).count()
     }
 
+    /// REALISMO: primeiro a força, depois a gravação mais perto da tecla dentro dessa força. As
+    /// forças foram gravadas em teclas diferentes: escolher a tecla antes (`pick`) fazia teclas
+    /// tocadas forte saírem com a gravação fraca.
+    fn pick_forca(banco: usize, key: u8, vel: f32) -> (usize, f32) {
+        let b = bank(banco);
+        let camada = CORTES[banco].iter().filter(|c| vel > **c).count() as i32;
+        let dist = |e: &Entry| (i32::from(e.key) - i32::from(key)).abs();
+        // sem gravação dessa força por perto, vale a força vizinha
+        let i = (0..b.entries.len())
+            .min_by_key(|&i| {
+                let e = &b.entries[i];
+                let dl = (i32::from(e.layer) - camada).abs();
+                (dl * 7 + dist(e), std::cmp::Reverse(e.key))
+            })
+            .unwrap_or(0);
+        (i, vel - LAYER_VEL[banco][b.entries[i].layer as usize])
+    }
+
     /// A gravação mais próxima da tecla e da força: (entrada, distância da camada em velocity).
     fn pick(banco: usize, key: u8, vel: f32) -> (usize, f32) {
         let b = bank(banco);
@@ -427,7 +447,7 @@ impl KvCp {
             }
         };
         let banco = self.model.banco();
-        let (ei, dvel) = Self::pick(banco, k, vel);
+        let (ei, dvel) = if self.realismo > 0.0 { Self::pick_forca(banco, k, vel) } else { Self::pick(banco, k, vel) };
         let b = bank(banco);
         let e = &b.entries[ei];
         let f_target = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0005 * var * key_rand(k, 1));
@@ -435,6 +455,7 @@ impl KvCp {
         let level = if banco == 0 { (vel / 127.0).powf(2.0) * e.gain * TRIM } else { (vel / 127.0).powf(1.7) * e.gain * TRIM_EP };
         let tilt = (dvel / 30.0) * 0.15 + (self.hardness - 0.5) * 1.4;
         let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0) * if cp70 { 0.8 } else { 1.0 };
+        let (level, tilt) = if self.realismo > 0.0 && banco == 0 { (level * (vel / 127.0).powf(-0.4), tilt + 0.1) } else { (level, tilt) };
         let beat = 2.0 * self.beat;
         // CP-70: cordas mais curtas, mais duras
         let b70 = if cp70 { e.b * 0.8 } else { 0.0 };
@@ -471,7 +492,7 @@ impl KvCp {
                 // menos fundamental no grave (bordões curtos)
                 a *= (f / 160.0).powf(0.8);
             }
-            let t60 = if c.t60 > 0.25 { (c.t60 * sus).min(40.0) } else { c.t60 };
+            let t60 = if c.t60 > 0.25 { (c.t60 * sus * if real > 0.0 && banco == 0 { c.n.powf(0.3) } else { 1.0 }).min(40.0) } else { c.t60 };
             let (mut a1, mut a2) = (0.0, 0.0);
             Self::set_res(&mut a1, &mut a2, f, t60, sr);
             // estado inicial de A·r^n·cos(w·n + fase): os valores em n = -1 e n = -2
@@ -682,6 +703,17 @@ mod tests {
             b += v * p.cos();
         }
         (a * a + b * b).sqrt() / x.len() as f32
+    }
+
+    #[test]
+    fn com_realismo_a_forca_escolhe_a_gravacao() {
+        // no Wurlitzer nenhuma tecla do meio pode soar mais abafada tocada forte do que fraca
+        for banco in [1usize, 2] {
+            for key in 36..84u8 {
+                let camada = |v: f32| bank(banco).entries[KvCp::pick_forca(banco, key, v).0].layer;
+                assert!(camada(30.0) <= 1 && camada(120.0) >= 3, "banco {banco} tecla {key}: {} {}", camada(30.0), camada(120.0));
+            }
+        }
     }
 
     #[test]

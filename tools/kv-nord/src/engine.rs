@@ -1467,15 +1467,16 @@ fn run_job(j: &Jobs<'_>, i: usize) {
     }
 }
 
-/// Gravações de piano elétrico: uma por modelo que tem gravação (o Clavinet não tem).
-pub const EP_REC_SLOTS: usize = 5;
+/// Gravações de piano elétrico: uma por modelo de `cp.rs`, `ep.rs` e `clav.rs`.
+pub const EP_REC_SLOTS: usize = 6;
 
 /// Posição da gravação do modelo de piano (PianoModel) em `ep_rec`: 1 Mk1, 2 Suitcase,
-/// 3 Wurlitzer, 5 CP-70, 6 CP-80.
+/// 3 Wurlitzer, 5 CP-70, 6 CP-80, 4 Clavinet.
 pub fn ep_rec_slot(model: u8) -> Option<usize> {
     match model {
         1..=3 => Some(model as usize - 1),
         5 | 6 => Some(model as usize - 2),
+        4 => Some(5),
         _ => None,
     }
 }
@@ -1485,8 +1486,8 @@ pub struct KvEngine {
     sample_rate: f32,
     piano: KvPiano,
     ep: Box<KvEp>,
-    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer, CP-70, CP-80) lidas dos .npno
-    /// da biblioteca; quando a gravação do modelo escolhido está carregada ela toca no lugar do
+    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer, CP-70, CP-80, Clavinet) lidas
+    /// dos .npno da biblioteca ou de SFZ livres; quando a gravação do modelo escolhido está carregada ela toca no lugar do
     /// modelo físico
     ep_rec: [KvPiano; EP_REC_SLOTS],
     ep_tone: Box<EpTone>,
@@ -1604,7 +1605,7 @@ impl KvEngine {
             sample_rate,
             piano: KvPiano::new(sample_rate),
             ep: Box::new(KvEp::new(sample_rate)),
-            ep_rec: [0, 1, 2, 3, 4].map(|_| {
+            ep_rec: [0, 1, 2, 3, 4, 5].map(|_| {
                 let mut p = KvPiano::new(sample_rate);
                 p.str_res = false;
                 p.resonance = 0.0;
@@ -1701,7 +1702,7 @@ impl KvEngine {
     }
 
     /// Caminho comum abre no piano; "EPn|caminho" abre a gravação do piano elétrico do modelo n
-    /// (1 Rhodes Mk1, 2 Suitcase, 3 Wurlitzer, 5 Yamaha CP-70, 6 CP-80).
+    /// (1 Rhodes Mk1, 2 Suitcase, 3 Wurlitzer, 4 Clavinet, 5 Yamaha CP-70, 6 CP-80).
     pub fn load_piano(&self, path: &Path) {
         let s = path.to_string_lossy();
         if let Some(rest) = s.strip_prefix("PB|") {
@@ -1738,13 +1739,13 @@ impl KvEngine {
         self.syn_smp[l.min(3)].status()
     }
 
-    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer, 3 CP-70, 4 CP-80;
+    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer, 3 CP-70, 4 CP-80, 5 Clavinet;
     /// `ep_rec_slot` dá n a partir do modelo).
     pub fn ep_rec_status(&self, n: usize) -> i32 {
         self.ep_rec[n.min(EP_REC_SLOTS - 1)].status()
     }
 
-    /// Gravação que toca agora (modelo 1..3 com arquivo carregado).
+    /// Gravação que toca agora (modelo 1..6 com arquivo carregado).
     fn ep_rec_index(&self) -> Option<usize> {
         ep_rec_slot(self.piano_model).filter(|&i| self.ep_rec[i].current_loaded())
     }
@@ -2229,6 +2230,11 @@ impl KvEngine {
                 self.b3_b.set_realismo(self.realismo);
                 self.clav.realismo = self.realismo;
                 self.cp.realismo = self.realismo;
+                self.piano.realismo = self.realismo;
+                self.piano_b.realismo = self.realismo;
+                for r in self.ep_rec.iter_mut() {
+                    r.realismo = self.realismo;
+                }
                 for s in self.syn_l.iter_mut() {
                     s.realismo = self.realismo;
                 }
@@ -2945,7 +2951,10 @@ impl KvEngine {
                 continue;
             }
             match s {
-                SEC_PIANO if self.piano_model == 4 => self.clav.note_on(n, velocity),
+                SEC_PIANO if self.piano_model == 4 => match self.ep_rec_index().filter(|_| self.realismo > 0.0) {
+                    Some(i) => self.ep_rec[i].note_on(n, velocity),
+                    None => self.clav.note_on(n, velocity),
+                },
                 SEC_PIANO if self.piano_model >= 5 => match self.ep_rec_index() {
                     Some(i) => self.ep_rec[i].note_on(n, velocity),
                     None => self.cp.note_on(n, velocity),

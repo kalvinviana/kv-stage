@@ -1388,10 +1388,11 @@ loadLibrary();
 
 // gravações que dão voz aos pianos elétricos (como no Keyscape: o som é a gravação,
 // os ajustes do EDITAR moldam). Procura na biblioteca pelo nome, na ordem de preferência.
-// Índice = modelo (4, o Clavinet, não tem gravação). Sem gravação, toca o modelo físico.
+// Índice = modelo (4 = Clavinet, que só toca a gravação com o REALISMO ligado). Sem gravação,
+// toca o modelo físico.
 const var EP_FILE = ["", "", "", "", "", "", ""];
-const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre", "suitcase", "ep2"], ["wurlitzer 2", "wurlitzer", "wurli"], [],
-	["cp70", "cp-70", "cp 70"], ["cp80", "cp-80", "cp 80", "egrand", "electric grand", "e-grand"]];
+const var EP_KEYS = [[], ["deep timbre", "mk i", "mk1", "ep1"], ["ideal timbre", "suitcase", "ep2"], ["wurlitzer 2", "wurlitzer", "wurli"], ["clavinet d6", "clavinet"],
+	["cp70", "cp-70", "cp 70"], ["egrand 3 sml", "cp80", "cp-80", "cp 80", "egrand", "electric grand", "e-grand"]];
 // nomes que não servem para o modelo (o "EGrand" genérico do CP-80 não pode pegar um CP-70)
 const var EP_SKIP = [[], [], [], [], [], [], ["cp70", "cp-70", "cp 70"]];
 inline function epNameOk(m, nome)

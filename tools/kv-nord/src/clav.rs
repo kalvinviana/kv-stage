@@ -174,9 +174,9 @@ impl KvClav {
             fal_lp: 0.0,
             realismo: 0.0,
             bob: {
-                // passa-baixas com pico em 4,2 kHz
-                let w = TAU * 4200.0 / sample_rate;
-                let (c, al) = (w.cos(), w.sin() / (2.0 * 1.5));
+                // passa-baixas largo em 2,8 kHz (medido contra gravações de um D6)
+                let w = TAU * 2800.0 / sample_rate;
+                let (c, al) = (w.cos(), w.sin() / (2.0 * 0.6));
                 let a0 = 1.0 + al;
                 [(1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0, -2.0 * c / a0, (1.0 - al) / a0]
             },
@@ -228,6 +228,7 @@ impl KvClav {
         // filtro do laço: brilho cai do grave ao agudo; mais forte = mais brilho na excitação
         let cv = self.var;
         let lp_a = (0.07 + 0.3 * t - 0.1 * self.brightness + cv.escuro).clamp(0.01, 0.8);
+        let lp_a = if self.realismo > 0.0 { lp_a * 0.6 } else { lp_a };
         // MUTE: a régua de feltro encurta o som e tira o brilho
         let mute = self.mute.clamp(0.0, 1.0);
         let lp_a = (lp_a + 0.45 * mute).min(0.92);
@@ -236,7 +237,7 @@ impl KvClav {
         let fl = total.floor().max(4.0);
         let (len, d) = if total - fl >= 0.5 { (fl as usize, total - fl) } else { (fl as usize - 1, total - fl + 1.0) };
         let frac_ap = (1.0 - d) / (1.0 + d);
-        let t60 = (6.0 * (0.9f32 / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute) * cv.sustenta;
+        let t60 = (6.0 * ((if self.realismo > 0.0 { 4.0 } else { 0.9f32 }) / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute) * cv.sustenta;
         let g = 10f32.powf(-3.0 / (t60 * f0));
         let td = 0.05 * 3f32.powf((self.damper - 0.5) * 2.0);
         let g_damped = 10f32.powf(-3.0 / (td * f0));
@@ -257,15 +258,17 @@ impl KvClav {
         }
         buf[..len + 2].fill(0.0);
         let width = ((1.0 - 0.6 * v) * 0.18 + 0.02) * len as f32;
+        let (width, ex) = if self.realismo > 0.0 { (width.max(0.4 * sr / 1000.0), 2.3) } else { (width, 1.3) };
         let pos = 0.12 * len as f32;
         for (i, b) in buf.iter_mut().enumerate().take(len) {
             let x = (i as f32 - pos) / width.max(1.0);
-            *b = (-x * x).exp() * v.powf(1.3) * 0.9;
+            *b = (-x * x).exp() * v.powf(ex) * 0.9;
         }
         // um pouco de ruído (ataque "duro" do Clavinet)
         let mut rng = self.seed();
+        let ruido = if self.realismo > 0.0 { 0.0075 * v } else { 0.05 };
         for b in buf.iter_mut().take(len) {
-            *b += noise(&mut rng) * 0.05 * v * (0.5 + self.brightness) * cv.ruido;
+            *b += noise(&mut rng) * ruido * v * (0.5 + self.brightness) * cv.ruido;
         }
         let (pa, pb) = ((len as f32 * (0.07 * cv.cap_a)) as usize, (len as f32 * (0.16 * cv.cap_b)) as usize);
         let nl = self.noise_level * cv.ruido;

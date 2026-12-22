@@ -39,11 +39,32 @@ def syn(bpm, pr, mel, **k):
     m, b, D = frase(bpm, pr, '0/15.6', 78, mel, 100); return dict(sec='Synth', Attack=.04, Release=.5, **k), m, D
 S['synth-analogico'] = lambda: syn(72, 'Am9 | Fmaj9 | Dm9 | E7b9 | Am9', 'r/8 E5/4 A5/4|G5/8 E5/8|F5/4 A5/4 C6/8|B5/8 G#5/8|A5/14', Waveform=0, FilterType=2, Cutoff=1300, FilterEnv=.15, Decay=1.2, Sustain=.6)
 S['synth-dco'] = lambda: syn(72, 'Am9 | Fmaj9 | Dm9 | E7b9 | Am9', 'r/8 E5/4 A5/4|G5/8 E5/8|F5/4 A5/4 C6/8|B5/8 G#5/8|A5/14', OscMode=10, OscCtrl=.5, FilterType=6, Cutoff=1500)
+REV = lambda t, m: dict(ReverbOn=1, ReverbType=t, ReverbMix=m)
+CHO = lambda r, a: dict(Mod2On=1, Mod2Type=0, Mod2Rate=r, Mod2Amount=a)
+ORG = lambda m: REV(1, m)
+EFEITOS = {  # KV_BANDA_FX=1: os efeitos do painel do KV que cada teclado costuma usar
+    'rhodes': {**REV(2, .18), 'Mod1On': 1, 'Mod1Type': 6, 'Mod1Rate': 4.4, 'Mod1Amount': .35, 'DelayOn': 1, 'DelayTime': 592, 'DelayFeedback': .2, 'DelayMix': .08},
+    'wurlitzer': {**REV(1, .15), 'Mod1On': 1, 'Mod1Type': 0, 'Mod1Rate': 5.6, 'Mod1Amount': .3, 'CompOn': 1, 'CompAmount': .3},
+    'clavinet': {**REV(1, .12), 'Mod2On': 1, 'Mod2Type': 2, 'Mod2Rate': .35, 'Mod2Amount': .25, 'CompOn': 1, 'CompAmount': .35},
+    'cp80': {**REV(4, .2), **CHO(.6, .3)},
+    'tubos-cheio': REV(5, .35), 'tubos-flauta': REV(5, .35),
+    'synth-analogico': {**REV(4, .22), 'DelayOn': 1, 'DelayTime': 625, 'DelayFeedback': .3, 'DelayMix': .14, 'DelayPingPong': 1},
+    'synth-dco': {**REV(4, .22), **CHO(.7, .4)},
+    'b3': ORG(.14), 'vox': ORG(.14), 'farfisa': ORG(.14)}
 if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
+    G = {}
+    if NORD:  # o mesmo toque, com as gravações da Nord no lugar do modelo
+        ig = 'Organ/'
+        G = {'clavinet': CLAV, 'rhodes': RH, 'wurlitzer': WU, 'cp80': CP, 'tubos-flauta': SN(ig + 'Rorflojt 4_ST 4.1'), 'tubos-cheio': SN(ig + 'Cathedral Organ All Stops_SR 4.1'),
+             'synth-analogico': {**SN('Synth/Synth Pad/Sweet Saw Pad 1_CL 4.1'), 'Release': .8}, 'synth-dco': {**SN('Synth/Synth Pad/Super 12 Pad_CL 4.1'), 'Release': .8}}
     for nm, f in S.items():
-        par, m, D = f(); x = kv('solo_' + nm, par, m.ev, D, m.cc)
+        if NORD and nm not in G: continue
+        par, m, D = f(); par = G.get(nm, par)
+        if FX: par = {**par, **{par['sec'] + k: v for k, v in EFEITOS[nm].items()}}
+        x = kv('solo_' + nm, par, m.ev, D, m.cc)
         x = x + 0 if par['sec'] == 'Organ' and par.get('RotaryOn') else x
-        h = sala_ir(r(1), 2.4 if 'tubos' in nm else .8); s = np.stack([fftconvolve(x[:, c], h[:, c])[:len(x)] for c in (0, 1)], 1); x = x + s * (.35 if 'tubos' in nm else .08)
+        if FX: x = np.asarray(x)
+        h = sala_ir(r(1), 2.4 if 'tubos' in nm else .8); s = np.stack([fftconvolve(x[:, c], h[:, c])[:len(x)] for c in (0, 1)], 1); x = x + s * (0 if FX else .35 if 'tubos' in nm else .08)
         x = x * 10**((-20 - nivel(x)) / 20); x *= min(1, .9 / np.abs(x).max()); q = int(1.2 * SR); x[-q:] *= np.linspace(1, 0, q)[:, None]
         sf.write(f'{sys.argv[1]}/{nm}.wav', x, SR, subtype='PCM_24'); print(nm, '%.1f s pico %.2f' % (len(x) / SR, np.abs(x).max()))

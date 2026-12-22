@@ -10,6 +10,10 @@ Saída em `/tmp/novas/`. Músicas: soul, samba, funk, gospel, jazz, balada, sint
 
 `python3 solos.py pasta` grava uma frase por teclado, sem mais nada em volta; `KV_BANDA_KV=` escolhe outro `kv-demos`, para comparar versões.
 
+Com `KV_BANDA_NORD=/pasta/NORD` os teclados, as cordas, as trompas e o órgão de igreja tocam a biblioteca Nord do dono dela, nas pastas que o Nord Sound Manager usa (`Electric Piano`, `Clavinet`, `Organ`, `Strings`...). As músicas feitas assim são só para ele ouvir.
+
+Com `KV_BANDA_FX=1` os teclados tocam com o REVERB e os efeitos do próprio KV, sem a sala feita por fora, que fica só na bateria e no baixo.
+
 Nada das gravações vai para o git. Pastas esperadas em `KV_BANDA_REF`:
 
 | Pasta | O que é | Licença |

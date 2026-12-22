@@ -32,7 +32,8 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
 - **Volume:** em SETTINGS, o VOLUME DA SAIDA sobe todos os programas por igual (0 a +12 dB, nasce em +6), sem
   mexer no equilíbrio entre eles. O nível de cada motor está em [`docs/volume-motores.md`](docs/volume-motores.md).
 - **Realismo:** em SETTINGS, o REALISMO (Desligado, Médio, Cheio; nasce Cheio) dá corpo, estéreo e variação entre
-  as notas em todos os motores e usa mais CPU ([`docs/realismo.md`](docs/realismo.md)).
+  as notas em todos os motores e usa mais CPU. Com ele ligado, os pianos da Nord tocam a gravação certa para cada
+  força, e o Clavinet também toca a gravação ([`docs/realismo.md`](docs/realismo.md)).
 - **Parâmetros:** 894, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
   painel do palco, só na edição fina ou escondido). A tabela só cresce no fim, para os presets antigos
   abrirem igual (um teste confere; regras em

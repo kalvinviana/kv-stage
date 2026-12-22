@@ -99,7 +99,15 @@ class Mao:
         return p
     def pedal(s,ps):
         for a,z in ps:s.cc+=[(s.b.t(a)+.05,64,127),(s.b.t(z)-.01,64,0)]
+# KV_BANDA_FX=1: a sala dos teclados é o REVERB do próprio KV, e a sala feita aqui fica só para a bateria e o baixo
+FX=bool(int(os.environ.get('KV_BANDA_FX','0')));SALA=(1,.14)
+class DoKV(np.ndarray):pass
+def efeitos(par):
+    if not FX:return par
+    s=par['sec'];return {**{s+'ReverbOn':1,s+'ReverbType':SALA[0],s+'ReverbMix':SALA[1]},**par}
 def kv(nome,par,ev,dur,cc=(),bends=(),ps=()):
+    x=toca(nome,efeitos(par),ev,dur,cc,bends,ps);return x.view(DoKV) if FX else x
+def toca(nome,par,ev,dur,cc=(),bends=(),ps=()):
     """toca no motor do KV; ev = (início, fim, nota, força)"""
     AT=.5;ev=[(a+AT,z+AT,k,v) for a,z,k,v in ev];cc=[(t+AT,c,v) for t,c,v in cc];bends=[(t+AT,x) for t,x in bends];ps=[(t+AT,k,v) for t,k,v in ps]
     L=['param %sOn %d'%(x,x==par['sec']) for x in('Piano','Synth','Organ')]+['param MasterGain 0.4','param PianoWarmth 0.15','param SynthWarmth 0.2','param OrganWarmth 0.3','param MasterWarmth 0']
@@ -135,6 +143,7 @@ def mistura(pistas,dur,rng,rt=.8):
     """pistas = (som, nível dB, envio para a sala, pan). Uma sala só para a banda inteira."""
     N=int(dur*SR);m=np.zeros((N,2),'f4');s=np.zeros((N,2),'f4')
     for x,db,env,pan in pistas:
+        if isinstance(x,DoKV):env=0;x=np.asarray(x)
         x=np.pad(x[:N],((0,max(0,N-len(x))),(0,0)));x=x*10**((db-nivel(x))/20)*np.array([min(1,1-pan),min(1,1+pan)],'f4')
         m+=x;s+=x*env
     h=sala_ir(rng,rt);m+=np.stack([fftconvolve(s[:,c],h[:,c])[:N] for c in(0,1)],1)
@@ -231,3 +240,20 @@ WU=dict(ar=.6,sec='Piano',PianoModel=3,sfz='EP3|'+REF+'GregSullivan.E-Pianos/Wur
 CP=dict(sec='Piano',PianoModel=6,sfz='EP6|'+REF+'GregSullivan.E-Pianos/CP80/CP80.sfz')
 PI=dict(ar=.7,PianoTimbre=2,sec='Piano',PianoModel=0,PianoResonance=.6,PianoStrRes=1,sfz=os.environ.get('KV_BANDA_PIANO',REF+'piano.sfz'))
 def AM(a,**k):return dict(sec='Synth',Attack=.03,Release=.35,sfz='SL1|'+REF+'vsco/'+a+'.sfz',**k)
+
+# KV_BANDA_NORD=<pasta NORD do dono da biblioteca>: os teclados tocam as gravações da Nord dele, como no KV instalado.
+# Os arquivos da Nord nunca entram no repositório.
+NORD=os.environ.get('KV_BANDA_NORD','').rstrip('/')
+if NORD:
+    NORD+='/';EP='Electric Piano/'
+    RH=dict(sec='Piano',PianoModel=1,PianoTimbre=2,sfz='EP1|'+NORD+EP+'EP2 Ideal Timbre Lrg 6.1.npno')
+    RH2=dict(sec='Piano',PianoModel=2,sfz='EP2|'+NORD+EP+'EP8 Nefertiti XL 6.2.npno')
+    WU=dict(sec='Piano',PianoModel=3,sfz='EP3|'+NORD+EP+'Wurlitzer 2  6.1.npno')
+    CP=dict(sec='Piano',PianoModel=6,sfz='EP6|'+NORD+'Electric Grand CP/EGrand 3 Sml 6.1.npno')
+    CLAV=dict(sec='Piano',PianoModel=4,sfz='EP4|'+NORD+'Clavinet/Clavinet D6  6.1.npno')
+    PI=dict(sec='Piano',PianoModel=0,PianoResonance=.5,PianoStrRes=1,sfz=NORD+'Grand Piano/White Grand XL 6.3.npno')
+    def SN(a,**k):return dict(sec='Synth',Attack=.005,Release=.3,sfz='SL1|'+NORD+a+'.nsmp4',**k)
+    CORDAS='Strings/Strings Ensemble/SymphStr Legato Cls_ProjectSAM 4.1'
+    def AM(a,**k):return {**SN({'OrganLoud':'Organ/Cathedral Organ All Stops_SR 4.1','OrganLoudPedal':'Organ/Cathedral Organ All Stops_SR 4.1','FHornSus':'Brass/Brass Ensemble/French Horns_KH 4.1'}.get(a,CORDAS)),'Attack':.02,**k}
+else:
+    RH2={**RH,'PianoModel':2,'sfz':RH['sfz'].replace('EP1','EP2')}
