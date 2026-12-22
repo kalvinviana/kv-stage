@@ -2,18 +2,17 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 00:10. A aba 'O que falta', o docs/pendencias.md e o README saem desta aba pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 00:35 (resultado do Testar-KV.ps1 de 21/12). A aba 'O que falta', o docs/pendencias.md e o README saem desta aba pelo tools/tarefas/gerar.py.
 
 **42 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (36)
+## No PC: tocar, ouvir e atualizar (35)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
-| 83 | Atualizar o PC para o main 0.28.0: recompilar o nó do HISE, conferir o kv_engine.h, gerar o exe e ouvir o que mudou | Alta | Em andamento | 0 Preparação | main 0.28.0 · PRs 42-84 | 21/12 19:36: o Atualizar-KV.ps1 trouxe a 0.27.0 build 194 (dll). Ele avisou que o kv_engine.h do PC é diferente do GitHub e não copia esse arquivo sozinho: copiar o do repositório e recompilar o nó. Depois gerar o exe e ouvir PEDAL OD, ESAW/ESQUARE, RESSÍNTESE, os 4 motores novos e a tela Boutique. |
 | 48 | Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha | Alta | Testar no PC | 2 Oversampling | PR #26, #42, #44, #45, #57, #59 | Guia de síntese 15/12. Conferido no código: osciladores já são sem serrilhado na origem (polyBLEP), escada Moog a 2x, filtros de época LEVE 1x e ALTA 2x. Sem sobreamostragem: drive do filtro, SynthDrive/MasterDrive, fita, transformador, AMP, CALOR e FM. Fazer antes dos modos novos. Medir com seno agudo e drive alto; conferir kv-golden e kv-bench e ouvir (muda o som). Plano mestre: P0 / Fases 1-2, primeira entrega. 15/12: PR #26 juntado (OversampleMode no EDITAR > MASTER, padrão DESLIGADA; relatório docs/P0-sobreamostragem.md). Falta ouvir no PC e escolher o padrão. 21/12: também: válvula do AMP sempre 4x (0.17.0), seções alinhadas (0.17.1), trocar tocando sem estalo (0.17.2), mais leve (0.18.6/0.18.7). Falta ouvir ECO e MAX no PC. |
-| 49 | Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min | Alta | Testar no PC | 3 Desempenho | PR #52, #54 | Guia de síntese 15/12. Medido na nuvem em 15/12 (kv-bench, 48 kHz, blocos de 256, não é o i7-8550U): synth unison 4,8%; TUDO 17,1%; TUDO + vocoder + polifonia 16 20,8%; TUDO + todas as camadas 32,9% (acima da meta de 30%). A origem do número de 44% não foi achada. 21/12: agora há o build/Testar-KV.ps1, que mede no PC (e KV_NUCLEOS_FIXOS). |
-| 71 | Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada | Alta | Testar no PC | 3 Desempenho | PR #47, #52, #54 | Plano mestre 15/12. Registrar CPU, RAM, Windows, UR22/driver, temperatura e clock (HWiNFO64), LatencyMon. 21/12: usar o build/Testar-KV.ps1 e o build/Otimizar-Windows.ps1. |
+| 49 | Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min | Alta | Em andamento | 3 Desempenho | PR #52, #54 | Guia de síntese 15/12. Medido na nuvem em 15/12 (kv-bench, 48 kHz, blocos de 256, não é o i7-8550U): synth unison 4,8%; TUDO 17,1%; TUDO + vocoder + polifonia 16 20,8%; TUDO + todas as camadas 32,9% (acima da meta de 30%). A origem do número de 44% não foi achada. 21/12: agora há o build/Testar-KV.ps1, que mede no PC (e KV_NUCLEOS_FIXOS). 21/12 Testar-KV.ps1: 9 OK, 2 ATENÇÃO, 0 falhas; tocando média 2,0%, pior 18,3%, nenhum bloco acima de 100%. Falta LatencyMon/HWiNFO64 por 10-15 min. |
+| 71 | Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada | Alta | Em andamento | 3 Desempenho | PR #47, #52, #54 | Plano mestre 15/12. Registrar CPU, RAM, Windows, UR22/driver, temperatura e clock (HWiNFO64), LatencyMon. 21/12: usar o build/Testar-KV.ps1 e o build/Otimizar-Windows.ps1. 21/12 Testar-KV.ps1: TUDO + VOCODER na MÁXIMA, bloco 480 = 51,1%; TUDO + synth A-D na MÁXIMA, bloco 128 = 65,2% (era 52,8%; bloco 64 54,0 → 53,1%). Faltam 44,1/48 kHz, vozes e troca de preset. |
 | 6 | Tocar o synth no teclado para confirmar que não está mudo | Alta | Testar no PC | 4 Motores de síntese | — | No teste automático dentro do HISE o synth ficou mudo; o motor sozinho toca. Pode ser só o jeito do teste. |
 | 7 | Tocar as 4 camadas do synth (A, B, C, D) no teclado | Alta | Testar no PC | 4 Motores de síntese | — |  |
 | 73 | Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo | Alta | Testar no PC | 4 Motores de síntese | PR #74, #79 · 0.22-0.26 | Plano mestre 15/12.  21/12: no main: WAVETABLE sem degrau no glide (0.22.0), FM 4 op por operador (0.23.0), PHASE DIST sem serrilhado (0.24.0), ENSEMBLE/DCO (0.25.0), ANALOG polyBLEP 4 pontos e ANTI-SERRILHADO do FM 4 op (0.26.0). Mudam o som: ouvir no PC. Granular e aditivo: aditivo com metade da CPU (PR #30). |
@@ -56,9 +55,10 @@ Planilha: Atualizada em 22/12/2026 às 00:10. A aba 'O que falta', o docs/penden
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (2)
+## No repositório (dá para fazer sem o PC) (3)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
+| 91 | Ver por que o bloco 128 subiu de 52,8% para 65,2% no Testar-KV (TUDO + synth A-D na MÁXIMA) | Média | A fazer | 3 Desempenho | main 0.28.0 | 22/12: aviso ATENÇÃO do Testar-KV.ps1 de 21/12. Na mesma rodada o bloco 64 caiu de 54,0% para 53,1%: pode ser oscilação do PC. Repetir o teste e comparar com kv-bench por bloco (callgrind) entre 0.19 e 0.28. |
 | 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |
