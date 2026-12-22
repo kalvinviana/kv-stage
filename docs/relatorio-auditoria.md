@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.32.0 (22/12/2026, PR #99): REALISMO, corpo e estéreo em todos os motores |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 27 (2 de 11 achados, 13 de 23 correções, 4 de 6 problemas, 8 de 12 decisões) |
+| Itens da auditoria em aberto | 25 (2 de 11 achados, 12 de 23 correções, 4 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 52, 10 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 06:44 (versão 0.32.0) |
+| Planilha | Atualizada em 22/12/2026 às 06:50 (versão 0.32.0) |
 
 <!-- situacao:fim -->
 
@@ -63,7 +63,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | # | Achado | Como foi confirmado | O que foi feito | Versão | Situação |
 |---|---|---|---|---|---|
-| A10 | Estalo ao trocar a SOBREAMOSTRAGEM tocando (achado no PC) | Medido: salto de ~8 vezes o passo normal da onda; já existia na 0.17.0 | Volume desce, troca no silêncio, espera os filtros e volta (~13 ms) | 0.17.2 | **Fechado por medição** |
+| A1 | Denormais na FITA e no TRAFO deixam o motor lento no silêncio | Medido: FITA 161 µs e TRAFO 135 µs por bloco no silêncio, contra 9 µs sem eles | FTZ/DAZ só durante o bloco do motor e limpeza nos filtros da fita e do trafo | 0.14.0 | **Feito** |
 | A2 | Soma das camadas sem limitador | Medido: piano + synth + órgão, acorde de 10 notas na força máxima, pico +5,0 dBFS, 3,6% das amostras acima de 0 dBFS | PROTEÇÃO DE PICO no fim do master (age acima de -1 dBFS). Baixar os volumes internos é a decisão 8.11 | 0.14.0 | **Feito** |
 | A3 | Serrilhado do AMP dos efeitos com a SOBREAMOSTRAGEM DESLIGADA | Medido: -57 dB a 3520 Hz e -66 dB a 1760 Hz com drive alto | Válvula do AMP sempre a 4x | 0.17.0 | **Feito** |
 | A4 | Serrilhado da FITA com drive alto em notas agudas | Medido: -65 dB a 1760 Hz e -26 dB a 3520 Hz com +12 dB de drive | Curva da fita a 2x (correção 6.4) | — | **Pendente** |
@@ -154,12 +154,12 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 |---|---|---|---|---|
 | 21/12/2026 | 0.28.0 build 196 | build/Testar-KV.ps1 (21:23) | 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) | Ok; ver o bloco 128 (tarefa 91) |
 | 21/12/2026 | 0.28.0 build 196 | Atualizar o PC | Motor e scripts atualizados, nó do HISE compilado (20:57) e KVStage.exe gerado (21:18) | Ok |
-| 19/12/2026 | build 139 | Gerar o .exe no HISE | O export parou em "Hardcoded FX Sanity check failed / Missing parameter: PianoBodyIR": o projeto tinha aberto sem a dll do efeito compilada, e o HISE guardou os parâmetros antigos. Compilar a dll, salvar, fechar e abrir o HISE de novo resolveu | Ok |
+| 19/12/2026 | 0.18.3 build 143 | build/Testar-KV.ps1 -Limpar | 9 OK, 2 ATENÇÃO, 0 FALHOU. Núcleos soltos 61% contra 64% presos. Na MAX com o .exe novo, nenhum bloco acima de 100% (pior 85,8%), som limpo no ouvido do Kalvin | Ok |
 | 19/12/2026 | build 141 | build/Testar-KV.ps1 -Limpar | 8 OK, 2 ATENÇÃO, 0 FALHOU. O cenário mais pesado em 54% (73% com o Chrome aberto) | Ok |
 | 19/12/2026 | build 139 | build/Testar-KV.ps1, com o Chrome aberto | 7 OK, 2 ATENÇÃO, 0 FALHOU. Som igual nos 419 cenários; tudo na MAX com bloco 480 a 56%, 96 kHz a 114% | Ok; 96 kHz não cabe na MAX |
 | 19/12/2026 | 0.18.2 | Gerar o .exe no HISE | O export parou em "Hardcoded FX Sanity check failed / Missing parameter: PianoBodyIR": o projeto tinha aberto sem a dll do efeito compilada, e o HISE guardou os parâmetros antigos. Compilar a dll, salvar, fechar e abrir o HISE de novo resolveu | Ok |
 | 19/12/2026 | 0.18.2 | ASIO com o navegador usando a UR22 | "ASIO could not be opened" e o programa não fecha no X; em 19/12 de novo, com o navegador aberto | Na 0.18.2: tenta o ASIO de novo e passa para o Windows Audio com aviso (falta conferir no PC). |
-| 18/12/2026 | 0.17.2 | Trocar a SOBREAMOSTRAGEM tocando | Na 0.17.1 estalava; na 0.17.2 se ouve só uma pausa curta | Ok (pausa esperada) |
+| 18/12/2026 | build 127 | build/Otimizar-Windows.ps1 | Ligou o Alto desempenho, desligou a suspensão do USB, avisou do Chrome e do Edge abertos e abriu o KV Stage com prioridade alta; -Desfazer voltou tudo | Ok |
 | 18/12/2026 | 0.17.1 | Alinhamento das seções (0.17.1) | Atualizado e tocando | Ok |
 | 18/12/2026 | 0.17.2 | Trocar a SOBREAMOSTRAGEM tocando | Na 0.17.1 estalava; na 0.17.2 se ouve só uma pausa curta | Ok (pausa esperada) |
 | 18/12/2026 | 0.17.2 e 0.18.0 | MAX com todas as camadas de cada seção | Chiado rápido às vezes, mais ao usar o navegador. diag.txt (176 s, 16 notas): média 40,6%, pior do último segundo 53,5%, 101 blocos acima de 100% desde que abriu, pior 167% | Melhorou muito na 0.18.0: diag.txt na MAX com tudo (138 s, 281 notas): média 43,1%, pior do último segundo 79,2%, 6 blocos acima de 100%, pior 114,6%. A 0.18.1 mostra se os núcleos extras estão trabalhando |
@@ -290,7 +290,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 | Etapa | Descrição | Situação | Observação |
 |---|---|---|---|
-| 8 | Decisões | **Em parte** | Ver a seção 9 |
+| 1 | Preparar o PC uma vez | **Em parte** | Cópias antigas em C:\KV\backup\antigos e o projeto do HISE usando hise/Scripts. Falta anotar o PC (1.4) |
 | 2 | Destravar: sincronizar, recompilar, gerar o .exe | **Em parte** | Em 21/12 o PC recebeu o motor 0.28.0 (build 196), o nó do HISE foi compilado e o .exe foi gerado. Falta conferir tudo no .exe (2.4) |
 | 3 | Ferramentas para testar sem o Claude | **Feito** | Um comando só roda todas e dá a nota: build/Testar-KV.ps1 |
 | 4 | Pendências antigas | **Em parte** | 4.1 som no ASIO: resolvido. 4.2 X que não fecha: tarefa 90. 4.3 synth mudo: tarefa 6. 4.4 tirar a UR22 tocando: não testado |
@@ -312,7 +312,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 | Item | O que é | Precisa antes | Situação | Versão | Observação |
 |---|---|---|---|---|---|
-| 6.18 | SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC (tarefa 95) | **Testar no PC** (tarefa 95) | 0.30.0 | PR #91 (simulação) e #96 (no motor): 21 motores e efeitos, nos 3 modos; na nuvem 48% a 76% menos por motor, som igual bit a bit. Números no fim da seção 6 |
+| 6.1 | Válvula do AMP sempre a 4x (A3) | — | **Feito** | 0.17.0 | — |
 | 6.2 | Alinhar o atraso entre as seções (36 amostras) | — | **Feito** | 0.17.1 | — |
 | extra 1 | Troca da SOBREAMOSTRAGEM sem estalo (A10) | — | **Feito** | 0.17.2 | — |
 | extra 2 | Motor dividido entre os núcleos (A11) | — | **Feito** | 0.18.0 | — |
@@ -344,7 +344,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 | # | Problema | Situação | Versão | Observação |
 |---|---|---|---|---|
-| P5 | Texto do SETTINGS que confunde | **Testar no PC** (tarefa 91) | — | O aviso diz se o velho é o programa (gerar o .exe) ou o motor (rodar o Atualizar-KV.ps1) |
+| P1 | O X não fecha o programa (4.2) | **A fazer** (tarefa 90) | — | A correção é no HISE compilado no PC. Contorno: fechar pelo Gerenciador de Tarefas |
 | P2 | ASIO ocupado pelo navegador | **Testar no PC** (tarefa 87) | 0.18.2 | O KV tenta de novo e, se não der, toca pelo Windows Audio na UR22 e avisa; SETTINGS > TENTAR ASIO volta. Para evitar: outro aparelho na saída de som do Windows, ou a UR22 a 48000 Hz sem modo exclusivo |
 | P3 | Navegador pesando durante o show | **Contorno** | 0.18.0 | Tirar tempo do processador faz blocos atrasarem na MAX. No palco: navegador fechado, carregador ligado e build/Otimizar-Windows.ps1 (-Desfazer volta tudo) |
 | P4 | Bloco 128 mais pesado na 0.28.0 (52,8% para 65,2%) | **Testar no PC** (tarefa 91) | — | TUDO + synth A-D na MÁXIMA, no Testar-KV.ps1 de 21/12; o bloco 64 não subiu |
@@ -367,7 +367,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 | # | Decisão | Sugestão | Situação | Observação |
 |---|---|---|---|---|
-| 8.11 | Baixar os volumes internos | Subir a saída em vez de baixar | **Aguardando você** (tarefa 28) | 22/12: o Kalvin pediu mais volume, o contrário de baixar. Feito com o VOLUME DA SAIDA (6.19) |
+| 8.1 | Quais motores do synth ganham melhorias de som primeiro | Wavetable, FM4 e Phase Dist | **Decidida** | Wavetable, FM 4 op e Phase Dist (0.22.0 a 0.24.0), depois ENSEMBLE, DCO e ANALOG (0.25.0 e 0.26.0). Falta ouvir: tarefas 73 e 85 |
 | 8.2 | Ajustes próprios de cada filtro | Depois da Etapa 5 | **Aguardando você** | — |
 | 8.3 | Sobras do ND, sala limpa, histórico e licença | Conversar antes de apagar qualquer coisa | **Aguardando você** | — |
 | 8.4 | Marcas de versão (tags) no GitHub | Criar na versão candidata da Etapa 9 (só pelo site, o Claude não consegue) | **Aguardando você** (tarefa 28) | — |
@@ -400,7 +400,7 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
 9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
 10. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
-11. Decisões da seção 9: 8.11, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
