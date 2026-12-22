@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 24 correções, 4 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 51, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 13:15 (versão 0.32.3) |
+| Planilha | Atualizada em 22/12/2026 às 13:55 (versão 0.32.3) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 22/12/2026 | #112 | — | — | manutenção, terceira rodada |
 | sem versão | 22/12/2026 | #110 | — | — | sobras do começo do projeto retiradas |
 | sem versão | 22/12/2026 | #107 | — | — | QA completo no GitHub |
 | 0.32.3 | 22/12/2026 | #106 | — | — | o KV toca com o driver de áudio ocupado |

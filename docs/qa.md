@@ -17,9 +17,8 @@ Este documento diz o que cada termo é aqui, onde roda e o que impede um erro de
 
 **Trava do main** (decisão do Kalvin, 22/12/2026): o GitHub só junta um PR com `build`, `Scripts e telas`,
 `Dependências, arquivos gerados e CPU` e `verificar` verdes. Num PR que não toca no código, o `build` é pulado e conta
-como verde. O acesso do Claude não muda as configurações do repositório: quem liga é o Kalvin, em Settings > Rules >
-Rulesets > New ruleset > Import a ruleset, com o arquivo [`trava-do-main.json`](trava-do-main.json). Para desligar, é na
-mesma tela.
+como verde. **Ligada desde 22/12/2026.** Fica em Settings > Rules > Rulesets, e só o Kalvin muda ou desliga; a cópia está
+em [`trava-do-main.json`](trava-do-main.json).
 
 O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não é automática.
 
@@ -28,7 +27,7 @@ O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não
 | Se o PR... | O que acontece | Quando é de propósito |
 |---|---|---|
 | muda o som de um cenário que já existia, ou tira um cenário | falha em "O som só muda com aviso" | escrever **O som muda** e o que mudou na entrada nova do CHANGELOG |
-| gasta mais de 3% de CPU no cenário mais pesado | falha em "CPU do cenário mais pesado" | escrever **A CPU sobe** e o motivo na entrada nova do CHANGELOG |
+| gasta mais de 3% de CPU no cenário mais pesado, com o REALISMO desligado ou no Cheio | falha em "CPU do cenário mais pesado" | escrever **A CPU sobe** e o motivo na entrada nova do CHANGELOG |
 | usa num script um nome que não existe, repete uma chave ou deixa código que nunca roda | falha em "Análise dos scripts do HISE" | — |
 | faz uma tela dar erro ao abrir ou cola textos no STAGE ou na BOUTIQUE | falha em "Todas as telas abrem"; as imagens ficam no resultado da rodada | — |
 | muda a tabela do motor sem gerar de novo o `KVParams.js` e o `kv_engine.h` | falha em "iguais à tabela do motor" | rodar o `gen_hise.py` |

@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #112): manutenção, terceira rodada
+- Rodada automática depois de 9 PRs juntados (#99, #101, #103, #104 e #106 a #110). O motor, o som, os parâmetros e as telas não mudam.
+- **Conta de CPU dos PRs:** `tools/qa/cpu.sh` mede também com o REALISMO no Cheio, que é como o programa nasce. Antes, um PR podia deixar o REALISMO mais pesado sem o teste acusar.
+- **CPU:** o cenário mais pesado gasta 1,4% mais que na 0.31.0 com o REALISMO desligado e 14% mais com ele no Cheio, custo já esperado da 0.32.0.
+- **Correção de números:** as rodadas 1 e 2 contavam também a preparação das wavetables, que oscila. Só com a rotina de áudio, o ganho do SIMD no cenário mais pesado é de 47%, e não 36%. Da 0.19.1 para a 0.29.0 a diferença é de 0,4%: a conclusão da tarefa 91 não muda.
+- **Documentos:** a ficha de CPU ganhou os motores com o REALISMO; VETOR e PPG são os que mais pesam com ele (tarefa 122). A trava do main está anotada como ligada.
+
 ## Sem versão nova (22/12/2026, PR #110): sobras do começo do projeto retiradas
 - Pedido do Kalvin. Saíram o script `tools/render-samples/` e os textos sobre o programa usado no começo, no README, nos documentos e nos comentários do código.
 - O motor já era todo do KV desde 08/12. Nada muda no som, nas telas, nos programas nem na leitura dos arquivos Nord.
