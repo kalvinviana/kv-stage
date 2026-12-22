@@ -504,7 +504,16 @@ fn arp_indice(l: usize, j: usize) -> usize {
 }
 /// O contrário: camada e número do parâmetro de arpejo
 fn arp_lugar(i: usize) -> Option<(usize, usize)> {
-    (0..4).find_map(|l| (0..ARP_CAMADA_N).find(|&j| arp_indice(l, j) == i).map(|j| (l, j)))
+    // conta direta nos blocos grandes: abrir um programa passa por aqui com todos os parâmetros
+    if (X_ARP_MAIS..X_ARP_GROUP).contains(&i) {
+        let k = i - X_ARP_MAIS;
+        return Some((k / ARP_MAIS_N, 4 + ARP_DES_N + k % ARP_MAIS_N));
+    }
+    if (X_ARP_DES..X_ARP_DES + 4 * ARP_DES_N).contains(&i) {
+        let k = i - X_ARP_DES;
+        return Some((k / ARP_DES_N, 4 + k % ARP_DES_N));
+    }
+    (0..4).find_map(|l| (0..4).find(|&j| arp_indice(l, j) == i).map(|j| (l, j)))
 }
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
