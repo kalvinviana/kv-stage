@@ -684,6 +684,8 @@ pno_clav_var2 8b052dbfa870b505
 pno_clav_var3 6d47c59cd62ad25d
 pno_clav_var4 779ff3ac4aa39521
 pno_clav_var4_pedal 396f02b60356b9f5
+saida_6db_rhodes bc632730cc074e71
+saida_12db_b3 99cfc5737d02806e
 syn_w0_f0_u3_c0.6@os_eco d9452268be478437
 syn_mode1@os_eco fbf1749969a3d4c9
 syn_mode2@os_eco 91640b559ffa9115
