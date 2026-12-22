@@ -6,7 +6,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que ainda faltava.
 - **MONO:** junta esquerdo e direito no fim de tudo, para PA ou mesa que só pega um cabo. O efeito estéreo (chorus, Leslie, reverb) vira um som só, sem sumir nada.
 - **GRAVE MONO:** deixa no centro só o grave abaixo da frequência escolhida (40 a 300 Hz, 0 = desligado), com o agudo ainda aberto. Corte de 24 dB por oitava (Linkwitz-Riley).
-- Onde fica: EDITAR > MASTER, bloco MONO, e BOUTIQUE > AMP · MASTER, bloco MONO. Os dois nascem desligados e ligam ou desligam tocando sem estalo (rampa de uns 10 ms).
+- Onde fica: EDITAR > MASTER, bloco MONO, e BOUTIQUE > AMP · MASTER, bloco MONO. Os dois nascem desligados e ligam ou desligam tocando sem estalo (rampa de uns 10 ms). Como dependem do PA e não do som, valem para todos os programas e voltam ao abrir o KV (ficam no `settings.json`, como o VOLUME DA SAIDA).
 - **O som não muda** com os dois desligados: as 1876 assinaturas do `kv-golden hashes` são as mesmas, bit a bit; 5 cenários novos (`master_mono`, `master_grave_mono` e `troca_master_mono_troca` nos três modos).
 - **CPU:** cerca de 0,03% de um núcleo ligado e nada desligado (medido na nuvem, 48 kHz, bloco 480).
 - **2 parâmetros novos no fim da tabela (agora 1435)**; tabela congelada em `compat/tabela-0.35.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**

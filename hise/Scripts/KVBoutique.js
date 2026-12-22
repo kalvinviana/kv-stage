@@ -211,6 +211,8 @@ inline function bqSet(p, v)
 	if (BQ.undo.length > 200) BQ.undo.remove(BQ.undo[0]);
 	BQ.redo.clear();
 	kvSet(p, v);
+	// MONO e GRAVE MONO: valem para todos os programas e voltam ao abrir (settings.json)
+	if (SET_PARAMS.indexOf(full) >= 0) settingsSave();
 }
 // fração 0..1 do knob <-> valor, com a curva de cada unidade (Hz log, tempo exponencial)
 inline function bqFrac(p, u, v)
