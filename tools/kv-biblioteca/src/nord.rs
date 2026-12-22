@@ -1,4 +1,4 @@
-//! O que a biblioteca precisa saber dos arquivos da Nord, escrito pelo KV (sem o ND):
+//! O que a biblioteca precisa saber dos arquivos da Nord, escrito pelo KV:
 //! tipo do piano no cabeçalho, nome do modelo e tamanho, blocos dos .nsmp e a lista de
 //! arquivos dentro dos pacotes/backups (que são arquivos ZIP).
 

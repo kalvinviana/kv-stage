@@ -1,4 +1,4 @@
-//! Efeitos próprios do KV Stage (nada do ND). Uma cadeia por seção, na ordem do Nord Stage:
+//! Efeitos próprios do KV Stage. Uma cadeia por seção, na ordem do Nord Stage:
 //! EFFECT 1 (trem, pan, ring, wah, auto-wah, pump) → EFFECT 2 (chorus, flanger, phaser, vibe,
 //! spin, ensemble) → AMP/EQ → COMP → DELAY → REVERB (algorítmico ou IR, convolução com arquivo WAV).
 //!

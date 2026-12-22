@@ -1,5 +1,5 @@
 /* KV Nord – interface em C da biblioteca kv_nord (Rust).
-   Leitura direta de arquivos Nord e motor de piano do ND. */
+   Leitura direta de arquivos Nord e motor de piano do KV. */
 #pragma once
 #include <stdint.h>
 #ifdef __cplusplus
