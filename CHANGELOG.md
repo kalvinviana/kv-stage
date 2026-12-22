@@ -2,6 +2,26 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.32.0 (22/12/2026, PR #99): REALISMO, corpo e estéreo em todos os motores
+- Pedido do Kalvin depois de ouvir as demos: "tudo está sintético, precisamos de mais realismo, o som está magro, tem grave mas não enche" e "também técnicas de estéreo e mono". Causa principal: em 20 dos 21 motores do synth cada nota era um oscilador só, em mono, e o UNISON não fazia nada neles; o Rhodes e o Wurlitzer modelados quase não tinham harmônicos.
+- **Novo no SETTINGS: REALISMO** (Desligado, Médio ou Cheio; nasce **Cheio**), igual para todos os programas e guardado no `settings.json`. O que ele faz está em `docs/realismo.md`.
+- **Synth:** cada nota ganha duas cópias desafinadas, uma de cada lado, mais baixas no grave, e sai de um lugar, com volume e afinação um pouco diferentes da anterior. O UNISON passa a abrir as cópias. No FM-X as cópias são da soma das notas.
+- **Rhodes e Wurlitzer sem gravação Nord:** timbre medido em gravações reais (Rhodes Mk I de 1977 e Wurlitzer EP200), como já era no CP-80. Créditos em `docs/creditos.md`. Com a gravação Nord carregada, toca ela.
+- **Mixagem:** grave abaixo de 130 Hz no centro, primeiras reflexões curtas e um pouco mais de corpo (200 a 500 Hz) e de presença, tudo linear. A primeira versão saturava a mixagem e o Kalvin ouviu: "faixas que parece que está com ruído ou saturado"; medido, 20% de distorção no grave. Agora os harmônicos do grave nascem em cada nota do synth, e um teste confere que a mixagem não distorce. Clavinet, CP e órgãos só ganharam esta parte.
+- **Todos os motores, 2ª parte** (pedido do Kalvin: "precisamos mais realismo nos motores", "todos"): órgãos de tubos medidos em gravações, Leslie, B3, Vox, Farfisa e Clavinet refeitos; Rhodes, Wurlitzer e CP com cada batida diferente; nos synths a afinação e o filtro andam devagar e tocar forte abre o som. Lista em `docs/realismo.md`.
+- **Bibliotecas Nord, 3ª parte** (pedido do Kalvin: "precisa ser mais realista"). Comparado com as gravações da Nord dele:
+  - **Força e timbre juntos:** a nota saía forte com a gravação de um toque fraco, e o som ficava abafado em todos os pianos. Com o REALISMO, toca a gravação feita no volume em que a nota sai, e nos SFZ valem as faixas de força do arquivo.
+  - **Nota segura que emudecia:** as amostras `.nsmp4` cujo loop vai até o fim calavam ao chegar lá (o Basic Saw do Minimoog, em 0,5 s). Corrigido sempre, também com o REALISMO desligado.
+  - **Clavinet com gravação:** com o REALISMO ligado, o modelo 4 toca o Clavinet da biblioteca Nord (`EP4|arquivo`); as chaves do EDITAR só mexem no modelo. O CP-80 procura primeiro o EGrand 3.
+  - **Modelos mais perto das gravações:** Clavinet com mais diferença entre fraco e forte, menos estalo agudo e mais sustentação; CP-80 menos abafado. No CP, no Rhodes e no Wurlitzer, a força escolhe a gravação certa em todas as teclas.
+- **FLAUTA do FÍSICO** corrigida com o REALISMO ligado: antes oscilava perto de 24 kHz.
+- **Soma em mono medida em 33 músicas:** o grave perde até 0,3 dB e as outras faixas até 2,5 dB.
+- **CPU na nuvem, 12 notas, sem efeitos:** a maioria dos motores gasta até o dobro; a RESSÍNTESE, 4 vezes (3,5% para 13,7% de um núcleo). As cópias também usam o SIMD, iguais bit a bit ao caminho de uma voz por vez. Falta medir no PC.
+- **1 parâmetro novo no fim da tabela (agora 894):** `Realism`, de 0 a 1. No motor o padrão é 0: as 1768 assinaturas antigas do `kv-golden hashes` são as mesmas. 29 cenários novos e tabela congelada em `compat/tabela-0.32.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+- **Ferramenta nova `kv-demos`:** 33 músicas curtas, uma por motor, com efeitos e arpejador, só para teste (`KV_REALISMO=0` grava o som antigo). Os áudios não vão para o git.
+- **Músicas de teste em banda (`tools/banda`):** o Kalvin ouviu as 33 demos e disse que "parece toque de celular". São 11 músicas novas, com bateria e baixo gravados, batida de bateristas de verdade e o KV nos teclados, cordas e synths. O `kv-demos` ganhou `--eventos` (toca uma lista de notas) e aceita gravações com `--piano "EPn|arquivo"` e `--piano "SL1|arquivo"`.
+- O arpejador não age no FM-X (tarefa 105). Falta o Kalvin ouvir tudo.
+
 ## Sem versão nova (22/12/2026, PR #100): manutenção, segunda rodada
 - Rodada automática depois de 5 PRs juntados (#91, #93, #94, #96 e #97). O som, os parâmetros e as telas não mudam: as assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
 - **CPU:** o cenário mais pesado (TUDO + synth A-D na MÁXIMA, bloco 128) gasta 36% menos instruções que na 0.29.0, por causa do SIMD. Com o SIMD desligado, o número é o da rodada anterior.

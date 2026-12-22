@@ -184,6 +184,63 @@ pub struct KvOrgan {
     leslie_ir: usize,
     les_ir: IrSlot,
     ir_tick: u32,
+    /// REALISMO (0 = o órgão de antes, bit a bit)
+    realismo: f32,
+    /// uma volta de cada tubo (registro suave, registro cheio), de gravações: 2 x WHEELS x TAB
+    tab: Vec<f32>,
+    /// volume próprio de cada tubo ou roda, andando devagar
+    anda: Vec<f32>,
+    anda_t: u32,
+    /// parte "de lado" dos tubos (cada um está num lugar da fachada)
+    lado: f32,
+    /// corneta: ressonância e corte do driver
+    corn_c: [[f32; 5]; 2],
+    corn_z: [[[f32; 2]; 2]; 2],
+    corn_lp: [[f32; CAMINHOS.len()]; 2],
+}
+
+/// tamanho da volta de cada tubo
+const TAB: usize = 1024;
+/// parciais medidos nas gravações (`tubo_analise.py`): 2 registros x 21 notas x 24 parciais
+static TUBO: &[u8] = include_bytes!("tubo_data.bin");
+/// Corneta com o REALISMO: o som direto e os que batem dentro da caixa. (atraso em ms, fase da
+/// volta, ganho): cada um chega de um lado, com o seu Doppler.
+const CAMINHOS: [(f32, f32, f32); 5] = [(1.0, 0.0, 1.0), (1.75, 0.31, 0.42), (2.6, 0.63, -0.33), (3.7, 0.47, 0.26), (5.3, 0.82, -0.2)];
+
+fn tabelas(sr: f32) -> Vec<f32> {
+    let v: Vec<f32> = TUBO.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    let seno: Vec<f32> = (0..TAB).map(|i| (TAU * i as f32 / TAB as f32).sin()).collect();
+    let mut t = vec![0f32; 2 * WHEELS * TAB];
+    for reg in 0..2 {
+        for w in 0..WHEELS {
+            // roda w = nota MIDI 24 + w; as medidas vão de 36 a 96, de 3 em 3
+            let x = ((w as f32 - 12.0) / 3.0).clamp(0.0, 19.999);
+            let (i, fr) = (x as usize, x.fract());
+            let f = 32.703_2 * 2f32.powf(w as f32 / 12.0);
+            let o = &mut t[(reg * WHEELS + w) * TAB..][..TAB];
+            for h in 1..=24usize {
+                if f * h as f32 > sr * 0.42 {
+                    break;
+                }
+                // o microfone da gravação perde o fundo da igreja: devolve até 5 dB abaixo de 130 Hz
+                let grave = 1.0 + 0.8 * ((130.0 - f * h as f32) / 90.0).clamp(0.0, 1.0);
+                let a = grave * v[(reg * 21 + i) * 24 + h - 1] * (1.0 - fr) + grave * v[(reg * 21 + i + 1) * 24 + h - 1] * fr;
+                // fase fixa por parcial: sem ela todos somam no mesmo instante e viram um pulso
+                let p = (rnd(h as u32, 41) * TAB as f32) as usize;
+                for (k, y) in o.iter_mut().enumerate() {
+                    *y += a * seno[(k * h + p) % TAB];
+                }
+            }
+        }
+    }
+    t
+}
+
+fn pico(sr: f32, f: f32, q: f32, db: f32) -> [f32; 5] {
+    let (w, a) = (TAU * f / sr, 10f32.powf(db / 40.0));
+    let (c, al) = (w.cos(), w.sin() / (2.0 * q));
+    let a0 = 1.0 + al / a;
+    [(1.0 + al * a) / a0, -2.0 * c / a0, (1.0 - al * a) / a0, -2.0 * c / a0, (1.0 - al / a) / a0]
 }
 
 impl KvOrgan {
@@ -261,6 +318,14 @@ impl KvOrgan {
             leslie_ir: 0,
             les_ir: IrSlot::new(sr),
             ir_tick: 0,
+            realismo: 0.0,
+            tab: tabelas(sr),
+            anda: vec![0.0; WHEELS],
+            anda_t: 0,
+            lado: 0.0,
+            corn_c: [pico(sr, 1900.0, 0.9, 4.5), pico(sr, 7000.0, 0.7, -7.0)],
+            corn_z: [[[0.0; 2]; 2]; 2],
+            corn_lp: [[0.0; CAMINHOS.len()]; 2],
         };
         for w in 0..WHEELS {
             // fase inicial aleatória (as rodas giram sempre)
@@ -282,12 +347,60 @@ impl KvOrgan {
         for w in 0..WHEELS {
             // divisores e tubos: temperamento igual; cada tubo levemente desafinado
             let et = 32.703_2 * 2f32.powf(w as f32 / 12.0);
-            let det = 1.0 + 0.0006 * (rnd(w as u32, 13) - 0.5);
+            let mut det = 1.0 + 0.0006 * (rnd(w as u32, 13) - 0.5);
+            if self.realismo > 0.0 {
+                det = match self.model {
+                    // um oscilador por nota da escala e divisores: as oitavas têm a mesma desafinação
+                    OrganModel::Vox | OrganModel::Farfisa => 1.0 + 0.003 * self.realismo * (rnd((w % 12) as u32, 17) - 0.5),
+                    // cada tubo é um instrumento: até 3 cents
+                    _ => 1.0 + 0.0035 * self.realismo * (rnd(w as u32, 13) - 0.5),
+                };
+            }
             self.inc[w] = (et * det * self.bend / self.sr).min(0.45);
             let f = (wheel_freq(w) as f32 * self.bend).min(self.sr * 0.45);
             let a = TAU * f / self.sr;
             self.rot_c[w] = a.cos();
             self.rot_s[w] = a.sin();
+        }
+    }
+
+    pub fn set_realismo(&mut self, v: f32) {
+        if v != self.realismo {
+            self.realismo = v;
+            self.retune();
+        }
+    }
+
+    /// O modelo muda a desafinação própria de cada nota (só com o REALISMO).
+    pub fn set_model(&mut self, m: OrganModel) {
+        if m != self.model {
+            self.model = m;
+            if self.realismo > 0.0 {
+                self.retune();
+            }
+        }
+    }
+
+    /// De 64 em 64 amostras: o volume de cada tubo anda um pouco (vento) e os divisores de uma
+    /// mesma nota ficam presos na fase.
+    fn vida(&mut self) {
+        self.anda_t += 1;
+        if self.anda_t < 64 {
+            return;
+        }
+        self.anda_t = 0;
+        let mut rng = self.rng;
+        for a in self.anda.iter_mut() {
+            rng ^= rng << 13;
+            rng ^= rng >> 17;
+            rng ^= rng << 5;
+            *a = *a * 0.996 + (rng as f32 / u32::MAX as f32 - 0.5) * 0.18;
+        }
+        self.rng = rng;
+        if matches!(self.model, OrganModel::Vox | OrganModel::Farfisa) {
+            for w in 12..WHEELS {
+                self.ph[w] = (2.0 * self.ph[w - 12]).fract();
+            }
         }
     }
 
@@ -417,7 +530,13 @@ impl KvOrgan {
             OrganModel::Farfisa => 1.0 / (0.0015 * sr),
             _ => 1.0 / (0.06 * sr),
         };
+        let real = self.realismo > 0.0;
+        if real {
+            self.vida();
+        }
         let b3 = self.model == OrganModel::B3;
+        let tubo = real && matches!(self.model, OrganModel::Pipe1 | OrganModel::Pipe2);
+        let ramp = if real && self.model == OrganModel::Vox { 1.0 / (0.0018 * sr) } else { ramp };
         let mut rng = self.rng;
         // só as teclas vivas, em ordem crescente (a mesma ordem de antes)
         let mut live = self.live;
@@ -430,6 +549,8 @@ impl KvOrgan {
                 live &= !(1u128 << n);
                 continue;
             }
+            // o tubo grave demora mais a encher de ar
+            let ramp = if tubo { 1.0 / (sr * (0.055 * 2f32.powf((48.0 - n as f32) / 22.0)).clamp(0.012, 0.09)) } else { ramp };
             for (b, c) in key.contacts.iter_mut().enumerate() {
                 if key.down {
                     if c.wait > 0 {
@@ -472,6 +593,16 @@ impl KvOrgan {
                     }
                     if w >= 7 {
                         self.bus[w - 7] += lk * 0.004;
+                    }
+                    if real {
+                        // fios do mesmo chicote e a roda do outro lado do eixo
+                        let lk = lk * self.realismo;
+                        if w + 1 < WHEELS {
+                            self.bus[w + 1] += lk * 0.0035;
+                        }
+                        if w + 24 < WHEELS {
+                            self.bus[w + 24] += lk * 0.003;
+                        }
                     }
                 }
             }
@@ -516,6 +647,10 @@ impl KvOrgan {
                     let v = ni + h2[w] * (2.0 * nr * nr - 1.0) + h3[w] * (3.0 * ni - 4.0 * ni * ni * ni);
                     x += v * g * lvl[w];
                 }
+            }
+            if real {
+                // muitas teclas na mesma linha: cada uma perde um pouco (as teclas dividem o sinal)
+                x /= 1.0 + 0.035 * self.realismo * (self.keys_down as f32 - 1.0).clamp(0.0, 12.0);
             }
         }
         self.renorm += 1;
@@ -575,7 +710,8 @@ impl KvOrgan {
             crate::fastmath::tanh_offset(hp * g, bias, tb) / norm
         };
         if !self.rotary {
-            return [y, y];
+            let s = if tubo { self.lado * 0.138 } else { 0.0 };
+            return [y + s, y - s];
         }
         self.leslie(y)
     }
@@ -583,6 +719,8 @@ impl KvOrgan {
     /// Vox, Farfisa e tubos: osciladores por nota (polyBLEP), sem rodas.
     fn dividers(&mut self) -> f32 {
         let m = self.model;
+        let real = self.realismo;
+        self.lado = 0.0;
         let mut x = 0f32;
         let ab = self.bus.iter().any(|b| *b > 0.0);
         for w in 0..WHEELS {
@@ -619,6 +757,43 @@ impl KvOrgan {
                 y - blep(t2)
             };
             let v = match m {
+                OrganModel::Pipe1 | OrganModel::Pipe2 if real > 0.0 => {
+                    let reg = usize::from(m == OrganModel::Pipe2);
+                    let q = p * TAB as f32;
+                    let (i, fr) = ((q as usize).min(TAB - 1), q.fract());
+                    let t = &self.tab[(reg * WHEELS + w) * TAB..][..TAB];
+                    let body = t[i] + (t[(i + 1) % TAB] - t[i]) * fr;
+                    // o ar antes de o tubo firmar: ruído preso no 2º e no 3º harmônicos, e um sopro
+                    if g > self.chiff[w] + 1e-3 {
+                        self.chiff[w] = g;
+                    }
+                    let sopro = (self.chiff[w] - g * 0.6).max(0.0);
+                    self.chiff[w] *= 0.99965;
+                    let n = self.noise() - 0.5;
+                    self.wlp[w] += (n - self.wlp[w]) * 0.06;
+                    let ar = self.wlp[w] * ((2.0 * TAU * p).sin() + 0.8 * (3.0 * TAU * p).sin());
+                    let v = body * (1.0 + 0.02 * real * self.anda[w]) + ar * (2.2 * sopro / g.max(0.05) + 0.03) + n * 0.003;
+                    // lado do dó e lado do dó sustenido, como nas fachadas; o grave fica no meio
+                    let pan = (if w % 2 == 0 { 0.4 } else { -0.4 }) * real * (w as f32 / 45.0).min(1.0);
+                    self.lado += v * g * pan * if reg == 0 { 0.5 } else { 0.5 };
+                    v * if reg == 0 { 0.63 } else { 0.27 }
+                }
+                OrganModel::Vox if real > 0.0 => {
+                    // divisor de verdade não é bem meio a meio: aparecem os pares, baixos
+                    let sq = pulse(0.5 - 0.035 * real * (0.5 + rnd(w as u32, 23)));
+                    let a = (-std::f32::consts::TAU * (dt * self.sr * 3.5).min(6000.0) / self.sr).exp();
+                    self.wlp[w] = sq + (self.wlp[w] - sq) * a;
+                    // capacitor de saída: tira o fundo da quadrada nas notas graves
+                    self.chiff[w] += (self.wlp[w] - self.chiff[w]) * (TAU * 60.0 / self.sr);
+                    (self.wlp[w] - 0.5 * real * self.chiff[w]) * 1.35 * (1.0 + 0.2 * real * (rnd(w as u32, 29) - 0.5))
+                }
+                OrganModel::Farfisa if real > 0.0 => {
+                    // os registros são filtros fixos: o brilho não acompanha a nota
+                    let y = pulse(0.18 + 0.02 * (rnd(w as u32, 23) - 0.5));
+                    self.wlp[w] += (y - self.wlp[w]) * (1.0 - (-TAU * 3000.0 / self.sr).exp());
+                    self.chiff[w] += (self.wlp[w] - self.chiff[w]) * (1.0 - (-TAU * 420.0 / self.sr).exp());
+                    (self.wlp[w] - 0.65 * self.chiff[w]) * 0.95
+                }
                 OrganModel::Vox => {
                     // quadrada passando pelo filtro "reed": macia, nasal
                     let sq = pulse(0.5);
@@ -720,6 +895,7 @@ impl KvOrgan {
         };
         let ms = sr / 1000.0;
         let mut out = [0f32; 2];
+        let real = self.realismo > 0.0;
         let spread = 0.5 * (2.0 * self.leslie_mics).min(1.0);
         let (hg, dg) = (1.15 * (2.0 * self.leslie_balance).sqrt(), (2.0 * (1.0 - self.leslie_balance)).sqrt());
         for (c, mic) in [0.0f32, spread].iter().enumerate() {
@@ -729,7 +905,26 @@ impl KvOrgan {
             let hd = read(&self.horn_buf, self.lw, 1.0 * ms + 0.32 * ms * hp.sin());
             let bright = 0.25 + 0.75 * toward;
             self.horn_lp[c] += (hd - self.horn_lp[c]) * bright;
-            let horn = self.horn_lp[c] * (0.45 + 0.55 * toward);
+            let mut horn = self.horn_lp[c] * (0.45 + 0.55 * toward);
+            if real {
+                horn = 0.0;
+                for (i, (atr, fase, ganho)) in CAMINHOS.iter().enumerate() {
+                    let p = hp + fase * TAU;
+                    let (s, co) = (p.sin(), p.cos());
+                    let v = read(&self.horn_buf, self.lw, (atr + 0.42 * s) * ms);
+                    // a boca virada para o outro lado perde brilho e volume
+                    let t = 0.5 + 0.5 * co;
+                    self.corn_lp[c][i] += (v - self.corn_lp[c][i]) * (0.16 + 0.8 * t * t);
+                    horn += self.corn_lp[c][i] * ganho * (0.3 + 0.7 * t);
+                }
+                horn *= 0.95;
+                for (k, z) in self.corn_c.iter().zip(self.corn_z[c].iter_mut()) {
+                    let y = k[0] * horn + z[0];
+                    z[0] = k[1] * horn - k[3] * y + z[1];
+                    z[1] = k[2] * horn - k[4] * y;
+                    horn = y;
+                }
+            }
             // tambor: variação de volume e um pouco de Doppler
             let dp = (self.drum_ph + mic) * TAU;
             let dd = read(&self.drum_buf, self.lw, 1.0 * ms + 0.12 * ms * dp.sin());

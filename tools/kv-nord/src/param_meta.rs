@@ -50,7 +50,7 @@ const LAYER_PREFIX: [&str; 4] = ["SynB", "SynC", "SynD", "OrgB"];
 /// Destinos do MORPH em cada camada do synth: os macros do STAGE.
 const MACRO_BASE: [&str; 5] = ["OscCtrl", "Cutoff", "Resonance", "FilterEnv", "LfoAmount"];
 /// Ajustes do painel de palco e do SETTINGS que ficam fora da faixa principal da tabela.
-const STAGE_EXTRA: [&str; 17] = [
+const STAGE_EXTRA: [&str; 18] = [
     "TempoBpm",
     "Panic",
     "SynthPolyphony",
@@ -64,6 +64,7 @@ const STAGE_EXTRA: [&str; 17] = [
     "VocMicInput",
     "VocMicGain",
     "OutputBoost",
+    "Realism",
     "MidiMulti",
     "OversampleMode",
     "SynthFilterQuality",
@@ -192,7 +193,7 @@ mod tests {
     /// fora da faixa nova seria cortado).
     #[test]
     fn faixas_e_padroes_antigos_valem() {
-        for (ver, txt) in [("0.19.0", include_str!("../compat/tabela-0.19.0.txt")), ("0.23.0", include_str!("../compat/tabela-0.23.0.txt")), ("0.26.0", include_str!("../compat/tabela-0.26.0.txt")), ("0.28.0", include_str!("../compat/tabela-0.28.0.txt")), ("0.31.0", include_str!("../compat/tabela-0.31.0.txt"))] {
+        for (ver, txt) in [("0.19.0", include_str!("../compat/tabela-0.19.0.txt")), ("0.23.0", include_str!("../compat/tabela-0.23.0.txt")), ("0.26.0", include_str!("../compat/tabela-0.26.0.txt")), ("0.28.0", include_str!("../compat/tabela-0.28.0.txt")), ("0.31.0", include_str!("../compat/tabela-0.31.0.txt")), ("0.32.0", include_str!("../compat/tabela-0.32.0.txt"))] {
             let old: Vec<&str> = txt.lines().collect();
             assert!(old.len() <= NUM_PARAMS, "{ver}: a tabela encolheu");
             for (i, l) in old.iter().enumerate() {

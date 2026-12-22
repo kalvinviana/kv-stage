@@ -292,6 +292,10 @@ impl Env {
 
 #[derive(Clone, Copy, Default)]
 struct Voice {
+    /// REALISMO: cópias dos lados tocando, volume de cada lado e afinação fixa desta nota (cents)
+    lados: bool,
+    pan: [f32; 2],
+    desvio: f32,
     active: bool,
     note: u8,
     gate: bool,
@@ -398,6 +402,10 @@ pub struct KvSynth {
     /// POLIFONIA: quantas vozes podem tocar juntas (1..16)
     pub max_voices: usize,
     ext: Vec<ExtVoice>,
+    /// REALISMO (0 = som de antes): cada nota dos motores ganha duas cópias, uma de cada lado
+    pub realismo: f32,
+    ext_lados: [Vec<ExtVoice>; 2],
+    abre: Abre,
     /// motor de som (ANALOG usa os osciladores abaixo; os outros, `synth_engines`)
     pub engine: Engine,
     /// tabela do WAVETABLE (0..63)
@@ -564,6 +572,9 @@ impl KvSynth {
             voices: [Voice::default(); MAX_VOICES],
             max_voices: 12,
             ext: (0..MAX_VOICES).map(|_| ExtVoice::default()).collect(),
+            realismo: 0.0,
+            abre: Abre::novo(),
+            ext_lados: std::array::from_fn(|_| (0..MAX_VOICES).map(|_| Default::default()).collect()),
             engine: Engine::Analog,
             table: 0,
             fm4: crate::synth_engines::Fm4Op::default(),
@@ -815,6 +826,7 @@ impl KvSynth {
             rng: (r[0] * 1e9) as u32 | 1,
             freq2: f,
             target_freq2: f,
+            pan: [1.0; 2],
             acc_env: if self.accent > 0.0 && vel >= ACCENT_VEL { 1.0 } else { 0.0 },
             smp,
             ..Default::default()
@@ -823,6 +835,26 @@ impl KvSynth {
             let sub = self.sub();
             let seed = (r[1] * 1e9) as u32;
             self.ext[i].start(self.engine, sub, f, vel, self.sr, seed);
+            self.ext[i].real = self.realismo > 0.0;
+            if self.realismo > 0.0 {
+                for (k, x) in self.ext_lados.iter_mut().map(|x| &mut x[i]).enumerate() {
+                    x.real = true;
+                    x.start(self.engine, sub, f, vel, self.sr, seed.rotate_left(7 + 9 * k as u32) ^ 0x5A5A_1234);
+                }
+            }
+            self.voices[i].lados = self.realismo > 0.0;
+        }
+        if self.realismo > 0.0 {
+            // cada nota sai de um lugar um pouco diferente, com um volume e uma afinação um pouco
+            // diferentes, como as placas de voz de um synth de verdade
+            let x = ((r[2] * 7919.0).fract() - 0.5) * 2.0;
+            let lado = if self.clock % 2 == 0 { 1.0 } else { -1.0 };
+            let grave = ((f - 90.0) / 200.0).clamp(0.0, 1.0);
+            let pan = lado * (0.10 + 0.14 * x.abs()) * grave * self.realismo;
+            let vol = 10f32.powf(((r[1] * 104_729.0).fract() - 0.5) * 1.4 * self.realismo / 20.0);
+            let v = &mut self.voices[i];
+            v.pan = [(1.0 - pan) * vol, (1.0 + pan) * vol];
+            v.desvio = x * 2.0 * self.realismo;
         }
         i
     }
@@ -1183,6 +1215,24 @@ impl KvSynth {
         }
     }
 
+    /// Quantos osciladores o ANALOG toca, com o volume de cada lado e a desafinação de cada um. Com um
+    /// só, o REALISMO põe mais um de cada lado, mais baixo.
+    fn osciladores(&self, uni: usize, sem_amostra: bool) -> (usize, [(f32, f32); MAX_OSC], [f32; MAX_OSC]) {
+        let (mut pan_g, mut uni_det) = (self.pan_gains, self.uni_det);
+        if self.realismo <= 0.0 || uni != 1 || self.wave == Wave::SuperSaw || !sem_amostra || self.engine != Engine::Analog {
+            return (uni, pan_g, uni_det);
+        }
+        let g = 0.5 * self.realismo;
+        let n = std::f32::consts::FRAC_1_SQRT_2 * 3f32.sqrt() / (1.0 + 0.7 * g * g).sqrt();
+        pan_g[0] = (n, n);
+        pan_g[1] = (0.92 * g * n, 0.25 * g * n);
+        pan_g[2] = (0.25 * g * n, 0.92 * g * n);
+        uni_det[0] = 0.0;
+        uni_det[1] = -0.0030;
+        uni_det[2] = 0.0025;
+        (3, pan_g, uni_det)
+    }
+
     /// Uma amostra estéreo.
     pub fn render_frame(&mut self) -> [f32; 2] {
         self.arp_tick();
@@ -1251,8 +1301,8 @@ impl KvSynth {
         let (o2s, o2c) = (self.osc2_semis, self.osc2_cents);
         let osc2_ratio = self.memo.get(M_OSC2, [o2s, o2c, 0.0, 0.0], || 2f32.powf((o2s + o2c / 100.0) / 12.0));
         let duo = self.mono && self.duo;
-        let pan_g = self.pan_gains;
-        let uni_det = self.uni_det;
+        // ANALOG com um oscilador: o REALISMO põe um de cada lado, mais baixo
+        let (uni, pan_g, uni_det) = self.osciladores(uni, smp_bank.is_none());
         for vi in 0..MAX_VOICES {
             if !self.voices[vi].active {
                 continue;
@@ -1286,7 +1336,7 @@ impl KvSynth {
                 Vibrato::Delay => ((v.vib_time - self.vib_delay) / 0.6).clamp(0.0, 1.0),
                 Vibrato::Ctrl => self.vibrato_ctrl,
             };
-            let mut cents = self.analog * 4.0 * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
+            let mut cents = v.desvio + (self.analog * 4.0 + self.realismo * 1.6) * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
             let mut ctrl = (self.osc_ctrl + mo[MORPH_CTRL]).clamp(0.0, 1.0);
             let mut cut_oct = mo[MORPH_CUTOFF] * 5.0;
             match self.lfo_dest {
@@ -1343,7 +1393,43 @@ impl KvSynth {
                 } else {
                     ex.tick(self.engine, sub, self.table, f, ctrl, env, sr)
                 };
-                (y, y)
+                if v.lados && self.realismo > 0.0 {
+                    // corpo: duas cópias desafinadas, uma de cada lado, com o som inteiro no centro
+                    let (cents, nivel) = corpo_motor(self.engine, sub);
+                    let u = self.unison.min(3) as f32;
+                    let abre = cents * (1.0 + 0.6 * u) * (1.0 / 1200.0) * std::f32::consts::LN_2;
+                    // no grave as cópias baixam: a fundamental fica firme no centro
+                    let g = (nivel * (1.0 + 0.15 * u)).min(1.0) * self.realismo * (0.3 + 0.7 * ((f - 70.0) * (1.0 / 180.0)).clamp(0.0, 1.0));
+                    let mut s = [0f32; 2];
+                    for (k, ex) in self.ext_lados.iter_mut().map(|x| &mut x[vi]).enumerate() {
+                        ex.set_held(v.gate);
+                        ex.wt_half = self.oversample >= 1;
+                        if self.engine == Engine::Fm4 {
+                            ex.fm4 = self.fm4;
+                        }
+                        let fk = f * if k == 0 { 1.0 - abre } else { 1.0 + abre * 0.83 };
+                        // as cópias rodam na mesma sobreamostragem do centro, para saírem juntas
+                        let al = self.engine.aliases();
+                        ex.os_fator = if !al { 1.0 } else if self.oversample >= 2 { 4.0 } else if self.oversample == 1 { 2.0 } else { 1.0 };
+                        s[k] = if self.oversample >= 2 && al {
+                            let mut b = [0f32; 4];
+                            for x in b.iter_mut() {
+                                *x = ex.tick(self.engine, sub, self.table, fk, ctrl, env, sr * 4.0);
+                            }
+                            ex.os.run(b)
+                        } else if self.oversample == 1 && al {
+                            let a = ex.tick(self.engine, sub, self.table, fk, ctrl, env, sr * 2.0);
+                            let b = ex.tick(self.engine, sub, self.table, fk, ctrl, env, sr * 2.0);
+                            ex.os2.run([a, b])
+                        } else {
+                            ex.tick(self.engine, sub, self.table, fk, ctrl, env, sr)
+                        };
+                    }
+                    let n = 1.0 / (1.0 + 0.7 * g * g).sqrt();
+                    ((y + g * (0.92 * s[0] + 0.25 * s[1])) * n, (y + g * (0.92 * s[1] + 0.25 * s[0])) * n)
+                } else {
+                    (y, y)
+                }
             } else {
                 // (a senoide fica a 1x: a realimentação dela é um filtro de uma amostra, que mudaria
                 // de timbre a 4x; sem realimentação ela não serrilha)
@@ -1396,9 +1482,10 @@ impl KvSynth {
             let (l, rr) = if self.filter_on {
                 let keytrack = crate::fastmath::exp2(kt * crate::fastmath::log2(f * (1.0 / 261.6)));
                 let env_oct = fenv_amt * fe * fe_sign * 7.0;
-                let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter;
+                // REALISMO: tocar forte abre o filtro e o corte respira devagar
+                let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter + ((v.vel - 0.75) * (self.realismo * 0.8) + v.drift * (self.realismo * 0.07));
                 let acc_oct = self.accent * v.acc_cap * 2.5;
-                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + self.analog * 0.08 * v.cut_var))
+                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + (self.analog * 0.08 + self.realismo * 0.1) * v.cut_var))
                     .clamp(20.0, sr * 0.45);
                 match self.filter {
                     f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
@@ -1477,6 +1564,13 @@ impl KvSynth {
             } else {
                 ((l * 0.8).ftanh() * 1.25, (rr * 0.8).ftanh() * 1.25, 1.0)
             };
+            let (l, rr) = if self.realismo > 0.0 && smp_bank.is_none() {
+                // o grave enche: harmônicos de cada nota sozinha (num acorde inteiro virariam distorção)
+                let k = self.realismo * ((210.0 - f) * (1.0 / 130.0)).clamp(0.0, 1.0);
+                (enche_grave(l, k), enche_grave(rr, k))
+            } else {
+                (l, rr)
+            };
             let acc_g = 1.0 + self.accent * 0.9 * v.acc_env;
             let g = amp * ((1.0 - vel_amp) + vel_amp * v.vel) * 0.33 * acc_g * out_g;
             // a saturação final sobreamostrada atrasa o som (filtros de fase linear): o volume
@@ -1488,6 +1582,7 @@ impl KvSynth {
                 _ => v.g_hist[(v.g_w as usize + G_HIST - crate::oversample::LATENCY as usize) % G_HIST],
             };
             v.g_w = ((v.g_w as usize + 1) % G_HIST) as u8;
+            let (l, rr) = if self.realismo > 0.0 { (l * v.pan[0], rr * v.pan[1]) } else { (l, rr) };
             v.last = [l * g, rr * g];
             out_l += l * g;
             out_r += rr * g;
@@ -1508,6 +1603,37 @@ impl KvSynth {
         let yr = out_r - self.dc[2] + k * self.dc[3];
         self.dc = [out_l, if yl.abs() < 1e-20 { 0.0 } else { yl }, out_r, if yr.abs() < 1e-20 { 0.0 } else { yr }];
         [yl, yr]
+    }
+}
+
+/// REALISMO: 2º e 3º harmônicos de uma nota grave, para ela aparecer também acima de 200 Hz.
+#[inline(always)]
+fn enche_grave(x: f32, k: f32) -> f32 {
+    x + k * x * x * (0.3 + 0.3 * x)
+}
+
+/// REALISMO: quanto cada motor abre (cents de cada lado e volume das cópias). Os motores de cordas,
+/// vozes e tabelas abrem bastante; os de ataque percussivo (corda dedilhada, FM) pouco, para não
+/// virar outro instrumento; a marimba não abre.
+fn corpo_motor(e: Engine, sub: u8) -> (f32, f32) {
+    match e {
+        Engine::Physical => match sub {
+            0 => (2.5, 0.45),
+            4 => (1.0, 0.25),
+            _ => (7.0, 0.7),
+        },
+        Engine::Fm => (4.0, 0.6),
+        Engine::Fm4 => (4.5, 0.6),
+        Engine::RingAm => (3.5, 0.5),
+        Engine::Ipd => (5.0, 0.6),
+        Engine::PhaseDist => (6.0, 0.65),
+        Engine::Additive | Engine::Coupled => (5.5, 0.65),
+        Engine::FilterBank => (3.5, 0.55),
+        Engine::Resynth => (2.5, 0.45),
+        Engine::Noise => (0.0, 0.8),
+        Engine::Granular | Engine::Formant => (9.0, 0.8),
+        Engine::Ensemble | Engine::La => (6.5, 0.7),
+        Engine::Analog | Engine::Wavetable | Engine::Dco | Engine::Ppg | Engine::Vector => (8.0, 0.75),
     }
 }
 
@@ -1707,7 +1833,49 @@ fn analog_bank(
         (l, rr)
 }
 
+/// REALISMO no FM-X, que sai pronto e em mono: duas cópias atrasadas, uma de cada lado, com o atraso
+/// andando devagar (afinação ±4 cents). O som inteiro fica no centro e o grave não entra nas cópias.
+struct Abre {
+    buf: Vec<f32>,
+    w: usize,
+    fase: f32,
+    grave: f32,
+}
+
+impl Abre {
+    fn novo() -> Self {
+        Self { buf: vec![0.0; 8192], w: 0, fase: 0.0, grave: 0.0 }
+    }
+
+    fn passo(&mut self, x: f32, sr: f32, quanto: f32) -> [f32; 2] {
+        self.grave += (x - self.grave) * (TAU * 160.0 / sr);
+        let n = self.buf.len();
+        self.buf[self.w] = x - self.grave;
+        self.fase = (self.fase + 0.55 / sr).fract();
+        let ler = |ms: f32| {
+            let d = (ms * 0.001 * sr).min((n - 2) as f32);
+            let i = d as usize;
+            let (a, b) = (self.buf[(self.w + n - i) % n], self.buf[(self.w + n - i - 1) % n]);
+            a + (b - a) * (d - i as f32)
+        };
+        let m = (self.fase * TAU).sin() * 0.67;
+        let (a, b) = (ler(7.0 + m), ler(11.0 - m));
+        self.w = (self.w + 1) % n;
+        let g = 0.5 * quanto;
+        let k = 1.0 / (1.0 + 0.7 * g * g).sqrt();
+        [(x + g * (0.92 * a + 0.25 * b)) * k, (x + g * (0.92 * b + 0.25 * a)) * k]
+    }
+}
+
 impl KvSynth {
+    /// O FM-X com o REALISMO: sai aberto dos lados (com ele em 0, igual nos dois).
+    pub fn abre_fm(&mut self, x: [f32; 2]) -> [f32; 2] {
+        if self.realismo <= 0.0 {
+            return x;
+        }
+        self.abre.passo(x[0], self.sr, self.realismo)
+    }
+
     /// Filtro do synth aplicado a um som de fora (FM-X de 8 operadores): mesmo tipo, corte e
     /// ressonância do painel, sem envelope por nota.
     pub fn post_filter(&mut self, l: f32, r: f32) -> [f32; 2] {

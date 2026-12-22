@@ -468,7 +468,10 @@ pub const X_CLAV_VAR: usize = X_RHODES_VAR + 2;
 /// VOLUME DA SAIDA em dB (desde a 0.31.0): reforço geral depois do MASTER e antes da proteção de
 /// pico. É do instrumento, não do programa (a tela SETTINGS guarda). 0 dB = o som de antes.
 pub const X_OUT_BOOST: usize = X_RHODES_VAR + 3;
-pub const NUM_PARAMS: usize = X_OUT_BOOST + 1;
+/// REALISMO (desde a 0.32.0): 0 = o som de antes, bit a bit; 1 = corpo no synth (cópias estéreo por
+/// nota), Rhodes e Wurlitzer medidos de gravações e o ambiente curto do `corpo.rs`.
+pub const X_REALISMO: usize = X_OUT_BOOST + 1;
+pub const NUM_PARAMS: usize = X_REALISMO + 1;
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
 /// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
@@ -835,6 +838,9 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_OUT_BOOST {
             return Some(("OutputBoost".into(), 0.0, 18.0, 0.0));
+        }
+        if i == X_REALISMO {
+            return Some(("Realism".into(), 0.0, 1.0, 0.0));
         }
         if i >= X_FM4_AA {
             return Some((format!("{}Fm4AntiAlias", ["", "SynB", "SynC", "SynD"][i - X_FM4_AA]), 0.0, 1.0, 0.0));
@@ -1402,7 +1408,8 @@ impl SynJob<'_> {
                 self.fm.render_block_simd(&mut self.l[..n], self.syn.simd, self.syn.simd_rapido);
                 for i in 0..n {
                     let a = self.l[i];
-                    [self.l[i], self.r[i]] = self.syn.post_filter(a, a);
+                    let [a, b] = self.syn.abre_fm([a, a]);
+                    [self.l[i], self.r[i]] = self.syn.post_filter(a, b);
                 }
                 self.syn.simd_quadros[1] += n as u64;
             } else {
@@ -1417,7 +1424,8 @@ impl SynJob<'_> {
         }
         for i in 0..n {
             let [a, b] = if self.use_fm {
-                let [a, b] = self.fm.render_frame();
+                let x = self.fm.render_frame();
+                let [a, b] = self.syn.abre_fm(x);
                 self.syn.post_filter(a, b)
             } else {
                 self.syn.render_frame()
@@ -1459,15 +1467,16 @@ fn run_job(j: &Jobs<'_>, i: usize) {
     }
 }
 
-/// Gravações de piano elétrico: uma por modelo que tem gravação (o Clavinet não tem).
-pub const EP_REC_SLOTS: usize = 5;
+/// Gravações de piano elétrico: uma por modelo de `cp.rs`, `ep.rs` e `clav.rs`.
+pub const EP_REC_SLOTS: usize = 6;
 
 /// Posição da gravação do modelo de piano (PianoModel) em `ep_rec`: 1 Mk1, 2 Suitcase,
-/// 3 Wurlitzer, 5 CP-70, 6 CP-80.
+/// 3 Wurlitzer, 5 CP-70, 6 CP-80, 4 Clavinet.
 pub fn ep_rec_slot(model: u8) -> Option<usize> {
     match model {
         1..=3 => Some(model as usize - 1),
         5 | 6 => Some(model as usize - 2),
+        4 => Some(5),
         _ => None,
     }
 }
@@ -1477,8 +1486,8 @@ pub struct KvEngine {
     sample_rate: f32,
     piano: KvPiano,
     ep: Box<KvEp>,
-    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer, CP-70, CP-80) lidas dos .npno
-    /// da biblioteca; quando a gravação do modelo escolhido está carregada ela toca no lugar do
+    /// gravações de piano elétrico (Rhodes Mk1, Suitcase, Wurlitzer, CP-70, CP-80, Clavinet) lidas
+    /// dos .npno da biblioteca ou de SFZ livres; quando a gravação do modelo escolhido está carregada ela toca no lugar do
     /// modelo físico
     ep_rec: [KvPiano; EP_REC_SLOTS],
     ep_tone: Box<EpTone>,
@@ -1549,6 +1558,9 @@ pub struct KvEngine {
     master_gain: f32,
     /// VOLUME DA SAIDA, já em ganho linear (1 = 0 dB)
     out_boost: f32,
+    /// REALISMO (0..1) e o ambiente curto da mixagem
+    realismo: f32,
+    corpo: crate::corpo::Corpo,
     master_smooth: f32,
     /// SETTINGS de MIDI
     midi_multi: bool,
@@ -1593,7 +1605,7 @@ impl KvEngine {
             sample_rate,
             piano: KvPiano::new(sample_rate),
             ep: Box::new(KvEp::new(sample_rate)),
-            ep_rec: [0, 1, 2, 3, 4].map(|_| {
+            ep_rec: [0, 1, 2, 3, 4, 5].map(|_| {
                 let mut p = KvPiano::new(sample_rate);
                 p.str_res = false;
                 p.resonance = 0.0;
@@ -1657,6 +1669,8 @@ impl KvEngine {
             sec: [Section::new(), Section::new(), Section::new()],
             master_gain: 1.0,
             out_boost: 1.0,
+            realismo: 0.0,
+            corpo: crate::corpo::Corpo::new(sample_rate),
             master_smooth: 1.0,
             midi_multi: false,
             midi_ch: [1, 2, 3],
@@ -1688,7 +1702,7 @@ impl KvEngine {
     }
 
     /// Caminho comum abre no piano; "EPn|caminho" abre a gravação do piano elétrico do modelo n
-    /// (1 Rhodes Mk1, 2 Suitcase, 3 Wurlitzer, 5 Yamaha CP-70, 6 CP-80).
+    /// (1 Rhodes Mk1, 2 Suitcase, 3 Wurlitzer, 4 Clavinet, 5 Yamaha CP-70, 6 CP-80).
     pub fn load_piano(&self, path: &Path) {
         let s = path.to_string_lossy();
         if let Some(rest) = s.strip_prefix("PB|") {
@@ -1725,13 +1739,13 @@ impl KvEngine {
         self.syn_smp[l.min(3)].status()
     }
 
-    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer, 3 CP-70, 4 CP-80;
+    /// Estado da gravação de piano elétrico n (0 Mk1, 1 Suitcase, 2 Wurlitzer, 3 CP-70, 4 CP-80, 5 Clavinet;
     /// `ep_rec_slot` dá n a partir do modelo).
     pub fn ep_rec_status(&self, n: usize) -> i32 {
         self.ep_rec[n.min(EP_REC_SLOTS - 1)].status()
     }
 
-    /// Gravação que toca agora (modelo 1..3 com arquivo carregado).
+    /// Gravação que toca agora (modelo 1..6 com arquivo carregado).
     fn ep_rec_index(&self) -> Option<usize> {
         ep_rec_slot(self.piano_model).filter(|&i| self.ep_rec[i].current_loaded())
     }
@@ -2208,6 +2222,25 @@ impl KvEngine {
                 self.trafo.update();
             }
             P_MASTER_GAIN => self.master_gain = v,
+            X_REALISMO => {
+                self.realismo = v.clamp(0.0, 1.0);
+                self.corpo.amount = self.realismo;
+                self.va.realismo = self.realismo;
+                self.b3.set_realismo(self.realismo);
+                self.b3_b.set_realismo(self.realismo);
+                self.clav.realismo = self.realismo;
+                self.cp.realismo = self.realismo;
+                self.piano.realismo = self.realismo;
+                self.piano_b.realismo = self.realismo;
+                for r in self.ep_rec.iter_mut() {
+                    r.realismo = self.realismo;
+                }
+                for s in self.syn_l.iter_mut() {
+                    s.realismo = self.realismo;
+                }
+                self.apply_cp_model();
+                self.apply_ep_variant();
+            }
             X_OUT_BOOST => self.out_boost = 10f32.powf(v.clamp(0.0, 18.0) / 20.0),
             x if (P_SEC_BASE..P_SEC_BASE + 3 * SEC_STRIDE).contains(&x) => {
                 let s = (x - P_SEC_BASE) / SEC_STRIDE;
@@ -2239,7 +2272,7 @@ impl KvEngine {
                 if m != self.b3.model {
                     self.b3.all_off();
                 }
-                self.b3.model = m;
+                self.b3.set_model(m);
             }
             x if (P_ORG_DRAWBAR1..P_ORG_DRAWBAR1 + 9).contains(&x) => {
                 self.b3.drawbars[x - P_ORG_DRAWBAR1] = v.clamp(0.0, 8.0);
@@ -2465,7 +2498,7 @@ impl KvEngine {
             }
             P_PNO_MODEL => {
                 self.piano_model = idx.clamp(0, 6) as u8;
-                self.cp.set_model(if self.piano_model == 5 { CpModel::Cp70 } else { CpModel::Cp80 });
+                self.apply_cp_model();
                 self.ep.set_model(match self.piano_model {
                     2 => EpModel::RhodesSuitcase,
                     3 => EpModel::Wurlitzer,
@@ -2525,7 +2558,7 @@ impl KvEngine {
             E_EP_BELL => {
                 self.ep.bell = v;
                 self.ep_tone.attack = v;
-                self.cp.bell = v;
+                self.apply_ep_voicing();
             }
             E_EP_SUSTAIN => {
                 self.ep.sustain = v;
@@ -2699,6 +2732,17 @@ impl KvEngine {
         self.sec[s].keys_down = 0;
     }
 
+    /// O modelo que o `cp.rs` toca: CP-70/80 e, com o REALISMO, o Rhodes e o Wurlitzer medidos.
+    fn apply_cp_model(&mut self) {
+        self.cp.set_model(match self.piano_model {
+            5 => CpModel::Cp70,
+            1 if self.realismo > 0.0 => CpModel::Rhodes,
+            2 if self.realismo > 0.0 => CpModel::Suitcase,
+            3 if self.realismo > 0.0 => CpModel::Wurli,
+            _ => CpModel::Cp80,
+        });
+    }
+
     /// ANO / MODELO: a variante da família do modelo de piano escolhido (Rhodes, Wurlitzer,
     /// Clavinet). Também desloca a cor e o rosnado das gravações de piano elétrico.
     fn apply_ep_variant(&mut self) {
@@ -2737,6 +2781,14 @@ impl KvEngine {
         // CP-70/80: MARTELO = feltro do martelo, ROSNADO = saturação do pré do piezo
         self.cp.hardness = self.ep.hardness;
         self.cp.bark = self.ep.bark;
+        if self.realismo > 0.0 && (1..=3).contains(&self.piano_model) {
+            // ANO / MODELO nas medidas de gravação: martelo, rosnado e sino da variante
+            self.cp.hardness = (self.ep.hardness + 0.6 * self.ep.var.dureza).clamp(0.0, 1.0);
+            self.cp.bark = (self.ep.bark + self.ep.var.rosnado).clamp(0.0, 1.0);
+            self.cp.bell = (self.shared.get(E_EP_BELL) * self.ep.var.sino).clamp(0.0, 1.0);
+        } else {
+            self.cp.bell = self.shared.get(E_EP_BELL);
+        }
     }
 
     fn section_note_off(&mut self, s: usize, n: u8) {
@@ -2899,13 +2951,17 @@ impl KvEngine {
                 continue;
             }
             match s {
-                SEC_PIANO if self.piano_model == 4 => self.clav.note_on(n, velocity),
+                SEC_PIANO if self.piano_model == 4 => match self.ep_rec_index().filter(|_| self.realismo > 0.0) {
+                    Some(i) => self.ep_rec[i].note_on(n, velocity),
+                    None => self.clav.note_on(n, velocity),
+                },
                 SEC_PIANO if self.piano_model >= 5 => match self.ep_rec_index() {
                     Some(i) => self.ep_rec[i].note_on(n, velocity),
                     None => self.cp.note_on(n, velocity),
                 },
                 SEC_PIANO if self.piano_model > 0 => match self.ep_rec_index() {
                     Some(i) => self.ep_rec[i].note_on(n, velocity),
+                    None if self.realismo > 0.0 => self.cp.note_on(n, velocity),
                     None => self.ep.note_on(n, velocity),
                 },
                 SEC_PIANO => self.piano.note_on(n, velocity),
@@ -3453,6 +3509,8 @@ impl KvEngine {
         // ---- master ----
         let target = self.master_gain * self.expression * self.out_boost;
         let mut sm = self.master_smooth;
+        // REALISMO: ambiente curto, brilho e grave no centro
+        self.corpo.process(&mut out_l[..n], &mut out_r[..n]);
         // mixagem -> transformador (console) -> efeitos do master -> fita -> CALOR do master
         self.trafo.process(&mut out_l[..n], &mut out_r[..n]);
         if self.fx_all_on && self.master_fx_on {
@@ -4015,7 +4073,8 @@ pub(crate) mod tests {
         assert_eq!(idx("SynDFm4Feedback"), X_FM4_AA - 1);
         assert_eq!(idx("SynDFm4AntiAlias"), X_RHODES_VAR - 1);
         assert_eq!(idx("ClavVariant"), X_OUT_BOOST - 1);
-        assert_eq!(idx("OutputBoost"), NUM_PARAMS - 1);
+        assert_eq!(idx("OutputBoost"), NUM_PARAMS - 2);
+        assert_eq!(idx("Realism"), NUM_PARAMS - 1);
         assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
         assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }
