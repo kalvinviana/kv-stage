@@ -3488,6 +3488,7 @@ inline function vivoPasso()
 	{
 		VIVO.modo = m;
 		KV.setAttribute(KVP_VISORES, m);
+		for (i = 0; i < 4; i++) VIVO_P[i].set("visible", false);
 	}
 	VIVO_RB.copyReadBuffer(VIVO_Q);
 	// quadro de outro modo ou que não anda mais (áudio parado): nada a mostrar
