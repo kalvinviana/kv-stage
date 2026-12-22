@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 24 (2 de 11 achados, 10 de 21 correções, 4 de 6 problemas, 8 de 11 decisões) |
 | Tarefas pendentes | 43, 7 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 21/12/2026 às 22:26 (versão 0.29.0) |
+| Planilha | Atualizada em 21/12/2026 às 22:43 (versão 0.29.0) |
 
 <!-- situacao:fim -->
 
