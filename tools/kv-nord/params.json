@@ -1431,5 +1431,7 @@
   {"index": 1429, "name": "SynDArpLenPan", "min": 0, "max": 32, "def": 0, "tier": "advanced_only"},
   {"index": 1430, "name": "SynDArpLenBright", "min": 0, "max": 32, "def": 0, "tier": "advanced_only"},
   {"index": 1431, "name": "SynDArpLenDelay", "min": 0, "max": 32, "def": 0, "tier": "advanced_only"},
-  {"index": 1432, "name": "ArpGroup", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"}
+  {"index": 1432, "name": "ArpGroup", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
+  {"index": 1433, "name": "MasterMonoOn", "min": 0, "max": 1, "def": 0, "tier": "advanced_only"},
+  {"index": 1434, "name": "MasterBassMonoHz", "min": 0, "max": 300, "def": 0, "tier": "advanced_only"}
 ]

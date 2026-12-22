@@ -8,6 +8,15 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Um vinha de um teste que usava o motor sem conferir se ele abriu. Agora confere.
 - O som, os parâmetros e as telas não mudam. Não precisa atualizar o PC.
 
+## 0.36.0 (22/12/2026, PR #117): MONO e GRAVE MONO no master
+- Pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que ainda faltava.
+- **MONO:** junta esquerdo e direito no fim de tudo, para PA ou mesa que só pega um cabo. O efeito estéreo (chorus, Leslie, reverb) vira um som só, sem sumir nada.
+- **GRAVE MONO:** deixa no centro só o grave abaixo da frequência escolhida (40 a 300 Hz, 0 = desligado), com o agudo ainda aberto. Corte de 24 dB por oitava (Linkwitz-Riley).
+- Onde fica: EDITAR > MASTER, bloco MONO, e BOUTIQUE > AMP · MASTER, bloco MONO. Os dois nascem desligados e ligam ou desligam tocando sem estalo (rampa de uns 10 ms). Como dependem do PA e não do som, valem para todos os programas e voltam ao abrir o KV (ficam no `settings.json`, como o VOLUME DA SAIDA).
+- **O som não muda** com os dois desligados: as 1876 assinaturas do `kv-golden hashes` são as mesmas, bit a bit; 5 cenários novos (`master_mono`, `master_grave_mono` e `troca_master_mono_troca` nos três modos).
+- **CPU:** cerca de 0,03% de um núcleo ligado e nada desligado (medido na nuvem, 48 kHz, bloco 480).
+- **2 parâmetros novos no fim da tabela (agora 1435)**; tabela congelada em `compat/tabela-0.36.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+
 ## 0.35.0 (22/12/2026, PR #116): luzes do STAGE e visores da BOUTIQUE ao vivo
 - Pedido do Kalvin, com esboço aprovado: as luzes ao lado dos faders eram só pintura e os visores eram calculados dos ajustes. Agora o motor manda o som para a tela.
 - **STAGE:** uma coluna verde por fader, que cresce com o volume da camada, com uma barrinha laranja na ponta que guarda o ponto mais alto e desce atrasada. Com a camada ou o motor desligado, ela cai devagar até o final.
