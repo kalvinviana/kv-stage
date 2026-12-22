@@ -9,7 +9,7 @@ Este documento diz o que cada termo é aqui, onde roda e o que impede um erro de
 |---|---|---|---|
 | **SQA / QA** (o processo) | Este documento, as regras do PR (`.github/pull_request_template.md`) e a [manutenção a cada 5 PRs](manutencao.md) | sempre | — |
 | **QC** (conferir a versão pronta) | Rodada de qualidade: os PRs abertos juntos, testados como uma versão só (abaixo). No PC, `build/Testar-KV.ps1` | antes de cada versão ir para o PC | é o sinal verde da versão |
-| **Testing** (testes) | Testes do motor, matriz de filtros e efeitos, memória e pilha da rotina de áudio, `kv-biblioteca` ([lista](testes-audio.md)); as telas STAGE, EDITAR e BOUTIQUE abertas no simulador | todo PR | sim |
+| **Testing** (testes) | Testes do motor, matriz de filtros e efeitos, memória e pilha da rotina de áudio, `kv-biblioteca` ([lista](testes-audio.md)); as telas STAGE, EDITAR, SETTINGS e BOUTIQUE abertas no simulador, com um clique em cada botão | todo PR | sim |
 | **Code review** (revisão) | Outra leitura do PR inteiro antes de juntar, com o resultado na seção "Revisão" do PR | todo PR de motor, scripts ou `build/` | pela regra, não por máquina |
 | **Static analysis** (análise estática) | Clippy (Rust), ESLint e `hise-check` (scripts do HISE), ruff (Python), PSScriptAnalyzer (PowerShell), CodeQL e `cargo audit` (segurança), licenças | todo PR; segurança também às segundas | sim (o CodeQL mostra em Security) |
 | **Regression testing** (regressão) | Som: `kv-golden` compara cada cenário, bit a bit, com o último build publicado. CPU: instruções do cenário mais pesado contra o main. Programas salvos: tabelas congeladas em `tools/kv-nord/compat/` | todo PR | sim |
@@ -31,6 +31,7 @@ O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não
 | gasta mais de 3% de CPU no cenário mais pesado, com o REALISMO desligado ou no Cheio | falha em "CPU do cenário mais pesado" | escrever **A CPU sobe** e o motivo na entrada nova do CHANGELOG |
 | usa num script um nome que não existe, repete uma chave ou deixa código que nunca roda | falha em "Análise dos scripts do HISE" | — |
 | faz uma tela dar erro ao abrir ou cola textos no STAGE ou na BOUTIQUE | falha em "Todas as telas abrem"; as imagens ficam no resultado da rodada | — |
+| deixa um botão, knob, seletor ou lista sem efeito, coberto por outro, ou o STAGE mostrando um valor que não é o que vale | falha em "Todos os botões funcionam", com a tela e o botão | — |
 | muda a tabela do motor sem gerar de novo o `KVParams.js` e o `kv_engine.h` | falha em "iguais à tabela do motor" | rodar o `gen_hise.py` |
 | usa uma dependência com falha de segurança conhecida | falha em `cargo audit` | — |
 
@@ -41,7 +42,7 @@ Cada PR passa sozinho; o defeito costuma aparecer na soma. Antes de levar uma ve
 1. `python3 tools/qa/conjunto.py claude/ramo-1 claude/ramo-2 ...` junta os ramos num lugar temporário, na ordem, e
    mostra conflitos, versões fora de ordem e linhas da planilha que voltariam atrás.
 2. Com os ramos juntos: `kv-golden hashes` contra o main, `blocos`, `simd`, `trocas 200`, `cargo test --release`,
-   `node tools/qa/testar-telas.js` e `tools/qa/cpu.sh`.
+   `node tools/qa/testar-telas.js`, `node tools/qa/testar-botoes.js` e `tools/qa/cpu.sh`.
 3. Leitura do que os PRs mudam, procurando o que um estraga no outro.
 4. O defeito achado vai para a conversa do PR dele e volta ao passo 1 depois de corrigido.
 5. No PC: `Atualizar-KV.ps1`, exportar o `.exe` e `Testar-KV.ps1`. O som e o toque quem aprova é o Kalvin.
@@ -53,12 +54,15 @@ Cada PR passa sozinho; o defeito costuma aparecer na soma. Antes de levar uma ve
 npm ci --prefix tools/qa                 # uma vez
 node tools/qa/analisar-scripts.js        # scripts do HISE
 node tools/qa/testar-telas.js telas      # abre todas as telas e grava as imagens na pasta telas
+node tools/qa/testar-botoes.js           # clica em tudo, em todas as telas (uns 2 minutos)
+node tools/qa/testar-botoes.js organ     # só as telas com "organ" no nome
 tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrind)
 ```
 
 ## O que não é coberto
 
-- **HISE de verdade:** o simulador roda os scripts, mas não o mouse, a janela, o ASIO nem o `.exe`.
+- **HISE de verdade:** o simulador roda os scripts e imita os cliques e o arrastar, mas não a janela, o
+  desenho dos componentes prontos do HISE (lista do driver de áudio, por exemplo), o ASIO nem o `.exe`.
 - **Ouvido:** a máquina diz se o som mudou, não se ficou melhor.
 - **C++ do nó e do HISE:** só é compilado no PC.
 
