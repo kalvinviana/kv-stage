@@ -2,6 +2,17 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.33.0 (22/12/2026, PR #111): editor de arpejo em passos, compatível com o Nord
+- Pedido do Kalvin: um editor de arpejo no KV, "tem que ser compatível com os teclados" Nord, com recursos a mais.
+- **Editor (BOUTIQUE > SYNTH · MOVIMENTO > ARPEJO > EDITAR PASSOS):** grade de 16 passos por camada (A a D). Cada linha é uma nota do acorde, da 1ª (a mais grave) à 8ª, e há mais três: BAIXO (uma oitava abaixo), ACORDE (todas) e PROXIMA (a seguinte pela ORDEM, como no arpejo comum). Puxar a nota para o lado alonga.
+- **Ajuste de cada passo:** VOLUME, DURACAO, ALTURA (-24 a +24), REPETIR (1 a 4), CHANCE e LADO. TAMANHO de 1 a 16. Começa de um dos 8 ritmos que já existiam. GIRAR, SORTEAR, LIMPAR, COPIAR e COLAR (também entre camadas), com DESFAZER.
+- **Compatível com o arpejo do Nord Stage 4:** RANGE de 0 a 4 oitavas com valores quebrados (o KV vai a 5), ZIGZAG, POLY com inversões, GATE que corta a nota segura com a dureza do RANGE/ENV, acento, nota curta, longa e ligada, lado esquerdo e direito, e 1/2, 1/2T e 1/4T no tempo.
+- **Programas `.ns4p`:** o arpejo inteiro passa a ser lido (direção, zigzag, oitavas, tempo, tamanho e os 16 passos) e abre no editor. Antes a direção e as oitavas ficavam neutras. Levantamento em 639 programas: `docs/ns4p-formato.md`.
+- **Muda ao usar:** o RITMO e os PASSOS passam a ser de cada camada (B, C e D seguem a A até serem mexidos), carregar um som no synth zera o ritmo daquela camada, e camadas com amostra Nord também arpejam quando o programa pede. Para trazer o arpejo novo, os programas Nord já importados precisam do IMPORTAR TUDO outra vez.
+- **O resto não muda:** as 1861 assinaturas antigas do `kv-golden hashes` são as mesmas, bit a bit; CPU do cenário mais pesado +0,1%. 8 cenários novos (`*_arp_desenho*` e `*_arp_nord_*`), iguais com e sem o SIMD.
+- **210 parâmetros novos no fim da tabela (agora 1104)**; tabela congelada em `compat/tabela-0.33.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+- Falta conferir ao lado de um Nord: nota curta contra ligada, esquerda contra direita, a velocidade fora do MST CLK e o andamento do programa, que não foi achado no arquivo. Ficam para depois: 32 passos, vagas de padrão, deslize, brilho, gravar tocando e a marca do passo que está soando.
+
 ## 0.32.5 (22/12/2026, PR #105): o arpejador funciona no FM-X
 - Pedido do Kalvin (tarefa 105). Com o motor FM-X, ligar o arpejador não mudava nada: as notas iam direto para o FM. Agora passam pelo mesmo arpejador dos outros motores, nas camadas A a D: UP, DOWN, UP/DN, RND, POLY, GATE, RANGE, RATE, NO TEMPO, PATTERN e KB HOLD.
 - O pedal de sustain segura o acorde que está sendo arpejado, e não cada nota do arpejo, como nos outros motores.

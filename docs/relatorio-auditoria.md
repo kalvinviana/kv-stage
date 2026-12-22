@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.32.5 (22/12/2026, PR #105): o arpejador funciona no FM-X |
+| Versão | 0.33.0 (22/12/2026, PR #111): editor de arpejo em passos, compatível com o Nord |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 25 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 51, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 13:31 (versão 0.32.5) |
+| Tarefas pendentes | 52, 9 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 13:35 (versão 0.33.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.33.0 | 22/12/2026 | #111 | — | — | editor de arpejo em passos, compatível com o Nord |
 | 0.32.5 | 22/12/2026 | #105 | — | — | o arpejador funciona no FM-X |
 | 0.32.4 | 22/12/2026 | #102 | — | — | correções da revisão do SIMD |
 | sem versão | 22/12/2026 | #107 | — | — | QA completo no GitHub |
