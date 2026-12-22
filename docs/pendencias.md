@@ -2,7 +2,7 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 14:17 (versão 0.34.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 14:49 (versão 0.34.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **53 pendentes.**
 
@@ -19,7 +19,7 @@ Planilha: Atualizada em 22/12/2026 às 14:17 (versão 0.34.0). A aba 'O que falt
 | 85 | Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) | Alta | Testar no PC | 4 Motores de síntese | PR #79 · 0.23-0.26 | 21/12: o ANALOG é o motor padrão; mudou um pouco o som de quem usa ele. |
 | 115 | Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos | Alta | Aguardando você | 4 Motores de síntese | PR #99 · 0.32.0 | Pedido do Kalvin de 22/12: mais realismo e corpo, estéreo e mono. Página com antes e agora de 33 músicas. No PC: SETTINGS, REALISMO (Desligado, Médio, Cheio); recompilar o nó do HISE e exportar o .exe. Medir a CPU com o kv-bench (KV_REALISMO=1). Detalhes em docs/realismo.md. 22/12: ouviu a 1ª versão: melhorou, falta realismo, e havia ruído ou saturação em algumas faixas (corrigido: a mixagem saturava). As 33 demos soaram "toque de celular": feitas 11 músicas em banda (tools/banda), na mesma página; falta ele ouvir. 22/12, 3ª parte: comparado com as bibliotecas Nord do Kalvin; corrigidos a força e o timbre dos pianos (soavam abafados) e a nota segura que emudecia no synth; o Clavinet toca gravação. A página compara o modelo do KV com a gravação da Nord. |
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
-| 91 | Ver por que o bloco 128 subiu de 52,8% para 65,2% no Testar-KV (TUDO + synth A-D na MÁXIMA) | Média | Testar no PC | 3 Desempenho | main 0.28.0, PR #92 | 22/12: aviso ATENÇÃO do Testar-KV.ps1 de 21/12. Na mesma rodada o bloco 64 caiu de 54,0% para 53,1%: pode ser oscilação do PC. Repetir o teste e comparar com kv-bench por bloco (callgrind) entre 0.19 e 0.28. 21/12: contado na nuvem com o callgrind (bloco 128, um núcleo): 11,38 bilhões de instruções na 0.19.1 e 11,51 na 0.29.0, só 1,2% a mais. A subida não vem do código. Falta repetir o Testar-KV no PC com o navegador fechado para confirmar. |
+| 91 | Ver por que o bloco 128 subiu de 52,8% para 65,2% no Testar-KV (TUDO + synth A-D na MÁXIMA) | Média | Testar no PC | 3 Desempenho | main 0.28.0, PR #92 | 22/12: aviso ATENÇÃO do Testar-KV.ps1 de 21/12. Na mesma rodada o bloco 64 caiu de 54,0% para 53,1%: pode ser oscilação do PC. Repetir o teste e comparar com kv-bench por bloco (callgrind) entre 0.19 e 0.28. 21/12: contado na nuvem com o callgrind (bloco 128, um núcleo): 7,11 bilhões de instruções na 0.19.1 e 7,14 na 0.29.0, só 0,4% a mais. A subida não vem do código. Falta repetir o Testar-KV no PC com o navegador fechado para confirmar. |
 | 95 | Medir o SIMD no PC: C:\KV\ferramentas\avx2\kv-bench.exe simd (uns 2 a 4 minutos) | Média | Testar no PC | 3 Desempenho | PR #91 e #96 | 22/12: rodar o Atualizar-KV.ps1 antes, com o navegador fechado. Diz quanto o SIMD ganha no i7-8550U. No diag.txt deve aparecer "simd: 8 vozes do synth por vez". |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
@@ -56,20 +56,20 @@ Planilha: Atualizada em 22/12/2026 às 14:17 (versão 0.34.0). A aba 'O que falt
 | 65 | [P2] Modelagem de circuitos: falta só um pedal de drive (estilo Tube Screamer) na cadeia do synth | Baixa | Testar no PC | 8 Recursos novos | PR #70 | Guia de síntese 15/12. Divergência: boa parte já existe: AMP com pré 12AX7 e transistor e amplificadores (ampsim.rs), fita, transformador Neve, CALOR e drive. Fica como efeito, não como modo do oscilador. Sobreamostragem obrigatória (1ª linha do guia). 21/12: AMP PEDAL OD estilo Tube Screamer (4x + ADAA). |
 | 82 | Fase 9: teste prolongado de várias horas, regressão completa e versão candidata | Baixa | A fazer | 9 Homologação | — | Plano mestre 15/12. |
 
-## Esperando uma decisão sua (5)
+## Esperando uma decisão sua (4)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
-| 120 | Travar o main: o GitHub só junta um PR com os testes verdes | Média | Aguardando você | 7 Performance e integração | PR #107 | 22/12: o Kalvin escolheu travar. O acesso do Claude não muda as configurações do GitHub: importar o docs/trava-do-main.json em Settings > Rules > Rulesets (passos em docs/qa.md). |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (3)
+## No repositório (dá para fazer sem o PC) (4)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
+| 125 | Deixar o VETOR e o PPG mais leves com o REALISMO ligado | Média | A fazer | 3 Desempenho | main 0.32.3 | 22/12, manutenção: com 12 notas e o REALISMO no Cheio, o VETOR vai de 3,69% para 13,60% de um núcleo na nuvem, e o PPG de 3,17% para 10,31%. No VETOR as instruções sobem só 1,7 vez: provavelmente é espera pela memória na leitura das tabelas das cópias. O som tem de ficar igual. |
 | 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
 | 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |
