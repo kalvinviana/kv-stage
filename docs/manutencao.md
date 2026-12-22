@@ -34,8 +34,12 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
    na raiz e fora do README, links quebrados e ramos que já entraram no main. O script só mostra. Os arquivos se
    arrumam no PR da rodada. Um ramo só é apagado com o sim do Kalvin, e só se estiver na lista "já juntados".
 7. **Organização do PC** (`C:\KV`): a rotina roda na nuvem e só enxerga o PC quando ele está ligado e a pasta foi
-   liberada. Se enxergar, confere a pasta sem mudar nada. Se não, diz na resposta da rodada que o PC não foi
-   conferido. Nada no PC é apagado nem movido sem o sim do Kalvin.
+   liberada. Se enxergar, compara o que existe com a lista de `docs/organizacao.md`, sem mudar nada, e diz o que
+   sobra. Quem arruma é o `build/Organizar-PC.ps1`, que o Kalvin roda: sem opção ele só simula. Se não enxergar, a
+   resposta da rodada diz que o PC não foi conferido e traz o comando da simulação. Nada no PC é apagado nem movido
+   sem o sim do Kalvin.
+   Cuidado: nunca sugerir tirar uma `KVStageNN.dll` de `DspNetworks\Binaries\dll\Dynamic Library`. Com um buraco na
+   numeração, o HISE pode gravar o nó novo com número baixo e continuar usando o velho.
 
 ## Regras
 
