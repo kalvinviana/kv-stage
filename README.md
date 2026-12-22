@@ -83,7 +83,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-52 tarefas pendentes (42 no PC, 6 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 25 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+50 tarefas pendentes (41 no PC, 5 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 25 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 

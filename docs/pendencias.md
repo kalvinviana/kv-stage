@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 11:04 (versão 0.32.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 11:05 (versão 0.32.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**52 pendentes.**
+**50 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (42)
+## No PC: tocar, ouvir e atualizar (41)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -19,7 +19,6 @@ Planilha: Atualizada em 22/12/2026 às 11:04 (versão 0.32.0). A aba 'O que falt
 | 85 | Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) | Alta | Testar no PC | 4 Motores de síntese | PR #79 · 0.23-0.26 | 21/12: o ANALOG é o motor padrão; mudou um pouco o som de quem usa ele. |
 | 115 | Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos | Alta | Aguardando você | 4 Motores de síntese | PR #99 · 0.32.0 | Pedido do Kalvin de 22/12: mais realismo e corpo, estéreo e mono. Página com antes e agora de 33 músicas. No PC: SETTINGS, REALISMO (Desligado, Médio, Cheio); recompilar o nó do HISE e exportar o .exe. Medir a CPU com o kv-bench (KV_REALISMO=1). Detalhes em docs/realismo.md. 22/12: ouviu a 1ª versão: melhorou, falta realismo, e havia ruído ou saturação em algumas faixas (corrigido: a mixagem saturava). As 33 demos soaram "toque de celular": feitas 11 músicas em banda (tools/banda), na mesma página; falta ele ouvir. 22/12, 3ª parte: comparado com as bibliotecas Nord do Kalvin; corrigidos a força e o timbre dos pianos (soavam abafados) e a nota segura que emudecia no synth; o Clavinet toca gravação. A página compara o modelo do KV com a gravação da Nord. |
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
-| 100 | Arrumar a pasta C:\KV com o Organizar-PC.ps1 -Aplicar (move para C:\KV\arquivo, não apaga) | Média | Testar no PC | 0 Preparação | PR #94 | Rodar depois de atualizar o PC, com o HISE e o KV Stage fechados. Depois abrir os dois; se algo faltar, -Desfazer. |
 | 91 | Ver por que o bloco 128 subiu de 52,8% para 65,2% no Testar-KV (TUDO + synth A-D na MÁXIMA) | Média | Testar no PC | 3 Desempenho | main 0.28.0, PR #92 | 22/12: aviso ATENÇÃO do Testar-KV.ps1 de 21/12. Na mesma rodada o bloco 64 caiu de 54,0% para 53,1%: pode ser oscilação do PC. Repetir o teste e comparar com kv-bench por bloco (callgrind) entre 0.19 e 0.28. 21/12: contado na nuvem com o callgrind (bloco 128, um núcleo): 11,38 bilhões de instruções na 0.19.1 e 11,51 na 0.29.0, só 1,2% a mais. A subida não vem do código. Falta repetir o Testar-KV no PC com o navegador fechado para confirmar. |
 | 95 | Medir o SIMD no PC: C:\KV\ferramentas\avx2\kv-bench.exe simd (uns 2 a 4 minutos) | Média | Testar no PC | 3 Desempenho | PR #91 e #96 | 22/12: rodar o Atualizar-KV.ps1 antes, com o navegador fechado. Diz quanto o SIMD ganha no i7-8550U. No diag.txt deve aparecer "simd: 8 vozes do synth por vez". |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
@@ -53,13 +52,12 @@ Planilha: Atualizada em 22/12/2026 às 11:04 (versão 0.32.0). A aba 'O que falt
 | 65 | [P2] Modelagem de circuitos: falta só um pedal de drive (estilo Tube Screamer) na cadeia do synth | Baixa | Testar no PC | 8 Recursos novos | PR #70 | Guia de síntese 15/12. Divergência: boa parte já existe: AMP com pré 12AX7 e transistor e amplificadores (ampsim.rs), fita, transformador Neve, CALOR e drive. Fica como efeito, não como modo do oscilador. Sobreamostragem obrigatória (1ª linha do guia). 21/12: AMP PEDAL OD estilo Tube Screamer (4x + ADAA). |
 | 82 | Fase 9: teste prolongado de várias horas, regressão completa e versão candidata | Baixa | A fazer | 9 Homologação | — | Plano mestre 15/12. |
 
-## Esperando uma decisão sua (6)
+## Esperando uma decisão sua (5)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
 | 102 | Decidir se o repositório kv-stage continua público | Alta | Aguardando você | 0 Preparação | — | 22/12: docs/decisoes.md diz privado, mas ele está público. Se virar privado, o Atualizar-KV.ps1 deixa de conseguir baixar a dll sem senha: precisa ser ajustado antes. |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
-| 101 | Apagar no GitHub os ramos de PRs já juntados | Baixa | Aguardando você | 0 Preparação | — | 22/12: o conteúdo de todos já está no main. Ficam main, builds e os de PRs abertos. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
