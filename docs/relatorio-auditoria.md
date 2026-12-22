@@ -87,7 +87,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| sem versão | 22/12/2026 | #109 | — | — | sobras do começo do projeto retiradas |
+| sem versão | 22/12/2026 | #110 | — | — | sobras do começo do projeto retiradas |
 | sem versão | 22/12/2026 | #107 | — | — | QA completo no GitHub |
 | 0.32.3 | 22/12/2026 | #106 | — | — | o KV toca com o driver de áudio ocupado |
 | sem versão | 22/12/2026 | #103 | — | — | o X fecha o programa mesmo com o áudio parado |

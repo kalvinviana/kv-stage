@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (22/12/2026, PR #109): sobras do começo do projeto retiradas
+## Sem versão nova (22/12/2026, PR #110): sobras do começo do projeto retiradas
 - Pedido do Kalvin. Saíram o script `tools/render-samples/`, os mapas do piano de teste (`hise/SampleMaps/RoyalGrand*`) e os textos sobre o programa usado no começo, no README, nos documentos e nos comentários do código.
 - O motor já era todo do KV desde 08/12. Nada muda no som, nas telas, nos programas nem na leitura dos arquivos Nord.
 - No PC, o projeto do HISE ainda aponta para o piano de teste (tarefa 121).
