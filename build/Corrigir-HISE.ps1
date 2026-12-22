@@ -1,0 +1,172 @@
+﻿<#
+KV Stage - corrige no codigo do HISE do PC dois defeitos que aparecem no KVStage.exe:
+  1. O X da janela nao fechava o programa quando o audio estava parado.
+  2. Com o driver de audio ocupado, o programa abria mudo e preso num aviso ("could not be opened").
+
+Como rodar (o Atualizar-KV.ps1 ja roda este script sozinho):
+  powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Corrigir-HISE.ps1
+
+Opcoes:
+  -Raiz D:\KV   outra pasta do KV (padrao: KV_ROOT ou C:\KV)
+  -Desfazer     volta os arquivos do HISE como eram
+
+O X: no Windows, o HISE 4.1.0 so fecha o programa depois que o audio baixa as notas, e quem faz isso
+e a propria rotina de audio. Se a placa parou, a rotina nao roda mais e o X nao faz nada. Agora ele
+espera no maximo 0,7 s. Um segundo clique no X fecha na hora.
+O driver ocupado: se o driver guardado (o ASIO da UR22) nao abrir, o programa abre pelo Windows Audio,
+primeiro na UR22, depois na saida padrao do Windows e nas outras. O aviso que prendia a abertura saiu:
+quem avisa e o proprio KV Stage, na tela.
+
+Muda tres arquivos em hise410\hi_core. Nao precisa compilar o HISE de novo: o codigo dele entra no
+KVStage.exe quando voce exporta. O original de cada um fica guardado ao lado, com .original no nome.
+Sai com 0 se os arquivos estao certos (corrigidos agora ou antes) e com 1 se algum nao deu.
+#>
+param(
+    [string]$Raiz = $(if ($env:KV_ROOT) { $env:KV_ROOT } else { 'C:\KV' }),
+    [switch]$Desfazer
+)
+
+$ErrorActionPreference = 'Stop'
+$latin1 = [Text.Encoding]::GetEncoding(28591)   # le e grava os mesmos bytes, sem trocar acentos
+
+$correcoes = @(
+    @{
+        Nome    = 'X da janela'
+        Arquivo = 'hise410/hi_core/hi_core/KillStateHandler.cpp'
+        Marca   = 'KV Stage: fechar no X sem audio'
+        Antes   = @'
+	if (allowGracefulExit())
+	{
+		currentState = State::ShutdownSignalReceived;
+	}
+'@
+        Depois  = @'
+	// KV Stage: fechar no X sem audio (build/Corrigir-HISE.ps1). Quem termina o fechamento e a
+	// rotina de audio; com a placa parada ela nao roda, entao depois de 0,7 s fecha assim mesmo.
+	if (allowGracefulExit() && !hasRequestedQuit())
+	{
+		currentState = State::ShutdownSignalReceived;
+		Timer::callAfterDelay(700, []() { JUCEApplication::quit(); });
+	}
+'@
+    },
+    @{
+        Nome    = 'driver ocupado na abertura'
+        Arquivo = 'hise410/hi_core/hi_core/StandaloneProcessor.cpp'
+        Marca   = 'KV Stage: driver ocupado'
+        Antes   = @'
+	callback->setProcessor(dynamic_cast<AudioProcessor*>(this));
+'@
+        Depois  = @'
+	// KV Stage: driver ocupado (build/Corrigir-HISE.ps1). Se o driver guardado nao abriu, usa o do
+	// Windows, que divide a placa com os outros programas: primeiro a UR22, depois a saida padrao e
+	// as outras. Nao guarda a troca (false): na proxima abertura tenta o driver guardado de novo.
+	for (const String tipo : { "Windows Audio", "DirectSound" })
+	{
+		if (deviceManager->getCurrentAudioDevice() != nullptr)
+			break;
+
+		deviceManager->setCurrentAudioDeviceType(tipo, false);
+
+		auto* driverDoWindows = deviceManager->getCurrentDeviceTypeObject();
+
+		if (driverDoWindows == nullptr || driverDoWindows->getTypeName() != tipo)
+			continue;
+
+		const StringArray nomes = driverDoWindows->getDeviceNames(false);
+		StringArray ordem;
+
+		for (const auto& nome : nomes)
+			if (nome.containsIgnoreCase("ur22") || nome.containsIgnoreCase("steinberg") || nome.containsIgnoreCase("yamaha"))
+				ordem.add(nome);
+
+		ordem.addIfNotAlreadyThere(nomes[driverDoWindows->getDefaultDeviceIndex(false)]);
+
+		for (const auto& nome : nomes)
+			ordem.addIfNotAlreadyThere(nome);
+
+		for (const auto& nome : ordem)
+		{
+			AudioDeviceManager::AudioDeviceSetup placa;
+			placa.outputDeviceName = nome;
+			placa.sampleRate = 48000.0;
+			placa.bufferSize = 480;
+
+			if (nome.isNotEmpty() && deviceManager->setAudioDeviceSetup(placa, false).isEmpty()
+				&& deviceManager->getCurrentAudioDevice() != nullptr)
+				break;
+		}
+	}
+
+	callback->setProcessor(dynamic_cast<AudioProcessor*>(this));
+'@
+    },
+    @{
+        Nome    = 'aviso que prendia a abertura'
+        Arquivo = 'hise410/hi_core/hi_components/plugin_components/StandalonePopupComponents.cpp'
+        Marca   = 'KV Stage: sem aviso preso'
+        Antes   = @'
+            String message = "The Audio driver " + deviceSelector->getText() + " could not be opened.";
+            
+#if !HISE_IOS
+			PresetHandler::showMessageWindow("Audio Driver Initialisation Error", message, PresetHandler::IconType::Error);
+#endif
+            
+            driver->deviceManager->initialiseWithDefaultDevices(0, 2);
+            
+            if(!loopProtection)
+            {
+                loopProtection=true;
+                rebuildMenus(true, true);
+            }
+'@
+        Depois  = @'
+            // KV Stage: sem aviso preso (build/Corrigir-HISE.ps1). A janela de aviso parava a abertura
+            // do programa ate o OK. O script do KV Stage avisa na tela e troca de driver sozinho.
+            if (rebuildDevices)
+                soundCardSelector->clear(dontSendNotification);
+'@
+    }
+)
+
+$falhou = $false
+foreach ($c in $correcoes) {
+    $arquivo = Join-Path $Raiz $c.Arquivo
+    $original = "$arquivo.original"
+
+    if ($Desfazer) {
+        if (-not (Test-Path $original)) { Write-Host "   OK: $($c.Nome): nada para desfazer"; continue }
+        Copy-Item -Force $original $arquivo
+        # data nova, para o Visual Studio compilar o arquivo de novo no proximo export
+        (Get-Item $arquivo).LastWriteTime = Get-Date
+        Remove-Item $original
+        Write-Host "   OK: $($c.Nome): o arquivo do HISE voltou como era; exporte o KVStage.exe de novo"
+        continue
+    }
+
+    if (-not (Test-Path $arquivo)) {
+        Write-Host "   ATENCAO: nao achei $arquivo" -ForegroundColor Yellow
+        $falhou = $true
+        continue
+    }
+    $texto = $latin1.GetString([IO.File]::ReadAllBytes($arquivo))
+    if ($texto.Contains($c.Marca)) { Write-Host "   OK: $($c.Nome): ja esta corrigido no codigo do HISE" -ForegroundColor Green; continue }
+
+    $crlf = $texto.Contains("`r`n")
+    if ($crlf) { $texto = $texto.Replace("`r`n", "`n") }
+    $antes = $c.Antes.Replace("`r`n", "`n")
+    $depois = $c.Depois.Replace("`r`n", "`n")
+    $pos = $texto.IndexOf($antes, [StringComparison]::Ordinal)
+    if ($pos -lt 0 -or $texto.IndexOf($antes, $pos + 1, [StringComparison]::Ordinal) -ge 0) {
+        Write-Host "   ATENCAO: $($c.Nome): o codigo do HISE e diferente do 4.1.0 esperado; nao mudei este arquivo" -ForegroundColor Yellow
+        $falhou = $true
+        continue
+    }
+    $texto = $texto.Substring(0, $pos) + $depois + $texto.Substring($pos + $antes.Length)
+    if ($crlf) { $texto = $texto.Replace("`n", "`r`n") }
+    Copy-Item -Force $arquivo $original
+    [IO.File]::WriteAllBytes($arquivo, $latin1.GetBytes($texto))
+    Write-Host "   OK: $($c.Nome): corrigido no codigo do HISE. Vale depois de exportar o KVStage.exe" -ForegroundColor Green
+}
+if ($falhou) { exit 1 }
+exit 0
