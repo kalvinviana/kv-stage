@@ -16,8 +16,8 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Versão | 0.32.2 (22/12/2026, PR #105): o arpejador funciona no FM-X |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 25 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 51, 10 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 12:05 (versão 0.32.2) |
+| Tarefas pendentes | 50, 9 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 12:13 (versão 0.32.2) |
 
 <!-- situacao:fim -->
 
@@ -278,7 +278,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 **Som.** Igual bit a bit: as 1766 assinaturas do `kv-golden hashes` são as de antes, e os 2058 casos do `kv-golden simd` (686 cenários nos 3 modos) saem iguais com 1, 4 e 8 por vez. O modo rápido opcional, desligado, (`KV_SIMD_RAPIDO=1`) muda o som em até -120 dBFS nos motores e -91 dBFS nos efeitos, e só compensa nos motores com muitos senos, como o FM-X.
 
-**Revisão (22/12, PR #102, 0.32.1).** O código foi relido e um teste novo (`simd_trocas`) passou a trocar parâmetros, efeitos e motores ao acaso com notas soando. Achou dois erros do SIMD: o ENSEMBLE logo depois do SPIN lia o lado direito com o atraso errado, porque o SPIN só escreve no atraso da esquerda; e, com o REALISMO e a SOBREAMOSTRAGEM, o estado das cópias andava também nas notas que não têm cópias. Achou também dois erros antigos, que valiam com e sem SIMD: o FÍSICO virava um número inválido com notas perto de 11 kHz, e, ao trocar do FORMANTES para o BANCO DE FILTROS com notas soando, o fim dessas notas saía com os filtros errados. Os quatro estão corrigidos, e 1000 sorteios saíram iguais com 0, 4 e 8 por vez.
+**Revisão (22/12, PR #102, 0.32.1).** O código foi relido e um teste novo (`simd_trocas`) passou a trocar parâmetros, efeitos e motores ao acaso com notas soando. Achou dois erros do SIMD: o ENSEMBLE logo depois do SPIN lia o lado direito com o atraso errado, porque o SPIN só escreve no atraso da esquerda; e, com o REALISMO e a SOBREAMOSTRAGEM, o estado das cópias andava também nas notas que não têm cópias. Achou também dois erros antigos, que valiam com e sem SIMD: o FÍSICO virava um número inválido com notas perto de 11 kHz, e, ao trocar do FORMANTES para o BANCO DE FILTROS com notas soando, o fim dessas notas saía com os filtros errados. Os quatro estão corrigidos, e 1000 sorteios saíram iguais com 0, 4 e 8 por vez. As trocas entraram no `kv-golden`: 20 cenários fixos `troca_*` e o comando `kv-golden trocas`, que sorteia histórias e mostra a causa quando uma falha.
 
 **Achado no caminho.** O GitHub, que compila para Windows, acusou o BANCO DE FILTROS diferente no último bit: lá a potência inteira usa outra função. O SIMD passou a chamar a mesma função do motor.
 
@@ -340,7 +340,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.18 | SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC (tarefa 95) | **Testar no PC** (tarefa 95) | 0.30.0 | PR #91 (simulação) e #96 (no motor): 21 motores e efeitos, nos 3 modos; na nuvem 48% a 76% menos por motor, som igual bit a bit. Números no fim da seção 6 |
 | 6.19 | Volume baixo com os faders no máximo | Decisão 8.11 | **Testar no PC** (tarefa 106) | 0.31.0 | PR #97: VOLUME DA SAIDA no SETTINGS (0 a +12 dB, nasce em +6). O padrão do motor é 0 e as assinaturas antigas são as mesmas |
 | 6.20 | Comparar os motores com VSTs externos, no PC | Ouvir o REALISMO (tarefa 115) e escolher os VSTs | **A fazer** (tarefa 117) | — | Pedido do Kalvin de 22/12, para mais adiante. Continua a comparação com as bibliotecas Nord (docs/realismo.md) |
-| 6.21 | Revisão do SIMD: ENSEMBLE depois do SPIN, REALISMO com notas roubadas, FÍSICO agudo e FORMANTES para BANCO DE FILTROS | PR #102 | **Feito** | 0.32.1 | 22/12: achados na revisão do código e no teste simd_trocas; o resto do som é igual bit a bit |
+| 6.21 | Revisão do SIMD: ENSEMBLE depois do SPIN, REALISMO com notas roubadas, FÍSICO agudo e FORMANTES para BANCO DE FILTROS | PR #102 | **Feito** | 0.32.1 | 22/12: achados na revisão do código e nas trocas sorteadas do kv-golden; o resto do som é igual bit a bit |
 
 <!-- correcoes:fim -->
 
@@ -405,8 +405,7 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
 9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-10. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
-11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+10. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

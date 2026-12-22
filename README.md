@@ -85,7 +85,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-51 tarefas pendentes (43 no PC, 5 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+50 tarefas pendentes (43 no PC, 4 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -98,7 +98,6 @@ Prioridade alta:
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
-- Decidir se o repositório kv-stage continua público (Aguardando você)
 
 <!-- pendencias:fim -->
 
@@ -194,7 +193,7 @@ canais, as bandas do VOCODER, as linhas do REVERB.
 **O som.** Igual, bit a bit, ao de uma nota por vez: as 1766 assinaturas do `kv-golden hashes` não mudaram, e os 2058
 casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou
 dois casos que escapavam, corrigidos na 0.32.1: o ENSEMBLE logo depois do SPIN e notas roubadas com o REALISMO.
-O teste `simd_trocas` agora troca parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
+O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
 
 **O que ele cobre.** Os 21 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
 da tabela abaixo. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
@@ -211,6 +210,7 @@ C:\KV\ferramentas\avx2\kv-bench.exe simd
 | `kv-bench simd` | compara tempo e som com 1, 4 e 8 por vez |
 | `kv-bench simd motores` (ou `vozes`, `tudo`, `efeitos`) | só uma parte |
 | `kv-golden simd` | confere o som bit a bit em todos os cenários |
+| `kv-golden trocas 200` | sorteia 200 histórias com tudo mudando enquanto as notas soam; se uma falha, mostra só o que causa o erro |
 | `KV_SIMD=0` | variável de ambiente que desliga o SIMD, no KV Stage e nas ferramentas (4 e 8 escolhem quantas por vez) |
 | `KV_SIMD_RAPIDO=1` | seno e exponencial por aproximação: ajuda o FM-X, mas muda o som em até -120 dBFS nos motores. Desligado |
 

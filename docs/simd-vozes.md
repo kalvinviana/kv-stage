@@ -150,7 +150,7 @@ Código: `tools/kv-nord/src/simd.rs` (as contas de 4 e 8), `synth_simd.rs`, `syn
 `fm_simd.rs`, `oversample_simd.rs` e `kvfx_simd.rs`; no VOCODER, CALOR, FITA e RIG, dentro do próprio arquivo.
 O caminho de uma nota por vez (`render_frame`, `ExtVoice::tick` e o `process` de cada efeito) continua no código e é a
 referência dos testes: quem mudar uma conta de um lado tem de mudar do outro, e o `kv-golden simd` acusa se esquecer.
-O teste `simd_trocas` troca parâmetros, efeitos e motores ao acaso com notas soando e exige o mesmo som com 0, 4
+O `kv-golden trocas` (e o teste `simd_trocas`, com 42 casos) troca parâmetros, efeitos e motores ao acaso com notas soando e exige o mesmo som com 0, 4
 e 8. Foi ele, com a revisão de 22/12, que levou à 0.32.1: o ENSEMBLE depois do SPIN lia o lado direito com o atraso
 errado. Os testes de antes não viam porque cada efeito começava do zero.
 

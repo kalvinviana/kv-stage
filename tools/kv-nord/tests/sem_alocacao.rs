@@ -62,8 +62,8 @@ fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
     let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84, 91, 96];
     // cenários com roteiro próprio (pedal, nota repetida, acordes...): tocam o roteiro, com os
     // acontecimentos no começo do bloco em que caem, e as mesmas trocas de parâmetro no bloco 120
-    if rot != 0 {
-        let ev = kv_nord::cenarios::eventos(rot, sr);
+    if rot != 0 || params.iter().any(|(k, _)| k.contains('@')) {
+        let ev = kv_nord::cenarios::eventos_do(params, rot, sr);
         let mut j = 0;
         for b in 0..(sr * 3 / 256) {
             // as notas e o pedal chegam na thread de áudio (no HISE, dentro do callback): contam
