@@ -302,7 +302,7 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     troca(&mut v, "ondas", &[("OscCtrl", 0.5), rot(7)], &fila("Waveform", &[0, 1, 2, 3, 4, 5, 6, 0], 0.28));
     troca(&mut v, "unison", &[("OscCtrl", 0.3), rot(7)], &fila("Unison", &[0, 3, 1, 2, 0, 3], 0.35));
     troca(&mut v, "sobreamostragem", &[("OscMode", 14.0), ("FilterDrive", 0.5), rot(7)], &fila("OversampleMode", &[0, 1, 2, 0, 2, 1], 0.35));
-    // MONO e GRAVE MONO do master (0.35.0): ligados do começo e ligando/desligando com notas soando
+    // MONO e GRAVE MONO do master (0.36.0): ligados do começo e ligando/desligando com notas soando
     fxbase(&mut v, "master_mono".into(), &[("MasterMonoOn", 1.0), ("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), ("MasterReverbOn", 1.0)]);
     fxbase(&mut v, "master_grave_mono".into(), &[("MasterBassMonoHz", 150.0), ("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), ("MasterReverbOn", 1.0)]);
     troca(&mut v, "master_mono_troca", &[("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), rot(7)], &[("MasterMonoOn", 0.4, 1.0), ("MasterBassMonoHz", 0.8, 300.0), ("MasterMonoOn", 1.2, 0.0), ("MasterBassMonoHz", 1.6, 0.0)]);

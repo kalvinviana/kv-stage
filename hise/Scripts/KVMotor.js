@@ -1729,7 +1729,7 @@ inline function initFromPanel()
 
 // ajustes do SETTINGS: ficam no arquivo de ajustes, não nos presets (trocar de preset não os muda)
 const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain", "OutputBoost", "Realism"];
-// MONO e GRAVE MONO (0.35.0) dependem do PA, não do som: valem para todos os programas, como a SAIDA
+// MONO e GRAVE MONO (0.36.0) dependem do PA, não do som: valem para todos os programas, como a SAIDA
 if (isDefined(KVP["MasterMonoOn"])) { SET_PARAMS.push("MasterMonoOn"); SET_PARAMS.push("MasterBassMonoHz"); }
 const var SET_KEEP = [];
 

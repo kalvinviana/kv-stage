@@ -486,7 +486,7 @@ pub const X_ARP_CAMADA: usize = X_ARP_DES + 4 * ARP_DES_N;
 pub const X_ARP_MAIS: usize = X_ARP_CAMADA + 6;
 pub const ARP_MAIS_N: usize = 3 * ARP_N + crate::synth::ARP_MAIS_PARAMS.len();
 pub const X_ARP_GROUP: usize = X_ARP_MAIS + 4 * ARP_MAIS_N;
-/// MONO e GRAVE MONO do master (0.35.0)
+/// MONO e GRAVE MONO do master (0.36.0)
 pub const X_MASTER_MONO: usize = X_ARP_GROUP + 1;
 pub const X_MASTER_GRAVE_MONO: usize = X_MASTER_MONO + 1;
 pub const NUM_PARAMS: usize = X_MASTER_GRAVE_MONO + 1;
@@ -1228,6 +1228,8 @@ struct SecFx<'a> {
     /// VOCODER do synth e a voz do bloco
     voc: Option<&'a mut Vocoder>,
     mic: Option<&'a [f32]>,
+    /// luzes dos faders do STAGE: pico de cada camada (só com a tela pedindo)
+    luz: Option<&'a mut [f32; 4]>,
 }
 
 impl SecFx<'_> {
@@ -1250,6 +1252,13 @@ impl SecFx<'_> {
         };
         w.add_buf = false;
         w.add_lay = 0;
+        // depois do fader da camada e do volume da seção, antes dos efeitos
+        if let Some(luz) = self.luz.as_deref_mut() {
+            for l in (0..nl).filter(|&l| live[l]) {
+                let p = crate::visores::pico(&w.lay[2 * l][..n], &w.lay[2 * l + 1][..n]);
+                luz[l] = luz[l].max(p * trim * sm);
+            }
+        }
         if !self.fx_layers {
             let [bl, br] = &mut w.buf;
             for i in 0..n {
@@ -1738,6 +1747,8 @@ pub struct KvEngine {
     bpm: f32,
     /// erros seguidos no áudio (ver `kve_render`): no limite o motor se cala
     pub render_faults: u32,
+    /// luzes do STAGE e visores da BOUTIQUE
+    pub visores: crate::visores::Visores,
     /// testes: força um erro no render
     #[cfg(test)]
     pub test_panic: bool,
@@ -1843,6 +1854,7 @@ impl KvEngine {
             synth_pedal_held: [false; 128],
             bpm: 120.0,
             render_faults: 0,
+            visores: crate::visores::Visores::new(sample_rate),
             #[cfg(test)]
             test_panic: false,
         };
@@ -3592,7 +3604,10 @@ impl KvEngine {
         // ---- trabalhos independentes do bloco, divididos entre os núcleos (0.18.0): cada camada
         // do synth (só o som da camada), o órgão inteiro e o piano inteiro. A soma na saída fica
         // para depois, na ordem de sempre (piano, synth, órgão): o som é o mesmo bit a bit. ----
+        let visor = self.visores.modo();
         let ok = {
+            let [z0, _, z2] = &mut self.visores.camada;
+            let luz = visor == crate::visores::MODO_STAGE;
             let [a0, _, a2] = &mut self.amp;
             let [x0, _, _, _, x4] = &mut self.amp_x;
             let [w0, _, w2, _] = &mut self.warm;
@@ -3621,6 +3636,7 @@ impl KvEngine {
                     body_mix: self.body_mix,
                     voc: None,
                     mic: None,
+                    luz: luz.then_some(z0),
                 },
                 piano: &mut self.piano,
                 ep: &mut self.ep,
@@ -3655,6 +3671,7 @@ impl KvEngine {
                     body_mix: 0.0,
                     voc: None,
                     mic: None,
+                    luz: luz.then_some(z2),
                 },
                 b3: &mut self.b3,
                 b3_b: &mut self.b3_b,
@@ -3743,6 +3760,7 @@ impl KvEngine {
                 body_mix: 0.0,
                 voc: Some(&mut self.vocoder),
                 mic: if self.mic_on { Some(&self.mic[..n]) } else { None },
+                luz: (visor == crate::visores::MODO_STAGE).then_some(&mut self.visores.camada[SEC_SYNTH]),
             };
             fx.process(n, syn_target, k_smooth, syn_live, syn_skip);
             let sec = &mut self.sec[SEC_SYNTH];
@@ -3750,6 +3768,9 @@ impl KvEngine {
             if !syn_skip && (quiet >= quiet_limit || (!sec.on && sec.smooth < 1e-4)) {
                 sec.sleeping = true;
             }
+        }
+        if visor >= crate::visores::MODO_SYN {
+            self.visor_secoes(visor, n);
         }
         // soma das seções na saída, na ordem de sempre
         for s in [SEC_PIANO, SEC_SYNTH, SEC_ORGAN] {
@@ -3777,6 +3798,56 @@ impl KvEngine {
         self.master_smooth = sm;
         // por último: a soma não passa de 0 dBFS (piano + synth + órgão juntos e forte)
         self.peak.process(&mut out_l[..n], &mut out_r[..n]);
+        if visor >= crate::visores::MODO_SYN {
+            let v = &mut self.visores;
+            v.secao[3] = v.secao[3].max(crate::visores::pico(&out_l[..n], &out_r[..n]));
+            if visor == crate::visores::MODO_SAIDA {
+                v.guarda(&out_l[..n], &out_r[..n]);
+            }
+        }
+    }
+
+    /// Visores da BOUTIQUE: nível de cada seção e o som que o visor da onda mostra.
+    fn visor_secoes(&mut self, modo: u32, n: usize) {
+        use crate::visores::*;
+        let v = &mut self.visores;
+        for s in [SEC_PIANO, SEC_SYNTH, SEC_ORGAN] {
+            let w = &self.work[s];
+            let deste = matches!((modo, s), (MODO_PIANO, SEC_PIANO) | (MODO_SYN_TODO, SEC_SYNTH) | (MODO_ORGAO, SEC_ORGAN));
+            // a seção pode ter as camadas somadas ou cada uma com a sua cadeia
+            const PEDACO: usize = 64;
+            let (mut a, mut b) = ([0.0f32; PEDACO], [0.0f32; PEDACO]);
+            for ini in (0..n).step_by(PEDACO) {
+                let m = PEDACO.min(n - ini);
+                a[..m].fill(0.0);
+                b[..m].fill(0.0);
+                let mut soma = |l: &[f32], r: &[f32]| {
+                    for i in 0..m {
+                        a[i] += l[ini + i];
+                        b[i] += r[ini + i];
+                    }
+                };
+                if w.add_buf {
+                    soma(&w.buf[0], &w.buf[1]);
+                }
+                for l in (0..4).filter(|l| w.add_lay & (1 << l) != 0) {
+                    soma(&w.lay[2 * l], &w.lay[2 * l + 1]);
+                }
+                v.secao[s] = v.secao[s].max(pico(&a[..m], &b[..m]));
+                if deste {
+                    v.guarda(&a[..m], &b[..m]);
+                }
+            }
+        }
+        if (MODO_SYN..MODO_SYN + 4).contains(&modo) {
+            let l = (modo - MODO_SYN) as usize;
+            let w = &self.work[SEC_SYNTH];
+            v.guarda(&w.lay[2 * l][..n], &w.lay[2 * l + 1][..n]);
+            let (syn, fm) = if l == 0 { (&self.va, self.fm_mode) } else { (&self.syn_l[l - 1], self.fm_mode_l[l - 1]) };
+            v.syn = if fm { VisorSyn::default() } else { syn.visor() };
+        } else {
+            v.syn = VisorSyn::default();
+        }
     }
 }
 
@@ -3818,6 +3889,91 @@ pub(crate) mod tests {
         for n in [48, 55, 60, 64, 67] {
             e.note_on(n, 100);
         }
+    }
+
+    fn oito_camadas() -> KvEngine {
+        let mut e = KvEngine::new(SR);
+        for p in ["PianoOn", "SynthOn", "OrganOn", "SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn", "OrganLayerBOn"] {
+            e.set_param(idx(p), 1.0);
+        }
+        e.set_param(idx("PianoModel"), 1.0);
+        e.set_param(idx("SynCOscMode"), 3.0);
+        e.apply_params();
+        e
+    }
+
+    #[test]
+    fn visores_nao_mudam_o_som() {
+        for por_camada in [0.0, 1.0] {
+            let som = |modo: u32| {
+                let mut e = oito_camadas();
+                for s in ["Piano", "Synth", "Organ"] {
+                    e.set_param(idx(&format!("{s}FxLayers")), por_camada);
+                }
+                e.visores.pede(modo);
+                chord(&mut e);
+                render(&mut e, 0.4)
+            };
+            let certo = som(0);
+            for modo in [1, 10, 13, 14, 20, 30, 40, 99] {
+                assert!(certo == som(modo), "o modo {modo} mudou o som");
+            }
+        }
+    }
+
+    #[test]
+    fn luzes_seguem_o_fader_e_apagam_com_a_camada() {
+        use crate::visores::*;
+        let mut e = oito_camadas();
+        e.visores.pede(MODO_STAGE);
+        chord(&mut e);
+        let mut q = vec![0.0; QUADRO];
+        let mut toca = |e: &mut KvEngine, s: f32| {
+            render(e, s);
+            assert!(e.visores.quadro(2000, &mut q));
+            q[2..10].to_vec()
+        };
+        let cheio = toca(&mut e, 0.3);
+        for (l, n) in [(0, "PNO A"), (2, "SYN A"), (3, "SYN B"), (4, "SYN C (FM-X)"), (5, "SYN D"), (6, "ORG A"), (7, "ORG B")] {
+            assert!(cheio[l] > 0.01, "{n}: {}", cheio[l]);
+        }
+        assert_eq!(cheio[1], 0.0, "PNO B sem piano aberto");
+        // SYN B desligado e o órgão inteiro desligado: caem; o resto continua
+        e.set_param(idx("SynthLayerBOn"), 0.0);
+        e.set_param(idx("OrganOn"), 0.0);
+        for _ in 0..60 {
+            toca(&mut e, 0.03);
+        }
+        let depois = toca(&mut e, 0.03);
+        assert!(depois[3] < 1e-3 && depois[6] < 1e-3 && depois[7] < 1e-3, "{depois:?}");
+        assert!(depois[2] > 0.01, "{depois:?}");
+    }
+
+    #[test]
+    fn visor_mostra_o_corte_e_o_envelope_da_nota() {
+        use crate::visores::*;
+        let mut e = only(SEC_SYNTH);
+        e.set_param(idx("Cutoff"), 500.0);
+        e.set_param(idx("FilterOn"), 1.0);
+        e.set_param(idx("FilterEnv"), 0.5);
+        e.set_param(idx("Attack"), 0.001);
+        e.set_param(idx("Decay"), 0.2);
+        e.set_param(idx("Sustain"), 0.2);
+        e.visores.pede(MODO_SYN);
+        e.note_on(60, 100);
+        let mut q = vec![0.0; QUADRO];
+        let mut em = |e: &mut KvEngine, s: f32| {
+            render(e, s);
+            assert!(e.visores.quadro(2000, &mut q));
+            (q[14], q[15], q[ONDA..ONDA + ONDA_N].iter().fold(0.0f32, |a, x| a.max(x.abs())))
+        };
+        let (c1, _, onda) = em(&mut e, 0.02);
+        let (c2, etapa, _) = em(&mut e, 0.6);
+        assert!(c1 > c2 * 2.0, "o corte desce com o envelope: {c1} {c2}");
+        assert_eq!(etapa, 2.0);
+        assert!(onda > 0.01);
+        e.note_off(60);
+        assert_eq!(em(&mut e, 0.02).1, 3.0);
     }
 
     #[test]
