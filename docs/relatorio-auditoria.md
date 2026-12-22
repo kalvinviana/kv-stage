@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.31.0 (22/12/2026, PR #97): mais volume, com o VOLUME DA SAIDA |
+| Versão | 0.32.0 (22/12/2026, PR —): REALISMO, corpo e estéreo em todos os motores |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 25 (2 de 11 achados, 12 de 23 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 48, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 00:57 (versão 0.31.0) |
+| Tarefas pendentes | 52, 10 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 01:34 (versão 0.32.0) |
 
 <!-- situacao:fim -->
 
@@ -87,6 +87,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.32.0 | 22/12/2026 | — | — | — | REALISMO, corpo e estéreo em todos os motores |
 | 0.31.0 | 22/12/2026 | #97 | — | — | mais volume, com o VOLUME DA SAIDA |
 | 0.30.0 | 22/12/2026 | #96 | — | — | SIMD no motor, várias notas do synth calculadas juntas |
 | sem versão | 22/12/2026 | #91 | — | — | simulação de SIMD nos 21 motores do synth e nos efeitos, nas ferramentas de teste |
@@ -395,9 +396,10 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
 6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
-8. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-9. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
-10. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
+9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
+10. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
+11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

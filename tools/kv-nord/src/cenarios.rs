@@ -213,6 +213,11 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     // VOLUME DA SAIDA (0.31.0): o reforço geral no piano baixo e no órgão alto (a proteção age)
     add(&mut v, "saida_6db_rhodes".into(), only("Piano"), &[("PianoModel", 1.0), ("OutputBoost", 6.0), rot(7)]);
     add(&mut v, "saida_12db_b3".into(), only("Organ"), &[("OutputBoost", 12.0), rot(7)]);
+    // REALISMO (0.32.0): as cópias dos lados em cada motor, os elétricos medidos e o estágio da mixagem
+    for m in 0..21 { add(&mut v, format!("real_syn{m}"), only("Synth"), &[("OscMode", m as f32), ("Realism", 1.0), rot(m)]); }
+    add(&mut v, "real_flauta".into(), only("Synth"), &[("OscMode", 7.0), ("Waveform", 2.0), ("Realism", 1.0), rot(3)]);
+    for m in 1..7 { add(&mut v, format!("real_pno{m}"), only("Piano"), &[("PianoModel", m as f32), ("Realism", 1.0), rot(m)]); }
+    add(&mut v, "real_b3".into(), only("Organ"), &[("Realism", 1.0), rot(2)]);
     v
 }
 

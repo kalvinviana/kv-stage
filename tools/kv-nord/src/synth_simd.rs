@@ -56,6 +56,8 @@ struct Quadro {
 /// O que não muda dentro do bloco.
 struct Bloco {
     uni: usize,
+    pan_g: [(f32, f32); MAX_OSC],
+    uni_det: [f32; MAX_OSC],
     glide_k: f32,
     bend: f32,
     amp_k: EnvK,
@@ -352,8 +354,12 @@ impl KvSynth {
             (self.osc2_level.clamp(0.0, 1.0), self.osc2_wave)
         };
         let (o2s, o2c) = (self.osc2_semis, self.osc2_cents);
+        self.atualiza_pan(uni);
+        let (uni, pan_g, uni_det) = self.osciladores(uni, true);
         let b = Bloco {
             uni,
+            pan_g,
+            uni_det,
             glide_k: if glide > 0.0 { self.memo.get(M_GLIDE, [glide, sr, 0.0, 0.0], || 1.0 - (-1.0 / (glide * sr * 0.3)).exp()) } else { 1.0 },
             bend: self.memo.get(M_BEND, [bc, 0.0, 0.0, 0.0], || 2f32.powf(bc / 1200.0)),
             amp_k: self.memo.env(0, a, d, s, r, sr),
@@ -371,7 +377,6 @@ impl KvSynth {
             osc2_ratio: self.memo.get(M_OSC2, [o2s, o2c, 0.0, 0.0], || 2f32.powf((o2s + o2c / 100.0) / 12.0)),
             duo: self.mono && self.duo,
         };
-        self.atualiza_pan(uni);
         // ---- as vozes, em grupos, na ordem de sempre (a soma sai igual) ----
         out_l.fill(0.0);
         out_r.fill(0.0);
@@ -436,6 +441,7 @@ impl KvSynth {
         // ---- vozes -> pistas ----
         let vz = &mut self.voices;
         let ext = &mut self.ext;
+        let ext_lados = &mut self.ext_lados;
         macro_rules! pega {
             ($($c:ident),*) => { $(let $c: V = junta(vz, ids, |v| v.$c);)* };
         }
@@ -465,6 +471,10 @@ impl KvSynth {
         let mut desce = [Desce::<V>::Nao, Desce::Nao];
         let serve = motores::serve(self.engine, &self.fm4);
         let mut motor = None;
+        // REALISMO: as cópias de cada lado, com o mesmo estado e a mesma decimação do centro
+        let copias = !analog && self.realismo > 0.0 && ids.iter().any(|&i| vz[i].lados);
+        let mut motor_l = [None, None];
+        let mut desce_l = [Desce::<V>::Nao, Desce::Nao];
         if analog {
             for k in 0..n_osc {
                 banco.ph[k] = junta(vz, ids, |v| v.osc[k].ph);
@@ -480,14 +490,17 @@ impl KvSynth {
                 desce = [Desce::Max(Desce4::junta2(&r[..ids.len()], 0)), Desce::Max(Desce4::junta2(&r[..ids.len()], 1))];
             }
         } else {
-            for &i in ids {
-                let ex = &mut ext[i];
-                ex.set_held(vz[i].gate);
-                ex.wt_half = os >= 1;
-                if self.engine == Engine::Fm4 {
-                    ex.fm4 = self.fm4;
+            let [la, lb] = ext_lados;
+            for (k, ext) in [&mut *ext, la, lb].into_iter().enumerate() {
+                for &i in ids.iter().take(if k == 0 || copias { ids.len() } else { 0 }) {
+                    let ex = &mut ext[i];
+                    ex.set_held(vz[i].gate);
+                    ex.wt_half = os >= 1;
+                    if self.engine == Engine::Fm4 {
+                        ex.fm4 = self.fm4;
+                    }
+                    ex.os_fator = if self.engine.aliases() { [1.0, 2.0, 4.0][os as usize] } else { 1.0 };
                 }
-                ex.os_fator = if self.engine.aliases() { [1.0, 2.0, 4.0][os as usize] } else { 1.0 };
             }
             if serve {
                 motor = Some(Motor::<V>::junta(self.engine, ext, ids));
@@ -497,6 +510,19 @@ impl KvSynth {
                 } else if self.engine.aliases() && os == 2 {
                     let r = refs!(ext, v => v.os);
                     desce[0] = Desce::Max(Desce4::junta1(&r[..ids.len()]));
+                }
+                if copias {
+                    for k in 0..2 {
+                        let ext = &mut ext_lados[k];
+                        motor_l[k] = Some(Motor::<V>::junta(self.engine, ext, ids));
+                        if self.engine.aliases() && os == 1 {
+                            let r = refs!(ext, v => v.os2);
+                            desce_l[k] = Desce::Eco(Desce2::junta1(&r[..ids.len()]));
+                        } else if self.engine.aliases() && os == 2 {
+                            let r = refs!(ext, v => v.os);
+                            desce_l[k] = Desce::Max(Desce4::junta1(&r[..ids.len()]));
+                        }
+                    }
                 }
             }
         }
@@ -508,8 +534,8 @@ impl KvSynth {
             uni: b.uni,
             sr: fixo.sr,
             leak: if osc4 { 0.999875 } else { 0.9995 },
-            uni_det: &self.uni_det,
-            pan: &self.pan_gains,
+            uni_det: &b.uni_det,
+            pan: &b.pan_g,
             sub_level: self.sub_level,
             rapido,
         };
@@ -582,6 +608,16 @@ impl KvSynth {
         let usa_env_osc = self.osc_env_on;
         let (drive_g, drive_out) = (c(1.0 + 5.0 * b.drive), c(1.5 / (1.5 + 5.0 * b.drive)));
         let mut soma = [0f32; LMAX];
+        // REALISMO: lugar, volume e afinação de cada nota; quanto as cópias abrem
+        let real = self.realismo > 0.0;
+        let desvio: V = junta(vz, ids, |v| v.desvio);
+        let pan: [V; 2] = [junta(vz, ids, |v| v.pan[0]), junta(vz, ids, |v| v.pan[1])];
+        let com_lados: V = c(0.5).lt(junta(vz, ids, |v| v.lados as u8 as f32));
+        let (abre, nivel) = {
+            let (cents, nivel) = corpo_motor(self.engine, sub);
+            let u = self.unison.min(3) as f32;
+            (cents * (1.0 + 0.6 * u) * (1.0 / 1200.0) * std::f32::consts::LN_2, (nivel * (1.0 + 0.15 * u)).min(1.0) * self.realismo)
+        };
 
         // devolve o motor da voz da pista `j` (no fim do bloco, ou quando a voz acaba)
         macro_rules! solta_motor {
@@ -593,6 +629,17 @@ impl KvSynth {
                         Desce::Eco(d) => d.solta1(&mut ex.os2, $j),
                         Desce::Max(d) => d.solta1(&mut ex.os, $j),
                         Desce::Nao => {}
+                    }
+                }
+                for k in 0..2 {
+                    if let Some(m) = &motor_l[k] {
+                        let ex = &mut ext_lados[k][ids[$j]];
+                        m.solta(self.engine, ex, $j);
+                        match &desce_l[k] {
+                            Desce::Eco(d) => d.solta1(&mut ex.os2, $j),
+                            Desce::Max(d) => d.solta1(&mut ex.os, $j),
+                            Desce::Nao => {}
+                        }
                     }
                 }
             };
@@ -650,7 +697,7 @@ impl KvSynth {
                 Vibrato::Ctrl => c(self.vibrato_ctrl),
             };
             let env_osc = if usa_env_osc { c(self.osc_env) * fe * c(1200.0) } else { c(0.0) };
-            let cents = c(self.analog * 4.0) * drift + vib_amt * c(self.vib_depth) * c(x.vib_wave) + env_osc;
+            let cents = desvio + c(self.analog * 4.0) * drift + vib_amt * c(self.vib_depth) * c(x.vib_wave) + env_osc;
             let cents = if self.lfo_dest == LfoDest::Pitch { cents + c(x.cents_lfo) } else { cents };
             let ctrl = if self.env_ctrl != 0.0 { (c(x.ctrl) + c(self.env_ctrl) * fe).max(c(0.0)).min(c(1.0)) } else { c(x.ctrl) };
             let f = freq * bend * vexp2(cents * c(1.0 / 1200.0));
@@ -670,44 +717,60 @@ impl KvSynth {
                 };
             } else {
                 let env = fe.max(amp * c(0.5));
-                let y = if let Some(m) = &mut motor {
-                    let mut s = [c(0.0); 4];
-                    for z in s[..vezes].iter_mut() {
-                        *z = m.tick(&fixo, ext, ids, vivas, f, ctrl, env);
-                    }
-                    match &mut desce[0] {
-                        Desce::Nao => s[0],
-                        Desce::Eco(d) => d.run([s[0], s[1]]),
-                        Desce::Max(d) => d.run(s),
-                    }
-                } else {
-                    // uma voz por vez
-                    let (mut fa, mut ca, mut ea, mut y) = ([0f32; LMAX], [0f32; LMAX], [0f32; LMAX], [0f32; LMAX]);
-                    f.store(&mut fa);
-                    ctrl.store(&mut ca);
-                    env.store(&mut ea);
-                    for (j, &i) in ids.iter().enumerate() {
-                        if vivas >> j & 1 == 0 {
-                            continue;
+                // uma amostra do motor (o centro ou a cópia de um lado) em todas as pistas
+                macro_rules! passo_motor {
+                    ($motor:expr, $desce:expr, $ext:expr, $f:expr) => {
+                        if let Some(m) = &mut $motor {
+                            let mut s = [c(0.0); 4];
+                            for z in s[..vezes].iter_mut() {
+                                *z = m.tick(&fixo, $ext, ids, vivas, $f, ctrl, env);
+                            }
+                            match &mut $desce {
+                                Desce::Nao => s[0],
+                                Desce::Eco(d) => d.run([s[0], s[1]]),
+                                Desce::Max(d) => d.run(s),
+                            }
+                        } else {
+                            // uma voz por vez
+                            let (mut fa, mut ca, mut ea, mut y) = ([0f32; LMAX], [0f32; LMAX], [0f32; LMAX], [0f32; LMAX]);
+                            $f.store(&mut fa);
+                            ctrl.store(&mut ca);
+                            env.store(&mut ea);
+                            for (j, &i) in ids.iter().enumerate() {
+                                if vivas >> j & 1 == 0 {
+                                    continue;
+                                }
+                                let ex = &mut $ext[i];
+                                if self.engine == Engine::Resynth {
+                                    y[j] = motores::ressintese::<V>(ex, &fixo, fa[j], ca[j]);
+                                    continue;
+                                }
+                                let mut s = [0f32; 4];
+                                for z in s[..vezes].iter_mut() {
+                                    *z = ex.tick(self.engine, sub, self.table, fa[j], ca[j], ea[j], fixo.sr);
+                                }
+                                y[j] = match vezes {
+                                    4 => ex.os.run(s),
+                                    2 => ex.os2.run([s[0], s[1]]),
+                                    _ => s[0],
+                                };
+                            }
+                            V::load(&y)
                         }
-                        let ex = &mut ext[i];
-                        if self.engine == Engine::Resynth {
-                            y[j] = motores::ressintese::<V>(ex, &fixo, fa[j], ca[j]);
-                            continue;
-                        }
-                        let mut s = [0f32; 4];
-                        for z in s[..vezes].iter_mut() {
-                            *z = ex.tick(self.engine, sub, self.table, fa[j], ca[j], ea[j], fixo.sr);
-                        }
-                        y[j] = match vezes {
-                            4 => ex.os.run(s),
-                            2 => ex.os2.run([s[0], s[1]]),
-                            _ => s[0],
-                        };
-                    }
-                    V::load(&y)
-                };
+                    };
+                }
+                let y = passo_motor!(motor, desce[0], ext, f);
                 (l, rr) = (y, y);
+                if copias {
+                    // corpo: duas cópias desafinadas, uma de cada lado, com o som inteiro no centro
+                    let [xa, xb] = &mut *ext_lados;
+                    let sa = passo_motor!(motor_l[0], desce_l[0], xa, f * c(1.0 - abre));
+                    let sb = passo_motor!(motor_l[1], desce_l[1], xb, f * c(1.0 + abre * 0.83));
+                    let g = c(nivel) * (c(0.3) + c(0.7) * ((f - c(70.0)) * c(1.0 / 180.0)).max(c(0.0)).min(c(1.0)));
+                    let n = c(1.0) / (c(1.0) + c(0.7) * g * g).raiz();
+                    l = com_lados.sel((y + g * (c(0.92) * sa + c(0.25) * sb)) * n, y);
+                    rr = com_lados.sel((y + g * (c(0.92) * sb + c(0.25) * sa)) * n, y);
+                }
             }
             // ruído (todos os motores)
             if self.noise_level > 0.0 {
@@ -810,6 +873,10 @@ impl KvSynth {
             let g = amp * (c(1.0 - b.vel_amp) + c(b.vel_amp) * vel) * c(0.33) * acc_g;
             gh[t % G_HIST] = g;
             let g = gh[(t + G_HIST - atraso) % G_HIST];
+            if real {
+                l = l * pan[0];
+                rr = rr * pan[1];
+            }
             last = [l * g, rr * g];
             // soma na ordem das vozes, como o motor de sempre (assim sai igual bit a bit)
             last[0].store(&mut soma);
@@ -995,6 +1062,28 @@ mod tests {
                                 s.table = [0, 3, 21, 45, 62][i];
                                 s.osc_ctrl = [0.3, 0.9, 0.55, 0.7, 0.15][i];
                                 s.env_ctrl = [0.0, 0.3][i % 2];
+                                s.oversample = os;
+                            });
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn com_realismo_tambem_e_igual_bit_a_bit() {
+        std::thread::scope(|sc| {
+            for eng in MOTORES.into_iter().chain([Engine::Analog]) {
+                sc.spawn(move || {
+                    for os in 0..3 {
+                        for uni in [0, 2] {
+                            confere(&format!("{eng:?}, sobreamostragem {os}, unison {uni}"), &|s| {
+                                s.engine = eng;
+                                s.wave = Wave::Saw;
+                                s.realismo = 0.8;
+                                s.unison = uni;
+                                s.osc_ctrl = 0.4;
                                 s.oversample = os;
                             });
                         }

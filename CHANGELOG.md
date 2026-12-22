@@ -2,6 +2,19 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.32.0 (22/12/2026, PR #NN): REALISMO, corpo e estéreo em todos os motores
+- Pedido do Kalvin depois de ouvir as demos: "tudo está sintético, precisamos de mais realismo, o som está magro, tem grave mas não enche" e "também técnicas de estéreo e mono". Causa principal: em 20 dos 21 motores do synth cada nota era um oscilador só, em mono, e o UNISON não fazia nada neles; o Rhodes e o Wurlitzer modelados quase não tinham harmônicos.
+- **Novo no SETTINGS: REALISMO** (Desligado, Médio ou Cheio; nasce **Cheio**), igual para todos os programas e guardado no `settings.json`. O que ele faz está em `docs/realismo.md`.
+- **Synth:** cada nota ganha duas cópias desafinadas, uma de cada lado, mais baixas no grave, e sai de um lugar, com volume e afinação um pouco diferentes da anterior. O UNISON passa a abrir as cópias. No FM-X as cópias são da soma das notas.
+- **Rhodes e Wurlitzer sem gravação Nord:** timbre medido em gravações reais (Rhodes Mk I de 1977 e Wurlitzer EP200), como já era no CP-80. Créditos em `docs/creditos.md`. Com a gravação Nord carregada, toca ela.
+- **Mixagem:** grave abaixo de 130 Hz no centro, harmônicos do grave, primeiras reflexões curtas e brilho. Clavinet, CP e órgãos só ganharam esta parte.
+- **FLAUTA do FÍSICO** corrigida com o REALISMO ligado: antes oscilava perto de 24 kHz.
+- **Soma em mono medida em 33 músicas:** o grave perde até 0,3 dB e as outras faixas até 2,5 dB.
+- **CPU na nuvem, 12 notas, sem efeitos:** a maioria dos motores gasta até o dobro; a RESSÍNTESE, 4 vezes (3,5% para 13,7% de um núcleo). As cópias também usam o SIMD, iguais bit a bit ao caminho de uma voz por vez. Falta medir no PC.
+- **1 parâmetro novo no fim da tabela (agora 894):** `Realism`, de 0 a 1. No motor o padrão é 0: as 1768 assinaturas antigas do `kv-golden hashes` são as mesmas. 29 cenários novos e tabela congelada em `compat/tabela-0.32.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+- **Ferramenta nova `kv-demos`:** 33 músicas curtas, uma por motor, com efeitos e arpejador, só para teste (`KV_REALISMO=0` grava o som antigo). Os áudios não vão para o git.
+- O arpejador não age no FM-X (tarefa 105). Falta o Kalvin ouvir tudo.
+
 ## 0.31.0 (22/12/2026, PR #97): mais volume, com o VOLUME DA SAIDA
 - Pedido do Kalvin: "os motores estão com o volume baixo mesmo deixando os faders no máximo". Medido: num acorde de força 100, com o fader no máximo e o MASTER onde ele nasce (-3,2 dB), os pianos elétricos e o CP ficam perto de -20 LUFS e sobra pico de 7 a 13 dB. Faltava ganho na saída.
 - **Novo no SETTINGS: VOLUME DA SAIDA** (0, +3, +6, +9 ou +12 dB; nasce em **+6 dB**). Vem depois do MASTER e antes da proteção de pico, vale para todos os programas e fica guardado no `settings.json`. O equilíbrio entre os motores e entre os programas não muda.

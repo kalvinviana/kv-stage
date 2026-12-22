@@ -651,6 +651,8 @@ struct Grain {
 // ---------------------------------------------------------------- voz
 
 pub struct ExtVoice {
+    /// REALISMO ligado nesta nota
+    pub real: bool,
     buf: Vec<f32>,
     buf2: Vec<f32>,
     w: usize,
@@ -727,6 +729,7 @@ pub struct ExtVoice {
 impl Default for ExtVoice {
     fn default() -> Self {
         Self {
+            real: false,
             buf: vec![0.0; 4096],
             buf2: vec![0.0; 4096],
             w: 0,
@@ -1838,6 +1841,41 @@ impl ExtVoice {
                 self.w = (self.w + 1) % blen;
                 y * if sub == 0 { 4.0 } else { 5.0 }
             }
+            // flauta com o REALISMO: o mesmo modelo de jato e tubo, com o sinal do filtro certo (o de
+            // baixo oscila perto de 24 kHz em vez de tocar a nota) e afinada. O tubo sopra no modo 1,5x,
+            // por isso ele é 1,5 vez mais comprido; a leitura é fracionária para afinar no agudo.
+            2 if self.real => {
+                // acima disto o jato fica curto demais e as notas graves pulam para outro modo do tubo
+                let ctrl = ctrl.min(0.8);
+                let w = TAU * f / sr;
+                let polo = 0.7 - 0.1 * 22_050.0 / sr;
+                // atraso do filtro do tubo na nota (amostras)
+                let fase = (polo * w.sin()).atan2(1.0 - polo * w.cos()) / w;
+                let tubo = (total * 1.5 * (1.0 + 0.003 + 0.0385 * ctrl) - fase + 0.1).clamp(2.0, (blen - 4) as f32);
+                let ler = |b: &[f32], w: usize, d: f32| {
+                    let i = d as usize;
+                    let fr = d - i as f32;
+                    let (x0, x1) = (b[(w + blen - i) % blen], b[(w + blen - i - 1) % blen]);
+                    x0 + (x1 - x0) * fr
+                };
+                let bore = ler(&self.buf, self.w, tubo);
+                self.lp = polo * self.lp - (1.0 - polo) * bore;
+                let dc = self.lp - self.lp2 + 0.995 * self.fb;
+                self.lp2 = self.lp;
+                self.fb = dc;
+                // sopro com um vibrato leve que entra depois do ataque, e o ar junto da nota
+                let attack = 1.0 - (-self.t * 28.0).exp();
+                let vib = 0.035 * (self.t * 1.6 - 0.4).clamp(0.0, 1.0) * (TAU * 5.1 * self.t).sin();
+                let sopro = if self.held { (0.78 + 0.22 * self.excite + vib) * attack } else { 0.0 };
+                let pd = sopro * (1.0 + (0.05 + 0.10 * ctrl) * self.rnd()) - 0.5 * dc;
+                self.buf2[self.w2] = pd;
+                let jato = ler(&self.buf2, self.w2, (tubo * (0.32 - 0.06 * (ctrl - 0.3))).max(1.0));
+                self.w2 = (self.w2 + 1) % blen;
+                let v = (jato * (jato * jato - 1.0)).clamp(-1.0, 1.0) + 0.5 * dc;
+                self.buf[self.w] = v;
+                self.w = (self.w + 1) % blen;
+                bore * 0.9
+            }
             // flauta (modelo de jato e tubo, como o da STK): o sopro passa por um atraso de
             // jato, uma curva não linear e excita o tubo
             2 => {
@@ -2167,6 +2205,31 @@ mod testes_blep4 {
             } else {
                 assert!((a - b).abs() < 1e-3, "emenda em {t}: {a} {b}");
             }
+        }
+    }
+
+    /// REALISMO: a FLAUTA toca a nota (sem ele, oscila perto de 24 kHz) e afinada em todo o teclado.
+    #[test]
+    fn flauta_com_realismo_toca_afinada() {
+        const SR: f32 = 48_000.0;
+        for k in [60, 67, 72, 79, 84, 91] {
+            let f = 440.0 * 2f32.powf((k as f32 - 69.0) / 12.0);
+            let mut v = ExtVoice { real: true, ..Default::default() };
+            v.start(Engine::Physical, 2, f, 0.8, SR, 77);
+            v.set_held(true);
+            let x: Vec<f32> = (0..60_000).map(|_| v.tick(Engine::Physical, 2, 0, f, 0.4, 1.0, SR)).skip(24_000).collect();
+            let mag = |h: f32| {
+                let (mut a, mut b) = (0f64, 0f64);
+                for (i, y) in x.iter().enumerate() {
+                    let p = std::f64::consts::TAU * h as f64 * i as f64 / SR as f64;
+                    let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / x.len() as f64).cos();
+                    a += *y as f64 * w * p.sin();
+                    b += *y as f64 * w * p.cos();
+                }
+                (a * a + b * b).sqrt()
+            };
+            let melhor = (-60..=60).map(|c| c as f32 * 5.0).max_by(|a, b| mag(f * 2f32.powf(a / 1200.0)).total_cmp(&mag(f * 2f32.powf(b / 1200.0)))).unwrap();
+            assert!(melhor.abs() <= 15.0, "nota {k}: {melhor} cents");
         }
     }
 }
