@@ -14,7 +14,7 @@ O que estala é o bloco que passa de 100% da duração dele, mesmo com a média 
 
 ## Como medir
 
-1. No PC: `build\Testar-KV.ps1` (com `-Limpar` para fechar o que atrapalha). Ele confere que o som é o mesmo do oficial (bit a bit), roda cada cenário do `kv-bench` com a dll instalada (AVX2 ou comum) e junta o `diag.txt` num relatório.
+1. No PC: `build\Testar-KV.ps1` (com `-Limpar` para fechar o que atrapalha). Ele confere que o som é o mesmo do oficial (bit a bit), roda cada cenário do `kv-bench` com a dll instalada (AVX2 ou comum) e junta o `diag.txt` num relatório. Anota também a temperatura, a velocidade do processador e, com o HWiNFO64 aberto, a ventoinha: só compare duas rodadas com velocidades parecidas.
 2. Tocando: o `diag.txt` (pasta `kvnord`) registra taxa, bloco, tempo médio e pior bloco, e os blocos acima de 100%.
 3. Na nuvem, para comparar versões sem o ruído da máquina: `valgrind --tool=callgrind --toggle-collect=*KvEngine*render_add*` com `KV_BENCH_SEG=4` conta as instruções só do áudio.
 

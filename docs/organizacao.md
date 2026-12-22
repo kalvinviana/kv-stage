@@ -1,7 +1,7 @@
 # Organização: onde fica cada coisa
 
 Uma regra vale para os dois lugares: **a mudança entra primeiro no GitHub (ramo, PR, main) e só depois vai para o
-PC**, pelo `build/Atualizar-KV.ps1`.
+PC**, pelo `build/Atualizar-Tudo.ps1` (que chama o `build/Atualizar-KV.ps1`).
 
 ## No GitHub
 
@@ -22,7 +22,7 @@ PC**, pelo `build/Atualizar-KV.ps1`.
 | `HISE` | Outra cópia do HISE (clone do Git). O último projeto gerado (21/12/2026) não usa esta |
 | `ferramentas` | Programas de teste e atalhos do Modo Show |
 | `Biblioteca` | Catálogo da biblioteca Nord e patches de DX7 |
-| `testes` | Relatórios do `Testar-KV.ps1` (o último é `relatorio.txt`) e `organizacao.txt` |
+| `testes` | Relatórios do `Testar-KV.ps1` (o último é `relatorio.txt`; cada pasta guarda também `sensores.csv` e `simd.csv`) e `organizacao.txt` |
 | `backup` | O que o atualizador trocou, uma pasta por data. `otimizar-estado.txt` é usado pelo `Otimizar-Windows.ps1` |
 | `arquivo` | O que o `Organizar-PC.ps1` tirou do caminho, com a lista de onde estava cada item |
 | `.claude` | Configuração do Claude |

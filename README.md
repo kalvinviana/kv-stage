@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.35.0** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.36.0** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -62,10 +62,11 @@ Pronto:
 - [x] Arpejador e MORPH (roda, aftertouch e pedal)
 - [x] Som com o ASIO da UR22, proteção de pico no master e motor dividido entre os núcleos do processador
 - [x] SOBREAMOSTRAGEM (desligada, econômica e máxima), que troca tocando sem estalo
-- [x] Scripts para atualizar, testar e preparar o PC (`build/`)
+- [x] Um comando só para atualizar, compilar, testar e conferir o PC (`build/Atualizar-Tudo.ps1`)
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] MONO e GRAVE MONO no master, para PA ou mesa de um cabo só (0.36.0); precisa recompilar o nó
 - [ ] Recursos de arpejo do Nord e dos VSTs: 32 passos, vagas, suingue, deslize, escala, gravar tocando (0.34.0); precisa recompilar o nó
 - [ ] Editor de arpejo em passos, que também lê o arpejo dos programas do Stage 4 (0.33.0); precisa recompilar o nó
 - [ ] Arpejador no motor FM-X (0.32.5)
@@ -91,7 +92,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-54 tarefas pendentes (45 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+57 tarefas pendentes (48 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 27 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -104,10 +105,39 @@ Prioridade alta:
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
+- Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere (Testar no PC)
 
 <!-- pendencias:fim -->
 
 ## Atualizar o PC
+
+**Um comando só faz tudo.** Feche o HISE e o KV Stage, ligue o carregador e rode no PowerShell:
+
+```powershell
+cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-Tudo.ps1 }
+```
+
+Ele pergunta tudo no começo e depois trabalha sozinho: atualiza o motor, os scripts, as imagens e as ferramentas,
+compila o nó, gera o `KVStage.exe`, abre o programa para ver se o motor carrega, otimiza o Windows, testa som e CPU,
+confere tudo e deixa o KV Stage aberto. O que já está em dia ele pula. Se algo falha, ele para e diz o que fazer; rode
+o mesmo comando para continuar de onde parou. O resumo fica em `C:\KV\testes\atualizar-tudo.txt`.
+
+Para só ver se ficou algo pendente, sem mudar nada, ponha `-SoVer` no fim:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-Tudo.ps1 -SoVer
+```
+
+| Opção | O que faz |
+|---|---|
+| `-SoVer` | só mostra o que está em dia e o que falta |
+| `-Rapido` | teste mais curto |
+| `-SemTestar` | não testa som e CPU |
+| `-SemPerguntar` | não pergunta nada; fecha os navegadores na hora de medir |
+| `-Refazer` | refaz tudo, mesmo o que já está em dia |
+| `-NaoAbrir` | não deixa o KV Stage aberto no fim |
+
+O resto desta seção explica cada passo, para fazer à mão se o comando parar em algum.
 
 O KV Stage tem três peças, e as três precisam ser da mesma versão:
 
@@ -131,7 +161,8 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 
 O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
-copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se nada mudou desde o
+copia os scripts e as imagens para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se o GitHub ainda
+estiver gerando a dll desta versão, ele espera antes de trocar qualquer coisa. Se nada mudou desde o
 último backup, não cria outro. Ele também corrige três arquivos do HISE em `C:\KV\hise410`, para o X fechar o programa sem áudio e para o
 programa abrir com som quando o driver está ocupado (`build/Corrigir-HISE.ps1`; `-Desfazer` volta como era). Ele não compila o nó nem gera o `.exe`.
 
@@ -164,7 +195,7 @@ powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Organizar-PC.ps1
 
 ## Testar o PC
 
-Depois de atualizar, feche o navegador e o HISE e rode no PowerShell. Leva uns 6 minutos
+Depois de atualizar, feche o navegador e o HISE e rode no PowerShell. Leva uns 9 minutos
 (`-Rapido` leva menos):
 
 ```powershell
@@ -187,6 +218,16 @@ ATENCAO ou FALHOU, com o que fazer, e tudo fica em `C:\KV\testes\relatorio.txt`
 (`notepad C:\KV\testes\relatorio.txt` abre). Ele também avisa se o Windows Update está
 trabalhando ou se o notebook está na bateria. Sem `-Limpar`, ele não muda nada no KV Stage nem no Windows.
 
+**Calor, velocidade e ventoinha.** O teste anota a temperatura a cada 2 segundos e a velocidade real do processador em cada
+cenário. No fim, avisa se o PC esquentou a ponto de ficar mais lento, e separa o que subiu pelo calor do que subiu pelo programa.
+A temperatura vem do Windows, sem instalar nada. A ventoinha o Windows não mostra neste notebook: ela só aparece com o
+[HWiNFO64](https://www.hwinfo.com/) aberto (Sensors > Configure > HWiNFO Gadget > Report value in Gadget na linha da ventoinha) ou com o
+LibreHardwareMonitor, e só se eles conseguirem ler a do seu modelo. Para ver ao vivo, sem teste:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Sensores-KV.ps1
+```
+
 ### SIMD (vozes juntas)
 
 **O que é.** SIMD é o processador fazer a mesma conta em vários números de uma vez: 4 em qualquer PC de 64 bits
@@ -206,7 +247,7 @@ O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com nota
 da tabela abaixo. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
 usam.
 
-**Como medir no PC** (uns 2 a 4 minutos, depois do `Atualizar-KV.ps1` e com o navegador fechado):
+**Como medir no PC** (uns 5 minutos, depois do `Atualizar-KV.ps1` e com o navegador fechado):
 
 ```powershell
 C:\KV\ferramentas\avx2\kv-bench.exe simd
@@ -214,7 +255,7 @@ C:\KV\ferramentas\avx2\kv-bench.exe simd
 
 | Comando | O que faz |
 |---|---|
-| `kv-bench simd` | compara tempo e som com 1, 4 e 8 por vez |
+| `kv-bench simd` | compara tempo e som com 1, 4 e 8 por vez; mostra a margem de cada linha e a velocidade do processador |
 | `kv-bench simd motores` (ou `vozes`, `tudo`, `efeitos`) | só uma parte |
 | `kv-golden simd` | confere o som bit a bit em todos os cenários |
 | `kv-golden trocas 200` | sorteia 200 histórias com tudo mudando enquanto as notas soam; se uma falha, mostra só o que causa o erro |
@@ -416,7 +457,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), corrigir no HISE o X da janela e a abertura com o driver ocupado (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), fazer tudo de uma vez (`Atualizar-Tudo.ps1`), só atualizar os arquivos (`Atualizar-KV.ps1`), corrigir no HISE o X da janela e a abertura com o driver ocupado (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), ver a temperatura e a ventoinha ao vivo (`Sensores-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4, de 15/12 (PR #31) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua

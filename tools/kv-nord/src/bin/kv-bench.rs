@@ -10,7 +10,8 @@
 //! mesma simulação em qualquer outro cenário. Cada linha se repete até ficar firme e traz a margem medida (o
 //! método está em `src/medida.rs`); KV_BENCH_CSV=arquivo grava a tabela, KV_BENCH_VOLTAS=n muda o limite de voltas.
 //! Cada linha traz também o tempo por bloco (mediana, 99% dos blocos e o pior, em % da duração do
-//! bloco): o que estala é o bloco que passa de 100%, mesmo com a média baixa.
+//! bloco): o que estala é o bloco que passa de 100%, mesmo com a média baixa. E a velocidade do processador
+//! naquele momento: quando ele esquenta, ela cai e a mesma conta gasta mais do bloco.
 use kv_nord::{efeitos_sim, engine::*, medida::{self, Pisos}};
 use std::path::Path;
 use std::time::Instant;
@@ -23,13 +24,14 @@ fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloc
     if let Ok(f) = std::env::var("KV_BENCH_FILTRO") {
         if !label.contains(&f) { return; }
     }
-    let (pct, mediana, p99, pior) = medir(setup, notes, sr, bloco, 20);
-    println!("{label:55} {pct:5.1}% do tempo real (100% = o motor gastou o tempo todo); por bloco: mediana {mediana:.1}%, 99% {p99:.1}%, pior {pior:.1}%");
+    let ([pct, mediana, p99, pior], ghz) = medir(setup, notes, sr, bloco, 20);
+    println!("{label:55} {pct:5.1}% do tempo real (100% = o motor gastou o tempo todo); por bloco: mediana {mediana:.1}%, 99% {p99:.1}%, pior {pior:.1}%; processador a {ghz:.2} GHz");
 }
 // a medida, com qualquer taxa e tamanho de bloco (o PC toca a 48 kHz com blocos de 480);
 // devolve a % do tempo real e, por bloco, a mediana, os 99% e o pior (em % da duração do bloco).
+// A segunda parte é a velocidade média do processador, medida durante o cenário (fora do tempo contado).
 // `seg_padrao` vale quando KV_BENCH_SEG não está definido.
-fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_padrao: usize) -> (f64, f64, f64, f64) {
+fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_padrao: usize) -> ([f64; 4], f64) {
     let mut e = KvEngine::new(sr as f32);
     e.simd_do_ambiente();
     setup(&e);
@@ -45,6 +47,8 @@ fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_p
     for _ in 0..(200 * 256 / bloco).max(1) { e.render_add(&mut l, &mut r); }
     // tempo de cada bloco (para o pior bloco e o percentil 99: é o bloco lento que estala)
     let mut tempos: Vec<f64> = Vec::with_capacity(total / bloco + 1);
+    // a velocidade do processador, 10 vezes por segundo de som
+    let (mut ghz, mut fora, mut conferir) = (Vec::with_capacity(10 * secs + 1), 0.0, 0);
     let t = Instant::now();
     let mut c = 0;
     let mut k = 0;
@@ -57,21 +61,27 @@ fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_p
         let tb = Instant::now();
         e.render_add(&mut l, &mut r);
         tempos.push(tb.elapsed().as_secs_f64());
+        if c >= conferir {
+            let i = Instant::now();
+            ghz.push(medida::ghz());
+            fora += i.elapsed().as_secs_f64();
+            conferir += sr / 10;
+        }
         c += bloco;
     }
-    let el = t.elapsed().as_secs_f64();
+    let el = t.elapsed().as_secs_f64() - fora;
     // por bloco, em % da duração do bloco: mediana, 99% dos blocos e o pior
     let dur = bloco as f64 / sr as f64;
     tempos.sort_by(|a, b| a.total_cmp(b));
     let pc = |q: f64| 100.0 * tempos[((tempos.len() - 1) as f64 * q) as usize] / dur;
-    (100.0 * el / secs as f64, pc(0.5), pc(0.99), pc(1.0))
+    ([100.0 * el / secs as f64, pc(0.5), pc(0.99), pc(1.0)], medida::mediana(&ghz))
 }
 
 /// `kv-bench ficha`: custo de cada efeito (sozinho, na cadeia do synth e no master) e de cada voz.
 /// Cada medida é feita 3 vezes e fica a menor (a que sofreu menos com o resto do computador).
 fn ficha() {
     let on = |e: &KvEngine, n: &str, v: f32| e.set_param(idx(n), v);
-    let m3 = |setup: &dyn Fn(&KvEngine), notas: usize| (0..3).map(|_| medir(setup, notas, 48_000, 480, 5).0).fold(f64::MAX, f64::min);
+    let m3 = |setup: &dyn Fn(&KvEngine), notas: usize| (0..3).map(|_| medir(setup, notas, 48_000, 480, 5).0[0]).fold(f64::MAX, f64::min);
     // base: só o synth analógico, 8 notas, sem nenhum efeito, sem CALOR, sem sobreamostragem
     let base = |e: &KvEngine| {
         on(e, "PianoOn", 0.0); on(e, "OrganOn", 0.0); on(e, "SynthOn", 1.0);
@@ -89,8 +99,8 @@ fn ficha() {
         if fora(&nome) { return; }
         let (mut mb, mut mv) = (f64::MAX, f64::MAX);
         for _ in 0..4 {
-            mb = mb.min(medir(&base, 8, 48_000, 480, 4).0);
-            mv = mv.min(medir(&|e: &KvEngine| { base(e); setup(e); }, 8, 48_000, 480, 4).0);
+            mb = mb.min(medir(&base, 8, 48_000, 480, 4).0[0]);
+            mv = mv.min(medir(&|e: &KvEngine| { base(e); setup(e); }, 8, 48_000, 480, 4).0[0]);
         }
         println!("{nome:55} {mv:5.2}%   custo {:+5.2}", mv - mb);
     };
@@ -159,6 +169,7 @@ struct Linha<'a> {
     /// maior diferença no som contra "1 por vez": 4/8 e rápido
     dif: [f64; 2],
     passadas: usize,
+    /// velocidade do processador em cada passada
     ghz: Vec<f64>,
 }
 
@@ -182,12 +193,8 @@ impl Linha<'_> {
             for v in medida::ordem(variantes.len(), self.passadas) {
                 let (k, simd, rapido) = variantes[v];
                 let g = medida::ghz();
-                let (mut tempos, som) = (self.toca)(simd, rapido);
-                let g = 0.5 * (g + medida::ghz());
-                if g.is_finite() {
-                    self.ghz.push(g);
-                    if NORMALIZA.with(|n| n.get()) { for t in &mut tempos { *t *= g; } }
-                }
+                let (tempos, som) = (self.toca)(simd, rapido);
+                self.ghz.push(0.5 * (g + medida::ghz()));
                 // metades por volta, e não por passada: assim cada uma tem os seus momentos da medida
                 self.pisos[k].junta(volta, &tempos);
                 sons[k] = som;
@@ -210,12 +217,11 @@ impl Linha<'_> {
         }
         let col = |k: usize| if self.custo(k).is_nan() { format!("{:>14}", "-") } else { format!("{:6.2} ({:+4.0}%)", self.custo(k), -self.ganho(k)) };
         let som = |d: f64| if d == 0.0 { "igual".to_string() } else { format!("{:.0} dBFS", 20.0 * d.log10()) };
-        println!("{:42} {:7.2} {:>14} {:>14} {:>14}  {:>9} {:>9}  ±{:4.1}{} {:4}", self.nome, self.custo(0), col(1), col(2), col(3), som(self.dif[0]), som(self.dif[1]),
-            self.margem(), if self.margem() > FIRME { "?" } else { " " }, self.passadas);
+        println!("{:42} {:7.2} {:>14} {:>14} {:>14}  {:>9} {:>9}  ±{:4.1}{} {:4}      {:.1}", self.nome, self.custo(0), col(1), col(2), col(3), som(self.dif[0]), som(self.dif[1]),
+            self.margem(), if self.margem() > FIRME { "?" } else { " " }, self.passadas, medida::mediana(&self.ghz));
     }
 }
 
-thread_local!(static NORMALIZA: std::cell::Cell<bool> = std::env::var_os("NORM").is_some().into());
 /// Põe uma linha na lista, se o nome tem o texto do filtro.
 fn poe<'a>(linhas: &std::cell::RefCell<Vec<Linha<'a>>>, filtro: &str, grupo: &str, nome: &str, coberta: bool, toca: Box<dyn Fn(u8, bool) -> Passada + 'a>) {
     if nome.contains(filtro) {
@@ -264,10 +270,11 @@ fn resumo(linhas: &[Linha], oito: bool) {
 /// Uma tabela que o Excel abre (ponto e vírgula entre as colunas, vírgula nos números).
 fn csv(linhas: &[Linha], outros: f64) -> String {
     let n = |v: f64| if v.is_finite() { format!("{v:.3}").replace('.', ",") } else { String::new() };
-    let mut t = String::from("\u{feff}parte;linha;1 por vez;4 por vez;8 por vez;rápido;margem 1 (%);margem 4 (pontos);margem 8 (pontos);margem rápido (pontos);passadas;outros programas (%);versão\r\n");
+    let mut t = String::from("\u{feff}parte;linha;1 por vez;4 por vez;8 por vez;rápido;margem 1 (%);margem 4 (pontos);margem 8 (pontos);margem rápido (pontos);passadas;GHz (meio);GHz (menor);GHz (maior);outros programas (%);versão\r\n");
     for l in linhas {
         let nums: Vec<String> = (0..4).map(|k| n(l.custo(k))).chain((0..4).map(|k| n(if k == 0 { l.pisos[0].margem() } else { l.pisos[k].margem_da_diferenca(&l.pisos[0]) }))).collect();
-        t += &format!("{};{};{};{};{};{}\r\n", l.grupo, l.nome, nums.join(";"), l.passadas, n(outros), kv_nord::versao::text());
+        let (menor, maior) = (l.ghz.iter().copied().fold(f64::NAN, f64::min), l.ghz.iter().copied().fold(f64::NAN, f64::max));
+        t += &format!("{};{};{};{};{};{};{};{};{}\r\n", l.grupo, l.nome, nums.join(";"), l.passadas, n(medida::mediana(&l.ghz)), n(menor), n(maior), n(outros), kv_nord::versao::text());
     }
     t
 }
@@ -404,11 +411,18 @@ fn simd() {
     for l in &linhas {
         if l.grupo != grupo {
             grupo = &l.grupo;
-            println!("\n{grupo:42} {:>7} {:>14} {:>14} {:>14}  {:>9} {:>9}  margem  passadas", "1", "4", "8", "rápido", "som 4/8", "rápido");
+            println!("\n{grupo:42} {:>7} {:>14} {:>14} {:>14}  {:>9} {:>9}  margem  passadas  GHz", "1", "4", "8", "rápido", "som 4/8", "rápido");
         }
         l.mostra();
     }
     resumo(&linhas, oito);
+    let mut g: Vec<f64> = linhas.iter().flat_map(|l| l.ghz.iter().copied()).filter(|g| g.is_finite()).collect();
+    g.sort_by(f64::total_cmp);
+    if !g.is_empty() {
+        // 5% e 95%: sem as poucas leituras em que o computador interrompeu
+        let q = |x: f64| g[((g.len() - 1) as f64 * x) as usize];
+        println!("velocidade do processador: {:.1} GHz no meio, de {:.1} a {:.1} (cai com o calor e o limite de energia)", q(0.5), q(0.05), q(0.95));
+    }
     println!("durou {:.0} s, com os outros programas usando {outros:.0}% do processador", inicio.elapsed().as_secs_f64());
     if let Ok(arquivo) = std::env::var("KV_BENCH_CSV") {
         match std::fs::write(&arquivo, csv(&linhas, outros)) {

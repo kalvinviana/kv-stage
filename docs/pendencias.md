@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 19:38 (versão 0.35.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 20:28 (versão 0.36.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**54 pendentes.**
+**57 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (45)
+## No PC: tocar, ouvir e atualizar (48)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -19,6 +19,8 @@ Planilha: Atualizada em 22/12/2026 às 19:38 (versão 0.35.0). A aba 'O que falt
 | 85 | Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) | Alta | Testar no PC | 4 Motores de síntese | PR #79 · 0.23-0.26 | 21/12: o ANALOG é o motor padrão; mudou um pouco o som de quem usa ele. |
 | 115 | Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos | Alta | Aguardando você | 4 Motores de síntese | PR #99 · 0.32.0 | Pedido do Kalvin de 22/12: mais realismo e corpo, estéreo e mono. Página com antes e agora de 33 músicas. No PC: SETTINGS, REALISMO (Desligado, Médio, Cheio); recompilar o nó do HISE e exportar o .exe. Medir a CPU com o kv-bench (KV_REALISMO=1). Detalhes em docs/realismo.md. 22/12: ouviu a 1ª versão: melhorou, falta realismo, e havia ruído ou saturação em algumas faixas (corrigido: a mixagem saturava). As 33 demos soaram "toque de celular": feitas 11 músicas em banda (tools/banda), na mesma página; falta ele ouvir. 22/12, 3ª parte: comparado com as bibliotecas Nord do Kalvin; corrigidos a força e o timbre dos pianos (soavam abafados) e a nota segura que emudecia no synth; o Clavinet toca gravação. A página compara o modelo do KV com a gravação da Nord. |
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
+| 130 | Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere | Alta | Testar no PC | 7 Performance e integração | PR #120 | 22/12, pedido do Kalvin ("um comando só faz tudo"). Compila o nó e o KVStage.exe pelo HISE sem abrir a janela; -SoVer só mostra o que falta. Testado num Windows do GitHub com um HISE de mentira; falta provar com o HISE de verdade. Também leva ao PC as imagens do painel, que o atualizador não copiava. |
+| 131 | Rodar no PC o teste novo, com calor, velocidade do processador e ventoinha (build/Testar-KV.ps1) | Média | Testar no PC | 3 Desempenho | PR #119 | 22/12, pedidos do Kalvin. O Atualizar-Tudo.ps1 já traz e roda o teste novo. A ventoinha só aparece com o HWiNFO64 ou o LibreHardwareMonitor aberto, se um deles mostrar a deste notebook. Falta ver no PC de verdade: no GitHub as temperaturas são de mentira. |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
 | 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. |
@@ -26,6 +28,7 @@ Planilha: Atualizada em 22/12/2026 às 19:38 (versão 0.35.0). A aba 'O que falt
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |
+| 128 | MONO e GRAVE MONO no master, para PA ou mesa de um cabo só | Média | Testar no PC | 5 Filtros e efeitos | PR #117 · 0.36.0 | 22/12, pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que faltava. Desligados, o som é igual bit a bit; valem para todos os programas (settings.json). Precisa recompilar o nó do HISE e exportar o .exe. Conferir no PC: EDITAR > MASTER > MONO, ligar e desligar tocando, e o GRAVE MONO em 120 Hz com o chorus ou a Leslie ligados. |
 | 9 | Carregar um piano principal no preset (hoje está vazio; o EP do bundle não soou) | Média | A fazer | 6 Instrumentos | — |  |
 | 13 | Conferir se o arpejador está no tempo (LIVRE e 1/4 a 1/32) | Média | Testar no PC | 6 Instrumentos | PR #18 |  |
 | 14 | Conferir o volume com tudo ligado (no teste o pico foi 2,4: deve distorcer) | Média | Testar no PC | 6 Instrumentos | — | Desde a 0.14.0 a proteção de pico segura a soma (o 2,4 era antes dela). 22/12: conferir junto com a tarefa 106, que sobe tudo 6 dB. |

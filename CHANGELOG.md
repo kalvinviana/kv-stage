@@ -2,9 +2,32 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (22/12/2026, PR #119): SIMD medido no PC de palco
-- O Kalvin rodou o `kv-bench simd` no i7-8550U, com o Chrome aberto. O ganho da nuvem se confirma: 12 notas gastam de 29% a 79% menos conforme o motor, e tudo ligado na MÁXIMA cai de 146% para 52% de um núcleo.
-- Tabelas completas em `docs/simd-vozes.md`. Só documentos e planilha: o som e o programa não mudam, e não precisa atualizar o PC.
+## Sem versão nova (22/12/2026, PR #119): teste do PC mais preciso, com calor e ventoinha
+- Pedidos do Kalvin: dados mais concretos no teste, e medir o calor e a velocidade da ventoinha.
+- **Calor e velocidade:** o `build/Testar-KV.ps1` anota a temperatura a cada 2 segundos e a velocidade real do processador em cada cenário. Avisa quando o PC esquenta a ponto de ficar mais lento e separa o que subiu pelo calor do que subiu pelo programa.
+- **Ventoinha:** o Windows não mostra a deste notebook. O teste lê a do HWiNFO64 ou do LibreHardwareMonitor, se um deles estiver aberto e mostrar.
+- **`kv-bench simd` refeito:** mede em voltas alternadas, descarta interrupções, repete até firmar e diz a margem de cada linha. Repetido 3 vezes na nuvem, o ganho mudou no máximo 1 ponto (antes, 5,2). O `Testar-KV.ps1` roda a parte "tudo ligado" e guarda `simd.txt` e `simd.csv`.
+- **SIMD medido no PC de palco:** 12 notas gastam de 29% a 79% menos conforme o motor. Com o navegador fechado, tudo ligado na MÁXIMA caiu de 58,8% (0.29.0) para 31,1% (0.34.2). Tabelas em `docs/simd-vozes.md`.
+- **Testes:** `tools/qa/testar-sensores.ps1` roda o `Testar-KV.ps1` inteiro no Windows do GitHub, com programas e temperaturas de mentira, em todo PR.
+- O motor, o som, os parâmetros e as telas não mudam.
+
+## Sem versão nova (22/12/2026, PR #120): um comando só para atualizar, compilar, testar e conferir o PC
+- Pedido do Kalvin: "um comando só faz tudo". O `build/Atualizar-Tudo.ps1` atualiza o repositório, o motor, os scripts e as ferramentas, compila o nó e gera o `KVStage.exe` pelo HISE sem abrir a janela dele, abre o programa para ver se o motor carrega, otimiza o Windows, testa som e CPU e confere tudo no fim. Ele pula o que já está em dia e, se algo falha, continua de onde parou.
+- **O que falta:** com `-SoVer` ele só mostra o que está em dia e o que ficou pendente, sem mudar nada.
+- **Imagens do painel:** o atualizador não copiava `hise/Images`, então os botões corrigidos na 0.35.0 não chegavam ao PC. Agora copia, com backup.
+- **Dll da versão certa:** logo depois de uma junção o GitHub leva de 25 a 40 minutos para gerar a `kv_nord.dll`. O atualizador instalava os scripts novos com a dll velha; agora espera, sem trocar nada enquanto isso.
+- **Teste:** `tools/qa/testar-atualizar-tudo.ps1` roda o comando inteiro num Windows do GitHub, com um HISE de mentira, em todo PR. Falta provar no PC, com o HISE de verdade.
+- **Backup:** duas atualizações no mesmo minuto usavam a mesma pasta de backup e a segunda parava. Agora cada uma tem a sua.
+- O motor, o som, os parâmetros e as telas não mudam.
+
+## 0.36.0 (22/12/2026, PR #117): MONO e GRAVE MONO no master
+- Pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que ainda faltava.
+- **MONO:** junta esquerdo e direito no fim de tudo, para PA ou mesa que só pega um cabo. O efeito estéreo (chorus, Leslie, reverb) vira um som só, sem sumir nada.
+- **GRAVE MONO:** deixa no centro só o grave abaixo da frequência escolhida (40 a 300 Hz, 0 = desligado), com o agudo ainda aberto. Corte de 24 dB por oitava (Linkwitz-Riley).
+- Onde fica: EDITAR > MASTER, bloco MONO, e BOUTIQUE > AMP · MASTER, bloco MONO. Os dois nascem desligados e ligam ou desligam tocando sem estalo (rampa de uns 10 ms). Como dependem do PA e não do som, valem para todos os programas e voltam ao abrir o KV (ficam no `settings.json`, como o VOLUME DA SAIDA).
+- **O som não muda** com os dois desligados: as 1876 assinaturas do `kv-golden hashes` são as mesmas, bit a bit; 5 cenários novos (`master_mono`, `master_grave_mono` e `troca_master_mono_troca` nos três modos).
+- **CPU:** cerca de 0,03% de um núcleo ligado e nada desligado (medido na nuvem, 48 kHz, bloco 480).
+- **2 parâmetros novos no fim da tabela (agora 1435)**; tabela congelada em `compat/tabela-0.36.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
 
 ## 0.35.0 (22/12/2026, PR #116): luzes do STAGE e visores da BOUTIQUE ao vivo
 - Pedido do Kalvin, com esboço aprovado: as luzes ao lado dos faders eram só pintura e os visores eram calculados dos ajustes. Agora o motor manda o som para a tela.

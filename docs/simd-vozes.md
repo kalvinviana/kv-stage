@@ -13,18 +13,38 @@ O som é igual, bit a bit, ao de uma nota por vez.
 
 | Comando | O que faz |
 |---|---|
-| `kv-bench simd` | compara 1, 4 e 8 por vez, no tempo e no som (uns 2 minutos na nuvem) |
+| `kv-bench simd` | compara 1, 4 e 8 por vez, no tempo e no som, com a margem de cada linha e a velocidade do processador (uns 5 minutos) |
 | `kv-bench simd vozes` (ou `motores`, `tudo`, `efeitos`) | só uma parte; um texto no fim filtra, ex.: `kv-bench simd motores FM` |
 | `kv-golden simd` | confere, bit a bit, que o som é o mesmo em todos os cenários de teste, nos 3 modos da SOBREAMOSTRAGEM (`KV_GOLDEN_OS=0`, `1` ou `2` escolhe um) |
 | `KV_SIMD=0`, `4` ou `8` | escolhe quantas por vez, no KV Stage e em qualquer comando das ferramentas (0 = uma por vez) |
 | `KV_BENCH_NOTAS`, `KV_BENCH_BLOCO` | com `kv-bench simd motores`: quantas notas e o tamanho do bloco |
 | `KV_SIMD_RAPIDO=1` | só para teste, desligado no KV Stage: seno, exponencial e potência por polinômio |
 
-No PC, depois do `Atualizar-KV.ps1` e, de preferência, com o navegador fechado:
+No PC, depois do `Atualizar-Tudo.ps1`, com o navegador fechado e o carregador ligado:
 
 ```powershell
 C:\KV\ferramentas\avx2\kv-bench.exe simd
 ```
+
+### Como a medida é feita
+
+- **Voltas:** a lista inteira é medida várias vezes, e em cada volta 1, 4 e 8 por vez se alternam. Um período ruim do PC (outro
+  programa, calor) cai sobre todos, e não sobre um só.
+- **Pisos:** de cada bloco vale a passada mais rápida. Uma interrupção do Windows estraga um bloco, não a medida.
+- **Margem (± pontos):** as voltas são separadas em duas metades, e a margem é quanto elas discordam. A linha é repetida até a
+  margem ficar pequena, no máximo 10 voltas (`KV_BENCH_VOLTAS` muda). Acima de 3 pontos ela sai com `?`: feche programas e repita.
+- **GHz:** a velocidade real do processador naquela hora, medida com uma conta de duração conhecida, sem sensor nem administrador.
+  No fim ele diz quanto os outros programas gastaram.
+- **Tabela para o Excel:** `KV_BENCH_CSV=arquivo.csv` grava tudo.
+
+Conferido na nuvem, repetindo 3 vezes os 21 motores na DESLIGADA. Os números dizem quanto o ganho mudou de uma rodada para outra:
+
+| Situação | Medida antiga: metade dos motores / o pior | Medida nova: metade dos motores / o pior |
+|---|---|---|
+| máquina livre | 1,3 / 5,2 pontos | 0,4 / 1,0 ponto |
+| máquina ocupada de propósito (47% com outros programas) | 3,8 / 11,7 pontos | 1,2 / 2,7 pontos |
+
+O custo absoluto ainda varia (até 8% livre, 13% ocupada): para comparar versões, vale o ganho, ou a CPU junto com os GHz.
 
 ## Resultado na nuvem (22/12/2026)
 
@@ -130,8 +150,8 @@ juntar. Com 2 notas o ganho já é de 15% a 39%, e com 4, em blocos de 64, de 39
 
 ## Resultado no PC de palco (22/12/2026)
 
-i7-8550U, `C:\KV\ferramentas\avx2\kv-bench.exe simd` da 0.34.2 (build 300), 48 kHz, bloco de 480, **com o Chrome aberto**.
-O navegador deixa os números absolutos mais altos e mais irregulares (há linhas em que 12 notas gastam mais que 16). A proporção
+i7-8550U, `C:\KV\ferramentas\avx2\kv-bench.exe simd` da 0.34.2 (build 300), 48 kHz, bloco de 480, **com o Chrome aberto** e com a
+medida antiga. O navegador deixa os números absolutos mais altos e mais irregulares (há linhas em que 12 notas gastam mais que 16). A proporção
 entre 1, 4 e 8 por vez vale, porque as medidas são alternadas.
 
 - **O ganho da nuvem se confirma:** com 8 por vez, metade das medidas dos motores gasta 67% menos ou melhor; vai de 29% a 79% menos.
@@ -225,17 +245,23 @@ entre 1, 4 e 8 por vez vale, porque as medidas são alternadas.
 
 ### O motor inteiro, antes e depois
 
-| Cenário do `Testar-KV.ps1` (o motor dividido em 4 núcleos) | 0.29.0, sem SIMD, navegador fechado (21/12, 23:44) | 0.34.2, com SIMD, Chrome aberto (22/12, 19:10) |
+| Cenário do `Testar-KV.ps1` (o motor dividido em 4 núcleos), navegador fechado | 0.29.0, sem SIMD (21/12, 23:44) | 0.34.2, com SIMD (22/12, 19:37) |
 |---|---|---|
-| TUDO + synth A-D, máxima, bloco 480 | 58,8% | 40,9% |
-| TUDO + synth A-D, econômica, bloco 480 | 40,5% | 34,7% |
-| TUDO + synth A-D, desligada, bloco 480 | 35,9% | 37,4% |
-| TUDO + VOCODER 20 bandas, máxima, bloco 480 | 52,5% | 41,7% |
-| TUDO + synth A-D, máxima, bloco 128 | 50,9% | 39,5% |
+| TUDO + synth A-D, máxima, bloco 480 | 58,8% | 31,1% |
+| TUDO + synth A-D, econômica, bloco 480 | 40,5% | 27,6% |
+| TUDO + synth A-D, desligada, bloco 480 | 35,9% | 25,7% |
+| TUDO + VOCODER 20 bandas, máxima, bloco 480 | 52,5% | 30,3% |
+| TUDO + synth A-D, máxima, bloco 128 | 50,9% | 31,8% |
+| TUDO + synth A-D, máxima, bloco 64 | 53,3% | 36,0% |
+| TUDO + synth A-D, máxima, 44,1 kHz | 46,0% | 30,3% |
 | TUDO + synth A-D, máxima, 96 kHz | 101,2% | 62,5% |
 
-As duas versões têm outras mudanças além do SIMD, mas ele é a que pesa na CPU. Na DESLIGADA a conta ficou parecida: ali o piano, o
-órgão e os efeitos pesam mais que o synth, e o Chrome só estava aberto na segunda medida.
+As duas versões têm outras mudanças além do SIMD, mas ele é a que pesa na CPU.
+
+**O calor atrapalha mais que o navegador.** Dez minutos depois, às 19:47, a mesma conta (0.35.0, também com o navegador fechado)
+deu 43,2% no bloco 128, 50,7% no 64 e 96,9% a 96 kHz. Na mesma noite, com os testes rodando, o PC chegou a 93-94 °C e o
+processador caiu de uns 3,9 GHz para 2,5 a 3,0 GHz. O calor explica bem a diferença, mas não ficou provado, porque aquela rodada não
+anotava a temperatura. Desde então o `Testar-KV.ps1` anota.
 
 ## O som
 

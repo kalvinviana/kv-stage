@@ -9,6 +9,7 @@ Opcoes:
                 WhatsApp, Steam, OneDrive, Dropbox e Zoom (pergunta antes; o HISE e o KV Stage
                 voce fecha), liga o plano Alto desempenho (Otimizar-Windows.ps1 -SemAbrir) e
                 espera 20 s. Para voltar o plano de energia: Otimizar-Windows.ps1 -Desfazer
+  -SemPerguntar com -Limpar, fecha sem perguntar (o build\Atualizar-Tudo.ps1 pergunta antes, no comeco)
   -Rapido       mede cada cenario de CPU por 2 s (o normal e 4 s) e pula o serrilhado
   -Raiz C:\KV   pasta do KV (padrao C:\KV)
 
@@ -20,7 +21,9 @@ O que ele faz, em ordem:
      (golden-ref.txt). Diferente = o motor deste PC nao soa como o oficial.
   4. CPU: mede cada cenario do kv-bench (o mesmo codigo da dll instalada: AVX2 ou comum) e
      compara os nucleos extras soltos (o Windows escolhe) com presos (cada um num nucleo fisico)
-     e compara com a rodada anterior.
+     e compara com a rodada anterior. Cada cenario mostra a velocidade do processador e a temperatura
+     daquele momento: quando o PC esquenta, ele fica mais lento e a mesma conta gasta mais.
+     Depois mede o SIMD com tudo ligado (kv-bench simd tudo) e resume o calor e a ventoinha.
   5. Motor completo: kv-engine-teste (grava 4 WAV para ouvir).
   6. Serrilhado: kv-aliasing (informativo; os numeros sao do projeto, nao dependem do PC).
   7. O diag.txt do KV Stage (o que o programa mediu tocando) e a data do KVStage.exe.
@@ -32,7 +35,8 @@ Nao muda nada no KV Stage, nos scripts, na dll nem no Windows.
 param(
     [string]$Raiz = 'C:\KV',
     [switch]$Rapido,
-    [switch]$Limpar
+    [switch]$Limpar,
+    [switch]$SemPerguntar
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -71,10 +75,23 @@ function Rodar($exe) {
     @(& $exe @args 2>&1 | ForEach-Object { "$_" })
 }
 
+# calor e ventoinha: um segundo PowerShell anota a cada 2 s enquanto o teste roda (Sensores-KV.ps1)
+$arqSensores = Join-Path $Pasta 'sensores.csv'
+$anotador = $null
+$temSensores = $false
+$scriptSensores = Join-Path $PSScriptRoot 'Sensores-KV.ps1'
+if (Test-Path $scriptSensores) {
+    try {
+        . $scriptSensores -SoFuncoes
+        $temSensores = $true
+        $anotador = Start-Process -PassThru -WindowStyle Hidden (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$scriptSensores`"", '-Arquivo', "`"$arqSensores`"", '-Pai', "$PID")
+    } catch { }
+}
+
 # os programas escrevem em UTF-8 (acentos)
 $encAntigo = [Console]::OutputEncoding
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-foreach ($v in 'KV_GOLDEN_OS', 'KV_BENCH_FILTRO', 'KV_BENCH_SEG') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+foreach ($v in 'KV_GOLDEN_OS', 'KV_BENCH_FILTRO', 'KV_BENCH_SEG', 'KV_BENCH_CSV', 'KV_BENCH_VOLTAS') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
 
 try {
     $versaoFerr = ''
@@ -85,7 +102,7 @@ try {
     Escrever "KV Stage - teste do PC ($($quando.ToString('dd/MM/yyyy HH:mm')))" 'White'
     Escrever "Computador: $env:COMPUTERNAME  $win" 'White'
     if ($versaoFerr) { Escrever "Ferramentas: $versaoFerr" 'White' }
-    Write-Host 'Leva uns 7 minutos. Nao precisa mexer no PC enquanto roda.'
+    Write-Host 'Leva uns 9 minutos. Nao precisa mexer no PC enquanto roda.'
 
     # 1. Ferramentas e programas abertos
     Passo 'Ferramentas e programas abertos'
@@ -98,7 +115,7 @@ try {
 
     if ($Limpar) {
         Passo 'Limpando o PC antes de medir'
-        if (@(ProgramasKV).Count) {
+        if (@(ProgramasKV).Count -and -not $SemPerguntar) {
             Write-Host '   O HISE ou o KV Stage esta aberto. Feche voce mesmo (pode ter algo sem salvar) e aperte Enter.' -ForegroundColor Yellow
             [void](Read-Host '   Enter para continuar')
         }
@@ -108,7 +125,7 @@ try {
             Write-Host "   Vou fechar: $nomes" -ForegroundColor Yellow
             Write-Host '   Salve o que precisar antes. O navegador fecha inteiro, inclusive a conversa com o Claude: o teste' -ForegroundColor Yellow
             Write-Host '   continua sozinho e o relatorio fica em C:\KV\testes\relatorio.txt. O Chrome e o Edge oferecem reabrir as abas.' -ForegroundColor Yellow
-            $r = Read-Host '   Enter para fechar (ou N e Enter para nao fechar nada)'
+            $r = if ($SemPerguntar) { '' } else { Read-Host '   Enter para fechar (ou N e Enter para nao fechar nada)' }
             if ($r -notmatch '^[nN]') {
                 foreach ($p in $lista) { try { if ($p.MainWindowHandle -ne [IntPtr]::Zero) { [void]$p.CloseMainWindow() } } catch { } }
                 $limite = (Get-Date).AddSeconds(10)
@@ -212,18 +229,36 @@ try {
     $segBench = if ($Rapido) { 2 } else { 4 }
     Passo "CPU: cada cenario do kv-bench ($segBench s cada; % do tempo real com os nucleos que o motor usa, 100% = gastou o tempo todo)"
     $env:KV_BENCH_SEG = "$segBench"
-    $saidaBench = Rodar (Join-Path $pastaMedir 'kv-bench.exe')
+    # a hora em que cada linha chega diz quando o cenario rodou (para juntar com a temperatura)
+    $horaDaLinha = @{}
+    $antesDaLinha = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds
+    # (sem o Rodar, que so devolve as linhas quando o programa acaba)
+    $exeBench = Join-Path $pastaMedir 'kv-bench.exe'
+    $saidaBench = @(& { $ErrorActionPreference = 'Continue'; & $exeBench 2>&1 } | ForEach-Object {
+        $linha = "$_"
+        $agora = [int64]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds
+        $horaDaLinha[$linha] = @($antesDaLinha, $agora)
+        $antesDaLinha = $agora
+        $linha
+    })
     Remove-Item Env:KV_BENCH_SEG -ErrorAction SilentlyContinue
     $saidaBench | Set-Content -Encoding UTF8 (Join-Path $Pasta 'cpu-cenarios.txt')
     $anterior = @{}
+    $ghzAnterior = @{}
     $arqAnterior = Join-Path $Testes 'ultimo-cpu.csv'
     $quandoAnterior = ''
     if (Test-Path $arqAnterior) {
-        foreach ($r in Import-Csv $arqAnterior) { $anterior[$r.cenario] = Num $r.uso; $quandoAnterior = $r.quando }
+        foreach ($r in Import-Csv $arqAnterior) { $anterior[$r.cenario] = Num $r.uso; if ($r.ghz) { $ghzAnterior[$r.cenario] = Num $r.ghz }; $quandoAnterior = $r.quando }
     }
     $medidas = @()
+    $sensores = if ($temSensores) { @(LerArquivoSensores $arqSensores) } else { @() }
     foreach ($l in $saidaBench) {
-        if ($l -match '^(.+?)\s+([0-9]+\.[0-9]+)% (de um|do tempo)') { $medidas += [pscustomobject]@{ cenario = $Matches[1].Trim(); uso = (Num $Matches[2]) } }
+        if ($l -match '^(.+?)\s+([0-9]+\.[0-9]+)% (de um|do tempo)') {
+            $m = [pscustomobject]@{ cenario = $Matches[1].Trim(); uso = (Num $Matches[2]); ghz = $null; temp = $null }
+            if ($l -match 'processador a ([0-9]+\.[0-9]+) GHz') { $m.ghz = Num $Matches[1] }
+            if ($sensores.Count) { $m.temp = NoTrecho $sensores 'temp' $horaDaLinha[$l][0] $horaDaLinha[$l][1] }
+            $medidas += $m
+        }
     }
     if ($medidas.Count -eq 0) {
         Nota 'FALHOU' 'o kv-bench nao mediu nada (mande este relatorio no chat)'
@@ -234,13 +269,21 @@ try {
         $altos = @($notas | Where-Object { $_.uso -ge 80 })
         $medios = @($notas | Where-Object { $_.uso -ge 50 -and $_.uso -lt 80 })
         $subiu = @()
+        $subiuCalor = @()
         foreach ($m in $medidas) {
             $txt = '{0,-55} {1,6}%' -f $m.cenario, (Fmt $m.uso)
             if ($anterior.ContainsKey($m.cenario)) {
                 $d = $m.uso - $anterior[$m.cenario]
                 $txt += '  ({0}{1} desde a rodada anterior)' -f $(if ($d -ge 0) { '+' } else { '' }), (Fmt $d)
-                if ($d -ge 10) { $subiu += $m.cenario }
+                if ($d -ge 10) {
+                    # na velocidade da rodada anterior, quanto daria? Se nao subiria, foi o PC mais lento
+                    $igual = $d
+                    if ($m.ghz -and $ghzAnterior[$m.cenario]) { $igual = $m.uso * $m.ghz / $ghzAnterior[$m.cenario] - $anterior[$m.cenario] }
+                    if ($igual -ge 10) { $subiu += $m.cenario } else { $subiuCalor += $m.cenario }
+                }
             }
+            if ($m.ghz) { $txt += '  a {0} GHz' -f (Fmt $m.ghz) }
+            if ($null -ne $m.temp) { $txt += ', {0:0} C' -f $m.temp }
             Info $txt
         }
         if ($altos.Count) {
@@ -254,7 +297,10 @@ try {
         if ($subiu.Count) {
             Nota 'ATENCAO' ("ficou 10 pontos ou mais acima da rodada anterior ($quandoAnterior): " + ($subiu -join '; ') + '. Se o PC estava igual (navegador fechado, carregador ligado), mande este relatorio no chat.')
         }
-        $medidas | ForEach-Object { [pscustomobject]@{ cenario = $_.cenario; uso = (Fmt $_.uso); quando = $quando.ToString('dd/MM/yyyy HH:mm') } } | Export-Csv -NoTypeInformation -Encoding UTF8 $arqAnterior
+        if ($subiuCalor.Count) {
+            Info ("subiram 10 pontos ou mais porque o processador estava mais lento que na rodada anterior, e nao pelo programa: " + ($subiuCalor -join '; '))
+        }
+        $medidas | ForEach-Object { [pscustomobject]@{ cenario = $_.cenario; uso = (Fmt $_.uso); ghz = $(if ($_.ghz) { $_.ghz.ToString('0.00', [Globalization.CultureInfo]::InvariantCulture) } else { '' }); temp = $(if ($null -ne $_.temp) { Fmt $_.temp } else { '' }); quando = $quando.ToString('dd/MM/yyyy HH:mm') } } | Export-Csv -NoTypeInformation -Encoding UTF8 $arqAnterior
     }
 
     # 4b. Nucleos extras soltos x presos (KV_NUCLEOS_FIXOS), no cenario do PC mais pesado
@@ -287,6 +333,52 @@ try {
         }
     } else {
         Info 'nao deu para comparar (o kv-bench desta versao nao tem o cenario do PC); rode o build\Atualizar-KV.ps1'
+    }
+
+    # 4c. SIMD com tudo ligado: a medida que se repete ate ficar firme
+    if (-not $Rapido) {
+        Passo 'SIMD com tudo ligado (kv-bench simd tudo; % de um nucleo; margem em pontos)'
+        $env:KV_BENCH_CSV = Join-Path $Pasta 'simd.csv'
+        $saidaSimd = Rodar (Join-Path $pastaMedir 'kv-bench.exe') simd tudo
+        Remove-Item Env:KV_BENCH_CSV -ErrorAction SilentlyContinue
+        $saidaSimd | Set-Content -Encoding UTF8 (Join-Path $Pasta 'simd.txt')
+        $linhasSimd = @(); $difSimd = @()
+        foreach ($l in $saidaSimd) {
+            if ($l -match '^(.+?), (desligada|\S+mica|m\S+xima)\s+([0-9]+\.[0-9]+)\s') {
+                $linhasSimd += $l
+                if ($l -notmatch '\)\s+igual\s') { $difSimd += "$($Matches[1]), $($Matches[2])" }
+                Info $l
+            } elseif ($l -match '^(TUDO LIGADO|linhas firmes|  com "|velocidade do processador|durou)') { Info $l }
+        }
+        if ($linhasSimd.Count -eq 0) { Info 'nao deu para medir (o kv-bench desta versao nao tem a medida); rode o build\Atualizar-KV.ps1' }
+        elseif ($difSimd.Count) { Nota 'FALHOU' ("o som com o SIMD ficou diferente em: " + ($difSimd -join '; ') + ' (mande este relatorio no chat)') }
+        else { Nota 'OK' "som igual, bit a bit, com 1, 4 e 8 notas por vez ($($linhasSimd.Count) cenarios)" }
+    }
+
+    # 4d. Calor, velocidade do processador e ventoinha durante o teste
+    Passo 'Calor, velocidade do processador e ventoinha'
+    $sensores = if ($temSensores) { @(LerArquivoSensores $arqSensores) } else { @() }
+    $temps = @($sensores | Where-Object { $null -ne $_.temp } | ForEach-Object { $_.temp })
+    $rpms = @($sensores | Where-Object { $null -ne $_.rpm } | ForEach-Object { $_.rpm })
+    $velocidades = @($medidas | Where-Object { $_.ghz } | ForEach-Object { $_.ghz })
+    $quente = $null
+    if ($temps.Count) {
+        $e = $temps | Measure-Object -Average -Maximum
+        $quente = $e.Maximum
+        Info ('temperatura: {0:0} C no comeco, {1:0} C em media, {2:0} C no maximo ({3} leituras)' -f $temps[0], $e.Average, $e.Maximum, $temps.Count)
+    } else { Info 'temperatura: este Windows nao mostrou' }
+    if ($rpms.Count) {
+        $e = $rpms | Measure-Object -Average -Maximum -Minimum
+        Info ('ventoinha: de {0:0} a {1:0} RPM, {2:0} em media' -f $e.Minimum, $e.Maximum, $e.Average)
+    } else { Info 'ventoinha: o notebook nao mostra a rotacao para o Windows. Para tentar ver, deixe o HWiNFO64 aberto (como ligar: no comeco do build\Sensores-KV.ps1)' }
+    if ($velocidades.Count) {
+        $e = $velocidades | Measure-Object -Average -Maximum -Minimum
+        Info ('velocidade do processador nos cenarios: de {0} a {1} GHz, {2} em media' -f (Fmt $e.Minimum), (Fmt $e.Maximum), (Fmt $e.Average))
+        if ($null -ne $quente -and $quente -ge 90 -and $e.Minimum -lt 0.85 * $e.Maximum) {
+            Nota 'ATENCAO' ('o PC chegou a {0:0} C e o processador caiu de {1} para {2} GHz: a mesma musica gasta mais quando ele esquenta. Deixe a saida de ar livre (notebook levantado, longe de pano) e, se a ventoinha estiver com po, limpe.' -f $quente, (Fmt $e.Maximum), (Fmt $e.Minimum))
+        } elseif ($null -ne $quente) {
+            Nota 'OK' 'o calor nao derrubou a velocidade do processador durante o teste'
+        }
     }
 
     # 5. Motor completo
@@ -360,6 +452,7 @@ try {
 } catch {
     if ($_.Exception.Message -ne 'sem ferramentas') { Nota 'FALHOU' "o teste parou: $($_.Exception.Message) (mande este relatorio no chat)" }
 } finally {
+    if ($anotador) { try { Stop-Process -Id $anotador.Id -Force -ErrorAction Stop } catch { } }
     [Console]::OutputEncoding = $encAntigo
     Remove-Item Env:KV_BENCH_SEG, Env:KV_BENCH_FILTRO -ErrorAction SilentlyContinue
 }
