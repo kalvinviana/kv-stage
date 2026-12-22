@@ -9,8 +9,8 @@ Fontes:
 Daqui saem:
   - docs/pendencias.md (lista completa do que falta);
   - no README.md: a linha "Versão atual" e o trecho <!-- pendencias:inicio/fim -->;
-  - no docs/relatorio-auditoria.md: cada trecho <!-- nome:inicio/fim --> (situação de hoje, achados,
-    versões, testes no PC, etapas, correções, problemas, decisões e próximos passos). O texto fora
+  - no docs/relatorio-auditoria.md: cada trecho <!-- nome:inicio/fim --> (situação de hoje, progresso,
+    achados, versões, testes no PC, etapas, correções, problemas, decisões e próximos passos). O texto fora
     dos trechos é escrito à mão;
   - na planilha (com --planilha): a aba "O que falta", a Situação da aba "Auditoria" e a data.
 
@@ -203,6 +203,30 @@ def sit_md(i):
     return t
 
 
+def progresso_md(itens):
+    """Porcentagem da auditoria: itens fechados sobre o total, todos com o mesmo peso (sem as etapas)."""
+    pct = lambda n, total: f"{100 * n / total:.0f}%" if total else "—"
+    partes = [("Achados", "Achado"), ("Correções", "Correção"), ("Problemas no PC", "Problema"),
+              ("Decisões do Kalvin", "Decisão")]
+    linhas, contados = [], []
+    for nome, t in partes:
+        lst = [i for i in itens if i["tipo"] == t]
+        contados += lst
+        n = sum(not i["aberto"] for i in lst)
+        linhas.append([nome, n, len(lst), pct(n, len(lst))])
+    total, feitos = len(contados), sum(not i["aberto"] for i in contados)
+    linhas.append(["**Total**", f"**{feitos}**", f"**{total}**", f"**{pct(feitos, total)}**"])
+    L = [f"**Auditoria concluída: {pct(feitos, total)}** ({feitos} de {total} itens fechados).", "",
+         tabela(["Parte", "Fechados", "Total", "Feito"], linhas), ""]
+    pc = [i["item"] for i in contados if i["sit"] == "Testar no PC"]
+    if pc:
+        L += [f"Esperando só o teste no PC: {len(pc)} ({', '.join(pc)}). Com eles aprovados, o total "
+              f"vai a {pct(feitos + len(pc), total)}.", ""]
+    L.append("Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de "
+             "fora da auditoria não entram na conta.")
+    return "\n".join(L)
+
+
 def trechos_relatorio(data, grupos, itens, testes, versoes, versao):
     tipo = lambda t: [i for i in itens if i["tipo"] == t]
     abertos = [i for i in itens if aberto_md(i)]
@@ -225,6 +249,7 @@ def trechos_relatorio(data, grupos, itens, testes, versoes, versao):
             ["Itens da auditoria em aberto", f"{len(abertos)} ({conta})"],
             ["Tarefas pendentes", f"{len(tarefas)}, {len(altas)} de prioridade alta ([lista completa](pendencias.md))"],
             ["Planilha", str(data).split(".  ")[0].split(". A aba")[0]]]),
+        "progresso": progresso_md(itens),
         "achados": tabela(["#", "Achado", "Como foi confirmado", "O que foi feito", "Versão", "Situação"],
                           [[i["item"], i["oque"], i["base"], i["obs"], i["versao"], sit_md(i)] for i in tipo("Achado")]),
         "versoes": tabela(["Versão", "Data", "PR", "Commit", "Build", "O que entrou"],
