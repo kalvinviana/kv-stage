@@ -4,6 +4,9 @@
 //! build\Testar-KV.ps1 (leva uns 30 minutos; KV_BENCH_SEG=n muda os segundos de cada medida).
 //! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
 //! KV_NUCLEOS_FIXOS=1 prende cada núcleo extra num núcleo físico diferente (só no Windows).
+//! `kv-bench simd` simula as vozes do synth ANALOG calculadas juntas (4 ou 8 por vez, SIMD) contra uma
+//! por vez, como o KV Stage toca: tempo e diferença no som (~1 minuto). KV_SIMD=4|8 liga a mesma
+//! simulação em qualquer outro cenário.
 //! Cada linha traz também o tempo por bloco (mediana, 99% dos blocos e o pior, em % da duração do
 //! bloco): o que estala é o bloco que passa de 100%, mesmo com a média baixa.
 use kv_nord::engine::*;
@@ -26,6 +29,7 @@ fn run_cfg(label: &str, setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloc
 // `seg_padrao` vale quando KV_BENCH_SEG não está definido.
 fn medir(setup: &dyn Fn(&KvEngine), notes: usize, sr: usize, bloco: usize, seg_padrao: usize) -> (f64, f64, f64, f64) {
     let mut e = KvEngine::new(sr as f32);
+    e.simd_do_ambiente();
     setup(&e);
     // acordes grandes segurados (notas espalhadas), como tocar com pedal
     let keys: Vec<u8> = (0..notes).map(|i| 36 + (i as u8 * 5) % 60).collect();
@@ -125,7 +129,76 @@ fn ficha() {
     }
 }
 
+/// `kv-bench simd`: a mesma música com 1, 4 e 8 vozes por vez, alternando, a menor de `VOLTAS`.
+fn simd() {
+    const VOLTAS: usize = 5;
+    // num núcleo só: aqui interessa o trabalho total, não a divisão entre núcleos
+    if std::env::var_os("KV_NUCLEOS").is_none() { std::env::set_var("KV_NUCLEOS", "1"); }
+    let seg: usize = std::env::var("KV_BENCH_SEG").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
+    let on = |e: &KvEngine, n: &str, v: f32| e.set_param(idx(n), v);
+    let synth = |e: &KvEngine| {
+        on(e, "PianoOn", 0.0); on(e, "OrganOn", 0.0); on(e, "SynthOn", 1.0);
+        on(e, "SynthWarmth", 0.0); on(e, "MasterWarmth", 0.0); on(e, "OversampleMode", 0.0);
+        on(e, "SynthPolyphony", 16.0); on(e, "Cutoff", 3000.0); on(e, "Resonance", 0.4);
+    };
+    // todas as notas soando do começo ao fim; devolve % do tempo real, o som e se o SIMD entrou
+    let toca = |setup: &dyn Fn(&KvEngine), notas: usize, vozes: u8| {
+        let mut e = KvEngine::new(48_000.0);
+        e.set_simd(vozes);
+        setup(&e);
+        let (mut l, mut r) = (vec![0f32; 480], vec![0f32; 480]);
+        for _ in 0..50 { e.render_add(&mut l, &mut r); }
+        for i in 0..notas { e.note_on(36 + (i as u8 * 5) % 60, 100); }
+        let mut som = Vec::with_capacity(seg * 96_000);
+        let mut t = 0.0;
+        for _ in 0..seg * 100 {
+            l.fill(0.0); r.fill(0.0);
+            let i = Instant::now();
+            e.render_add(&mut l, &mut r);
+            t += i.elapsed().as_secs_f64();
+            som.extend_from_slice(&l); som.extend_from_slice(&r);
+        }
+        (100.0 * t / seg as f64, som, e.simd_quadros()[1] > 0)
+    };
+    let oito = KvEngine::new(48_000.0).set_simd(8) == 8;
+    println!("SIMULAÇÃO: vozes do synth ANALOG juntas (48 kHz, bloco 480, % de um núcleo, a menor de {VOLTAS})");
+    println!("processador com AVX2 (8 vozes por vez): {}; ferramenta compilada {}", if oito { "sim" } else { "não, só 4 por vez" }, if cfg!(target_feature = "avx2") { "para AVX2" } else { "comum" });
+    println!("{:48} {:>9} {:>16} {:>16}  som", "", "1 por vez", "4 por vez", "8 por vez");
+    let linha = |nome: &str, setup: &dyn Fn(&KvEngine), notas: usize| {
+        let mut m = [f64::MAX; 3];
+        let mut dif = f64::NEG_INFINITY;
+        let mut entrou = true;
+        for _ in 0..VOLTAS {
+            let base = toca(setup, notas, 0);
+            m[0] = m[0].min(base.0);
+            for (k, n) in [(1, 4u8), (2, 8)] {
+                if n == 8 && !oito { continue; }
+                let x = toca(setup, notas, n);
+                m[k] = m[k].min(x.0);
+                entrou &= x.2;
+                let pico = base.1.iter().zip(&x.1).fold(0f64, |p, (a, b)| p.max((*a as f64 - *b as f64).abs()));
+                dif = dif.max(20.0 * pico.log10());
+            }
+        }
+        let col = |v: f64| if v == f64::MAX { format!("{:>16}", "-") } else { format!("{v:6.2} ({:+4.0}%)", 100.0 * (v / m[0] - 1.0)) };
+        let som = if !entrou { "o protótipo não cobre".into() } else if dif == f64::NEG_INFINITY { "igual bit a bit".into() } else { format!("diferença de até {dif:.0} dBFS") };
+        println!("{nome:48} {:9.2} {:>16} {:>16}  {som}", m[0], col(m[1]), col(m[2]));
+    };
+    for n in [1, 4, 8, 12, 16] { linha(&format!("ANALOG SAW, filtro LP24, {n} nota(s)"), &synth, n); }
+    linha("ANALOG SAW, unison máximo, LP24, 12 notas", &|e| { synth(e); on(e, "Unison", 3.0); }, 12);
+    linha("ANALOG SUPER SAW, LP24, 12 notas", &|e| { synth(e); on(e, "Waveform", 1.0); on(e, "OscCtrl", 0.5); }, 12);
+    linha("ANALOG SAW, filtro escada, 12 notas", &|e| { synth(e); on(e, "FilterType", 2.0); }, 12);
+    linha("4 camadas do synth, unison máximo, 12 notas", &|e| {
+        synth(e); on(e, "Unison", 3.0);
+        for n in ["SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn"] { on(e, n, 1.0); }
+        for n in ["SynBUnison", "SynCUnison", "SynDUnison"] { on(e, n, 3.0); }
+    }, 12);
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("simd") {
+        return simd();
+    }
     if std::env::args().nth(1).as_deref() == Some("ficha") {
         return ficha();
     }

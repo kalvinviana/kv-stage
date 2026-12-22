@@ -1388,6 +1388,17 @@ struct SynJob<'a> {
 impl SynJob<'_> {
     fn run(self) {
         let n = self.n;
+        // simulação das ferramentas de teste (KV_SIMD); no KV Stage `simd` é sempre 0
+        #[cfg(target_arch = "x86_64")]
+        if self.syn.simd != 0 && !self.use_fm {
+            self.syn.render_block_simd(&mut self.l[..n], &mut self.r[..n]);
+            for i in 0..n {
+                let k = self.g.em(i);
+                self.l[i] *= k;
+                self.r[i] *= k;
+            }
+            return;
+        }
         for i in 0..n {
             let [a, b] = if self.use_fm {
                 let [a, b] = self.fm.render_frame();
@@ -1767,6 +1778,38 @@ impl KvEngine {
             return;
         }
         self.apply_other(i, v);
+    }
+
+    /// SIMULAÇÃO, só para as ferramentas de teste: vozes do synth ANALOG calculadas juntas, 4 ou 8
+    /// por vez (0 = como o KV Stage toca). Devolve quantas por vez vão ser usadas mesmo (8 sem AVX2 no processador vira 4; fora do x86-64, 0).
+    pub fn set_simd(&mut self, vozes: u8) -> u8 {
+        #[cfg(target_arch = "x86_64")]
+        let v = match vozes {
+            0 => 0,
+            8.. if std::arch::is_x86_feature_detected!("avx2") => 8,
+            _ => 4,
+        };
+        #[cfg(not(target_arch = "x86_64"))]
+        let v = 0 * vozes;
+        for s in std::iter::once(&mut *self.va).chain(self.syn_l.iter_mut().map(|b| &mut **b)) {
+            s.simd = v;
+        }
+        v
+    }
+
+    /// Lê o KV_SIMD das ferramentas de teste (4 ou 8 vozes por vez; sem ele, 0).
+    pub fn simd_do_ambiente(&mut self) -> u8 {
+        self.set_simd(std::env::var("KV_SIMD").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0))
+    }
+
+    /// Amostras do synth feitas [uma voz por vez, em SIMD] desde o começo, com a simulação ligada.
+    pub fn simd_quadros(&self) -> [u64; 2] {
+        let mut t = self.va.simd_quadros;
+        for s in &self.syn_l {
+            t[0] += s.simd_quadros[0];
+            t[1] += s.simd_quadros[1];
+        }
+        t
     }
 
     /// Troca a SOBREAMOSTRAGEM em todo o motor (0 desligada, 1 econômica, 2 máxima).

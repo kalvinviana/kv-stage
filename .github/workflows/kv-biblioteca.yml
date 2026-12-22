@@ -91,6 +91,10 @@ jobs:
         working-directory: tools/kv-nord
         shell: bash
         run: ./target/release/kv-golden.exe blocos
+      - name: Vozes do synth juntas (simulação de SIMD) com o mesmo som, bit a bit
+        working-directory: tools/kv-nord
+        shell: bash
+        run: ./target/release/kv-golden.exe simd
       - name: Nenhum cenário mudo, com NaN ou passando de 0 dBFS (kv-golden verificar)
         working-directory: tools/kv-nord
         shell: bash

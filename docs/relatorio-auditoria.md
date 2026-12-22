@@ -36,6 +36,8 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage saiu da versão 0.13.0 e recebeu
 
 No PC de palco, com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usou 26,6% de um núcleo e nenhum bloco atrasou (18/12). Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0). Os testes seguintes estão na seção 5.
 
+Uma simulação de 22/12, só nas ferramentas de teste, calculou 4 ou 8 notas do synth ANALOG juntas (SIMD): com 12 notas o synth gastou de 60% a 80% menos na nuvem, com o som igual bit a bit. O motor que toca não mudou; falta medir no PC e decidir ([simd-vozes.md](simd-vozes.md)).
+
 O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa duração no PC, as correções que esperam medição ou material e as decisões do Kalvin.
 
 ---

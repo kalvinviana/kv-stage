@@ -542,7 +542,16 @@ pub struct KvSynth {
     /// quantas vozes foram roubadas desde o começo (e quantas delas com a tecla ainda segura)
     pub steals: u64,
     pub steals_held: u64,
+    /// SIMULAÇÃO (só as ferramentas de teste ligam): 0 = uma voz por vez, como o KV Stage toca;
+    /// 4 ou 8 = vozes juntas em SIMD nos sons que o protótipo cobre (`synth_simd.rs`)
+    pub simd: u8,
+    /// amostras feitas no `render_block_simd`: [uma voz por vez, em SIMD]
+    pub simd_quadros: [u64; 2],
 }
+
+#[cfg(target_arch = "x86_64")]
+#[path = "synth_simd.rs"]
+mod simd;
 
 impl KvSynth {
     pub fn new(sample_rate: f32) -> Self {
@@ -655,6 +664,8 @@ impl KvSynth {
             steal_k: (-1.0 / (0.003 * sample_rate)).exp(),
             steals: 0,
             steals_held: 0,
+            simd: 0,
+            simd_quadros: [0; 2],
         }
     }
 
@@ -1141,6 +1152,39 @@ impl KvSynth {
         }
     }
 
+    /// Pan e desafinação de cada oscilador do unison (só refaz quando a onda ou o unison mudam).
+    #[inline]
+    fn atualiza_pan(&mut self, uni: usize) {
+        // ganhos de pan de cada oscilador: só dependem da onda e do nº de osciladores, então
+        // são recalculados quando eles mudam, não a cada amostra/voz/oscilador
+        let key = (self.wave == Wave::SuperSaw, uni, self.uni_detune.to_bits());
+        if self.pan_key != Some(key) {
+            self.pan_key = Some(key);
+            let n_osc = if self.wave == Wave::SuperSaw { MAX_OSC.min(7) } else { uni };
+            // DETUNE: cents da cópia mais grave à mais aguda
+            let span = self.uni_detune.clamp(0.0, 100.0) * 0.5;
+            for k in 0..n_osc {
+                self.uni_det[k] = if n_osc > 1 {
+                    let x = k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0;
+                    2f32.powf(x * span / 1200.0) - 1.0
+                } else {
+                    0.0
+                };
+            }
+            for (k, pg) in self.pan_gains.iter_mut().enumerate().take(n_osc) {
+                let pan = if self.wave == Wave::SuperSaw {
+                    (k as f32 / 6.0) * 2.0 - 1.0
+                } else if n_osc > 1 {
+                    k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0
+                } else {
+                    0.0
+                };
+                let pa = (pan * 0.7 + 1.0) * std::f32::consts::FRAC_PI_4;
+                *pg = (pa.cos(), pa.sin());
+            }
+        }
+    }
+
     /// Uma amostra estéreo.
     pub fn render_frame(&mut self) -> [f32; 2] {
         self.arp_tick();
@@ -1155,6 +1199,7 @@ impl KvSynth {
             2 => 3,
             _ => 4,
         };
+        self.atualiza_pan(uni);
         // MORPH: as fontes andam suavizadas (~5 ms) e somam um deslocamento em cada destino
         let mk = self.memo.get(M_MK, [sr, 0.0, 0.0, 0.0], || 1.0 - (-1.0 / (0.005 * sr)).exp());
         let mut mo = [0f32; MORPH_N];
@@ -1208,34 +1253,6 @@ impl KvSynth {
         let (o2s, o2c) = (self.osc2_semis, self.osc2_cents);
         let osc2_ratio = self.memo.get(M_OSC2, [o2s, o2c, 0.0, 0.0], || 2f32.powf((o2s + o2c / 100.0) / 12.0));
         let duo = self.mono && self.duo;
-        // ganhos de pan de cada oscilador: só dependem da onda e do nº de osciladores, então
-        // são recalculados quando eles mudam, não a cada amostra/voz/oscilador
-        let key = (self.wave == Wave::SuperSaw, uni, self.uni_detune.to_bits());
-        if self.pan_key != Some(key) {
-            self.pan_key = Some(key);
-            let n_osc = if self.wave == Wave::SuperSaw { MAX_OSC.min(7) } else { uni };
-            // DETUNE: cents da cópia mais grave à mais aguda
-            let span = self.uni_detune.clamp(0.0, 100.0) * 0.5;
-            for k in 0..n_osc {
-                self.uni_det[k] = if n_osc > 1 {
-                    let x = k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0;
-                    2f32.powf(x * span / 1200.0) - 1.0
-                } else {
-                    0.0
-                };
-            }
-            for (k, pg) in self.pan_gains.iter_mut().enumerate().take(n_osc) {
-                let pan = if self.wave == Wave::SuperSaw {
-                    (k as f32 / 6.0) * 2.0 - 1.0
-                } else if n_osc > 1 {
-                    k as f32 / (n_osc - 1) as f32 * 2.0 - 1.0
-                } else {
-                    0.0
-                };
-                let pa = (pan * 0.7 + 1.0) * std::f32::consts::FRAC_PI_4;
-                *pg = (pa.cos(), pa.sin());
-            }
-        }
         let pan_g = self.pan_gains;
         let uni_det = self.uni_det;
         for vi in 0..MAX_VOICES {

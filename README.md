@@ -163,6 +163,16 @@ ATENCAO ou FALHOU, com o que fazer, e tudo fica em `C:\KV\testes\relatorio.txt`
 (`notepad C:\KV\testes\relatorio.txt` abre). Ele também avisa se o Windows Update está
 trabalhando ou se o notebook está na bateria. Sem `-Limpar`, ele não muda nada no KV Stage nem no Windows.
 
+### Simulação de SIMD (vozes juntas)
+
+As ferramentas de teste simulam 4 ou 8 notas do synth ANALOG calculadas de uma vez. O KV Stage que toca
+não muda. Na nuvem o som saiu igual, bit a bit, e o synth com 12 notas gastou de 60% a 80% menos
+([`docs/simd-vozes.md`](docs/simd-vozes.md)). Para medir no PC (uns 30 segundos):
+
+```powershell
+C:\KV\ferramentas\avx2\kv-bench.exe simd
+```
+
 ### Núcleos do processador
 
 O motor usa até 4 núcleos: o do áudio e 3 extras. Um processador de 4 núcleos físicos aparece no
