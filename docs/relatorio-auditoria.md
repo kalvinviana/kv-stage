@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.33.1 (22/12/2026, PR #115): kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos |
+| Versão | 0.34.2 (22/12/2026, PR #115): kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 26 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 52, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 14:22 (versão 0.33.1) |
+| Tarefas pendentes | 53, 9 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 14:29 (versão 0.34.2) |
 
 <!-- situacao:fim -->
 
@@ -107,7 +107,9 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.33.1 | 22/12/2026 | #115 | — | — | kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos |
+| 0.34.2 | 22/12/2026 | #115 | — | — | kv-golden com o melhor das outras ferramentas, e bend e pedal que ficavam presos |
+| 0.33.0 | 22/12/2026 | #111 | — | — | editor de arpejo em passos, compatível com o Nord |
+| 0.32.5 | 22/12/2026 | #105 | — | — | o arpejador funciona no FM-X |
 | 0.32.4 | 22/12/2026 | #102 | — | — | correções da revisão do SIMD |
 | sem versão | 22/12/2026 | #110 | — | — | sobras do começo do projeto retiradas |
 | sem versão | 22/12/2026 | #107 | — | — | QA completo no GitHub |
@@ -304,7 +306,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 **Revisão (22/12, PR #102, 0.32.4).** O código foi relido e um teste novo (`simd_trocas`) passou a trocar parâmetros, efeitos e motores ao acaso com notas soando. Achou dois erros do SIMD: o ENSEMBLE logo depois do SPIN lia o lado direito com o atraso errado, porque o SPIN só escreve no atraso da esquerda; e, com o REALISMO e a SOBREAMOSTRAGEM, o estado das cópias andava também nas notas que não têm cópias. Achou também dois erros antigos, que valiam com e sem SIMD: o FÍSICO virava um número inválido com notas perto de 11 kHz, e, ao trocar do FORMANTES para o BANCO DE FILTROS com notas soando, o fim dessas notas saía com os filtros errados. Os quatro estão corrigidos, e a troca da SOBREAMOSTRAGEM com o órgão ganhou um silêncio maior (~32 ms no total), porque a caixa da LESLIE repetia o degrau da troca depois da volta do som; 1000 sorteios saíram iguais com 0, 4 e 8 por vez. As trocas entraram no `kv-golden`: 20 cenários fixos `troca_*` e o comando `kv-golden trocas`, que sorteia histórias e mostra a causa quando uma falha.
 
-**Outras ferramentas (22/12, PR #115, 0.33.1).** O `kv-golden` ganhou o que havia de melhor em Audio Attest, pluginval, AudioSnapshotTesting, insta-fun e DawDreamer ([lista](testes-audio.md)). O comando novo `sujeira`, que abre um programa num motor que já tocou outro, achou um erro antigo: o bend, a roda e o pedal ficavam presos ao abrir um programa que não os aceita. Corrigido. Achou também que a camada B do órgão soa com volume diferente conforme a hora em que é ligada (tarefa 123, precisa ser ouvida antes).
+**Outras ferramentas (22/12, PR #115, 0.34.2).** O `kv-golden` ganhou o que havia de melhor em Audio Attest, pluginval, AudioSnapshotTesting, insta-fun e DawDreamer ([lista](testes-audio.md)). O comando novo `sujeira`, que abre um programa num motor que já tocou outro, achou um erro antigo: o bend, a roda e o pedal ficavam presos ao abrir um programa que não os aceita. Corrigido. Achou também que a camada B do órgão soa com volume diferente conforme a hora em que é ligada (tarefa 123, precisa ser ouvida antes).
 
 **Achado no caminho.** O GitHub, que compila para Windows, acusou o BANCO DE FILTROS diferente no último bit: lá a potência inteira usa outra função. O SIMD passou a chamar a mesma função do motor.
 
@@ -367,7 +369,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.19 | Volume baixo com os faders no máximo | Decisão 8.11 | **Testar no PC** (tarefa 106) | 0.31.0 | PR #97: VOLUME DA SAIDA no SETTINGS (0 a +12 dB, nasce em +6). O padrão do motor é 0 e as assinaturas antigas são as mesmas |
 | 6.20 | Comparar os motores com VSTs externos, no PC | Ouvir o REALISMO (tarefa 115) e escolher os VSTs | **A fazer** (tarefa 117) | — | Pedido do Kalvin de 22/12, para mais adiante. Continua a comparação com as bibliotecas Nord (docs/realismo.md) |
 | 6.21 | Revisão do SIMD: ENSEMBLE depois do SPIN, REALISMO com notas roubadas, FÍSICO agudo e FORMANTES para BANCO DE FILTROS | PR #102 | **Feito** | 0.32.4 | 22/12: achados na revisão do código e nas trocas sorteadas do kv-golden; o resto do som é igual bit a bit |
-| 6.22 | Bend, roda e pedal presos ao abrir um programa que não os aceita | PR #115 | **Feito** | 0.33.1 | 22/12: achado pelo kv-golden sujeira. O gesto de soltar era ignorado; agora o motor solta sozinho quando o programa deixa de aceitar. |
+| 6.23 | Bend, roda e pedal presos ao abrir um programa que não os aceita | PR #115 | **Feito** | 0.34.2 | 22/12: achado pelo kv-golden sujeira. O gesto de soltar era ignorado; agora o motor solta sozinho quando o programa deixa de aceitar. |
 
 <!-- correcoes:fim -->
 

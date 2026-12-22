@@ -218,6 +218,38 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     add(&mut v, "real_flauta".into(), only("Synth"), &[("OscMode", 7.0), ("Waveform", 2.0), ("Realism", 1.0), rot(3)]);
     for m in 1..7 { add(&mut v, format!("real_pno{m}"), only("Piano"), &[("PianoModel", m as f32), ("Realism", 1.0), rot(m)]); }
     add(&mut v, "real_b3".into(), only("Organ"), &[("Realism", 1.0), rot(2)]);
+    // ARPEJADOR no FM-X (0.32.5): uma nota por vez, acorde inteiro, acorde cortado e com o pedal
+    for (nome, modo, r) in [("up", 1.0, 0usize), ("poly", 5.0, 7), ("gate", 6.0, 7), ("pedal", 3.0, 1)] {
+        add(&mut v, format!("syn_fmx_arp_{nome}"), only("Synth"), &[("OscMode", 3.0), ("ArpMode", modo), ("ArpRate", 240.0), ("ArpRange", 2.0), rot(r)]);
+    }
+    // DESENHO do editor de arpejo (0.33.0): baixo ligado, acorde, repetir, altura e chance
+    let desenho: Vec<(String, f32)> = {
+        use crate::synth::ArpPasso as P;
+        let p: [(u32, u32, u32, u32, u32, i32, u32); 8] = [
+            (1 << 8 | 1, 95, 1, 4, 18, 0, 100), (1 << 2, 60, 1, 0, 12, 0, 100), (1 << 3, 70, 2, 0, 12, 0, 60), (0, 80, 1, 0, 16, 0, 100),
+            (1 << 9, 80, 1, 0, 12, 0, 100), (1 << 4, 85, 1, 0, 18, 12, 100), (1 << 1 | 1 << 5, 70, 4, 0, 19, -5, 100), (1 << 2, 55, 1, 0, 40, 0, 70),
+        ];
+        p.iter().enumerate().flat_map(|(i, &(l, v, r, b, d, a, c))| [(format!("ArpStepNotes{}", i + 1), P::notas(l, v, r, b)), (format!("ArpStepShape{}", i + 1), P::forma(d, a, c))]).collect()
+    };
+    for (nome, motor, modo) in [("syn_arp_desenho", 0.0, 1.0), ("syn_arp_desenho_rnd", 9.0, 4.0), ("syn_fmx_arp_desenho", 3.0, 2.0)] {
+        let mut b = only("Synth");
+        b.extend([("OscMode", motor), ("ArpMode", modo), ("ArpRate", 240.0), ("ArpRange", 2.0), ("ArpPattern", 9.0), ("ArpPatternLength", 8.0), rot(7)].map(|(k, x)| (k.to_string(), x)));
+        b.extend(desenho.iter().cloned());
+        v.push((nome.into(), b));
+    }
+    // o arpejo dos teclados Nord: linha ORDEM com ZIGZAG e oitava quebrada, POLY com inversões e
+    // GATE macio, com acento e pan por passo, no synth e no FM-X
+    for (nome, motor, modo, dureza) in [("syn_arp_nord_ordem", 0.0, 1.0, 1.0), ("syn_arp_nord_poly", 1.0, 5.0, 1.0), ("syn_arp_nord_gate", 0.0, 6.0, 0.4), ("syn_fmx_arp_nord_gate", 3.0, 6.0, 1.0), ("syn_fmx_arp_nord_ordem", 3.0, 3.0, 1.0)] {
+        use crate::synth::ArpPasso as P;
+        let mut b = only("Synth");
+        b.extend([("OscMode", motor), ("ArpMode", modo), ("ArpRate", 240.0), ("ArpRange", 2.5), ("ArpPattern", 9.0), ("ArpPatternLength", 7.0), ("ArpZigzag", 1.0), ("ArpPolyDir", 2.0), ("ArpGateHard", dureza), rot(7)].map(|(k, x)| (k.to_string(), x)));
+        for (i, (toca, vol, dura, pan)) in [(true, 100, 10, 50), (true, 75, 20, 0), (false, 75, 10, 50), (true, 75, 18, 100), (true, 100, 10, 50), (true, 75, 10, 50), (true, 75, 20, 30)].into_iter().enumerate() {
+            b.push((format!("ArpStepNotes{}", i + 1), P::notas(0, vol, 1, 0)));
+            b.push((format!("ArpStepShape{}", i + 1), P::forma(dura, 0, 100)));
+            b.push((format!("ArpStepExtra{}", i + 1), P::extra(toca, pan)));
+        }
+        v.push((nome.into(), b));
+    }
     // TROCAS (0.32.4): o parâmetro muda com notas soando ("Nome@segundos"). Até aqui cada cenário
     // começava com tudo ajustado, e os erros da revisão do SIMD só apareciam na passagem de um som
     // para o outro.

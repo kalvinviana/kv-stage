@@ -20,12 +20,14 @@ for (const p of EDITAR) casos.push([`edit:${p}`, 'normal', {}]);
 for (let aba = 0; aba < 7; aba++) for (const j of Object.keys(JANELAS)) casos.push([`boutique:${aba}`, j, {}]);
 // a aba do synth muda com o motor escolhido
 for (let m = 1; m <= 20; m++) casos.push(['boutique:2', 'normal', { OscMode: m }]);
+// o editor de arpejo abre por cima da aba do movimento
+for (const j of Object.keys(JANELAS)) casos.push(['boutique:3', j, { ArpMode: 1 }, { arp: 1 }]);
 
 const env = { ...process.env, NODE_PATH: path.join(__dirname, 'node_modules') };
-const abrir = ([tela, janela, vals]) => new Promise((ok) => {
+const abrir = ([tela, janela, vals, bq]) => new Promise((ok) => {
   const motor = vals.OscMode === undefined ? '' : `-motor${vals.OscMode}`;
-  const nome = `${tela.replace(':', '-')}-${janela}${motor}`;
-  const cfg = JSON.stringify({ tela, janela: JANELAS[janela], vals, juntos: true });
+  const nome = `${tela.replace(':', '-')}-${janela}${motor}${bq ? '-arpejo' : ''}`;
+  const cfg = JSON.stringify({ tela, janela: JANELAS[janela], vals, bq, juntos: true });
   execFile(process.execPath, [SIM, SCR, path.join(SAIDA, nome + '.png'), cfg], { env }, (erro, out, err) => {
     if (erro) return ok(`${nome}: o script deu erro ao abrir\n${err.split('\n').filter((l) => /Error|^\s+at /.test(l)).slice(0, 4).join('\n')}`);
     const n = /textos juntos: (\d+)/.exec(out);

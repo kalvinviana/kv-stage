@@ -125,6 +125,20 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         casos.push((format!("motor_{m}_max"), synth(&[("OscMode", m as f32), ("OscCtrl", 0.5), ("OversampleMode", 2.0)])));
     }
     casos.push(("arpejo".into(), synth(&[("ArpMode", 1.0), ("ArpRate", 3.0)])));
+    // FM-X: o arpejador entrega as notas por uma fila que não pode crescer
+    for m in 1..7 {
+        casos.push((format!("arpejo_fmx_{m}"), synth(&[("OscMode", 3.0), ("ArpMode", m as f32), ("ArpRate", 300.0), ("ArpRange", 4.0)])));
+    }
+    // DESENHO do editor: todas as linhas, 4x por passo, notas que duram mais que o desenho
+    for (m, modo) in [(0.0, 1.0), (3.0, 1.0), (0.0, 5.0), (3.0, 6.0), (0.0, 6.0)] {
+        let mut c = synth(&[("OscMode", m), ("ArpMode", modo), ("ArpRate", 300.0), ("ArpRange", 5.0), ("ArpPattern", 9.0), ("ArpPatternLength", 16.0)]);
+        for i in 1..=16 {
+            c.push((format!("ArpStepNotes{i}"), kv_nord::synth::ArpPasso::notas(0x3FF, 100, 4, 31)));
+            c.push((format!("ArpStepShape{i}"), kv_nord::synth::ArpPasso::forma(640, i - 8, 90)));
+            c.push((format!("ArpStepExtra{i}"), kv_nord::synth::ArpPasso::extra(true, 6 * i as u32)));
+        }
+        casos.push((format!("arpejo_desenho_{m}_{modo}"), c));
+    }
     casos.push(("camadas_abcd".into(), synth(&[("SynthLayerBOn", 1.0), ("SynthLayerCOn", 1.0), ("SynthLayerDOn", 1.0), ("SynBOscMode", 3.0), ("SynCOscMode", 8.0)])));
     let mexer: &[(&str, f32)] = &[
         ("OscMode", 2.0),

@@ -696,6 +696,21 @@ impl KvFm {
         }
     }
 
+    /// Solta uma nota (ou todas) sem olhar o pedal: é o fim de um passo do arpejador. Com o
+    /// arpejador, o pedal segura as teclas, e não os passos, como nos outros motores.
+    pub fn solta(&mut self, note: Option<u8>) {
+        for (v, sus) in self.voices.iter_mut().zip(self.sustained.iter_mut()) {
+            if v.active && v.gate && note.is_none_or(|n| v.key == n) {
+                *sus = false;
+                v.gate = false;
+                for e in &mut v.env {
+                    e.release();
+                }
+                v.penv.stage = v.penv.stage.max(3);
+            }
+        }
+    }
+
     pub fn set_sustain(&mut self, down: bool) {
         self.sustain = down;
         if !down {
@@ -721,6 +736,12 @@ impl KvFm {
                 e.release();
             }
         }
+    }
+
+    /// Teclas que soam e ainda não foram soltas.
+    #[cfg(test)]
+    pub fn teclas(&self) -> Vec<u8> {
+        self.voices.iter().filter(|v| v.active && v.gate).map(|v| v.key).collect()
     }
 
     pub fn active_voices(&self) -> usize {

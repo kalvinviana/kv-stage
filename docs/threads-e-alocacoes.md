@@ -12,7 +12,7 @@ demorar o que o sistema quiser e o áudio estala.
 
 `tools/kv-nord/tests/sem_alocacao.rs` troca o alocador por um que conta as alocações e
 liberações feitas dentro de `render_add`. Roda todos os cenários do `kv-golden` (lista em
-`src/cenarios.rs`) e mais 65: os 21 motores do synth em DESLIGADA, ECO e MAX, arpejo e
+`src/cenarios.rs`) e mais 71: os 21 motores do synth em DESLIGADA, ECO e MAX, arpejo (também no FM-X e com o desenho em passos) e
 camadas A–D, com o SIMD ligado, e em todos troca parâmetros tocando (motor, filtro, unison, reverb, AMP,
 sobreamostragem, polifonia, vocoder, IR de gabinete e da Leslie). Roda no CI.
 
