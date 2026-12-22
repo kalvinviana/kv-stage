@@ -17,9 +17,29 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 25 correções, 4 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 50, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 12:53 (versão 0.32.5) |
+| Planilha | Atualizada em 22/12/2026 às 13:12 (versão 0.32.5) |
 
 <!-- situacao:fim -->
+
+### Quanto da auditoria está feito
+
+<!-- progresso:inicio -->
+
+**Auditoria concluída: 52%** (28 de 54 itens fechados).
+
+| Parte | Fechados | Total | Feito |
+|---|---|---|---|
+| Achados | 9 | 11 | 82% |
+| Correções | 12 | 25 | 48% |
+| Problemas no PC | 2 | 6 | 33% |
+| Decisões do Kalvin | 5 | 12 | 42% |
+| **Total** | **28** | **54** | **52%** |
+
+Esperando só o teste no PC: 8 (6.12, 6.14, 6.17, 6.18, 6.19, P1, P2, P4). Com eles aprovados, o total vai a 67%.
+
+Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
+
+<!-- progresso:fim -->
 
 ---
 
