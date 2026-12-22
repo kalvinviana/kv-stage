@@ -1924,6 +1924,20 @@ mod tests {
         (a * a + b * b).sqrt() / x.len() as f32
     }
 
+    /// FORMANTES -> BANCO DE FILTROS na mesma nota: o banco tem de fazer as contas dele, e não usar os
+    /// filtros que o FORMANTES deixou guardados.
+    #[test]
+    fn filter_bank_after_formant_uses_its_own_filters() {
+        let mut novo = ExtVoice::default();
+        novo.start(Engine::FilterBank, 0, 200.0, 0.8, SR, 1);
+        novo.tick(Engine::FilterBank, 0, 0, 200.0, 0.5, 1.0, SR);
+        let mut v = ExtVoice::default();
+        v.start(Engine::Formant, 0, 200.0, 0.8, SR, 1);
+        v.tick(Engine::Formant, 0, 0, 200.0, 0.5, 1.0, SR);
+        v.tick(Engine::FilterBank, 0, 0, 200.0, 0.5, 1.0, SR);
+        assert_eq!(v.nc, novo.nc);
+    }
+
     #[test]
     fn resynthesis_follows_the_measured_partials() {
         use crate::ressintese::Zone;

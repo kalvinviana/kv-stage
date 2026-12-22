@@ -6,7 +6,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Pedido do Kalvin: "passar por revisão". O código do SIMD (PRs #91 e #96) foi relido e um teste novo troca parâmetros, efeitos e motores ao acaso com notas soando, e compara o som com o SIMD desligado, ligado em 4 e em 8.
 - **ENSEMBLE logo depois do SPIN (erro do SIMD, desde a 0.30.0):** o lado direito tocava com o atraso errado e podia estalar.
 - **FÍSICO com notas muito agudas (erro antigo):** a corda ficava instável perto de 11 kHz (oitava +2 com transpose e bend) e o som virava um número inválido. Agora ela para no limite.
-- **Do FORMANTES para o BANCO DE FILTROS com notas soando (erro antigo):** o banco tocava com os filtros do FORMANTES até a altura mudar. O RUÍDO afinado tinha o mesmo problema.
+- **Do FORMANTES para o BANCO DE FILTROS com notas soando (erro antigo, pequeno):** o fim das notas que estavam soando saía com os filtros do FORMANTES. O RUÍDO afinado tinha o mesmo problema.
 - **O resto do som não muda:** as 1766 assinaturas de referência do `kv-golden hashes` são as mesmas, bit a bit. Teste novo `simd_trocas`, também no GitHub.
 - Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.31.0.
 
