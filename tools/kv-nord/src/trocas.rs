@@ -137,6 +137,11 @@ impl Historia {
 
     /// Tira passos enquanto o problema continuar, até `limite` de tempo: sobra o que o causa.
     pub fn reduzir(&self, limite: Duration) -> Historia {
+        self.reduzir_por(limite, |h| h.problema().0.is_some())
+    }
+
+    /// O mesmo, com outra pergunta: `falha` diz se a história ainda tem o problema.
+    pub fn reduzir_por(&self, limite: Duration, falha: impl Fn(&Historia) -> bool) -> Historia {
         let t0 = Instant::now();
         let mut h = self.clone();
         let mut k = h.passos.len() / 2;
@@ -148,7 +153,7 @@ impl Historia {
                 }
                 let mut c = h.clone();
                 c.passos.drain(i..(i + k).min(c.passos.len()));
-                if c.problema().0.is_some() {
+                if falha(&c) {
                     h = c;
                 } else {
                     i += k;
@@ -174,4 +179,117 @@ impl Historia {
             .collect();
         format!("{} kHz, {}", self.taxa / 1000.0, p.join(", "))
     }
+}
+
+/// SUJEIRA: um programa aberto depois de outro tem de soar como aberto sozinho. O mesmo motor passa por
+/// uma história sorteada, solta tudo, volta todos os parâmetros ao padrão, abre o cenário e espera
+/// calar; aí toca uma frase de cinco notas, uma por vez (num acorde, as oitavas somam ou se cancelam
+/// conforme a fase em que cada oscilador começa, e isso muda mesmo num sintetizador de verdade).
+pub struct Sujeira {
+    /// volume (dBFS) no fim da espera, com tudo solto: nota presa se não calou
+    pub resto: f64,
+    pub som: Vec<f32>,
+    /// valor de cada parâmetro no fim
+    pub valores: Vec<u32>,
+}
+
+/// A frase no cenário, depois da história (ou num motor novo).
+/// `aquece` > 0 toca antes algumas notas soltas no próprio cenário (cada número, outras), para mudar a fase
+/// dos osciladores e dos LFOs, que não recomeça a cada nota.
+pub fn sujeira(params: &[(String, f32)], h: Option<&Historia>, aquece: u32) -> Sujeira {
+    const SR: usize = 48_000;
+    let bloco = |e: &mut KvEngine, m: usize, som: &mut Vec<f32>| {
+        let (mut l, mut r) = ([0f32; 256], [0f32; 256]);
+        e.render_add(&mut l[..m], &mut r[..m]);
+        som.extend(l[..m].iter().zip(&r[..m]).flat_map(|(a, b)| [*a, *b]));
+    };
+    let mut e = Box::new(KvEngine::new(SR as f32));
+    if let Some(h) = h {
+        let mut lixo = Vec::new();
+        for p in &h.passos {
+            match *p {
+                Passo::Ev(ev) => tocar(&mut e, ev),
+                Passo::Bloco(mut n) => {
+                    while n > 0 {
+                        let m = n.min(256);
+                        bloco(&mut e, m, &mut lixo);
+                        n -= m;
+                    }
+                }
+            }
+        }
+        for k in 0..128 {
+            e.note_off(k);
+        }
+        tocar(&mut e, Evento::Cc(64, 0));
+        tocar(&mut e, Evento::Bend(0.0));
+        for i in 0..NUM_PARAMS {
+            if let Some(p) = param_info(i) {
+                e.set_param(i, p.3);
+            }
+        }
+    }
+    crate::cenarios::preparar(&e, params);
+    let mut s = Vec::new();
+    if aquece > 0 {
+        let mut z = Sorte(aquece.wrapping_mul(0x51ED_270B) | 1);
+        for _ in 0..4 + z.n(12) {
+            let k = 28 + z.n(76) as u8;
+            e.note_on(k, 90);
+            for _ in 0..1 + z.n(12) {
+                bloco(&mut e, 256, &mut s);
+            }
+            e.note_off(k);
+        }
+    }
+    for _ in 0..SR * 6 / 256 {
+        s.clear();
+        bloco(&mut e, 256, &mut s);
+    }
+    let resto = 10.0 * (s.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / s.len() as f64).max(1e-20).log10();
+    let ev: Vec<(usize, Evento)> = [45u8, 60, 52, 67, 74].iter().enumerate().flat_map(|(i, &k)| [(SR * 6 / 10 * i, Evento::On(k, 90)), (SR * 6 / 10 * i + SR / 2, Evento::Off(k))]).collect();
+    let (mut j, mut som) = (0, Vec::with_capacity(SR * 6 + 512));
+    while som.len() < SR * 6 {
+        while j < ev.len() && ev[j].0 <= som.len() / 2 {
+            tocar(&mut e, ev[j].1);
+            j += 1;
+        }
+        bloco(&mut e, 256, &mut som);
+    }
+    Sujeira { resto, som, valores: (0..NUM_PARAMS).map(|i| e.shared.get(i).to_bits()).collect() }
+}
+
+/// Parâmetros mudados por outra linha de execução (a tela) enquanto o som toca: sem NaN, sem passar de
+/// 0 dBFS e sem erro do motor.
+pub fn duas_linhas(caso: u32) -> Option<String> {
+    let mut e = Box::new(KvEngine::new(48_000.0));
+    let (sh, fim) = (e.shared.clone(), std::sync::atomic::AtomicBool::new(false));
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            let mut z = Sorte(caso.wrapping_mul(0x9E37_79B9) | 1);
+            while !fim.load(std::sync::atomic::Ordering::Relaxed) {
+                for _ in 0..8 {
+                    let i = z.n(NUM_PARAMS);
+                    if let Some((_, a, b, _)) = param_info(i) {
+                        sh.set(i, a + (b - a) * z.f());
+                    }
+                }
+                std::thread::sleep(Duration::from_micros(200));
+            }
+        });
+        let mut z = Sorte(caso.wrapping_mul(0x51ED_270B) | 1);
+        let mut erro = None;
+        for b in 0..375 {
+            let k = 28 + z.n(76) as u8;
+            if z.f() < 0.4 { e.note_on(k, 1 + z.n(127) as u8) } else { e.note_off(k) }
+            let (mut l, mut r) = ([0f32; 256], [0f32; 256]);
+            e.render_add(&mut l, &mut r);
+            if let Some(x) = l.iter().chain(&r).find(|x| !(x.abs() <= 1.0)) {
+                erro = Some(format!("amostra {x} no bloco {b}"));
+                break;
+            }
+        }
+        fim.store(true, std::sync::atomic::Ordering::Relaxed);
+        erro
+    })
 }
