@@ -218,7 +218,7 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     add(&mut v, "real_flauta".into(), only("Synth"), &[("OscMode", 7.0), ("Waveform", 2.0), ("Realism", 1.0), rot(3)]);
     for m in 1..7 { add(&mut v, format!("real_pno{m}"), only("Piano"), &[("PianoModel", m as f32), ("Realism", 1.0), rot(m)]); }
     add(&mut v, "real_b3".into(), only("Organ"), &[("Realism", 1.0), rot(2)]);
-    // TROCAS (0.32.1): o parâmetro muda com notas soando ("Nome@segundos"). Até aqui cada cenário
+    // TROCAS (0.32.4): o parâmetro muda com notas soando ("Nome@segundos"). Até aqui cada cenário
     // começava com tudo ajustado, e os erros da revisão do SIMD só apareciam na passagem de um som
     // para o outro.
     let troca = |v: &mut Vec<(String, Vec<(String, f32)>)>, name: &str, base: &[(&str, f32)], mud: &[(&str, f64, f32)]| {
