@@ -52,7 +52,7 @@ pub struct Vocoder {
     makeup_now: f32,
     /// ainda não tocou: os ajustes valem na hora, sem rampa
     fresh: bool,
-    /// simulação das ferramentas de teste: 4 ou 8 bandas juntas (0 = como sempre)
+    /// 4 ou 8 = bandas juntas em SIMD; 0 = a referência dos testes
     pub simd: u8,
     pub simd_rapido: bool,
 }
@@ -229,7 +229,7 @@ impl Vocoder {
         self.bandas::<crate::simd::F8>(l, r, mix);
     }
 
-    /// SIMULAÇÃO: as bandas (modo VOGAIS) em grupos de 4 ou 8. A soma das bandas segue a ordem de
+    /// As bandas (modo VOGAIS) em grupos de 4 ou 8. A soma das bandas segue a ordem de
     /// sempre (igual bit a bit); com `simd_rapido` ela é feita por pistas.
     #[inline(always)]
     fn bandas<V: crate::simd::Vf>(&mut self, l: &mut [f32], r: &mut [f32], mix: f32) {

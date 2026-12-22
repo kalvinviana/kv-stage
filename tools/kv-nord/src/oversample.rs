@@ -9,7 +9,7 @@
 
 use std::sync::OnceLock;
 
-/// SIMULAÇÃO: os mesmos filtros em 4 ou 8 vozes de uma vez (ver `synth_simd.rs`).
+/// Os mesmos filtros em 4 ou 8 vozes de uma vez (ver `synth_simd.rs`).
 #[cfg(target_arch = "x86_64")]
 #[path = "oversample_simd.rs"]
 pub(crate) mod simd;

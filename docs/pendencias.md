@@ -2,9 +2,9 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 00:41 (versão 0.31.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 00:57 (versão 0.31.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**49 pendentes.**
+**48 pendentes.**
 
 ## No PC: tocar, ouvir e atualizar (40)
 
@@ -20,7 +20,7 @@ Planilha: Atualizada em 22/12/2026 às 00:41 (versão 0.31.0). A aba 'O que falt
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
 | 100 | Arrumar a pasta C:\KV com o Organizar-PC.ps1 -Aplicar (move para C:\KV\arquivo, não apaga) | Média | Testar no PC | 0 Preparação | PR #94 | Rodar depois de atualizar o PC, com o HISE e o KV Stage fechados. Depois abrir os dois; se algo faltar, -Desfazer. |
 | 91 | Ver por que o bloco 128 subiu de 52,8% para 65,2% no Testar-KV (TUDO + synth A-D na MÁXIMA) | Média | Testar no PC | 3 Desempenho | main 0.28.0, PR #92 | 22/12: aviso ATENÇÃO do Testar-KV.ps1 de 21/12. Na mesma rodada o bloco 64 caiu de 54,0% para 53,1%: pode ser oscilação do PC. Repetir o teste e comparar com kv-bench por bloco (callgrind) entre 0.19 e 0.28. 21/12: contado na nuvem com o callgrind (bloco 128, um núcleo): 11,38 bilhões de instruções na 0.19.1 e 11,51 na 0.29.0, só 1,2% a mais. A subida não vem do código. Falta repetir o Testar-KV no PC com o navegador fechado para confirmar. |
-| 95 | Rodar a simulação de SIMD no PC: C:\KV\ferramentas\avx2\kv-bench.exe simd (uns 2 a 4 minutos) | Média | Testar no PC | 3 Desempenho | PR #91 | 22/12: rodar o Atualizar-KV.ps1 antes, com o navegador fechado. Diz se o ganho da nuvem vale no i7-8550U. |
+| 95 | Medir o SIMD no PC: C:\KV\ferramentas\avx2\kv-bench.exe simd (uns 2 a 4 minutos) | Média | Testar no PC | 3 Desempenho | PR #91 e #96 | 22/12: rodar o Atualizar-KV.ps1 antes, com o navegador fechado. Diz quanto o SIMD ganha no i7-8550U. No diag.txt deve aparecer "simd: 8 vozes do synth por vez". |
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |
@@ -51,12 +51,11 @@ Planilha: Atualizada em 22/12/2026 às 00:41 (versão 0.31.0). A aba 'O que falt
 | 65 | [P2] Modelagem de circuitos: falta só um pedal de drive (estilo Tube Screamer) na cadeia do synth | Baixa | Testar no PC | 8 Recursos novos | PR #70 | Guia de síntese 15/12. Divergência: boa parte já existe: AMP com pré 12AX7 e transistor e amplificadores (ampsim.rs), fita, transformador Neve, CALOR e drive. Fica como efeito, não como modo do oscilador. Sobreamostragem obrigatória (1ª linha do guia). 21/12: AMP PEDAL OD estilo Tube Screamer (4x + ADAA). |
 | 82 | Fase 9: teste prolongado de várias horas, regressão completa e versão candidata | Baixa | A fazer | 9 Homologação | — | Plano mestre 15/12. |
 
-## Esperando uma decisão sua (7)
+## Esperando uma decisão sua (6)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
 | 102 | Decidir se o repositório kv-stage continua público | Alta | Aguardando você | 0 Preparação | — | 22/12: docs/decisoes.md diz privado, mas ele está público. Se virar privado, o Atualizar-KV.ps1 deixa de conseguir baixar a dll sem senha: precisa ser ajustado antes. |
-| 96 | Decidir se o SIMD entra no motor que toca (vozes do synth primeiro; depois VOCODER, REVERB e válvula do AMP) | Média | Aguardando você | 3 Desempenho | PR #91 | 22/12: decidir depois da medida no PC. A simulação já cobre os 21 motores, os 3 modos da SOBREAMOSTRAGEM e os efeitos; de fora só o arpejo, as amostras Nord no synth, o piano e o órgão. Decidir à parte o modo rápido, que ajuda o FM-X e muda o som em até -120 dBFS. |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
 | 101 | Apagar no GitHub os ramos de PRs já juntados | Baixa | Aguardando você | 0 Preparação | — | 22/12: o conteúdo de todos já está no main. Ficam main, builds e os de PRs abertos. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |

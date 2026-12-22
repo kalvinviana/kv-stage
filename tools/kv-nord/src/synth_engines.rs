@@ -13,7 +13,7 @@ use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 use std::sync::OnceLock;
 
-/// SIMULAÇÃO: os motores em 4 ou 8 vozes de uma vez (ver `synth_simd.rs`).
+/// Os motores em 4 ou 8 vozes de uma vez (ver `synth_simd.rs`).
 #[cfg(target_arch = "x86_64")]
 #[path = "synth_engines_simd.rs"]
 pub(crate) mod simd;
