@@ -1,0 +1,22 @@
+{
+  "name": "Main so com os testes verdes",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "bypass_actors": [],
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          { "context": "build", "integration_id": 15368 },
+          { "context": "Scripts e telas", "integration_id": 15368 },
+          { "context": "Dependências, arquivos gerados e CPU", "integration_id": 15368 },
+          { "context": "verificar", "integration_id": 15368 }
+        ]
+      }
+    }
+  ]
+}

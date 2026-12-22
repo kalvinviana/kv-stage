@@ -1,4 +1,4 @@
-//! Leitor próprio do KV para os arquivos da Nord (nada do ND):
+//! Leitor próprio do KV para os arquivos da Nord:
 //!
 //! - `.npno` (pianos): cabeçalho CBIN, nomes, mapa de teclas, afinação fina por tecla, tabela de
 //!   "strokes" (amostras: tecla, camada de força, tipo normal/abafador levantado/soltura, loop e

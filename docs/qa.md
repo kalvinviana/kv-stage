@@ -17,7 +17,9 @@ Este documento diz o que cada termo é aqui, onde roda e o que impede um erro de
 
 **Trava do main** (decisão do Kalvin, 22/12/2026): o GitHub só junta um PR com `build`, `Scripts e telas`,
 `Dependências, arquivos gerados e CPU` e `verificar` verdes. Num PR que não toca no código, o `build` é pulado e conta
-como verde. Para mudar: Settings > Branches, no GitHub.
+como verde. O acesso do Claude não muda as configurações do repositório: quem liga é o Kalvin, em Settings > Rules >
+Rulesets > New ruleset > Import a ruleset, com o arquivo [`trava-do-main.json`](trava-do-main.json). Para desligar, é na
+mesma tela.
 
 O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não é automática.
 

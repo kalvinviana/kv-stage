@@ -1,4 +1,4 @@
-// KV Stage - Royal Grand 3D (teste). Renderizado com o motor do ND Matrix 1 a partir do seu backup Nord.
+// KV Stage - Royal Grand 3D (teste). Renderizado a partir do seu backup Nord.
 <region> sample=RoyalGrand/rg_021_v035.wav pitch_keycenter=21 lokey=0 hikey=22 lovel=1 hivel=50 ampeg_release=0.6
 <region> sample=RoyalGrand/rg_021_v065.wav pitch_keycenter=21 lokey=0 hikey=22 lovel=51 hivel=80 ampeg_release=0.6
 <region> sample=RoyalGrand/rg_021_v095.wav pitch_keycenter=21 lokey=0 hikey=22 lovel=81 hivel=110 ampeg_release=0.6

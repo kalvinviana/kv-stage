@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 24 correções, 4 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 51, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 12:52 (versão 0.32.3) |
+| Planilha | Atualizada em 22/12/2026 às 13:15 (versão 0.32.3) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 22/12/2026 | #110 | — | — | sobras do começo do projeto retiradas |
 | sem versão | 22/12/2026 | #107 | — | — | QA completo no GitHub |
 | 0.32.3 | 22/12/2026 | #106 | — | — | o KV toca com o driver de áudio ocupado |
 | sem versão | 22/12/2026 | #103 | — | — | o X fecha o programa mesmo com o áudio parado |
@@ -393,7 +394,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 |---|---|---|---|---|
 | 8.1 | Quais motores do synth ganham melhorias de som primeiro | Wavetable, FM4 e Phase Dist | **Decidida** | Wavetable, FM 4 op e Phase Dist (0.22.0 a 0.24.0), depois ENSEMBLE, DCO e ANALOG (0.25.0 e 0.26.0). Falta ouvir: tarefas 73 e 85 |
 | 8.2 | Ajustes próprios de cada filtro | Depois da Etapa 5 | **Aguardando você** | — |
-| 8.3 | Sobras do ND, sala limpa, histórico e licença | Conversar antes de apagar qualquer coisa | **Aguardando você** | — |
+| 8.3 | Histórico do Git e licença | Só importa se o KV for distribuído | **Aguardando você** | — |
 | 8.4 | Marcas de versão (tags) no GitHub | Criar na versão candidata da Etapa 9 (só pelo site, o Claude não consegue) | **Aguardando você** (tarefa 28) | — |
 | 8.5 | Modos novos de síntese e ideias maiores | Só depois da Etapa 5 | **Decidida em parte** | Os modos novos entraram a pedido do Kalvin (6.17). Faltam as ideias maiores: tarefas 60, 66 e 67 |
 | 8.6 | Itens fechados por medição | Aceitar como estão | **Aguardando você** | — |
