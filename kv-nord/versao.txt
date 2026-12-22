@@ -1,1 +1,1 @@
-KV Stage 0.34.2  build 300 (6089fad)
+KV Stage 0.35.0  build 303 (9311599)
