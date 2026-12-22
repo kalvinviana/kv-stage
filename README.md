@@ -41,6 +41,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
 - **Manutenção a cada 5 PRs:** uma rodada automática procura sobras, código sem uso, perda de CPU e documentos
   velhos, sem mudar o som, e abre um PR ([`docs/manutencao.md`](docs/manutencao.md)).
+  Na última (22/12/2026, 0.31.0) o cenário mais pesado gastou 36% menos CPU que na 0.29.0, pelo SIMD.
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança
   no main, publica a `kv_nord.dll` e as ferramentas no ramo `builds`. O `.exe` do KV Stage é gerado no
   HISE, no PC.
@@ -81,7 +82,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-52 tarefas pendentes (42 no PC, 6 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 25 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+52 tarefas pendentes (42 no PC, 6 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 27 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 

@@ -15,6 +15,12 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Ferramenta nova `kv-demos`:** 33 músicas curtas, uma por motor, com efeitos e arpejador, só para teste (`KV_REALISMO=0` grava o som antigo). Os áudios não vão para o git.
 - O arpejador não age no FM-X (tarefa 105). Falta o Kalvin ouvir tudo.
 
+## Sem versão nova (22/12/2026, PR #100): manutenção, segunda rodada
+- Rodada automática depois de 5 PRs juntados (#91, #93, #94, #96 e #97). O som, os parâmetros e as telas não mudam: as assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
+- **CPU:** o cenário mais pesado (TUDO + synth A-D na MÁXIMA, bloco 128) gasta 36% menos instruções que na 0.29.0, por causa do SIMD. Com o SIMD desligado, o número é o da rodada anterior.
+- **Código sem uso:** saíram do motor 3 listas de nomes do AMP, que já existem no script do painel.
+- **Documentos:** `docs/cpu-ficha.md` tem o synth medido de novo com o SIMD; `docs/arquitetura-audio.md` e `docs/threads-e-alocacoes.md` citam o SIMD e o VOLUME DA SAIDA.
+
 ## 0.31.0 (22/12/2026, PR #97): mais volume, com o VOLUME DA SAIDA
 - Pedido do Kalvin: "os motores estão com o volume baixo mesmo deixando os faders no máximo". Medido: num acorde de força 100, com o fader no máximo e o MASTER onde ele nasce (-3,2 dB), os pianos elétricos e o CP ficam perto de -20 LUFS e sobra pico de 7 a 13 dB. Faltava ganho na saída.
 - **Novo no SETTINGS: VOLUME DA SAIDA** (0, +3, +6, +9 ou +12 dB; nasce em **+6 dB**). Vem depois do MASTER e antes da proteção de pico, vale para todos os programas e fica guardado no `settings.json`. O equilíbrio entre os motores e entre os programas não muda.
