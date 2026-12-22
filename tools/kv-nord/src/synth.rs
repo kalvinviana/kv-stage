@@ -1,4 +1,4 @@
-//! Sintetizador analógico próprio do KV (nada do ND).
+//! Sintetizador analógico próprio do KV.
 //!
 //! Osciladores sem serrilhado (polyBLEP): serra, super-serra (7 serras), pulso com largura,
 //! triângulo, senoide; OSC CTRL tem uma função para cada forma (largura, desafinação, sync,
