@@ -49,3 +49,4 @@ O passo de 0,375 dB do `att` saiu do 2º harmônico do Rhodes, que cresce com a 
 - B3, Vox e Farfisa seguem a física do instrumento, sem gravação para comparar.
 - As chaves do Clavinet (captadores, tom, mute) não agem na gravação.
 - As cópias da RESSÍNTESE custam caro; se pesar no PC, usar o REALISMO Médio não adianta (o custo é o mesmo): desligar.
+- Mais adiante: comparar os motores com VSTs externos no PC, com a mesma frase MIDI e o mesmo volume (tarefa 117).

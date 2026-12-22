@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.32.0 (22/12/2026, PR #99): REALISMO, corpo e estéreo em todos os motores |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 25 (2 de 11 achados, 12 de 23 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 50, 10 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 11:05 (versão 0.32.0) |
+| Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 24 correções, 4 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 51, 10 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 11:20 (versão 0.32.0) |
 
 <!-- situacao:fim -->
 
@@ -335,6 +335,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | **Testar no PC** (tarefas 58, 61, 62, 63, 64) | 0.20.0 e 0.21.0 | FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE no synth |
 | 6.18 | SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC (tarefa 95) | **Testar no PC** (tarefa 95) | 0.30.0 | PR #91 (simulação) e #96 (no motor): 21 motores e efeitos, nos 3 modos; na nuvem 48% a 76% menos por motor, som igual bit a bit. Números no fim da seção 6 |
 | 6.19 | Volume baixo com os faders no máximo | Decisão 8.11 | **Testar no PC** (tarefa 106) | 0.31.0 | PR #97: VOLUME DA SAIDA no SETTINGS (0 a +12 dB, nasce em +6). O padrão do motor é 0 e as assinaturas antigas são as mesmas |
+| 6.20 | Comparar os motores com VSTs externos, no PC | Ouvir o REALISMO (tarefa 115) e escolher os VSTs | **A fazer** (tarefa 117) | — | Pedido do Kalvin de 22/12, para mais adiante. Continua a comparação com as bibliotecas Nord (docs/realismo.md) |
 
 <!-- correcoes:fim -->
 

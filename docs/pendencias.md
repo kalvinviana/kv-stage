@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 11:05 (versão 0.32.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 11:20 (versão 0.32.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**50 pendentes.**
+**51 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (41)
+## No PC: tocar, ouvir e atualizar (42)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -39,6 +39,7 @@ Planilha: Atualizada em 22/12/2026 às 11:05 (versão 0.32.0). A aba 'O que falt
 | 93 | Ver no exe novo as telas da 0.29.0: textos, rodapé do EDITAR do synth e o canto de arrastar da BOUTIQUE | Média | Testar no PC | 7 Performance e integração | PR #87 · 0.29.0 | 22/12: precisa atualizar os scripts e exportar o exe (não precisa recompilar o nó). |
 | 51 | Latência do arpejador e do LFO (guia 0.6.3): documentar e ouvir com buffer 128 | Baixa | Testar no PC | 3 Desempenho | — | Guia de síntese 15/12. Conferido no código: arpejador e LFO andam amostra a amostra dentro do motor. A única latência é a do buffer de áudio (a nota MIDI entra no começo do bloco). Não precisa de pré-disparo, a não ser que se perceba no palco. |
 | 24 | Ouvir os filtros ZDF antes de trocar a escada atual | Baixa | Testar no PC | 4 Motores de síntese | — | ZDF soa diferente da escada (-13,5 dB). Não trocar sem ouvir. |
+| 117 | Comparar os motores do KV com VSTs externos, no PC | Baixa | A fazer | 4 Motores de síntese | — | Pedido do Kalvin de 22/12: "mais pra frente". Mesma frase MIDI e mesmo volume no KV e no VST, gravar os dois e comparar timbre, ataque, cauda, estéreo e soma em mono. Falta escolher os VSTs; sugeridos: Diva (synths), Keyscape (pianos elétricos) e B-3X (órgão). As gravações dos VSTs não entram no git. |
 | 20 | Conferir com o Nord a direção e as oitavas do arpejo dos programas Stage 4 | Baixa | Testar no PC | 6 Instrumentos | 0.11.0 | Hoje ficam neutras (para cima, 1 oitava). Escala da afinação fina e da velocidade do arpejo é aproximada. |
 | 16 | Conferir se ainda há nomes cortados no EDITAR (VALV/FITA/TRAFO, CENTRO/BORDA, FILTRO LEVE/ALTA, CORNETA/TAMBOR) | Baixa | Testar no PC | 7 Performance e integração | PR #13 | O PR #13 (knobs menores) deve ter resolvido; o teste de 15/12 foi antes dele chegar ao PC. |
 | 87 | Testar no PC: marcas de alteração (*), mesmo som com qualquer bloco, ASIO ocupado | Baixa | Testar no PC | 7 Performance e integração | PR #49, #55, #62 | 21/12: 0.18.2, 0.18.4 e 0.19.0 já no main. |
