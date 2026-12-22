@@ -1,5 +1,5 @@
 //! Motor de piano próprio do KV Stage. Toca as amostras originais dos arquivos `.npno` da Nord
-//! (lidas pelo leitor de arquivos do ND, que decodifica certo), sem usar o motor de som do ND.
+//! (lidas pelo leitor do KV, `nordfile.rs`).
 //!
 //! - Reamostragem de qualidade (sinc com janela de Kaiser) de 35 kHz para a taxa do áudio:
 //!   não abafa os agudos nem cria chiado acima de 17 kHz.

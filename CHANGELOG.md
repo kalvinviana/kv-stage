@@ -34,6 +34,11 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Ajustar um parâmetro não aloca memória** (`Shared::set` montava o nome do parâmetro só para ler a faixa).
 - Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.32.0.
 
+## Sem versão nova (22/12/2026, PR #110): sobras do começo do projeto retiradas
+- Pedido do Kalvin. Saíram o script `tools/render-samples/` e os textos sobre o programa usado no começo, no README, nos documentos e nos comentários do código.
+- O motor já era todo do KV desde 08/12. Nada muda no som, nas telas, nos programas nem na leitura dos arquivos Nord.
+- Os mapas do piano Royal Grand (`hise/SampleMaps/`) ficam, por decisão do Kalvin.
+
 ## Sem versão nova (22/12/2026, PR #107): QA completo no GitHub
 - Pedido do Kalvin: QA, QC, testes, revisão de código, análise estática, regressão, CI/CD e SQA no KV Stage. O processo está em `docs/qa.md`.
 - **Som e CPU barram o PR:** se o som de um cenário mudar, ou a CPU do cenário mais pesado passar de +3%, o PR falha, a não ser que esta lista de versões avise. As frases que o teste procura estão em `docs/qa.md`.

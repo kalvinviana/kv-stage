@@ -1,4 +1,4 @@
-//! Motor único do KV Stage: piano (arquivos Nord originais), órgão e synth do ND, cada seção com
+//! Motor único do KV Stage: piano (arquivos Nord originais), órgão e synth, cada seção com
 //! a sua cadeia de efeitos (como no Nord Stage) e mais uma cadeia MASTER depois da soma.
 //!
 //! Parâmetros: uma tabela fixa (`PARAMS`), com o valor real de cada um (Hz, ms, dB...). A interface

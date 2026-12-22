@@ -1,4 +1,4 @@
-//! Órgão de rodas fonográficas (B3) modelado, com Leslie. Nada do ND.
+//! Órgão de rodas fonográficas (B3) modelado, com Leslie.
 //!
 //! - 91 rodas com a afinação real das engrenagens do Hammond (não é temperamento igual
 //!   perfeito), forma de onda quase senoidal com os harmônicos das rodas graves.

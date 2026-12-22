@@ -1,4 +1,4 @@
-//! A/B: amostra pura x mesma nota pelo motor de piano do ND (KvPiano), mesmo volume.
+//! A/B: amostra pura x mesma nota pelo motor de piano do KV (KvPiano), mesmo volume.
 use kv_nord::piano::KvPiano;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
