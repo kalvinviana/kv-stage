@@ -1626,7 +1626,7 @@ inline function initFromPanel()
 }
 
 // ajustes do SETTINGS: ficam no arquivo de ajustes, não nos presets (trocar de preset não os muda)
-const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain"];
+const var SET_PARAMS = ["MidiMulti", "MidiChPiano", "MidiChSynth", "MidiChOrgan", "AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression", "VocMicInput", "VocMicGain", "OutputBoost"];
 const var SET_KEEP = [];
 
 // ---------- MARCAS DE ALTERAÇÃO (*) ----------
@@ -3957,6 +3957,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawAlignedText("PROGRAMAS NORD", [790, 362, 300, 24], "left");
 	g.drawAlignedText("ACEITAR DO TECLADO", [30, 590, 400, 24], "left");
 	g.drawAlignedText("MICROFONE DO VOCODER", [30, 474, 400, 24], "left");
+	g.drawAlignedText("VOLUME DA SAIDA", [30, 672, 240, 24], "left");
 	g.setColour(0x40FFFFFF);
 	g.drawLine(480, 480, 66, 570, 1);
 	g.drawLine(770, 770, 66, 570, 1);
@@ -4000,6 +4001,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	// microfone: vem da entrada do dispositivo escolhido em AUDIO
 	g.setFont("Arial", 12);
 	g.drawMultiLineText("O mic e a entrada do dispositivo acima (ASIO: entradas 1-2 da interface; Windows Audio: o mic padrao de gravacao do Windows).", [30, 546], 440, "left", 1);
+	g.drawMultiLineText("Vale para todos os programas. Se o som apertar com tudo ligado, use um valor menor.", [290, 710], 560, "left", 1);
 });
 
 // relê a lista de pianos e as gravações dos pianos elétricos
@@ -5288,8 +5290,13 @@ inline function settingsSave()
 	for (k in SET_PARAMS) o[k] = kvGet(k);
 	SETTINGS_FILE.writeObject(o);
 }
+// VOLUME DA SAIDA (0.31.0): reforço geral em dB, igual para todos os programas. No motor o padrão é
+// 0 (o som de antes); no painel nasce em +6 e o que o usuário escolher fica no settings.json
+const var SET_SAIDA_DB = [0, 3, 6, 9, 12];
+const var SET_SAIDA_PADRAO = 6;
 inline function settingsLoad()
 {
+	kvSet("OutputBoost", SET_SAIDA_PADRAO);
 	if (!isDefined(SETTINGS_FILE) || !SETTINGS_FILE.isFile()) return;
 	local o = SETTINGS_FILE.loadAsObject();
 	if (!isDefined(o)) return;
@@ -5382,8 +5389,17 @@ inline function onSetMic(component, value)
 SetMicIn.setControlCallback(onSetMic);
 SetMicGain.setControlCallback(onSetMic);
 
+const var SetSaida = setCombo("SetSaida", "0 dB (como antes)\n+3 dB\n+6 dB (padrao)\n+9 dB\n+12 dB", 30, 700, 240);
+inline function onSetSaida(component, value)
+{
+	kvSet("OutputBoost", SET_SAIDA_DB[Math.range(Math.round(value) - 1, 0, 4)]);
+	settingsSave();
+}
+SetSaida.setControlCallback(onSetSaida);
+
 inline function settingsShow()
 {
+	SetSaida.setValue(Math.range(Math.round(kvGet("OutputBoost") / 3), 0, 4) + 1);
 	SetMulti.setValue(kvGet("MidiMulti"));
 	for (i = 0; i < 3; i++)
 	{

@@ -465,7 +465,10 @@ pub const X_FM4_AA: usize = X_SYN3_BASE + 4 * SYN3_N;
 pub const X_RHODES_VAR: usize = X_FM4_AA + 4;
 pub const X_WURLI_VAR: usize = X_RHODES_VAR + 1;
 pub const X_CLAV_VAR: usize = X_RHODES_VAR + 2;
-pub const NUM_PARAMS: usize = X_RHODES_VAR + 3;
+/// VOLUME DA SAIDA em dB (desde a 0.31.0): reforço geral depois do MASTER e antes da proteção de
+/// pico. É do instrumento, não do programa (a tela SETTINGS guarda). 0 dB = o som de antes.
+pub const X_OUT_BOOST: usize = X_RHODES_VAR + 3;
+pub const NUM_PARAMS: usize = X_OUT_BOOST + 1;
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
 /// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
@@ -829,6 +832,9 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_CLAV_VAR {
             return Some(("ClavVariant".into(), 0.0, (CLAV_VARIANTES.len() - 1) as f32, 0.0));
+        }
+        if i == X_OUT_BOOST {
+            return Some(("OutputBoost".into(), 0.0, 18.0, 0.0));
         }
         if i >= X_FM4_AA {
             return Some((format!("{}Fm4AntiAlias", ["", "SynB", "SynC", "SynD"][i - X_FM4_AA]), 0.0, 1.0, 0.0));
@@ -1541,6 +1547,8 @@ pub struct KvEngine {
     os_hold: usize,
     sec: [Section; 3],
     master_gain: f32,
+    /// VOLUME DA SAIDA, já em ganho linear (1 = 0 dB)
+    out_boost: f32,
     master_smooth: f32,
     /// SETTINGS de MIDI
     midi_multi: bool,
@@ -1648,6 +1656,7 @@ impl KvEngine {
             os_hold: 0,
             sec: [Section::new(), Section::new(), Section::new()],
             master_gain: 1.0,
+            out_boost: 1.0,
             master_smooth: 1.0,
             midi_multi: false,
             midi_ch: [1, 2, 3],
@@ -1872,7 +1881,7 @@ impl KvEngine {
     }
 
     fn apply_other(&mut self, i: usize, v: f32) {
-        if (X_RHODES_VAR..NUM_PARAMS).contains(&i) {
+        if (X_RHODES_VAR..X_OUT_BOOST).contains(&i) {
             self.apply_ep_variant();
             return;
         }
@@ -2199,6 +2208,7 @@ impl KvEngine {
                 self.trafo.update();
             }
             P_MASTER_GAIN => self.master_gain = v,
+            X_OUT_BOOST => self.out_boost = 10f32.powf(v.clamp(0.0, 18.0) / 20.0),
             x if (P_SEC_BASE..P_SEC_BASE + 3 * SEC_STRIDE).contains(&x) => {
                 let s = (x - P_SEC_BASE) / SEC_STRIDE;
                 match (x - P_SEC_BASE) % SEC_STRIDE {
@@ -3441,7 +3451,7 @@ impl KvEngine {
             self.work[s].add_to(n, out_l, out_r);
         }
         // ---- master ----
-        let target = self.master_gain * self.expression;
+        let target = self.master_gain * self.expression * self.out_boost;
         let mut sm = self.master_smooth;
         // mixagem -> transformador (console) -> efeitos do master -> fita -> CALOR do master
         self.trafo.process(&mut out_l[..n], &mut out_r[..n]);
@@ -3944,6 +3954,28 @@ pub(crate) mod tests {
         assert!(pk > 0.8, "pico {pk}: a proteção não deveria esmagar o som");
     }
 
+    /// VOLUME DA SAIDA: +6 dB sobe o som exatamente 6 dB enquanto a proteção não age, e a saída
+    /// continua abaixo de 0 dBFS com o reforço no máximo.
+    #[test]
+    fn volume_da_saida_sobe_o_som_sem_estourar() {
+        let toca = |db: f32, teclas: &[u8], vel: u8| {
+            let mut e = only(SEC_PIANO);
+            e.set_param(idx("PianoModel"), 1.0);
+            e.set_param(idx("OutputBoost"), db);
+            render(&mut e, 0.2); // o volume anda devagar até o valor novo
+            for k in teclas {
+                e.note_on(*k, vel);
+            }
+            render(&mut e, 1.0).0
+        };
+        let (a, b) = (toca(0.0, &[60], 80), toca(6.0, &[60], 80));
+        let db = 20.0 * (rms(&b) / rms(&a)).log10();
+        assert!((db - 6.0).abs() < 0.05, "subiu {db} dB");
+        let c = toca(18.0, &[36, 43, 48, 52, 55, 60, 64, 67], 127);
+        let pk = c.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(pk < 1.0 && pk > 0.8, "pico {pk}");
+    }
+
     #[test]
     fn camadas_do_synth_somam_e_tem_parametros_proprios() {
         let mut e = only(SEC_SYNTH);
@@ -3982,7 +4014,8 @@ pub(crate) mod tests {
         assert_eq!(idx("Fm4Op1Level"), X_SYN3_BASE);
         assert_eq!(idx("SynDFm4Feedback"), X_FM4_AA - 1);
         assert_eq!(idx("SynDFm4AntiAlias"), X_RHODES_VAR - 1);
-        assert_eq!(idx("ClavVariant"), NUM_PARAMS - 1);
+        assert_eq!(idx("ClavVariant"), X_OUT_BOOST - 1);
+        assert_eq!(idx("OutputBoost"), NUM_PARAMS - 1);
         assert_eq!(idx("SynBUniDetune"), X_SYN2_BASE + SYN2_N);
         assert_eq!(idx("UniDetune"), X_SYN2_BASE);
     }

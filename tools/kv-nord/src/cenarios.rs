@@ -210,6 +210,9 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     for n in 1..crate::ep::WURLI_VARIANTES.len() { add(&mut v, format!("pno_wurli_var{n}"), only("Piano"), &[("PianoModel", 3.0), ("WurliVariant", n as f32), rot(3)]); }
     for n in 1..crate::clav::CLAV_VARIANTES.len() { add(&mut v, format!("pno_clav_var{n}"), only("Piano"), &[("PianoModel", 4.0), ("ClavVariant", n as f32), rot(3)]); }
     add(&mut v, "pno_clav_var4_pedal".into(), only("Piano"), &[("PianoModel", 4.0), ("ClavVariant", 4.0), rot(1)]);
+    // VOLUME DA SAIDA (0.31.0): o reforço geral no piano baixo e no órgão alto (a proteção age)
+    add(&mut v, "saida_6db_rhodes".into(), only("Piano"), &[("PianoModel", 1.0), ("OutputBoost", 6.0), rot(7)]);
+    add(&mut v, "saida_12db_b3".into(), only("Organ"), &[("OutputBoost", 12.0), rot(7)]);
     v
 }
 
