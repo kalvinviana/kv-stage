@@ -1,5 +1,6 @@
 ﻿<#
 KV Stage - atualiza o PC com a versao mais nova do GitHub (roteiro de teste base, passos 1 a 3).
+Para fazer tudo de uma vez (isto, o no, o KVStage.exe e os testes): build\Atualizar-Tudo.ps1.
 
 Como rodar (PowerShell, com o HISE e o KV Stage FECHADOS):
   powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-KV.ps1
@@ -8,17 +9,21 @@ Opcoes:
   -SemAvx2      usa a kv_nord.dll comum mesmo se o processador tiver AVX2
                 (sem opcao, o atualizador confere o processador e usa a dll AVX2, mais
                 rapida, quando ele tem AVX2; o som das duas e o mesmo)
-  -SemScripts   nao copia os scripts do HISE (so o motor e as ferramentas)
+  -SemScripts   nao copia os scripts nem as imagens do HISE (so o motor e as ferramentas)
   -SemGit       nao atualiza a pasta do repositorio (C:\KV\kv-stage)
+  -SemEsperar   se o GitHub ainda estiver gerando a kv_nord.dll desta versao, para na hora
+                (sem opcao, espera ate 45 minutos, sem trocar nada no PC enquanto isso)
   -Raiz D:\KV   outra pasta do KV (padrao: KV_ROOT ou C:\KV)
 
 O que faz:
   1. Atualiza C:\KV\kv-stage com o main do GitHub (so se nao houver mudancas locais).
+     Depois confere se a kv_nord.dll publicada ja e a desta versao: o GitHub leva de 25 a 40
+     minutos para gerar a dll, e scripts novos com dll velha ficam sem som.
   2. Guarda a kv_nord.dll e os scripts atuais em C:\KV\backup\<data-hora>. Se o ultimo backup
      ja tem os mesmos arquivos, nao cria outro.
   3. Baixa a kv_nord.dll nova do ramo builds e poe em C:\KV\KVStage (a AVX2 se o
      processador tiver AVX2).
-  4. Copia os scripts de kv-stage\hise\Scripts para C:\KV\KVStage\Scripts.
+  4. Copia os scripts de kv-stage\hise\Scripts e as imagens de kv-stage\hise\Images para C:\KV\KVStage.
   5. Copia o project_info.xml (a versao) e o codigo do no (kv_engine.h e kv_piano.h), com backup.
   6. Poe a coluna SYN D antes do EDITAR e do SETTINGS na lista de pecas do projeto do HISE
      (XmlPresetBackups\KVStageUIData\KVStageDesktop.xml), para ela ficar atras dos menus.
@@ -34,14 +39,16 @@ param(
     [switch]$Avx2,
     [switch]$SemAvx2,
     [switch]$SemScripts,
-    [switch]$SemGit
+    [switch]$SemGit,
+    [switch]$SemEsperar
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Base = 'https://github.com/kalvinviana/kv-stage/raw/builds'
+# KV_BUILDS_URL so e usado pelo teste (tools\qa\testar-atualizar-tudo.ps1)
+$Base = if ($env:KV_BUILDS_URL) { $env:KV_BUILDS_URL } else { 'https://github.com/kalvinviana/kv-stage/raw/builds' }
 $Repo = Join-Path $Raiz 'kv-stage'
 $KV = Join-Path $Raiz 'KVStage'
 $Ferramentas = Join-Path $Raiz 'ferramentas'
@@ -94,6 +101,36 @@ if (-not $SemGit) {
     } finally { Pop-Location }
 }
 
+# 1b. A dll publicada e a desta versao? Compara o commit dela (versao.txt) com o do repositorio, so nas
+# pastas que mudam a dll e o no. Ate aqui nada foi trocado no PC.
+function DllPublicada {
+    # devolve 'ok', 'gerando' ou 'nao sei' (sem internet, ou commit que este repositorio nao tem)
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -Uri "$Base/kv-nord/versao.txt"
+        $v = $r.Content; if ($v -is [byte[]]) { $v = [Text.Encoding]::UTF8.GetString($v) }
+    } catch { return 'nao sei' }
+    if ("$v" -notmatch '\(([0-9a-f]{7,40})\)') { return 'nao sei' }
+    $commit = $Matches[1]
+    $ErrorActionPreference = 'Continue'   # no PowerShell 5.1 o stderr do git viraria erro
+    git -C $Repo cat-file -e "$commit^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0) { return 'nao sei' }
+    git -C $Repo diff --quiet $commit HEAD -- tools/kv-nord hise/DspNetworks 2>$null
+    if ($LASTEXITCODE -eq 0) { return 'ok' }
+    if ($LASTEXITCODE -eq 1) { return 'gerando' }
+    return 'nao sei'
+}
+if (Test-Path (Join-Path $Repo '.git')) {
+    Passo 'Conferindo se o GitHub ja gerou a kv_nord.dll desta versao'
+    $limite = (Get-Date).AddMinutes(45)
+    $estado = DllPublicada
+    if ($estado -eq 'gerando' -and -not $SemEsperar) {
+        Aviso 'o GitHub ainda esta gerando a dll (leva de 25 a 40 minutos). Vou esperar; nada foi trocado no PC. Para desistir: Ctrl+C'
+        while ($estado -ne 'ok' -and (Get-Date) -lt $limite) { Start-Sleep -Seconds 60; $estado = DllPublicada }
+    }
+    if ($estado -eq 'gerando') { Parar 'a kv_nord.dll desta versao ainda nao esta no GitHub. Rode de novo daqui a pouco; se passar de uma hora, a geracao falhou no GitHub' }
+    if ($estado -eq 'ok') { Ok 'a dll publicada e a desta versao' } else { Aviso 'nao consegui comparar a dll publicada com o repositorio; sigo mesmo assim' }
+}
+
 # 2. Backup do que vai ser trocado
 function MesmaPasta($a, $b) {
     if (-not ((Test-Path $a) -and (Test-Path $b))) { return ((Test-Path $a) -eq (Test-Path $b)) }
@@ -105,6 +142,27 @@ function Guardar($arquivo) {
     # so para o que vai mesmo ser trocado; a pasta pode nao existir ainda
     New-Item -ItemType Directory -Force $Backup | Out-Null
     Copy-Item $arquivo $Backup -Force
+}
+function CopiarNovos($de, $para, $guardarEm) {
+    # copia so os que mudaram, com a data da copia: assim da para saber se o KVStage.exe foi gerado
+    # antes ou depois. Com $guardarEm, o arquivo antigo vai antes para essa pasta do backup.
+    $trocados = 0
+    $de = (Get-Item $de).FullName
+    foreach ($f in Get-ChildItem -Recurse -File $de) {
+        $rel = $f.FullName.Substring($de.Length + 1)
+        $destino = Join-Path $para $rel
+        if (MesmoArquivo $f.FullName $destino) { continue }
+        if ($guardarEm -and (Test-Path $destino)) {
+            $copia = Join-Path (Join-Path $Backup $guardarEm) $rel
+            New-Item -ItemType Directory -Force (Split-Path $copia) | Out-Null
+            Copy-Item -Force $destino $copia
+        }
+        New-Item -ItemType Directory -Force (Split-Path $destino) | Out-Null
+        Copy-Item -Force $f.FullName $destino
+        (Get-Item $destino).LastWriteTime = Get-Date
+        $trocados++
+    }
+    return $trocados
 }
 Passo "Guardando a versao atual em $(Join-Path $Raiz 'backup')"
 $dll = Join-Path $KV 'kv_nord.dll'
@@ -156,7 +214,9 @@ $usarAvx2 = $Avx2 -or ($temAvx2 -and -not $SemAvx2)
 if ($Avx2 -and -not $temAvx2) { Aviso 'voce pediu -Avx2, mas o teste diz que o processador nao tem AVX2; se o KV nao abrir, rode de novo com -SemAvx2' }
 $origem = if ($usarAvx2) { 'kv-nord/avx2/kv_nord.dll' } else { 'kv-nord/kv_nord.dll' }
 try { Baixar $origem $dll } catch { Parar "nao consegui baixar a kv_nord.dll ($($_.Exception.Message)); a antiga continua no lugar" }
-$versao = (Invoke-WebRequest -UseBasicParsing -Uri "$Base/kv-nord/versao.txt").Content.Trim()
+$versao = (Invoke-WebRequest -UseBasicParsing -Uri "$Base/kv-nord/versao.txt").Content
+if ($versao -is [byte[]]) { $versao = [Text.Encoding]::UTF8.GetString($versao) }
+$versao = $versao.Trim()
 Ok "kv_nord.dll trocada: $versao$(if ($usarAvx2) { ' (AVX2)' } else { ' (comum)' })"
 
 # 4. Scripts do HISE
@@ -167,8 +227,20 @@ if (-not $SemScripts) {
         Aviso "nao achei $novos; scripts nao copiados"
     } else {
         New-Item -ItemType Directory -Force $scriptsKV | Out-Null
-        Copy-Item -Recurse -Force (Join-Path $novos '*') $scriptsKV
-        Ok 'scripts copiados (os antigos estao no backup)'
+        $trocados = CopiarNovos $novos $scriptsKV ''
+        Ok $(if ($trocados) { "$trocados script(s) trocado(s) (os antigos estao no backup)" } else { 'os scripts ja estavam iguais' })
+    }
+}
+
+# 4. Imagens do painel (botoes, faders, knobs, fundo): entram no KVStage.exe quando ele e gerado
+if (-not $SemScripts) {
+    Passo 'Copiando as imagens do painel'
+    $imagens = Join-Path (Join-Path $Repo 'hise') 'Images'
+    if (-not (Test-Path $imagens)) {
+        Aviso "nao achei $imagens; imagens nao copiadas"
+    } else {
+        $trocados = CopiarNovos $imagens (Join-Path $KV 'Images') 'Images'
+        Ok $(if ($trocados) { "$trocados imagem(ns) trocada(s) (as antigas estao no backup)" } else { 'as imagens ja estavam iguais' })
     }
 }
 

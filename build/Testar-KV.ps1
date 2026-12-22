@@ -9,6 +9,7 @@ Opcoes:
                 WhatsApp, Steam, OneDrive, Dropbox e Zoom (pergunta antes; o HISE e o KV Stage
                 voce fecha), liga o plano Alto desempenho (Otimizar-Windows.ps1 -SemAbrir) e
                 espera 20 s. Para voltar o plano de energia: Otimizar-Windows.ps1 -Desfazer
+  -SemPerguntar com -Limpar, fecha sem perguntar (o build\Atualizar-Tudo.ps1 pergunta antes, no comeco)
   -Rapido       mede cada cenario de CPU por 2 s (o normal e 4 s) e pula o serrilhado
   -Raiz C:\KV   pasta do KV (padrao C:\KV)
 
@@ -32,7 +33,8 @@ Nao muda nada no KV Stage, nos scripts, na dll nem no Windows.
 param(
     [string]$Raiz = 'C:\KV',
     [switch]$Rapido,
-    [switch]$Limpar
+    [switch]$Limpar,
+    [switch]$SemPerguntar
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -98,7 +100,7 @@ try {
 
     if ($Limpar) {
         Passo 'Limpando o PC antes de medir'
-        if (@(ProgramasKV).Count) {
+        if (@(ProgramasKV).Count -and -not $SemPerguntar) {
             Write-Host '   O HISE ou o KV Stage esta aberto. Feche voce mesmo (pode ter algo sem salvar) e aperte Enter.' -ForegroundColor Yellow
             [void](Read-Host '   Enter para continuar')
         }
@@ -108,7 +110,7 @@ try {
             Write-Host "   Vou fechar: $nomes" -ForegroundColor Yellow
             Write-Host '   Salve o que precisar antes. O navegador fecha inteiro, inclusive a conversa com o Claude: o teste' -ForegroundColor Yellow
             Write-Host '   continua sozinho e o relatorio fica em C:\KV\testes\relatorio.txt. O Chrome e o Edge oferecem reabrir as abas.' -ForegroundColor Yellow
-            $r = Read-Host '   Enter para fechar (ou N e Enter para nao fechar nada)'
+            $r = if ($SemPerguntar) { '' } else { Read-Host '   Enter para fechar (ou N e Enter para nao fechar nada)' }
             if ($r -notmatch '^[nN]') {
                 foreach ($p in $lista) { try { if ($p.MainWindowHandle -ne [IntPtr]::Zero) { [void]$p.CloseMainWindow() } } catch { } }
                 $limite = (Get-Date).AddSeconds(10)
