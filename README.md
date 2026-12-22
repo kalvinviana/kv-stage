@@ -8,7 +8,8 @@ A tela SETTINGS do programa mostra a versão e o build do motor que está rodand
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
 técnica (o que foi achado, medido, corrigido e o que falta) está no
-[relatório da auditoria](docs/relatorio-auditoria.md).
+[relatório da auditoria](docs/relatorio-auditoria.md). O que ainda falta fazer (no PC, nas suas decisões e
+no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
 
 ## Como funciona
 
@@ -166,7 +167,7 @@ desenha as telas. A legenda e o jeito de rodar estão no `LEIA-ME.txt` da pasta.
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
 | `layout/` | Layout oficial do painel e os esboços da tela Boutique |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
-| `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real e o quadro do plano mestre |
+| `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre e as pendências |
 | `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
 | `Scripts/`, `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31) |
