@@ -1885,9 +1885,9 @@ const var EDIT_PAGES = {
 		["FEnvRelease", "RELEASE"], ["FEnvInvertOn", "INVERTIDO", 1],
 		["KeyTrack", "TECLADO"], ["VelFilter", "FORCA NO FILTRO"], ["FilterDrive", "DRIVE"], ["HpCutoff", "PASSA-ALTAS"], ["HpRes", "RES PASSA-ALTAS"],
 		["RingDepth", "ANEL"], ["RingSpeed", "VELOCIDADE"], ["RingEnv", "ENV NO ANEL"],
-		["Osc2Level", "OSC 2 NIVEL"], ["Osc2Waveform", "SERRA/PULSO/TRI/SENO/ANEL", 1], ["Osc2Pitch", "OSC 2 SEMITONS", 1], ["Osc2Detune", "OSC 2 CENTS"],
+		["Osc2Level", "OSC 2 NIVEL"], ["Osc2Waveform", "SERRA PULSO TRI SENO ANEL", 1], ["Osc2Pitch", "OSC 2 SEMITONS", 1], ["Osc2Detune", "OSC 2 CENTS"],
 		["SubLevel", "SUB OSC"], ["NoiseLevel", "RUIDO"], ["EnvOscCtrl", "ENV NO OSC CTRL"],
-		["VelAmp", "FORCA NO VOLUME"], ["Accent", "ACENTO 303"], ["GlideMode", "GLIDE SEMPRE / LIGADO", 1], ["NotePrioMode", "ULTIMA/GRAVE/AGUDA", 1]
+		["VelAmp", "FORCA NO VOLUME"], ["Accent", "ACENTO 303"], ["GlideMode", "GLIDE SEMPRE / LIGADO", 1], ["NotePrioMode", "ULTIMA / GRAVE / AGUDA", 1]
 	],
 	// MORPH / ARPEJO: o arpejador seguindo o TEMPO e o MORPH (a roda, o aftertouch e o pedal
 	// de expressão movem vários ajustes ao mesmo tempo; 0 = não move, + abre, - fecha)
@@ -1912,7 +1912,7 @@ const var EDIT_GROUPS = {
 	"synthx": [["CARATER", 3, "k"], ["FM", 2, "k"], ["DESEMPENHO", 1, "k"], ["VOCODER", 8, "k"]],
 	"synthc": [["UNISON", 2, "k"], ["ENVELOPE DO FILTRO", 6, "k"], ["FILTRO", 5, "k"], ["ANEL (CS-80)", 3, "k"],
 		["OSCILADORES", 7, "k"], ["TOQUE E VOZ", 4, "k"]],
-	"synthm": [["ARPEJO NO TEMPO", 1, "k"], ["MORPH: RODA", 6, "k"], ["MORPH: AFTERTOUCH", 6, "k"], ["MORPH: PEDAL", 6, "k"]],
+	"synthm": [["ARPEJO", 1, "k"], ["MORPH: RODA", 6, "k"], ["MORPH: AFTERTOUCH", 6, "k"], ["MORPH: PEDAL", 6, "k"]],
 	"master": [["FITA", 4, "k"], ["TRANSFORMADOR", 2, "k"], ["CALOR", 1, "k"]]
 };
 // SOBREAMOSTRAGEM (0 desligada, 1 econômica, 2 máxima), quando o parâmetro existe: vale para o
@@ -2058,7 +2058,13 @@ EditPanel.setPaintRoutine(function(g)
 	g.drawAlignedText(this.data.title, [112, 14, tw, 34], "left");
 	g.setFont("Arial", 13);
 	g.setColour(0xFFFFE3E1);
-	g.drawFittedText(this.data.sub, [112, 50, hasHead ? 670 : 1030, 20], "left", 1, 0.8);
+	// na página do synth o botão CLASSICOS começa em x 470: a ajuda fica em 2 linhas antes dele
+	if (hasHead)
+	{
+		g.setFont("Arial", 12);
+		g.drawFittedText(this.data.sub, [112, 48, 346, 32], "left", 2, 0.8);
+	}
+	else g.drawFittedText(this.data.sub, [112, 50, 1030, 20], "left", 1, 0.8);
 	// seletor INSTRUMENTO (synth), com a marca HIBRIDO quando há bloco emprestado ou motor/filtro trocado
 	if (hasHead)
 	{
@@ -2763,6 +2769,75 @@ inline function synPlan(ci, om, ft, slots, pick, opts)
 	}
 	return plan;
 }
+// abre as colunas de cada fileira até a largura da página, para os nomes não encostarem um no
+// outro. As quebras de fileira não mudam. Cada knob ganha no fim a largura da coluna dele.
+inline function synSpread(plan)
+{
+	local n = [];
+	local add = [];
+	local col = [];
+	local used = 0;
+	local cols = 0;
+	local i = 0;
+	local j = 0;
+	local bx = 0;
+	for (i = 0; i < plan.boxes.length; i++)
+	{
+		n.push(Math.round((plan.boxes[i][2] - 20) / EK_COL));
+		add.push(0);
+		col.push(EK_COL);
+	}
+	for (i = 0; i < plan.boxes.length; i++)
+	{
+		if (plan.boxes[i][1] == plan.slotY)
+		{
+			// vaga do EMPRESTAR: a caixa é fixa, só os knobs de dentro se abrem
+			cols = 0;
+			for (kn in plan.knobs)
+				if (kn[3] == plan.slotY + 24 && kn[2] >= plan.boxes[i][0] && kn[2] < plan.boxes[i][0] + SY_SLOT_W) cols++;
+			if (cols > 0) col[i] = Math.min(EK_COL + 36, Math.floor((SY_SLOT_W - 20) / cols));
+		}
+		else
+		{
+			used = 0;
+			cols = 0;
+			for (j = 0; j < plan.boxes.length; j++)
+				if (plan.boxes[j][1] == plan.boxes[i][1])
+				{
+					used = Math.max(used, plan.boxes[j][0] + plan.boxes[j][2]);
+					cols = cols + n[j];
+				}
+			add[i] = Math.max(0, Math.min(36, Math.floor((SY_X1 - used) / cols)));
+			col[i] = EK_COL + add[i];
+		}
+	}
+	// primeiro os knobs (pela posição antiga da caixa), depois as caixas
+	local nx = [];
+	for (i = 0; i < plan.boxes.length; i++)
+	{
+		bx = plan.boxes[i][0];
+		for (j = 0; j < i; j++)
+			if (plan.boxes[j][1] == plan.boxes[i][1]) bx = bx + n[j] * add[j];
+		nx.push(bx);
+	}
+	for (kn in plan.knobs)
+	{
+		for (i = 0; i < plan.boxes.length; i++)
+		{
+			if (kn.length == 4 && kn[3] == plan.boxes[i][1] + 24 && kn[2] >= plan.boxes[i][0] && kn[2] < plan.boxes[i][0] + plan.boxes[i][2])
+			{
+				kn[2] = nx[i] + 10 + Math.round((kn[2] - plan.boxes[i][0] - 10) / EK_COL) * col[i];
+				kn.push(col[i]);
+			}
+		}
+	}
+	for (i = 0; i < plan.boxes.length; i++)
+	{
+		plan.boxes[i][0] = nx[i];
+		plan.boxes[i][2] = plan.boxes[i][2] + n[i] * add[i];
+	}
+	return plan;
+}
 // </syn-plan>
 
 // botões da página do synth: instrumento < >, SAIDA, e os de cada vaga
@@ -2773,6 +2848,8 @@ const var SaidaBtn = makeEditButtonIn("SaidaBtn", "SAIDA / AMP / VOCODER", 514, 
 const var ClassicBtn = makeEditButtonIn("ClassicBtn", "CLASSICOS: ENV FILTRO / OSC 2 / ANEL", 470, 36, 316, 30);
 // MORPH / ARPEJO: a roda, o aftertouch e o pedal movendo vários ajustes; arpejo no TEMPO
 const var MorphBtn = makeEditButtonIn("MorphBtn", "MORPH / ARPEJO", 756, 642, 200, 36);
+// abre a tela BOUTIQUE (o clique é ligado no KVBoutique.js); lugar e largura no editFooter
+const var BqOpenBtn = makeEditButtonIn("BqOpenBtn", "ABRIR BOUTIQUE", 514, 642, 280, 36);
 const var SY_ADD = [];
 const var SY_PREV = [];
 const var SY_NEXT = [];
@@ -2870,7 +2947,7 @@ inline function synVals()
 	for (i = 0; i < SYN_ED.items.length; i++)
 	{
 		local it = SYN_IT[SYN_ED.items[i]];
-		vals.push([SYN_ED.vpos[i][0], SYN_ED.vpos[i][1], EK_COL - 6, synFmt(it, kvGet(it.p))]);
+		vals.push([SYN_ED.vpos[i][0], SYN_ED.vpos[i][1], SYN_ED.vpos[i][2], synFmt(it, kvGet(it.p))]);
 	}
 	EditPanel.data.vals = vals;
 }
@@ -2879,7 +2956,7 @@ inline function synHeader()
 	local l = LAYER.syn;
 	local ci = SYN_ED.inst[l];
 	EditPanel.data.title = "SYNTH  -  CAMADA " + LAYER_ABC[l];
-	EditPanel.data.sub = "Motor " + LISTS.osc[Math.round(kvGet("OscMode"))] + " + filtro " + LISTS.filter[Math.round(kvGet("FilterType"))] + (ci > 0 ? ". Embaixo: EMPRESTAR um bloco de outro instrumento." : ". LIVRE mostra os ajustes basicos; os dos classicos ficam em CLASSICOS.");
+	EditPanel.data.sub = "Motor " + LISTS.osc[Math.round(kvGet("OscMode"))] + " + filtro " + LISTS.filter[Math.round(kvGet("FilterType"))] + (ci > 0 ? ". Embaixo: EMPRESTAR um bloco de outro instrumento." : ". LIVRE: ajustes basicos; mais ajustes em CLASSICOS.");
 	EditPanel.data.head = {inst: SYN_INST[ci].n, hybrid: synHybrid(l)};
 }
 // põe os knobs e os botões das vagas no lugar
@@ -2899,7 +2976,7 @@ inline function synLayout()
 		SYN_ED.opts[s] = ci > 0 && SYN_ED.slots[l][s] < 0 ? synOptions(ci, SYN_ED.slots[l], s) : [];
 		if (SYN_ED.pick[s] >= SYN_ED.opts[s].length) SYN_ED.pick[s] = -1;
 	}
-	local plan = synPlan(ci, om, ft, SYN_ED.slots[l], SYN_ED.pick, SYN_ED.opts);
+	local plan = synSpread(synPlan(ci, om, ft, SYN_ED.slots[l], SYN_ED.pick, SYN_ED.opts));
 	local labels = [];
 	SYN_ED.items = [];
 	SYN_ED.vpos = [];
@@ -2915,12 +2992,12 @@ inline function synLayout()
 			k.set("defaultValue", r[2]);
 			k.set("stepSize", isDefined(it.s) ? it.s : ((r[1] - r[0]) > 20 ? 1 : 0.01));
 			k.set("middlePosition", isDefined(it.m) ? it.m : (r[0] + r[1]) / 2);
-			k.setPosition(e[2] + (EK_COL - EK_SIZE) / 2, e[3], EK_SIZE, EK_SIZE);
+			k.setPosition(e[2] + (e[4] - EK_SIZE) / 2, e[3], EK_SIZE, EK_SIZE);
 			k.setValue(kvGet(it.p));
 			k.set("visible", true);
-			labels.push([e[2], e[3] + EK_SIZE + 3, EK_COL, e[1], 14]);
+			labels.push([e[2] + 3, e[3] + EK_SIZE + 3, e[4] - 6, e[1], 14]);
 			SYN_ED.items.push(e[0]);
-			SYN_ED.vpos.push([e[2] + 3, e[3] + EK_SIZE + 19]);
+			SYN_ED.vpos.push([e[2] + (e[4] - Math.min(e[4] - 6, 84)) / 2, e[3] + EK_SIZE + 19, Math.min(e[4] - 6, 84)]);
 			idx++;
 		}
 	}
@@ -3526,6 +3603,42 @@ inline function editPickSize(page)
 		}
 	}
 }
+// quanto cada coluna de knob pode abrir na fileira dela, usando a sobra até x 744 (as quebras de
+// fileira são as mesmas do editFits); sem isso os nomes ficam colados e sobra espaço à direita
+inline function editSpread(page, ks, kc)
+{
+	local x = 28;
+	local row = 0;
+	local rows = [];
+	local ends = [28];
+	local cols = [0];
+	local add = [];
+	local i = 0;
+	for (g in EDIT_GROUPS[page])
+	{
+		local bw = g[1] * (g[2] == "r" ? 70 : (g[2] == "m" ? 170 : kc)) + 16;
+		if (x + bw > 744) { x = 28; row++; ends.push(28); cols.push(0); }
+		rows.push(row);
+		if (g[2] != "r" && g[2] != "m") cols[row] = cols[row] + g[1];
+		x += bw + 12;
+		ends[row] = x - 12;
+		if (g[0] == "LESLIE")
+		{
+			if (x + 206 > 744) { x = 28; row++; ends.push(28); cols.push(0); }
+			x += 218;
+			ends[row] = x - 12;
+		}
+	}
+	for (st in irSideBlocks(page))
+	{
+		if (x + irWidth(st) > 744) { x = 28; row++; ends.push(28); cols.push(0); }
+		x += irWidth(st) + 12;
+		ends[row] = x - 12;
+	}
+	for (i = 0; i < rows.length; i++)
+		add.push(cols[rows[i]] > 0 ? Math.max(0, Math.min(36, Math.floor((744 - ends[rows[i]]) / cols[rows[i]]))) : 0);
+	return add;
+}
 // distribui os blocos da esquerda (x 28..744) em fileiras e põe cada controle no lugar
 inline function editLayout(page)
 {
@@ -3542,10 +3655,13 @@ inline function editLayout(page)
 	local lesY = 222;
 	editPickSize(page);
 	local ks = EK_NOW.size;
+	local add = editSpread(page, ks, EK_NOW.col);
+	local gi = 0;
 	for (g in EDIT_GROUPS[page])
 	{
 		local n = g[1];
-		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : EK_NOW.col);
+		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : EK_NOW.col + add[gi]);
+		gi++;
 		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : ks + 34);
 		local bw = n * cw + 16;
 		local bh = ih + 34;
@@ -3579,7 +3695,7 @@ inline function editLayout(page)
 				k.setPosition(cx + (cw - ks) / 2, cy + 2, ks, ks);
 				k.setValue(kvGet(e[0]));
 				k.set("visible", true);
-				labels.push([cx, cy + ks + 5, cw, e[1], 26]);
+				labels.push([cx + 3, cy + ks + 5, cw - 6, e[1], 26]);
 				idx++;
 			}
 		}
@@ -3639,6 +3755,20 @@ inline function editLayout(page)
 	EditPanel.data.labels = labels;
 }
 
+// rodapé do EDITAR: a página do synth tem 8 botões, as outras no máximo 6; cada caso tem as suas
+// medidas (com as antigas, SAIDA, MORPH, BOUTIQUE e RESTAURAR ficavam um em cima do outro)
+inline function editFooter(page)
+{
+	local synth = page == "synth";
+	MasterBtn.setPosition(28, 642, synth ? 90 : 130, 36);
+	SoundSave.setPosition(synth ? 128 : 170, 642, synth ? 118 : 160, 36);
+	SoundDel.setPosition(synth ? 256 : 342, 642, synth ? 118 : 160, 36);
+	SaidaBtn.setPosition(384, 642, 180, 36);
+	MorphBtn.setPosition(574, 642, 140, 36);
+	BqOpenBtn.setPosition(synth ? 724 : 514, 642, synth ? 150 : 280, 36);
+	EditRestore.setPosition(synth ? 884 : 812, 642, synth ? 158 : 180, 36);
+	EditClose.setPosition(synth ? 1052 : 1004, 642, synth ? 90 : 138, 36);
+}
 inline function editOpen(page)
 {
 	editPage = page;
@@ -3652,6 +3782,7 @@ inline function editOpen(page)
 	PianoDirBtn.set("visible", page == "piano" || page == "ep");
 	SoundSave.set("visible", syn || page == "organ");
 	SoundDel.set("visible", syn || page == "organ");
+	editFooter(page);
 	SaidaBtn.set("visible", page == "synth");
 	ClassicBtn.set("visible", page == "synth");
 	MorphBtn.set("visible", page == "synth");
