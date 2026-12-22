@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.33.1** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.34.0** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -42,7 +42,8 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
 - **Manutenção a cada 5 PRs:** uma rodada automática procura sobras, código sem uso, perda de CPU e documentos
   velhos, sem mudar o som, e abre um PR ([`docs/manutencao.md`](docs/manutencao.md)).
-  Na última (22/12/2026, 0.31.0) o cenário mais pesado gastou 36% menos CPU que na 0.29.0, pelo SIMD.
+  Na última (22/12/2026, 0.32.3) o cenário mais pesado gastou 46% menos CPU que na 0.29.0 com o REALISMO desligado,
+  e 39% menos com ele no Cheio.
 - **QA:** o que cobre testes, revisão, análise estática, regressão e CI/CD, e o que barra um PR, está em
   [`docs/qa.md`](docs/qa.md).
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança
@@ -64,6 +65,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] Recursos de arpejo do Nord e dos VSTs: 32 passos, vagas, suingue, deslize, escala, gravar tocando (0.34.0); precisa recompilar o nó
 - [ ] Editor de arpejo em passos, que também lê o arpejo dos programas do Stage 4 (0.33.0); precisa recompilar o nó
 - [ ] Arpejador no motor FM-X (0.32.5)
 - [ ] REALISMO em todos os motores, com o Rhodes, o Wurlitzer, o Clavinet e os órgãos refeitos (0.32.0)
@@ -88,7 +90,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-53 tarefas pendentes (45 no PC, 5 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 27 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+53 tarefas pendentes (45 no PC, 4 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -369,10 +371,12 @@ estão em `layout/boutique-tela/`, desenhadas pelos próprios scripts num simula
 desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de modelo em
 `layout/boutique-esboco-3/`. Cada pasta tem um `LEIA-ME.txt` (na primeira, dentro de `codigo/`).
 
-**Editor de arpejo** (0.33.0): em SYNTH · MOVIMENTO, no bloco ARPEJO, botão EDITAR PASSOS
-([imagem](layout/boutique-tela/21-editor-arpejo.png)). São 16 passos por camada. A linha escolhe a nota do acorde
-(1 a 8, BAIXO, ACORDE ou PROXIMA, que segue a ORDEM) e cada passo tem volume, duração, altura, repetição, chance e
-lado. O arpejo dos programas `.ns4p` do Nord Stage 4 abre nele e pode ser mudado; o que foi conferido e o que é
+**Editor de arpejo** (0.33.0 e 0.34.0): em SYNTH · MOVIMENTO, no bloco ARPEJO, botão EDITAR PASSOS
+([imagem](layout/boutique-tela/21-editor-arpejo.png)). São até 32 passos e 12 vagas de desenho por camada. A linha
+escolhe a nota do acorde (1 a 8, BAIXO, ACORDE ou PROXIMA, que segue a ORDEM) e cada passo tem volume, duração,
+altura, repetição, chance, lado, brilho, atraso, deslize e em que volta toca. As abas ORDEM, TEMPO, NOTAS e PASSOS
+têm os ajustes gerais (suingue, escala, acorde por tecla, espalhar, grupo e outros), e há EUCLIDES, GROOVE, SORTEAR
+com TRAVAR e GRAVAR tocando. O arpejo dos programas `.ns4p` do Nord Stage 4 abre nele e pode ser mudado; o que foi conferido e o que é
 aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 
 ## Pastas
@@ -383,7 +387,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
-| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
+| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |

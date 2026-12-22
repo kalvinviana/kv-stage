@@ -2,6 +2,26 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #112): manutenção, terceira rodada
+- Rodada automática depois de 9 PRs juntados (#99, #101, #103, #104 e #106 a #110). O motor, o som, os parâmetros e as telas não mudam.
+- **Conta de CPU dos PRs:** `tools/qa/cpu.sh` mede também com o REALISMO no Cheio, que é como o programa nasce. Antes, um PR podia deixar o REALISMO mais pesado sem o teste acusar.
+- **CPU:** o cenário mais pesado gasta 1,4% mais que na 0.31.0 com o REALISMO desligado e 14% mais com ele no Cheio, custo já esperado da 0.32.0.
+- **Correção de números:** as rodadas 1 e 2 contavam também a preparação das wavetables, que oscila. Só com a rotina de áudio, o ganho do SIMD no cenário mais pesado é de 47%, e não 36%. Da 0.19.1 para a 0.29.0 a diferença é de 0,4%: a conclusão da tarefa 91 não muda.
+- **Documentos:** a ficha de CPU ganhou os motores com o REALISMO; VETOR e PPG são os que mais pesam com ele (tarefa 125). A trava do main está anotada como ligada.
+
+## 0.34.0 (22/12/2026, PR #114): todos os recursos de arpejo do Nord e dos VSTs
+- Pedido do Kalvin: "colocar os parâmetros" do Nord e "todos os recursos referente a arpejador" dos VSTs do mercado. A lista saiu do Nord Stage 4, Omnisphere, Serum 2, Pigments, Cthulhu, Stepic, Avenger, Cream, Spire e Hydrasynth. Tudo em BOUTIQUE > SYNTH · MOVIMENTO > EDITAR PASSOS, um por camada, e vale também no FM-X.
+- **Desenho:** até 32 passos (duas páginas) e 12 vagas por camada, gravadas com o programa. A troca de vaga tocando espera o passo, o tempo ou o fim do desenho.
+- **Por passo, além do que já havia:** BRILHO (abre ou fecha o filtro), ATRASO, DESLIZE e QUANDO (toca em voltas alternadas, uma volta de cada quatro ou só na primeira). Cada faixa pode ter um tamanho diferente do desenho.
+- **ORDEM:** mais 10 (UP/DN +, DN/UP, DN/UP +, TOCADA, DE FORA, DE DENTRO, RND sem repetir, PASSEIA, 2 VEZES, 4 VEZES), também no painel do Stage. Desenho para a frente, para trás, vai e volta, sorteado ou passeando, a partir de qualquer passo.
+- **TEMPO:** mais 11 divisões, de 1/1 a 1/64, com ponto e tercina. SUINGUE, DURACAO, ESPALHAR o acorde, HUMANO e RECOMECA (na 1ª tecla, em cada tecla ou seguindo o RELOGIO).
+- **NOTAS:** ACORDE POR TECLA com inversões, ESCALA (12) e TOM, SOBE POR VOLTA, VARIAR, FORCA DA TECLA, COMECA NA NOTA e o que fazer quando o desenho pede uma nota que falta no acorde.
+- **Mais:** VOLTAS antes de parar, SOME / CRESCE nas repetições, SEGURA E SOMA, FORA DO SEGURA (o EXCLUDE do Nord) e GRUPO (as quatro camadas tocam o arpejo da A, o GROUP do Nord).
+- **Ferramentas:** EUCLIDES, GROOVE, DOBRAR, SORTEAR por faixa e TRAVAR, GRAVAR tocando (uma nota ou acorde por passo) e a marca do passo que está soando. A marca é calculada pela tela e some no RELOGIO e nas ordens sorteadas de passo.
+- **O som muda** só nos desenhos com CHANCE ou ORDEM RND da 0.33.0: o sorteio do desenho agora é próprio do arpejo, para sair igual nas camadas em GRUPO (`syn_arp_desenho`, `syn_arp_desenho_rnd` e `syn_fmx_arp_desenho`). As outras 1866 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
+- **329 parâmetros novos no fim da tabela (agora 1433)**; tabela congelada em `compat/tabela-0.34.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+- Ficou de fora: ler e gravar o desenho em arquivo MIDI, e trocar de vaga por uma tecla do teclado. Falta tocar no PC.
+
 ## 0.33.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
 - Pedido do Kalvin: testar todos os botões de todas as telas (STAGE e BOUTIQUE), ver se está tudo bem espaçado e corrigir o que não funciona. Um teste novo clica em cada botão, knob, seletor, lista e visor de 111 telas (STAGE, EDITAR, SETTINGS e BOUTIQUE): 7.833 ações, nenhuma com defeito depois das correções. Ele roda em todo PR.
 - **Duplo clique:** nas listas pulava um passo a mais ou abria a coisa errada; na BOUTIQUE, o duplo clique que volta o knob ao padrão, o do canto da janela e o do arpejo não funcionavam no HISE.

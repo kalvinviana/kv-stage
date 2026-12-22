@@ -277,7 +277,7 @@ fn solta<V: Vf>(x: V, vz: &mut [Voice; MAX_VOICES], ids: &[usize], f: impl Fn(&m
 impl KvSynth {
     /// O som de agora pode ser tocado com as vozes juntas?
     pub fn simd_serve(&self) -> bool {
-        self.smp.is_none() && self.arp == Arp::Off && !self.arp_mexe()
+        self.smp.is_none() && self.arp == Arp::Off && !self.arp_mexe() && !self.arp_nas_vozes()
     }
 
     /// Bloco estéreo com as vozes em grupos de `self.simd` (ou uma por vez, se o som não servir).
