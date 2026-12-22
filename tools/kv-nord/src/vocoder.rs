@@ -52,6 +52,9 @@ pub struct Vocoder {
     makeup_now: f32,
     /// ainda não tocou: os ajustes valem na hora, sem rampa
     fresh: bool,
+    /// simulação das ferramentas de teste: 4 ou 8 bandas juntas (0 = como sempre)
+    pub simd: u8,
+    pub simd_rapido: bool,
 }
 
 impl Vocoder {
@@ -82,6 +85,8 @@ impl Vocoder {
             makeup: 1.0,
             makeup_now: 1.0,
             fresh: true,
+            simd: 0,
+            simd_rapido: false,
         };
         v.update();
         v.makeup_now = v.makeup;
@@ -162,6 +167,16 @@ impl Vocoder {
             }
         }
         let mix = self.mix.clamp(0.0, 1.0);
+        #[cfg(target_arch = "x86_64")]
+        if self.simd != 0 && !mic_mode {
+            if self.simd >= 8 && std::arch::is_x86_feature_detected!("avx2") {
+                // SAFETY: o processador tem AVX2 (conferido na linha de cima)
+                unsafe { self.bandas8(l, r, mix) }
+            } else {
+                self.bandas::<crate::simd::F4>(l, r, mix);
+            }
+            return;
+        }
         for i in 0..l.len() {
             let m = if mic_mode { mic.unwrap().get(i).copied().unwrap_or(0.0) } else { 0.0 };
             let (cl, cr) = (l[i], r[i]);
@@ -203,6 +218,112 @@ impl Vocoder {
             }
             l[i] = cl + (wl - cl) * mix;
             r[i] = cr + (wr - cr) * mix;
+        }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+impl Vocoder {
+    #[target_feature(enable = "avx2")]
+    unsafe fn bandas8(&mut self, l: &mut [f32], r: &mut [f32], mix: f32) {
+        self.bandas::<crate::simd::F8>(l, r, mix);
+    }
+
+    /// SIMULAÇÃO: as bandas (modo VOGAIS) em grupos de 4 ou 8. A soma das bandas segue a ordem de
+    /// sempre (igual bit a bit); com `simd_rapido` ela é feita por pistas.
+    #[inline(always)]
+    fn bandas<V: crate::simd::Vf>(&mut self, l: &mut [f32], r: &mut [f32], mix: f32) {
+        use crate::simd::{limpa, pista, LMAX};
+        const G: usize = MAX_BANDS.div_ceil(4);
+        let c = V::s;
+        let n = self.bands;
+        let ng = n.div_ceil(V::N);
+        // [grupo][filtro]: coeficientes e, por canal, os dois estados
+        let mut k = [[[c(0.0); 5]; 2]; G];
+        let mut z = [[[[c(0.0); 2]; 2]; 2]; G];
+        let (mut ga, mut alvo) = ([c(0.0); G], [c(0.0); G]);
+        macro_rules! junta {
+            ($g:expr, $b:ident => $x:expr) => {{
+                let mut a = [0f32; LMAX];
+                for (j, y) in a[..V::N].iter_mut().enumerate() {
+                    let $b = $g * V::N + j;
+                    if $b < n {
+                        *y = $x;
+                    }
+                }
+                V::load(&a)
+            }};
+        }
+        for g in 0..ng {
+            ga[g] = junta!(g, b => self.gain[b]);
+            alvo[g] = junta!(g, b => self.vowel_gain[b]);
+            for e in 0..2 {
+                for i in 0..5 {
+                    k[g][e][i] = junta!(g, b => self.syn[b][e].partes().0[i]);
+                }
+                for ch in 0..2 {
+                    for i in 0..2 {
+                        z[g][e][ch][i] = junta!(g, b => self.syn[b][e].partes().1[ch][i]);
+                    }
+                }
+            }
+        }
+        let ks = c(self.k_smooth);
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            let x = [*a, *b];
+            let mut s = [0f32; 2];
+            let mut sv = [c(0.0); 2];
+            for g in 0..ng {
+                ga[g] = ga[g] + (alvo[g] - ga[g]) * ks;
+                for ch in 0..2 {
+                    let mut y = c(x[ch]);
+                    for e in 0..2 {
+                        let [b0, b1, b2, a1, a2] = k[g][e];
+                        let q = &mut z[g][e][ch];
+                        let o = b0 * y + q[0];
+                        q[0] = limpa(b1 * y - a1 * o + q[1]);
+                        q[1] = limpa(b2 * y - a2 * o);
+                        y = o;
+                    }
+                    let y = y * ga[g];
+                    if self.simd_rapido {
+                        sv[ch] = sv[ch] + y;
+                    } else {
+                        let mut t = [0f32; LMAX];
+                        y.store(&mut t);
+                        for q in &t[..V::N.min(n - g * V::N)] {
+                            s[ch] += q;
+                        }
+                    }
+                }
+            }
+            if self.simd_rapido {
+                for ch in 0..2 {
+                    for j in 0..V::N {
+                        s[ch] += pista(&sv[ch], j);
+                    }
+                }
+            }
+            if self.makeup_now != self.makeup {
+                self.makeup_now += (self.makeup - self.makeup_now) * self.k_smooth;
+                if (self.makeup - self.makeup_now).abs() < 1e-6 {
+                    self.makeup_now = self.makeup;
+                }
+            }
+            *a = x[0] + (s[0] * self.makeup_now - x[0]) * mix;
+            *b = x[1] + (s[1] * self.makeup_now - x[1]) * mix;
+        }
+        for b in 0..n {
+            let (g, j) = (b / V::N, b % V::N);
+            self.gain[b] = pista(&ga[g], j);
+            for e in 0..2 {
+                let q = self.syn[b][e].partes().1;
+                for ch in 0..2 {
+                    for i in 0..2 {
+                        q[ch][i] = pista(&z[g][e][ch][i], j);
+                    }
+                }
+            }
         }
     }
 }

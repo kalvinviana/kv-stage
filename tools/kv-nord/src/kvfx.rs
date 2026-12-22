@@ -1233,6 +1233,11 @@ const IR_MAX_SECONDS: f32 = 6.0;
 
 use crate::irconv::Fft;
 
+/// SIMULAÇÃO: os efeitos com SIMD (só as ferramentas de teste ligam).
+#[cfg(target_arch = "x86_64")]
+#[path = "kvfx_simd.rs"]
+mod simd;
+
 /// IR pronto para tocar: espectro de cada pedaço e a memória dos blocos de entrada.
 pub struct IrKernel {
     pub index: usize,
@@ -1471,6 +1476,9 @@ pub struct KvFx {
     ready: Receiver<Box<IrKernel>>,
     amp_dirty: bool,
     rev_dirty: bool,
+    /// simulação das ferramentas de teste (`kvfx_simd.rs`; 0 = como sempre)
+    pub simd: u8,
+    pub simd_rapido: bool,
 }
 
 impl KvFx {
@@ -1520,6 +1528,8 @@ impl KvFx {
             ready,
             amp_dirty: true,
             rev_dirty: true,
+            simd: 0,
+            simd_rapido: false,
         };
         f.plate.configure(Reverb::Stage, Color::Normal);
         f
@@ -1692,6 +1702,10 @@ impl KvFx {
                 self.plate.clear();
             }
             self.quiet = 0;
+        }
+        #[cfg(target_arch = "x86_64")]
+        if self.simd != 0 {
+            return self.bloco_simd(&mut l[..n], &mut r[..n], bpm);
         }
         for i in 0..n {
             let [a, b] = self.process([l[i], r[i]], bpm);

@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #91): simulação de SIMD nos 21 motores do synth e nos efeitos, nas ferramentas de teste
+- Pedido do Kalvin: mais um parâmetro nas ferramentas de teste para simular SIMD, depois com todos os motores, na ECONÔMICA e na MÁXIMA, e com os efeitos. **O KV Stage que toca não muda:** o motor só usa isso quando uma ferramenta liga. As 1766 assinaturas do `kv-golden hashes` são as mesmas.
+- **`KV_SIMD=4` ou `KV_SIMD=8`** no kv-bench e no kv-golden: calcula 4 ou 8 notas do synth de uma vez, nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e junta as contas que se repetem nos efeitos (válvula do AMP, REVERB, VOCODER, PHASER, ENSEMBLE, CALOR, FITA, RIG). `KV_SIMD_RAPIDO=1` troca seno, exponencial e potência por polinômios.
+- **`kv-bench simd`** compara tempo e som. Na nuvem, com 8 por vez, 12 notas gastam de 44% (FM-X) a 76% (ACOPLADOS) menos; o VOCODER de 20 bandas, 69% menos; o REVERB e a válvula do AMP, de 20% a 38% menos. Tudo ligado: de 53% para 20% de um núcleo na DESLIGADA e de 83% para 26% na MÁXIMA. Falta medir no PC.
+- **`kv-golden simd`** confere o som bit a bit: 2058 casos (686 cenários nos 3 modos), todos iguais. No GitHub roda na DESLIGADA em cada PR; os testes da biblioteca conferem os outros modos.
+- Detalhes, limites e próximos passos em `docs/simd-vozes.md`.
+
 ## Sem versão nova (22/12/2026, PR #94): repositório e PC organizados
 - Pedido do Kalvin: "deixar tudo organizado tanto no pc como no github, deixa de modo profissional". O som, os parâmetros e as telas não mudam.
 - **PC:** `build/Organizar-PC.ps1` mostra as sobras de `C:\KV`; com `-Aplicar` move para `C:\KV\arquivo` e com `-Desfazer` põe de volta. Nunca apaga.

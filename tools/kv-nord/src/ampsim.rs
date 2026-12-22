@@ -179,6 +179,9 @@ pub struct AmpSim {
     wet_step: f32,
     /// ainda não tocou: ajustes valem na hora, sem rampa
     fresh: bool,
+    /// simulação das ferramentas de teste: os dois canais juntos (0 = como sempre)
+    pub simd: u8,
+    pub simd_rapido: bool,
 }
 
 impl AmpSim {
@@ -224,6 +227,8 @@ impl AmpSim {
             wet: 0.0,
             wet_step: 1.0 / (SWAP_FADE * sr).max(1.0),
             fresh: true,
+            simd: 0,
+            simd_rapido: false,
         };
         a.rebuild(false);
         a
@@ -475,6 +480,10 @@ impl AmpSim {
         let out_g = 10f32.powf(self.level_db / 20.0);
         let mut k = self.blk();
         if self.steady() {
+            #[cfg(target_arch = "x86_64")]
+            if self.simd != 0 {
+                return self.process_simd(l, r, &k, out_g);
+            }
             for i in 0..l.len() {
                 let s = self.frame([l[i], r[i]], &k);
                 l[i] = s[0] * out_g;
@@ -562,6 +571,97 @@ impl AmpSim {
             }
         }
         s
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+use crate::simd::{vabs, vexp, vexp2, vlog2, Bi2, Vf, F4};
+
+/// `sat` nos dois canais. A curva de transistor usa a biblioteca C (ou polinômios, com `rapido`).
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn sat2(kind: Sat, x: F4, bias: f32, tb: f64, rapido: bool) -> F4 {
+    let c = F4::s;
+    match kind {
+        Sat::Tube => x.tanh_offset(bias, tb),
+        Sat::Transistor if rapido => {
+            let a = vabs(x).max(c(1e-12));
+            let y = x / vexp2(c(0.4) * vlog2(c(1.0) + vexp2(c(2.5) * vlog2(a))));
+            let e = vexp((c(2.0) * a).min(c(40.0)), true);
+            y + c(bias) * (c(1.0) - c(2.0) / (e + c(1.0) / e))
+        }
+        Sat::Transistor => {
+            let v = x.lr();
+            F4::par([sat(kind, v[0], bias), sat(kind, v[1], bias)])
+        }
+        Sat::Clean => x / (c(1.0) + c(0.08) * x * x).raiz(),
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+impl AmpSim {
+    /// SIMULAÇÃO: o caminho de sempre (ligado, sem rampa) com os dois canais juntos.
+    fn process_simd(&mut self, l: &mut [f32], r: &mut [f32], k: &Blk, out_g: f32) {
+        let c = F4::s;
+        let rap = self.simd_rapido;
+        let n = self.refl.len();
+        let pega = |q: &Chain| q.f.map(|b| b.em_pistas());
+        let mut ch: [[Bi2; MAX_EQ]; 4] = [pega(&self.pre_eq), pega(&self.pre_post), pega(&self.cab_eq), pega(&self.mic_eq)];
+        let nf = [self.pre_eq.n, self.pre_post.n, self.cab_eq.n, self.mic_eq.n];
+        macro_rules! cadeia {
+            ($i:expr, $x:expr) => {{
+                let mut y = $x;
+                for f in ch[$i][..nf[$i]].iter_mut() {
+                    y = f.run(y);
+                }
+                y
+            }};
+        }
+        let tbs = [self.pre_bias, self.amp_bias].map(|b| crate::fastmath::tanh64(f64::from(b)));
+        let (mut d0, mut d1) = (F4::par([self.dc[0], self.dc[2]]), F4::par([self.dc[1], self.dc[3]]));
+        for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+            let mut s = F4::par([*a, *b]);
+            if k.pre_on {
+                let dry = s;
+                let mut y = cadeia!(0, dry);
+                y = sat2(self.pre_kind, y * c(self.pre_gain) / c(FULL), self.pre_bias, tbs[0], rap) * c(FULL) * c(self.pre_makeup);
+                y = cadeia!(1, y);
+                s = dry + (y - dry) * c(self.pre_mix);
+            }
+            if k.cab_on {
+                let v = s.lr();
+                let m = v[0].abs().max(v[1].abs());
+                self.sag_env += (m - self.sag_env) * self.k_sag;
+                let g = k.amp_drive / (1.0 + self.amp_sag * k.amp_drive * self.sag_env);
+                let y = sat2(self.amp_kind, s * c(g), self.amp_bias, tbs[1], rap) * c(k.amp_makeup);
+                let conv = if self.ir_live { self.ir.active() } else { None };
+                let y = match conv {
+                    Some(q) => F4::par(q.run(y.lr())),
+                    None => cadeia!(2, y) * c(self.cab_makeup),
+                };
+                s = s + (y - s) * c(self.cab_mix);
+                let y = s - d0 + c(0.9995) * d1;
+                d0 = s;
+                d1 = y;
+                s = y;
+            }
+            if k.mic_on {
+                let back = self.refl[(self.refl_w + n - self.refl_d) % n];
+                self.refl[self.refl_w] = s.lr();
+                self.refl_w = (self.refl_w + 1) % n;
+                let dry = s;
+                let y = cadeia!(3, dry + F4::par(back) * c(self.refl_g));
+                s = dry + (y - dry) * c(self.mic_mix);
+            }
+            [*a, *b] = (s * c(out_g)).lr();
+        }
+        for (q, e) in [&mut self.pre_eq, &mut self.pre_post, &mut self.cab_eq, &mut self.mic_eq].into_iter().zip(&ch) {
+            for (f, g) in q.f.iter_mut().zip(e) {
+                f.das_pistas(g);
+            }
+        }
+        let (p, q) = (d0.lr(), d1.lr());
+        self.dc = [p[0], q[0], p[1], q[1]];
     }
 }
 
