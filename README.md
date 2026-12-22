@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.32.0** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.32.3** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -72,11 +72,11 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] Refino de som do ANALOG, DCO, ENSEMBLE, PHASE DIST, WAVETABLE, PPG e VETOR, e ajustes por operador
   do FM 4 OP (0.22.0 a 0.26.0)
 - [ ] Motores FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE (0.20.0 e 0.21.0)
-- [ ] ASIO quando o navegador está usando a UR22 (0.18.2)
+- [ ] Tocar com a UR22 ocupada por outro programa, pelo Windows Audio, sem aviso preso na abertura (0.32.3)
+- [ ] O X fecha o programa mesmo com o áudio parado (vale depois de atualizar o PC e exportar o `.exe`)
 
 Em aberto:
 
-- [ ] O X do `.exe` não fecha o programa (por enquanto, feche pelo Gerenciador de Tarefas)
 - [ ] Mais adiante: comparar os motores com VSTs externos no PC (tarefa 117)
 
 As pendências da auditoria estão nas seções 8 e 9 do [relatório da auditoria](docs/relatorio-auditoria.md) e o
@@ -127,7 +127,8 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
 copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se nada mudou desde o
-último backup, não cria outro. Ele não compila o nó nem gera o `.exe`.
+último backup, não cria outro. Ele também corrige três arquivos do HISE em `C:\KV\hise410`, para o X fechar o programa sem áudio e para o
+programa abrir com som quando o driver está ocupado (`build/Corrigir-HISE.ps1`; `-Desfazer` volta como era). Ele não compila o nó nem gera o `.exe`.
 
 ### 2. Nó do HISE
 
@@ -318,9 +319,11 @@ Depois de tocar, para voltar o Windows como estava:
 powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer
 ```
 
-Se o navegador estiver usando a UR22, o ASIO pode não abrir. Desde a 0.18.2 o KV Stage tenta de novo e,
-se não der, passa sozinho para o Windows Audio na UR22 (com um pouco mais de atraso) e mostra o aviso
-na tela. Com o navegador fechado, SETTINGS > TENTAR ASIO volta para o ASIO. Para o navegador nunca
+Se outro programa (o navegador, por exemplo) estiver usando a UR22, o ASIO pode não abrir. Desde a 0.32.3 o
+KV Stage já abre tocando pelo Windows Audio na UR22 (com um pouco mais de atraso) e mostra o aviso na tela. Se
+o áudio parar no meio do uso, ele troca em uns 6 segundos. Se outro programa travou a UR22 só para ele (modo
+exclusivo), o som sai por outra saída do Windows. Com a placa livre, SETTINGS > TENTAR ASIO volta para o ASIO,
+e a próxima abertura também tenta o ASIO primeiro. Para o navegador nunca
 pegar a UR22, escolha outro aparelho em Configurações > Sistema > Som > Saída.
 
 ## Testes
@@ -380,7 +383,7 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), corrigir no HISE o X da janela e a abertura com o driver ocupado (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4, de 15/12 (PR #31) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua

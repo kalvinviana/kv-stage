@@ -64,4 +64,4 @@ tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrin
 
 | Data | O que foi conferido | Resultado | Defeitos achados |
 |---|---|---|---|
-| 22/12/2026 | PRs #102, #103, #105 e #106 juntos, sobre a 0.32.0 (seria a 0.32.3) | 257 testes, 500 histórias sorteadas e 741 casos de SIMD certos; os 1797 cenários da 0.32.0 iguais bit a bit; nenhum tamanho de bloco fora da tolerância; CPU -0,1%; 51 telas sem erro. Falta o PC | Nenhum no motor nem nas telas. Conflitos só em documentos e no número da versão: juntar na ordem #102, #105, #103, #106 |
+| 22/12/2026 | PRs #102, #103, #105 e #106 juntos, sobre a 0.32.0 (seria a 0.32.3) | 257 testes, 500 histórias sorteadas e 741 casos de SIMD certos; os 1797 cenários da 0.32.0 iguais bit a bit; nenhum tamanho de bloco fora da tolerância; CPU -0,1%; 51 telas sem erro. Falta o PC | Nenhum no motor nem nas telas. Conflitos só em documentos e no número da versão. O #103 e o #106 entraram no main no mesmo dia |
