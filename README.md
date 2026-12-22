@@ -67,10 +67,7 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
   do FM 4 OP (0.22.0 a 0.26.0)
 - [ ] Motores FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE (0.20.0 e 0.21.0)
 - [ ] ASIO quando o navegador está usando a UR22 (0.18.2)
-
-Em aberto:
-
-- [ ] O X do `.exe` não fecha o programa (por enquanto, feche pelo Gerenciador de Tarefas)
+- [ ] O X fecha o programa mesmo com o áudio parado (vale depois de atualizar o PC e exportar o `.exe`)
 
 As pendências da auditoria estão nas seções 8 e 9 do [relatório da auditoria](docs/relatorio-auditoria.md) e o
 que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](docs/limites-conhecidos.md).
@@ -120,7 +117,8 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nord.dll` do ramo `builds`
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
 copia os scripts para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se nada mudou desde o
-último backup, não cria outro. Ele não compila o nó nem gera o `.exe`.
+último backup, não cria outro. Ele também corrige um arquivo do HISE em `C:\KV\hise410` para o X fechar o programa sem áudio
+(`build/Corrigir-HISE.ps1`; `-Desfazer` volta como era). Ele não compila o nó nem gera o `.exe`.
 
 ### 2. Nó do HISE
 

@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #103): o X fecha o programa mesmo com o áudio parado
+- **Defeito:** com o ASIO ocupado ou a placa parada, o X da janela não fechava o `KVStage.exe` e só o Gerenciador de Tarefas resolvia. No Windows, o HISE 4.1.0 só termina de fechar dentro da rotina de áudio, que nesse caso não roda.
+- **Correção:** o X espera o áudio baixar as notas por no máximo 0,7 s e fecha. Um segundo clique fecha na hora.
+- **`build/Corrigir-HISE.ps1`** (novo) faz a mudança em um arquivo do `C:\KV\hise410`, guarda o original e tem `-Desfazer`. O `Atualizar-KV.ps1` roda ele sozinho.
+- **Precisa exportar o `.exe`**, mas não recompilar o HISE nem o nó. O motor, o som e as telas não mudam.
+- Na nuvem, com o programa compilado no Linux e o áudio parado, antes não fechava e agora fecha em 1,1 s. Falta conferir no PC com a UR22.
+
 ## Sem versão nova (22/12/2026, PR #100): manutenção, segunda rodada
 - Rodada automática depois de 5 PRs juntados (#91, #93, #94, #96 e #97). O som, os parâmetros e as telas não mudam: as assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
 - **CPU:** o cenário mais pesado (TUDO + synth A-D na MÁXIMA, bloco 128) gasta 36% menos instruções que na 0.29.0, por causa do SIMD. Com o SIMD desligado, o número é o da rodada anterior.
