@@ -70,7 +70,42 @@ medida, mais ruidosa, dá a mesma ordem.
 
 \* medidos depois, na 0.29.0 (manutenção de 21/12/2026), em outra máquina da nuvem, onde o ANALOG também deu 0,34.
 
-Resumo: uma nota do synth custa de 0,3 a 0,6 ponto, umas 5 a 10 vezes uma nota de piano modelado
+**Esta tabela é de antes do SIMD** (0.30.0): vale para o piano, o órgão e uma nota de synth calculada sozinha. Para
+várias notas juntas, veja a tabela abaixo.
+
+### Synth com o SIMD (0.31.0)
+
+Medido na nuvem em 22/12/2026 (manutenção, rodada 2), com `KV_BENCH_FILTRO="VOZ"`, na dll comum e um núcleo: %
+de um núcleo, sem efeitos. "Uma por vez" é a mesma versão com `KV_SIMD=0`. A medida varia de uma rodada para outra,
+então vale a proporção. O custo por voz deixou de ser fixo, porque as notas são calculadas em grupos.
+
+| Motor | 1 nota | 12 notas, uma por vez | 12 notas, SIMD |
+|---|---|---|---|
+| ANALOG | 1,78 | 5,44 | 2,02 (-63%) |
+| WAVETABLE | 1,46 | 5,78 | 2,61 (-55%) |
+| FM 2 op | 1,45 | 4,86 | 2,39 (-51%) |
+| FM-X | 2,49 | 5,79 | 3,57 (-38%) |
+| PHASE DIST | 1,52 | 6,34 | 2,14 (-66%) |
+| ADITIVO | 1,95 | 8,42 | 3,37 (-60%) |
+| GRANULAR | 1,47 | 5,61 | 2,93 (-48%) |
+| FÍSICO | 1,41 | 6,08 | 2,45 (-60%) |
+| FM 4 op | 2,10 | 8,76 | 4,27 (-51%) |
+| RING/AM | 1,80 | 6,02 | 3,13 (-48%) |
+| DCO | 1,92 | 6,20 | 2,72 (-56%) |
+| PPG | 1,98 | 7,48 | 3,10 (-59%) |
+| VETOR | 1,66 | 9,70 | 4,98 (-49%) |
+| LA | 1,71 | 6,87 | 2,80 (-59%) |
+| iPD | 1,90 | 6,21 | 3,57 (-43%) |
+| ENSEMBLE | 2,13 | 7,66 | 4,27 (-44%) |
+| FORMANTES | 1,60 | 5,98 | 2,28 (-62%) |
+| BANCO DE FILTROS | 1,82 | 7,65 | 3,90 (-49%) |
+| ACOPLADOS | 1,51 | 4,99 | 2,80 (-44%) |
+| RUÍDO | 1,79 | 5,73 | 2,40 (-58%) |
+| RESSÍNTESE | 2,59 | 7,66 | 5,63 (-27%) |
+| ANALOG, unison máximo | 1,87 | 5,35 | 2,15 (-60%) |
+| ANALOG, máxima | 2,69 | 8,77 | 4,48 (-49%) |
+
+Resumo (sem o SIMD): uma nota do synth custa de 0,3 a 0,6 ponto, umas 5 a 10 vezes uma nota de piano modelado
 ou de órgão. Por isso o pior caso do PC é o synth com as 4 camadas (A a D), cada uma com até 12 notas
 e unison: as notas do synth são quase todo o trabalho (o estudo da 0.18.6 já tinha medido uns 70%).
 O "unison máximo" deu quase o mesmo custo por voz que sem unison; o motivo ainda não foi estudado.
