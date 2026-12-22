@@ -477,6 +477,9 @@ struct Voice {
     fb_hist: [f32; 2],
     penv: PitchEnv,
     quiet: u32,
+    /// DESLIZE do arpejo: quanto falta para a altura da nota (semitons) e quanto cai por quadro
+    desl: f32,
+    desl_k: f32,
 }
 
 #[inline]
@@ -656,6 +659,7 @@ impl KvFm {
         v.note = note;
         v.age = self.clock;
         v.quiet = 0;
+        v.desl = 0.0;
         self.sustained[idx] = false;
         v.penv.start(&p, sr);
         for i in 0..NUM_OPS {
@@ -694,6 +698,20 @@ impl KvFm {
                 }
             }
         }
+    }
+
+    /// DESLIZE do arpejo: a última nota tocada começa `semis` semitons longe e chega à altura dela
+    /// em uns `t` segundos.
+    pub fn desliza(&mut self, semis: f32, t: f32) {
+        let k = (-1.0 / (t * self.sr * 0.3)).exp();
+        if let Some(v) = self.voices.iter_mut().filter(|v| v.active).max_by_key(|v| v.age) {
+            (v.desl, v.desl_k) = (semis, k);
+        }
+    }
+
+    /// Alguma voz ainda desliza? (O caminho em SIMD não tem o deslize.)
+    pub fn desliza_agora(&self) -> bool {
+        self.voices.iter().any(|v| v.active && v.desl != 0.0)
     }
 
     /// Solta uma nota (ou todas) sem olhar o pedal: é o fim de um passo do arpejador. Com o
@@ -812,7 +830,11 @@ impl KvFm {
             if !v.active {
                 continue;
             }
-            let pe = v.penv.tick();
+            let mut pe = v.penv.tick();
+            if v.desl != 0.0 {
+                pe += v.desl;
+                v.desl = if v.desl.abs() > 1e-3 { v.desl * v.desl_k } else { 0.0 };
+            }
             let pitch_mul = 2f32.powf((pe + lfo_pitch + bend) / 12.0);
             let mut out = [0.0f32; NUM_OPS];
             let mut voice_sum = 0.0;
