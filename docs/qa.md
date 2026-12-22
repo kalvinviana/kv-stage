@@ -17,9 +17,9 @@ Este documento diz o que cada termo é aqui, onde roda e o que impede um erro de
 
 **Trava do main** (decisão do Kalvin, 22/12/2026): o GitHub só junta um PR com `build`, `Scripts e telas`,
 `Dependências, arquivos gerados e CPU` e `verificar` verdes. Num PR que não toca no código, o `build` é pulado e conta
-como verde. O acesso do Claude não muda as configurações do repositório: quem liga é o Kalvin, em Settings > Rules >
-Rulesets > New ruleset > Import a ruleset, com o arquivo [`trava-do-main.json`](trava-do-main.json). Para desligar, é na
-mesma tela.
+como verde. Ligada em 22/12/2026, em Settings > Rules > Rulesets, sem exceção: enviar direto para o main
+também é recusado. O arquivo [`trava-do-main.json`](trava-do-main.json) é a cópia da regra, para importar de novo se for
+preciso. Só o Kalvin muda ou desliga a trava, na mesma tela.
 
 O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não é automática.
 
@@ -28,7 +28,7 @@ O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não
 | Se o PR... | O que acontece | Quando é de propósito |
 |---|---|---|
 | muda o som de um cenário que já existia, ou tira um cenário | falha em "O som só muda com aviso" | escrever **O som muda** e o que mudou na entrada nova do CHANGELOG |
-| gasta mais de 3% de CPU no cenário mais pesado | falha em "CPU do cenário mais pesado" | escrever **A CPU sobe** e o motivo na entrada nova do CHANGELOG |
+| gasta mais de 3% de CPU no cenário mais pesado, com o REALISMO desligado ou no Cheio | falha em "CPU do cenário mais pesado" | escrever **A CPU sobe** e o motivo na entrada nova do CHANGELOG |
 | usa num script um nome que não existe, repete uma chave ou deixa código que nunca roda | falha em "Análise dos scripts do HISE" | — |
 | faz uma tela dar erro ao abrir ou cola textos no STAGE ou na BOUTIQUE | falha em "Todas as telas abrem"; as imagens ficam no resultado da rodada | — |
 | deixa um botão, knob, seletor ou lista sem efeito, coberto por outro, ou o STAGE mostrando um valor que não é o que vale | falha em "Todos os botões funcionam", com a tela e o botão | — |

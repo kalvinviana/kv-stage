@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.34.0 (22/12/2026, PR #114): todos os recursos de arpejo do Nord e dos VSTs |
+| Versão | 0.34.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 26 (2 de 11 achados, 13 de 25 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 53, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 14:17 (versão 0.34.0) |
+| Itens da auditoria em aberto | 27 (2 de 11 achados, 14 de 26 correções, 4 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 54, 9 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 17:30 (versão 0.34.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 52%** (28 de 54 itens fechados).
+**Auditoria concluída: 51%** (28 de 55 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 12 | 25 | 48% |
+| Correções | 12 | 26 | 46% |
 | Problemas no PC | 2 | 6 | 33% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **28** | **54** | **52%** |
+| **Total** | **28** | **55** | **51%** |
 
-Esperando só o teste no PC: 8 (6.12, 6.14, 6.17, 6.18, 6.19, P1, P2, P4). Com eles aprovados, o total vai a 67%.
+Esperando só o teste no PC: 9 (6.12, 6.14, 6.17, 6.18, 6.19, 6.22, P1, P2, P4). Com eles aprovados, o total vai a 67%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,8 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.34.1 | 22/12/2026 | #113 | — | — | todos os botões e telas testados e corrigidos |
+| sem versão | 22/12/2026 | #112 | — | — | manutenção, terceira rodada |
 | 0.34.0 | 22/12/2026 | #114 | — | — | todos os recursos de arpejo do Nord e dos VSTs |
 | 0.33.0 | 22/12/2026 | #111 | — | — | editor de arpejo em passos, compatível com o Nord |
 | 0.32.5 | 22/12/2026 | #105 | — | — | o arpejador funciona no FM-X |
@@ -367,6 +369,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.19 | Volume baixo com os faders no máximo | Decisão 8.11 | **Testar no PC** (tarefa 106) | 0.31.0 | PR #97: VOLUME DA SAIDA no SETTINGS (0 a +12 dB, nasce em +6). O padrão do motor é 0 e as assinaturas antigas são as mesmas |
 | 6.20 | Comparar os motores com VSTs externos, no PC | Ouvir o REALISMO (tarefa 115) e escolher os VSTs | **A fazer** (tarefa 117) | — | Pedido do Kalvin de 22/12, para mais adiante. Continua a comparação com as bibliotecas Nord (docs/realismo.md) |
 | 6.21 | Revisão do SIMD: ENSEMBLE depois do SPIN, REALISMO com notas roubadas, FÍSICO agudo e FORMANTES para BANCO DE FILTROS | PR #102 | **Feito** | 0.32.4 | 22/12: achados na revisão do código e nas trocas sorteadas do kv-golden; o resto do som é igual bit a bit |
+| 6.22 | Botões, listas e visores do STAGE, EDITAR, SETTINGS e BOUTIQUE: duplo clique, LEDs, valores velhos no STAGE e espaçamento | PR #113 | **Testar no PC** (tarefa 126) | 0.34.1 | 22/12: achados pelo teste que clica em tudo; o som não muda |
 
 <!-- correcoes:fim -->
 

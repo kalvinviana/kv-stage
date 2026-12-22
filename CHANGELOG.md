@@ -3,7 +3,7 @@
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
 ## 0.34.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
-- Pedido do Kalvin: testar todos os botões de todas as telas (STAGE e BOUTIQUE), ver se está tudo bem espaçado e corrigir o que não funciona. Um teste novo clica em cada botão, knob, seletor, lista e visor de 111 telas (STAGE, EDITAR, SETTINGS e BOUTIQUE): 7.833 ações, nenhuma com defeito depois das correções. Ele roda em todo PR.
+- Pedido do Kalvin: testar todos os botões de todas as telas (STAGE e BOUTIQUE), ver se está tudo bem espaçado e corrigir o que não funciona. Um teste novo clica em cada botão, knob, seletor, lista e visor de 129 telas (STAGE, EDITAR, SETTINGS e BOUTIQUE, com o editor de arpejo da 0.34.0): 8.535 ações, nenhuma com defeito depois das correções. Ele roda em todo PR.
 - **Duplo clique:** nas listas pulava um passo a mais ou abria a coisa errada; na BOUTIQUE, o duplo clique que volta o knob ao padrão, o do canto da janela e o do arpejo não funcionavam no HISE.
 - **O STAGE mostra o que está valendo:** depois de abrir um programa Nord ou de mexer na BOUTIQUE ou no EDITAR, os botões (ROTARY, por exemplo), os knobs e os visores do STAGE ficavam com o valor antigo.
 - **Piano na camada B:** a tela mostra a categoria e a posição na lista, e escolher um piano na A e outro na B em seguida não perde mais o primeiro.
@@ -13,6 +13,13 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **LEDs:** clicar em cima da luz agora aciona o botão; antes ela acendia ou apagava sozinha, sem mudar nada.
 - **Espaço e textos:** luzes, visores e nomes do STAGE afastados (havia texto debaixo de knob e um PAN repetido); o EDITAR cobre as seções de baixo até a borda; o SETTINGS não deixa ver o painel atrás; na BOUTIQUE as fileiras vão até a borda e os visores do AMP ficaram maiores.
 - **O som não muda** e a `kv_nord.dll` é igual, fora o número da versão. Nenhum parâmetro novo. **Precisa exportar o `.exe` de novo.** O teste roda num simulador: falta ver no HISE de verdade.
+
+## Sem versão nova (22/12/2026, PR #112): manutenção, terceira rodada
+- Rodada automática depois de 9 PRs juntados (#99, #101, #103, #104 e #106 a #110). O motor, o som, os parâmetros e as telas não mudam.
+- **Conta de CPU dos PRs:** `tools/qa/cpu.sh` mede também com o REALISMO no Cheio, que é como o programa nasce. Antes, um PR podia deixar o REALISMO mais pesado sem o teste acusar.
+- **CPU:** o cenário mais pesado gasta 1,4% mais que na 0.31.0 com o REALISMO desligado e 14% mais com ele no Cheio, custo já esperado da 0.32.0.
+- **Correção de números:** as rodadas 1 e 2 contavam também a preparação das wavetables, que oscila. Só com a rotina de áudio, o ganho do SIMD no cenário mais pesado é de 47%, e não 36%. Da 0.19.1 para a 0.29.0 a diferença é de 0,4%: a conclusão da tarefa 91 não muda.
+- **Documentos:** a ficha de CPU ganhou os motores com o REALISMO; VETOR e PPG são os que mais pesam com ele (tarefa 125). A trava do main está anotada como ligada.
 
 ## 0.34.0 (22/12/2026, PR #114): todos os recursos de arpejo do Nord e dos VSTs
 - Pedido do Kalvin: "colocar os parâmetros" do Nord e "todos os recursos referente a arpejador" dos VSTs do mercado. A lista saiu do Nord Stage 4, Omnisphere, Serum 2, Pigments, Cthulhu, Stepic, Avenger, Cream, Spire e Hydrasynth. Tudo em BOUTIQUE > SYNTH · MOVIMENTO > EDITAR PASSOS, um por camada, e vale também no FM-X.
