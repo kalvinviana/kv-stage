@@ -17,6 +17,7 @@ pub mod limiter;
 pub mod nordfile;
 pub mod oversample;
 pub mod cenarios;
+pub mod efeitos_sim;
 pub mod nordlib;
 #[cfg(test)]
 mod fuzz_leitores;
@@ -25,6 +26,8 @@ pub mod irconv;
 pub mod organ;
 pub mod piano;
 pub mod pool;
+#[cfg(target_arch = "x86_64")]
+pub mod simd;
 pub mod synth;
 pub mod tape;
 pub mod trafo;

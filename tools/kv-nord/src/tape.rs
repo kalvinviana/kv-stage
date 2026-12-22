@@ -10,6 +10,8 @@ pub const OPERATING_LEVEL: f32 = 0.25;
 
 pub struct Tape {
     sr: f32,
+    /// simulação das ferramentas de teste: os dois canais juntos (0 = como sempre)
+    pub simd: u8,
     pub on: bool,
     /// false = 15 IPS (mais grave, mais cor), true = 30 IPS (mais limpo, grave mais alto e curto)
     pub ips30: bool,
@@ -36,6 +38,7 @@ impl Tape {
     pub fn new(sr: f32) -> Self {
         let mut t = Self {
             sr,
+            simd: 0,
             on: false,
             ips30: false,
             drive_db: 0.0,
@@ -77,6 +80,28 @@ impl Tape {
             return;
         }
         let (k, mix) = (self.k, self.mix.clamp(0.0, 1.0));
+        #[cfg(target_arch = "x86_64")]
+        if self.simd != 0 {
+            // SIMULAÇÃO: os dois canais juntos (som igual bit a bit)
+            use crate::simd::{entre, Vf, F4};
+            let c = F4::s;
+            let mut f = [&self.pre, &self.de, &self.bump, &self.hp, &self.hf].map(|q| q.em_pistas());
+            for (a, b) in l.iter_mut().zip(r.iter_mut()) {
+                let dry = F4::par([*a, *b]);
+                // `tape_curve`
+                let u = entre(f[0].run(dry) * c(k), -3.0, 3.0);
+                let u2 = u * u;
+                let mut y = u / (c(1.0) + u * u / c(3.0) + u2 * u2 / c(45.0)).raiz() / c(k);
+                for q in f[1..].iter_mut() {
+                    y = q.run(y);
+                }
+                [*a, *b] = (dry + (y - dry) * c(mix)).lr();
+            }
+            for (q, e) in [&mut self.pre, &mut self.de, &mut self.bump, &mut self.hp, &mut self.hf].into_iter().zip(&f) {
+                q.das_pistas(e);
+            }
+            return;
+        }
         for i in 0..l.len() {
             for (ch, x) in [&mut l[i], &mut r[i]].into_iter().enumerate() {
                 let dry = *x;

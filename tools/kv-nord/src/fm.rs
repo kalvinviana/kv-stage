@@ -506,6 +506,11 @@ fn amp_of(steps: f32) -> f32 {
     }
 }
 
+/// SIMULAÇÃO: 4 ou 8 vozes de uma vez (só as ferramentas de teste usam).
+#[cfg(target_arch = "x86_64")]
+#[path = "fm_simd.rs"]
+mod simd;
+
 pub struct KvFm {
     sr: f32,
     pub patch: FmPatch,
@@ -850,6 +855,13 @@ impl KvFm {
                 v.quiet = 0;
             }
         }
+        self.saida(sum, car_gain)
+    }
+
+    /// A soma das vozes pelo conversor do DX7 (GRAIN).
+    #[inline]
+    fn saida(&mut self, sum: f32, car_gain: f32) -> f32 {
+        let grain = self.grain;
         let mut y = sum * car_gain;
         if grain > 0.0 {
             // conversor do DX7: 12 bits com 3 bits de expoente (mais ruído nos sons fortes)

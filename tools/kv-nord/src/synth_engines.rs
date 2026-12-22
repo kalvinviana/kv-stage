@@ -13,6 +13,11 @@ use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 use std::sync::OnceLock;
 
+/// SIMULAÇÃO: os motores em 4 ou 8 vozes de uma vez (ver `synth_simd.rs`).
+#[cfg(target_arch = "x86_64")]
+#[path = "synth_engines_simd.rs"]
+pub(crate) mod simd;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Engine {
     Analog,
@@ -1004,6 +1009,22 @@ impl ExtVoice {
     /// nível medido na gravação naquele ponto do tempo; o giro só é recalculado quando a altura
     /// anda mais de 0,05% (vibrato e glide em degraus de menos de 1 cent).
     fn resynth(&mut self, sub: u8, table: usize, f: f32, ctrl: f32, sr: f32) -> f32 {
+        let n = self.resynth_prepara(sub, table, f, ctrl, sr);
+        let mut y = 0.0;
+        for k in 0..n {
+            let [c, s] = self.rs_rot[k];
+            let (a, b) = (self.re[k], self.im[k]);
+            self.re[k] = a * c - b * s;
+            self.im[k] = a * s + b * c;
+            self.rs_amp[k] += self.rs_inc[k];
+            y += self.im[k] * self.rs_amp[k];
+        }
+        y * 0.7
+    }
+
+    /// RESSÍNTESE: zona, giros e rampas antes de cada amostra; devolve quantos parciais tocam.
+    #[inline]
+    fn resynth_prepara(&mut self, sub: u8, table: usize, f: f32, ctrl: f32, sr: f32) -> usize {
         use crate::ressintese::{Zone, NP};
         const BLOCO: u32 = 16;
         let key = (table, sub);
@@ -1012,7 +1033,7 @@ impl ExtVoice {
             self.rs_zone = Some(Zone::nearest(table, f));
             self.rs_f = 0.0;
         }
-        let Some(z) = self.rs_zone else { return 0.0 };
+        let Some(z) = self.rs_zone else { return 0 };
         let n = match sub {
             1 => 16,
             2 => 8,
@@ -1053,20 +1074,41 @@ impl ExtVoice {
             }
         }
         self.rs_cnt -= 1;
-        let mut y = 0.0;
-        for k in 0..n {
-            let [c, s] = self.rs_rot[k];
-            let (a, b) = (self.re[k], self.im[k]);
-            self.re[k] = a * c - b * s;
-            self.im[k] = a * s + b * c;
-            self.rs_amp[k] += self.rs_inc[k];
-            y += self.im[k] * self.rs_amp[k];
-        }
-        y * 0.7
+        n
     }
 
     pub fn set_held(&mut self, h: bool) {
         self.held = h;
+    }
+
+    /// ADITIVO: a amplitude de cada parcial.
+    #[inline]
+    fn add_amplitudes(&mut self, sub: u8, f: f32, ctrl: f32) {
+        // amplitudes: só recalculadas quando a forma ou o OSC CTRL mudam (nas vogais,
+        // também quando a altura anda mais de 0,1%: o formante depende de f·r)
+        let ck = ctrl.to_bits();
+        let (ks, kc, kf) = self.add_key;
+        if ks != sub || kc != ck || (sub == 4 && (f - kf).abs() > kf * 1e-3) {
+            self.add_key = (sub, ck, f);
+            let tilt = 2.0 - 1.8 * ctrl;
+            for k in 0..32 {
+                let r = if sub == 3 { BELL[k % 8] * (1 + k / 8) as f32 } else { (k + 1) as f32 };
+                self.add_amp[k] = match sub {
+                    0 => 1.0 / (k as f32 + 1.0).powf(tilt * 0.6),
+                    1 => if k % 2 == 0 { 1.0 / (k as f32 + 1.0).powf(tilt * 0.6) } else { 0.0 },
+                    2 => match k + 1 {
+                        1 | 2 | 3 | 4 | 6 | 8 => 1.0 / (1.0 + k as f32 * (0.3 - 0.25 * ctrl)),
+                        _ => 0.0,
+                    },
+                    3 => 1.0 / (1.0 + k as f32 * (1.5 - ctrl)),
+                    _ => {
+                        let fr = f * r;
+                        let a = (-((fr - 650.0) / 220.0).powi(2)).exp() + 0.7 * (-((fr - 1100.0) / 260.0).powi(2)).exp() + 0.3 * (-((fr - 2600.0) / 400.0).powi(2)).exp();
+                        a * (0.4 + ctrl) + 0.15 / (k as f32 + 1.0)
+                    }
+                };
+            }
+        }
     }
 
     /// Uma amostra (mono) do motor.
@@ -1139,31 +1181,7 @@ impl ExtVoice {
             }
             Engine::Additive => {
                 let mut y = 0f32;
-                // amplitudes: só recalculadas quando a forma ou o OSC CTRL mudam (nas vogais,
-                // também quando a altura anda mais de 0,1%: o formante depende de f·r)
-                let ck = ctrl.to_bits();
-                let (ks, kc, kf) = self.add_key;
-                if ks != sub || kc != ck || (sub == 4 && (f - kf).abs() > kf * 1e-3) {
-                    self.add_key = (sub, ck, f);
-                    let tilt = 2.0 - 1.8 * ctrl;
-                    for k in 0..32 {
-                        let r = if sub == 3 { BELL[k % 8] * (1 + k / 8) as f32 } else { (k + 1) as f32 };
-                        self.add_amp[k] = match sub {
-                            0 => 1.0 / (k as f32 + 1.0).powf(tilt * 0.6),
-                            1 => if k % 2 == 0 { 1.0 / (k as f32 + 1.0).powf(tilt * 0.6) } else { 0.0 },
-                            2 => match k + 1 {
-                                1 | 2 | 3 | 4 | 6 | 8 => 1.0 / (1.0 + k as f32 * (0.3 - 0.25 * ctrl)),
-                                _ => 0.0,
-                            },
-                            3 => 1.0 / (1.0 + k as f32 * (1.5 - ctrl)),
-                            _ => {
-                                let fr = f * r;
-                                let a = (-((fr - 650.0) / 220.0).powi(2)).exp() + 0.7 * (-((fr - 1100.0) / 260.0).powi(2)).exp() + 0.3 * (-((fr - 2600.0) / 400.0).powi(2)).exp();
-                                a * (0.4 + ctrl) + 0.15 / (k as f32 + 1.0)
-                            }
-                        };
-                    }
-                }
+                self.add_amplitudes(sub, f, ctrl);
                 // giro de cada parcial nesta amostra: nos harmônicos (r = k+1) o giro do parcial
                 // k+1 é o do k vezes o da fundamental (uma multiplicação complexa em vez de um
                 // seno e um cosseno por parcial); no sino (razões inarmônicas) seno e cosseno

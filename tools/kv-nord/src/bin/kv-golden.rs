@@ -16,6 +16,8 @@
 //! `kv-golden medidas <pasta> [pasta_b] [saida.md]`: números de timbre por cenário (pico, RMS,
 //! brilho = centroide espectral, ataque, cauda dos últimos 0,3 s, largura estéreo); com duas
 //! pastas, a diferença de B para A nos cenários que mudaram.
+//! KV_SIMD=4|8 renderiza com a simulação das vozes do synth juntas (src/synth_simd.rs), em
+//! qualquer comando; `kv-golden simd [filtro]` confere que ela não muda o som, bit a bit.
 //! `kv-golden cobertura [filtro]`: parâmetros do motor que nenhum cenário mexe.
 //! Roteiros (dez/2026): o pseudoparâmetro "Roteiro" de cada cenário escolhe o que se toca (arpejo,
 //! pedal, nota repetida, curva de força, pontas do teclado, staccato, trilo, acordes; ver
@@ -37,7 +39,17 @@ fn render(params: &[(String, f32)]) -> Vec<f32> {
 /// Mesmo roteiro com outra taxa, outro tamanho de bloco e, se pedir, a SOBREAMOSTRAGEM.
 /// Com 48 kHz e blocos de 256 é exatamente o `render` de sempre.
 fn render_cfg(params: &[(String, f32)], sr: usize, bloco: usize, os: Option<f32>) -> Vec<f32> {
+    render_simd(params, sr, bloco, os, None).0
+}
+
+/// `render_cfg` com a simulação de SIMD escolhida aqui (vozes por vez) ou, com
+/// `None`, a do KV_SIMD. Devolve também as amostras do synth feitas [uma voz por vez, em SIMD].
+fn render_simd(params: &[(String, f32)], sr: usize, bloco: usize, os: Option<f32>, simd: Option<u8>) -> (Vec<f32>, [u64; 2]) {
     let mut e = KvEngine::new(sr as f32);
+    match simd {
+        Some(n) => e.set_simd(n),
+        None => e.simd_do_ambiente(),
+    };
     if let Some(v) = os { e.set_param(idx("OversampleMode"), v); }
     let rot = roteiro_de(&e, params);
     let total = sr * 3;
@@ -53,7 +65,8 @@ fn render_cfg(params: &[(String, f32)], sr: usize, bloco: usize, os: Option<f32>
         for i in 0..bloco { out.push(l[i]); out.push(r[i]); }
         c += bloco;
     }
-    out
+    let q = e.simd_quadros();
+    (out, q)
 }
 
 /// Aplica os parâmetros do cenário (e abre o banco de teste, se pedir) e devolve o roteiro.
@@ -72,6 +85,7 @@ fn roteiro_de(e: &KvEngine, params: &[(String, f32)]) -> usize {
 fn render_exato(params: &[(String, f32)], bloco: usize) -> Vec<f32> {
     let sr = 48_000usize;
     let mut e = KvEngine::new(sr as f32);
+    e.simd_do_ambiente();
     let rot = roteiro_de(&e, params);
     let total = sr * 3;
     let ev = eventos(rot, sr);
@@ -219,6 +233,40 @@ fn main() {
             if pior.0 > f64::NEG_INFINITY { println!("maior diferença: {:.1} dB do sinal ({})", pior.0, pior.1); }
             if falhas > 0 { std::process::exit(1); }
         }
+        "simd" => {
+            // Simulação de SIMD (vozes do synth e contas dos efeitos juntas): em todos os cenários, o
+            // som com 4 e com 8 por vez tem de ser igual, bit a bit, ao de sempre.
+            let filt = a.get(2).cloned().unwrap_or_default();
+            // cada cenário com a SOBREAMOSTRAGEM desligada, econômica e máxima (KV_GOLDEN_OS escolhe uma)
+            let modos: Vec<f32> = std::env::var("KV_GOLDEN_OS").ok().and_then(|v| v.parse().ok()).map_or(vec![0.0, 1.0, 2.0], |v| vec![v]);
+            let lista: Vec<_> = scenarios().into_iter().filter(|(n, _)| n.contains(&filt)).flat_map(|(n, p)| modos.iter().map(|&m| (format!("{n} [{}]", ["desligada", "econômica", "máxima"][m as usize]), p.clone(), m)).collect::<Vec<_>>()).collect();
+            let nucleos = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).max(1);
+            let prox = std::sync::atomic::AtomicUsize::new(0);
+            // por cenário: amostras do synth em SIMD e as larguras em que o som mudou
+            let res: Vec<std::sync::Mutex<(f64, Vec<u8>)>> = lista.iter().map(|_| Default::default()).collect();
+            std::thread::scope(|sc| {
+                for _ in 0..nucleos {
+                    sc.spawn(|| loop {
+                        let i = prox.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if i >= lista.len() { break; }
+                        let r = |n| render_simd(&lista[i].1, 48_000, 256, Some(lista[i].2), Some(n));
+                        let (o8, q) = r(8);
+                        let (o0, o4) = (r(0).0, r(4).0);
+                        let igual = |x: &[f32]| x.len() == o0.len() && x.iter().zip(&o0).all(|(p, q)| p.to_bits() == q.to_bits());
+                        let mudou = [(4u8, &o4), (8, &o8)].iter().filter(|(_, o)| !igual(o)).map(|(n, _)| *n).collect();
+                        *res[i].lock().unwrap() = (q[1] as f64, mudou);
+                    });
+                }
+            });
+            let (mut cobertos, mut mudaram) = (0, 0);
+            for ((nome, _, _), r) in lista.iter().zip(&res) {
+                let r = r.lock().unwrap();
+                if r.0 > 0.0 { cobertos += 1; }
+                if !r.1.is_empty() { mudaram += 1; println!("MUDOU {nome:44} com {:?} vozes por vez", r.1); }
+            }
+            println!("{} casos (cenário x modo), {cobertos} com vozes do synth em SIMD; {} iguais bit a bit com 4 e com 8 por vez, {mudaram} mudaram", lista.len(), lista.len() - mudaram);
+            if mudaram > 0 { std::process::exit(1); }
+        }
         "spectrum" => {
             // A/B quando o algoritmo muda de propósito (ex.: sobreamostragem): o atraso dos
             // filtros impede comparar amostra a amostra, então compara o espectro médio (Welch)
@@ -292,7 +340,7 @@ fn main() {
             println!("roteiros: {}", ROTEIROS.iter().enumerate().map(|(i, n)| format!("{i} {n}")).collect::<Vec<_>>().join(", "));
         }
         _ => {
-            eprintln!("uso: kv-golden render|compare|hashes|blocos|spectrum|relatorio|verificar|medidas|cobertura (ver o começo de kv-golden.rs)");
+            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|spectrum|relatorio|verificar|medidas|cobertura (ver o começo de kv-golden.rs)");
             std::process::exit(2);
         }
     }

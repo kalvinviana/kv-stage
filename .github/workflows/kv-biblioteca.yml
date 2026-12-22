@@ -91,6 +91,13 @@ jobs:
         working-directory: tools/kv-nord
         shell: bash
         run: ./target/release/kv-golden.exe blocos
+      # os modos ECONÔMICA e MÁXIMA ficam com os testes da biblioteca (os 3 aqui triplicam o tempo)
+      - name: Simulação de SIMD (vozes e efeitos) com o mesmo som, bit a bit
+        working-directory: tools/kv-nord
+        shell: bash
+        env:
+          KV_GOLDEN_OS: "0"
+        run: ./target/release/kv-golden.exe simd
       - name: Nenhum cenário mudo, com NaN ou passando de 0 dBFS (kv-golden verificar)
         working-directory: tools/kv-nord
         shell: bash
