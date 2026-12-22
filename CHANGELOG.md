@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.35.0 (22/12/2026, PR #116): luzes do STAGE e visores da BOUTIQUE ao vivo
+- Pedido do Kalvin, com esboço aprovado: as luzes ao lado dos faders eram só pintura e os visores eram calculados dos ajustes. Agora o motor manda o som para a tela.
+- **STAGE:** uma coluna verde por fader, que cresce com o volume da camada, com uma barrinha laranja na ponta que guarda o ponto mais alto e desce atrasada. Com a camada ou o motor desligado, ela cai devagar até o final.
+- **BOUTIQUE:** a forma de onda é a do som que está tocando; a curva do filtro anda com o envelope, o LFO e o teclado, com o espectro atrás; um ponto percorre os envelopes e o LFO; o ESPECTRO é medido; os quadros de nível, que eram cinza, mostram piano, synth, órgão e master com o pico em laranja e um osciloscópio. Sem som, volta o desenho calculado.
+- **Só a tela aberta anima:** com a BOUTIQUE aberta as luzes do STAGE param, e o contrário. O MODO PALCO desliga tudo. Sons e funções seguem iguais nas duas.
+- Continuam parados: operadores do FM, tabela de formas, drawbars, curva de toque e faixas do teclado. Nas camadas em FM-X, o ponto do envelope e o do filtro não aparecem.
+- **Botões:** a borda direita dos faders saía cortada; a sombra de uma posição vazava para a seguinte (sombra solta no alto do SYN D e risco escuro em cima dos botões apertados); a sombra dos knobs girava junto com eles. As 12 tiras de imagem foram refeitas e `tools/qa/sombras.py` confere todas em todo PR.
+- **O som não muda** e nenhum parâmetro novo entra nos programas: o "Visores" existe só no nó do HISE. Novo teste `tools/qa/testar-aovivo.js`. **Precisa recompilar o nó do HISE e exportar o `.exe`.** Com o nó antigo, as telas ficam como antes.
+
 ## 0.34.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
 - Pedido do Kalvin: testar todos os botões de todas as telas (STAGE e BOUTIQUE), ver se está tudo bem espaçado e corrigir o que não funciona. Um teste novo clica em cada botão, knob, seletor, lista e visor de 129 telas (STAGE, EDITAR, SETTINGS e BOUTIQUE, com o editor de arpejo da 0.34.0): 8.535 ações, nenhuma com defeito depois das correções. Ele roda em todo PR.
 - **Duplo clique:** nas listas pulava um passo a mais ou abria a coisa errada; na BOUTIQUE, o duplo clique que volta o knob ao padrão, o do canto da janela e o do arpejo não funcionavam no HISE.

@@ -32,6 +32,8 @@ O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não
 | usa num script um nome que não existe, repete uma chave ou deixa código que nunca roda | falha em "Análise dos scripts do HISE" | — |
 | faz uma tela dar erro ao abrir ou cola textos no STAGE ou na BOUTIQUE | falha em "Todas as telas abrem"; as imagens ficam no resultado da rodada | — |
 | deixa um botão, knob, seletor ou lista sem efeito, coberto por outro, ou o STAGE mostrando um valor que não é o que vale | falha em "Todos os botões funcionam", com a tela e o botão | — |
+| faz as luzes ou os visores pararem, ou animarem na tela fechada | falha em "Luzes do STAGE e visores da BOUTIQUE ao vivo" | — |
+| corta a sombra ou o brilho de um botão | falha em "Nenhuma sombra ou brilho dos botões cortado" | — |
 | muda a tabela do motor sem gerar de novo o `KVParams.js` e o `kv_engine.h` | falha em "iguais à tabela do motor" | rodar o `gen_hise.py` |
 | usa uma dependência com falha de segurança conhecida | falha em `cargo audit` | — |
 
@@ -56,6 +58,8 @@ node tools/qa/analisar-scripts.js        # scripts do HISE
 node tools/qa/testar-telas.js telas      # abre todas as telas e grava as imagens na pasta telas
 node tools/qa/testar-botoes.js           # clica em tudo, em todas as telas (uns 2 minutos)
 node tools/qa/testar-botoes.js organ     # só as telas com "organ" no nome
+node tools/qa/testar-aovivo.js           # luzes do STAGE e visores da BOUTIQUE, com um motor de mentira
+python3 tools/qa/sombras.py              # sombras e brilhos dos botões cortados (numpy e pillow)
 tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrind)
 ```
 
