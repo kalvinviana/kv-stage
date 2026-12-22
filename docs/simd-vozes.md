@@ -144,12 +144,16 @@ juntar. Com 2 notas o ganho já é de 15% a 39%, e com 4, em blocos de 64, de 39
   todos os filtros, envelopes, LFO, vibrato, MORPH e glide, nos 3 modos da SOBREAMOSTRAGEM.
 - **Uma voz por vez dentro do grupo:** os filtros de época (SEM, MS-20 e os outros) e, na ECONÔMICA e na
   MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP.
-- **De fora:** uma nota sozinha, arpejo e amostras Nord no synth, piano e órgão.
+- **De fora:** uma nota sozinha, arpejo (no FM-X, só enquanto uma nota desliza) e amostras Nord no synth, piano e órgão.
 
 Código: `tools/kv-nord/src/simd.rs` (as contas de 4 e 8), `synth_simd.rs`, `synth_engines_simd.rs`,
 `fm_simd.rs`, `oversample_simd.rs` e `kvfx_simd.rs`; no VOCODER, CALOR, FITA e RIG, dentro do próprio arquivo.
 O caminho de uma nota por vez (`render_frame`, `ExtVoice::tick` e o `process` de cada efeito) continua no código e é a
 referência dos testes: quem mudar uma conta de um lado tem de mudar do outro, e o `kv-golden simd` acusa se esquecer.
+O `kv-golden trocas` (e o teste `simd_trocas`, com 42 casos) troca parâmetros, efeitos e motores ao acaso com notas soando e exige o mesmo som com 0, 4
+e 8. Foi ele, com a revisão de 22/12, que levou à 0.32.4: o ENSEMBLE depois do SPIN lia o lado direito com o atraso
+errado. Os testes de antes não viam porque cada efeito começava do zero.
+
 O teste `pilha` confere que o bloco cabe em 256 KB de pilha, e o `sem_alocacao`, que nada pede memória.
 
 ## O que falta

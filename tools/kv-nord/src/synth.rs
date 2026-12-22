@@ -135,6 +135,36 @@ pub enum Arp {
     Random,
     Poly,
     Gate,
+    // ordens dos VSTs (0.34.0), na ordem de `arpejo::casa_da_vez`
+    UpDownPontas,
+    DownUp,
+    DownUpPontas,
+    Tocada,
+    DeFora,
+    DeDentro,
+    SemRepetir,
+    Passeia,
+    Duas,
+    Quatro,
+}
+
+impl Arp {
+    /// Valor do `ArpMode`
+    pub fn do_valor(i: i32) -> Self {
+        use Arp::*;
+        [Off, Up, Down, UpDown, Random, Poly, Gate, UpDownPontas, DownUp, DownUpPontas, Tocada, DeFora, DeDentro, SemRepetir, Passeia, Duas, Quatro][i.clamp(0, 16) as usize]
+    }
+
+    /// direção em `arpejo::casa_da_vez`
+    fn direcao(self) -> u8 {
+        match self {
+            Arp::Down => 1,
+            Arp::UpDown => 2,
+            Arp::Random => 3,
+            x if x as u8 > Arp::Gate as u8 => x as u8 - 3,
+            _ => 0,
+        }
+    }
 }
 
 /// Forma do 2º oscilador (só no motor ANALOG). RING = anel do OSC 1 com o OSC 2 (como o MS-20).
@@ -171,6 +201,148 @@ pub const ARP_PATTERNS: [[u8; 16]; 9] = [
     [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0],
 ];
 
+/// ArpPattern = 9: em vez de um ritmo pronto toca o DESENHO do editor de arpejo (`ArpPasso`).
+pub const ARP_DESENHO: u8 = ARP_PATTERNS.len() as u8;
+/// Passos do desenho (o tamanho usado é o ArpPatternLength). O Nord vai até 16.
+pub const ARP_PASSOS: usize = 32;
+/// Linhas do desenho: 0..=7 = notas do acorde da grave para a aguda (passando da última, repetem
+/// uma oitava acima), 8 = BAIXO (a mais grave, uma oitava abaixo), 9 = ACORDE inteiro.
+pub const ARP_L_BAIXO: u32 = 8;
+pub const ARP_L_ACORDE: u32 = 9;
+
+/// Um passo do desenho. Cada passo são três parâmetros, números inteiros que cabem sem perda num
+/// f32 (menores que 2^24):
+/// - `ArpStepNotes`: linhas acesas (bits 0..9), volume 0..100 (bits 10..16), repetir 1..4 (menos
+///   1, bits 17..18) e quantos passos o BAIXO dura (bits 19..23; 0 = o mesmo dos outros);
+/// - `ArpStepShape`: duração em vinte avos de passo (bits 0..9), altura + 24 (bits 10..15) e
+///   chance 0..100 (bits 16..22);
+/// - `ArpStepExtra`: linha ORDEM (bit 0: a próxima nota do arpejo, pela direção) e pan 0..100
+///   (bits 1..7, 50 = meio); desde a 0.34.0 BRILHO -64..63 (bits 8..14, complemento de dois), DESLIZE
+///   (bit 15), ATRASO em 32 avos de passo (bits 16..19) e CONDIÇÃO (bits 20..22, `arpejo::condicao`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct ArpPasso {
+    pub linhas: u16,
+    pub volume: f32,
+    pub repete: u8,
+    pub baixo: u8,
+    /// em passos
+    pub dura: f32,
+    pub altura: i8,
+    pub chance: f32,
+    /// linha ORDEM acesa
+    pub ordem: bool,
+    /// 0 = esquerda, 0,5 = meio, 1 = direita
+    pub pan: f32,
+    /// corte do filtro, em oitavas (-4..+4)
+    pub brilho: f32,
+    /// a nota escorrega da anterior até a altura dela
+    pub desliza: bool,
+    /// quanto o passo entra depois da hora, em passos (0..15/32)
+    pub atraso: f32,
+    pub condicao: u8,
+}
+
+pub const ARP_NOTAS_MAX: f32 = 16_777_215.0;
+pub const ARP_NOTAS_DEF: f32 = (80 << 10) as f32;
+pub const ARP_FORMA_MAX: f32 = 8_388_607.0;
+pub const ARP_FORMA_DEF: f32 = (16 + (24 << 10) + (100 << 16)) as f32;
+pub const ARP_EXTRA_MAX: f32 = 16_777_215.0;
+pub const ARP_EXTRA_DEF: f32 = (50 << 1) as f32;
+
+impl ArpPasso {
+    pub fn vazio() -> Self {
+        let mut p = Self { linhas: 0, volume: 0.0, repete: 1, baixo: 0, dura: 0.0, altura: 0, chance: 0.0, ordem: false, pan: 0.5, brilho: 0.0, desliza: false, atraso: 0.0, condicao: 0 };
+        p.set_notas(ARP_NOTAS_DEF);
+        p.set_forma(ARP_FORMA_DEF);
+        p.set_extra(ARP_EXTRA_DEF);
+        p
+    }
+
+    /// Valor do `ArpStepNotes`: linhas (bits), volume e repetir (1..4) e passos do BAIXO (0..31)
+    pub fn notas(linhas: u32, volume: u32, repete: u32, baixo: u32) -> f32 {
+        ((linhas & 0x3FF) | volume.min(100) << 10 | (repete.clamp(1, 4) - 1) << 17 | baixo.min(31) << 19) as f32
+    }
+
+    /// Valor do `ArpStepShape`: duração em vinte avos de passo, altura em semitons e chance 0..100
+    pub fn forma(dura: u32, altura: i32, chance: u32) -> f32 {
+        (dura.clamp(1, 640) | ((altura.clamp(-24, 24) + 24) as u32) << 10 | chance.min(100) << 16) as f32
+    }
+
+    /// Valor do `ArpStepExtra`: linha ORDEM e pan 0..100
+    pub fn extra(ordem: bool, pan: u32) -> f32 {
+        (u32::from(ordem) | pan.min(100) << 1) as f32
+    }
+
+    /// Os ajustes da 0.34.0 no `ArpStepExtra`, para somar ao `extra`: brilho -64..63, deslize, atraso
+    /// 0..15 e condição 0..7
+    pub fn extra2(brilho: i32, desliza: bool, atraso: u32, condicao: u32) -> f32 {
+        ((brilho.clamp(-64, 63) & 0x7F) as u32 * 256 + u32::from(desliza) * 32_768 + atraso.min(15) * 65_536 + condicao.min(7) * 1_048_576) as f32
+    }
+
+    /// Nada aceso: pausa
+    pub fn pausa(&self) -> bool {
+        self.linhas == 0 && !self.ordem
+    }
+
+    pub fn set_extra(&mut self, v: f32) {
+        let x = v.round().clamp(0.0, ARP_EXTRA_MAX) as u32;
+        self.ordem = x & 1 != 0;
+        self.pan = ((x >> 1) & 0x7F).min(100) as f32 / 100.0;
+        let b = ((x >> 8) & 0x7F) as i32;
+        self.brilho = (if b > 63 { b - 128 } else { b }) as f32 / 16.0;
+        self.desliza = (x >> 15) & 1 != 0;
+        self.atraso = ((x >> 16) & 15) as f32 / 32.0;
+        self.condicao = ((x >> 20) & 7) as u8;
+    }
+
+    pub fn set_notas(&mut self, v: f32) {
+        let x = v.round().clamp(0.0, ARP_NOTAS_MAX) as u32;
+        self.linhas = (x & 0x3FF) as u16;
+        self.volume = ((x >> 10) & 0x7F).min(100) as f32 / 100.0;
+        self.repete = ((x >> 17) & 3) as u8 + 1;
+        self.baixo = ((x >> 19) & 31) as u8;
+    }
+
+    pub fn set_forma(&mut self, v: f32) {
+        let x = v.round().clamp(0.0, ARP_FORMA_MAX) as u32;
+        self.dura = (x & 0x3FF).max(1) as f32 / 20.0;
+        self.altura = (((x >> 10) & 0x3F) as i32 - 24).clamp(-24, 24) as i8;
+        self.chance = ((x >> 16) & 0x7F).min(100) as f32 / 100.0;
+    }
+}
+
+/// Nota do desenho que está soando
+#[derive(Clone, Copy)]
+struct ArpSom {
+    nota: u8,
+    /// quanto falta, em passos
+    falta: f32,
+    /// toque que a acendeu (duas linhas podem cair na mesma nota: ela toca uma vez só)
+    toque: u32,
+}
+/// Nota do ESPALHAR esperando a vez
+#[derive(Clone, Copy)]
+struct ArpEspera {
+    /// quanto falta, em passos
+    falta: f32,
+    nota: u8,
+    vel: f32,
+    dura: f32,
+    desliza: bool,
+    brilho: f32,
+    toque: u32,
+}
+/// O desenho como estava antes da troca de vaga: toca até a hora de entrar o novo.
+#[derive(Clone)]
+struct ArpVelho {
+    passos: [ArpPasso; ARP_PASSOS],
+    plen: u8,
+    ini: u8,
+    faixas: [u8; ARP_FAIXAS],
+}
+/// Notas do desenho soando juntas; passando disso a mais antiga é solta.
+const ARP_SONS_MAX: usize = 64;
+
 const MAX_VOICES: usize = 16;
 /// histórico do volume de cada voz (maior que o atraso da sobreamostragem 4x)
 /// velocidade máxima do anel depois do filtro (RingSpeed x envelope)
@@ -196,6 +368,18 @@ impl std::ops::IndexMut<usize> for GHist {
 }
 /// RANGE do arpejador: até 4 oitavas
 const ARP_MAX_RANGE: usize = 4;
+/// O que o arpejador manda para o FM-X
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum ArpEv {
+    On(u8, u8),
+    Off(u8),
+    /// a nota que acabou de entrar escorrega: de quantos semitons e em quanto tempo (s)
+    Desliza(f32, f32),
+    /// solta tudo (acorde do POLY/GATE, fim do arpejo)
+    Solta,
+}
+/// Um passo gera no máximo 128 notas e 2 solturas; a fila é esvaziada a cada amostra.
+const ARP_EV_MAX: usize = 256;
 const MAX_OSC: usize = 7;
 /// DETUNE padrão do unison em cents, de ponta a ponta (os analógicos ficam entre 5 e 15)
 pub const UNI_DETUNE_DEFAULT: f32 = 12.0;
@@ -210,7 +394,12 @@ pub const MORPH_FENV: usize = 3;
 pub const MORPH_LFO: usize = 4;
 pub const MORPH_VOL: usize = 5;
 /// SINCRONIA do arpejador: passos por tempo (0 = LIVRE, pelo RATE); 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32
-const ARP_SYNC_STEPS: [f32; 7] = [0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0];
+/// e, desde a 0.33.0 (as que faltavam do Nord), 1/2, 1/2T e 1/4T
+/// Desde a 0.34.0: 1/1, 1/1T, 1/1., 1/2., 1/4., 1/8., 1/16., 1/32., 1/32T, 1/64 e 1/64T
+pub const ARP_SYNC_MAX: usize = 20;
+const ARP_SYNC_STEPS: [f32; ARP_SYNC_MAX + 1] = [
+    0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 0.5, 0.75, 1.5, 0.25, 0.375, 1.0 / 6.0, 1.0 / 3.0, 2.0 / 3.0, 4.0 / 3.0, 8.0 / 3.0, 16.0 / 3.0, 12.0, 16.0, 24.0,
+];
 
 /// Correção das bordas dos osciladores do ANALOG e do OSC 2: desde a 0.26.0 o polyBLEP de 4
 /// pontos (B-spline cúbica, `synth_engines::blep4`), que serrilha bem menos que o de 2 pontos.
@@ -333,6 +522,9 @@ struct Voice {
     /// ACCENT (TB-303): envelope do acento e o capacitor que o suaviza (o "uau" de acentos seguidos)
     acc_env: f32,
     acc_cap: f32,
+    /// arpejo: filtro mais aberto ou fechado nesta nota (oitavas) e quanto o deslize anda por amostra
+    arp_cut: f32,
+    arp_gl: f32,
     /// amostra Nord tocada como oscilador (camada do synth com amostra)
     smp: SmpVoice,
     /// DRIVE sobreamostrado 4x (os dois canais juntos)
@@ -452,7 +644,9 @@ pub struct KvSynth {
     pub vib_depth: f32,
     pub vibrato_ctrl: f32,
     pub arp: Arp,
-    pub arp_range: u8,
+    /// OITAVAS: 1 = só as notas tocadas. O desenho aceita quebrado, como o Nord (2,5 = duas oitavas
+    /// e meia); os ritmos prontos arredondam
+    pub arp_range: f32,
     pub arp_bpm: f32,
     /// PATTERN (posição em ARP_PATTERNS) e PTRN LNGTH (1..16 passos)
     pub arp_pattern: u8,
@@ -544,6 +738,62 @@ pub struct KvSynth {
     /// listas de trabalho do arpejador, já com espaço reservado (a thread de áudio não aloca)
     arp_notes: Vec<(u8, f32)>,
     arp_seq: Vec<(u8, f32)>,
+    /// a camada toca o FM-X: os passos do arpejador saem em `arp_ev`, e não nas vozes daqui
+    arp_fm: bool,
+    arp_ev: Vec<ArpEv>,
+    /// desenho do editor de arpejo (ArpPattern = ARP_DESENHO) e as notas dele que estão soando
+    pub arp_desenho: [ArpPasso; ARP_PASSOS],
+    arp_sons: Vec<ArpSom>,
+    /// ZIGZAG do Nord: anda dois e volta um, na direção escolhida (linha ORDEM)
+    pub arp_zigzag: bool,
+    /// direção das inversões do POLY na linha ORDEM: 0 sobe, 1 desce, 2 sobe e desce, 3 sorteia
+    pub arp_poly_dir: u8,
+    /// notas da linha ORDEM já tocadas, e a que o passo atual toca (as repetições usam a mesma)
+    arp_conta: u32,
+    arp_vez: usize,
+    /// GATE do desenho: as teclas seguras mudaram desde a última amostra
+    arp_mudou: bool,
+    /// o passo atual do GATE abre o som (não é pausa e a CHANCE deixou)
+    arp_aberto: bool,
+    /// volume da camada pelo desenho (GATE e pan), esquerda e direita; [1, 1] = não mexe
+    pub arp_lr: [f32; 2],
+    /// quanto o volume do GATE anda por amostra (pela dureza)
+    arp_lr_k: f32,
+    /// e no pan (2 ms)
+    arp_pan_k: f32,
+    /// a volta do desenho e quantas repetições do passo já saíram
+    arp_volta: u32,
+    arp_rep: u8,
+    arp_toque: u32,
+    /// ajustes gerais da 0.34.0
+    pub arp_mais: ArpMais,
+    arp_ritmo_novo: bool,
+    /// 1º passo tocado e o tamanho próprio de cada faixa
+    pub arp_ini: u8,
+    pub arp_faixas: [u8; ARP_FAIXAS],
+    /// o passo de agora, já com cada faixa no lugar dela
+    arp_passo: ArpPasso,
+    arp_velho: Option<Box<ArpVelho>>,
+    arp_velho_livre: Option<Box<ArpVelho>>,
+    arp_espera: Vec<ArpEspera>,
+    /// passos desde o começo, sem voltar a zero
+    arp_total: u32,
+    /// o passeio pelos passos e a casa anterior da ORDEM
+    arp_pos: usize,
+    arp_parou: bool,
+    /// relógio que não para (RECOMEÇA = RELÓGIO), em passos
+    arp_relogio: f64,
+    /// amostras desde a última tecla (um acorde não é tocado todo na mesma amostra)
+    arp_desde: u32,
+    /// atraso ao acaso deste passo (HUMANO)
+    arp_solto: f32,
+    arp_rng: u32,
+    arp_inicios: u32,
+    /// nota tocada antes, de onde sai o deslize
+    arp_antes: Option<u8>,
+    /// BRILHO no FM-X (filtro da camada): o pedido, em oitavas, e o de agora
+    arp_bri: f32,
+    pub arp_bri_s: f32,
     /// sobra da voz roubada, que cai a zero em ~3 ms em vez de sumir de uma vez (estalo)
     steal_tail: [f32; 2],
     steal_k: f32,
@@ -560,6 +810,9 @@ pub struct KvSynth {
 }
 
 #[cfg(target_arch = "x86_64")]
+#[path = "arpejo.rs"]
+mod arpejo;
+pub use arpejo::*;
 #[path = "synth_simd.rs"]
 mod simd;
 
@@ -611,7 +864,7 @@ impl KvSynth {
             vib_depth: 15.0,
             vibrato_ctrl: 0.0,
             arp: Arp::Off,
-            arp_range: 1,
+            arp_range: 1.0,
             arp_bpm: 120.0,
             arp_pattern: 0,
             arp_plen: 8,
@@ -673,6 +926,43 @@ impl KvSynth {
             arp_step: 0,
             arp_notes: Vec::with_capacity(128),
             arp_seq: Vec::with_capacity(128 * ARP_MAX_RANGE),
+            arp_fm: false,
+            arp_ev: Vec::with_capacity(ARP_EV_MAX),
+            arp_desenho: [ArpPasso::vazio(); ARP_PASSOS],
+            // (o GATE segura todas as teclas)
+            arp_sons: Vec::with_capacity(128),
+            arp_zigzag: false,
+            arp_poly_dir: 0,
+            arp_conta: 0,
+            arp_vez: 0,
+            arp_mudou: false,
+            arp_aberto: false,
+            arp_lr: [1.0; 2],
+            arp_lr_k: 1.0 - (-1.0 / (0.0015 * sample_rate)).exp(),
+            arp_pan_k: 1.0 - (-1.0 / (0.002 * sample_rate)).exp(),
+            arp_volta: 0,
+            // nada para repetir até o primeiro passo
+            arp_rep: 4,
+            arp_toque: 0,
+            arp_mais: ArpMais::default(),
+            arp_ritmo_novo: false,
+            arp_ini: 0,
+            arp_faixas: [0; ARP_FAIXAS],
+            arp_passo: ArpPasso::vazio(),
+            arp_velho: None,
+            arp_velho_livre: Some(Box::new(ArpVelho { passos: [ArpPasso::vazio(); ARP_PASSOS], plen: 1, ini: 0, faixas: [0; ARP_FAIXAS] })),
+            arp_espera: Vec::with_capacity(ARP_SONS_MAX),
+            arp_total: 0,
+            arp_pos: 0,
+            arp_parou: false,
+            arp_relogio: 0.0,
+            arp_desde: 0,
+            arp_solto: 0.0,
+            arp_rng: 1,
+            arp_inicios: 0,
+            arp_antes: None,
+            arp_bri: 0.0,
+            arp_bri_s: 0.0,
             steal_tail: [0.0; 2],
             steal_k: (-1.0 / (0.003 * sample_rate)).exp(),
             steals: 0,
@@ -980,20 +1270,29 @@ impl KvSynth {
         }
         let vel = f32::from(velocity.min(127)) / 127.0;
         // KB HOLD: o primeiro toque depois de soltar tudo começa um acorde novo
-        if self.arp != Arp::Off && self.arp_hold && self.keys_down == 0 {
+        let segura = self.arp != Arp::Off && self.arp_segurando();
+        if segura && self.keys_down == 0 && !self.arp_mais.soma {
             self.held.clear();
         }
         self.keys_down += 1;
+        let tinha = self.held.len();
         self.held.retain(|x| x.0 != note);
+        self.arp_mudou = true;
+        if segura && self.arp_mais.soma && self.held.len() < tinha {
+            // HOLD que soma: a tecla repetida sai do acorde
+            if self.held.is_empty() {
+                self.arp_stop();
+            }
+            return;
+        }
         self.held.push((note, vel));
         if self.arp != Arp::Off {
-            if self.held.len() == 1 {
-                // começa já no primeiro passo
-                self.arp_t = 1.0;
-                self.arp_i = -1;
-                self.arp_dir = 1;
-                self.arp_step = 0;
+            // CADA TECLA: as notas de um mesmo acorde (30 ms) contam como uma só
+            let nova = self.arp_mais.gatilho == 1 && self.arp_desde as f32 > 0.03 * self.sr;
+            if self.held.len() == 1 || nova {
+                self.arp_comeca();
             }
+            self.arp_desde = 0;
             return;
         }
         self.voice_on(note, vel);
@@ -1001,10 +1300,11 @@ impl KvSynth {
 
     pub fn note_off(&mut self, note: u8) {
         self.keys_down = self.keys_down.saturating_sub(1);
-        if self.arp != Arp::Off && self.arp_hold {
+        if self.arp != Arp::Off && self.arp_segurando() {
             return;
         }
         self.held.retain(|x| x.0 != note);
+        self.arp_mudou = true;
         if self.arp != Arp::Off {
             if self.held.is_empty() {
                 self.arp_stop();
@@ -1014,9 +1314,290 @@ impl KvSynth {
         self.voice_off(note);
     }
 
+    /// O KB HOLD vale nesta camada?
+    fn arp_segurando(&self) -> bool {
+        self.arp_hold && !self.arp_mais.fora_do_hold
+    }
+
+    /// Começa do primeiro passo, já; no RELÓGIO, entra no passo em que o relógio está.
+    fn arp_comeca(&mut self) {
+        self.arp_i = -1;
+        self.arp_dir = 1;
+        self.arp_step = 0;
+        self.arp_volta = 0;
+        self.arp_rep = 4;
+        self.arp_conta = 0;
+        self.arp_total = 0;
+        self.arp_t = if self.arp_desenhado() { self.arp_cheio() } else { 1.0 };
+        self.arp_pos = 0;
+        self.arp_parou = false;
+        self.arp_solto = 0.0;
+        self.arp_espera.clear();
+        // o sorteio do arpejo começa igual em todas as camadas (GROUP) e muda a cada começo
+        self.arp_inicios = self.arp_inicios.wrapping_add(1);
+        self.arp_rng = self.arp_inicios.wrapping_mul(0x9E37_79B9) | 1;
+        if self.arp_mais.gatilho == 2 {
+            let n = self.arp_relogio.floor();
+            self.arp_t = (self.arp_relogio - n) as f32;
+            self.arp_total = (n as u64 % (1 << 24)) as u32 + 1;
+            let t = u32::from(self.arp_tamanho().1);
+            self.arp_step = self.arp_total % t;
+            self.arp_volta = self.arp_total / t;
+            // o suingue faz o passo par durar mais; a marca do passo seguinte é a mesma
+            if self.arp_total % 2 == 0 {
+                self.arp_t += self.arp_cheio() - 1.0;
+            }
+        }
+    }
+
+    fn arp_sorte(&mut self) -> f32 {
+        self.arp_rng ^= self.arp_rng << 13;
+        self.arp_rng ^= self.arp_rng >> 17;
+        self.arp_rng ^= self.arp_rng << 5;
+        self.arp_rng as f32 / u32::MAX as f32
+    }
+
+    /// Põe um ajuste de `ARP_MAIS_PARAMS`.
+    pub fn set_arp_mais(&mut self, k: usize, v: f32) {
+        let n = v.round().max(0.0) as u8;
+        match k {
+            11 => self.arp_ini = n.min(ARP_PASSOS as u8 - 1),
+            12 if n != self.arp_mais.vaga && self.arp_mais.troca > 0 && self.arp != Arp::Off && !self.held.is_empty() && self.arp_pattern == ARP_DESENHO => {
+                // tocando: o desenho de agora continua até a hora de trocar (os passos novos chegam
+                // logo depois deste número)
+                if self.arp_velho.is_none() {
+                    if let Some(mut b) = self.arp_velho_livre.take() {
+                        *b = ArpVelho { passos: self.arp_desenho, plen: self.arp_plen, ini: self.arp_ini, faixas: self.arp_faixas };
+                        self.arp_velho = Some(b);
+                    }
+                }
+            }
+            26.. => {
+                if let Some(x) = self.arp_faixas.get_mut(k - 26) {
+                    *x = n.min(ARP_PASSOS as u8);
+                }
+            }
+            _ => {}
+        }
+        self.arp_mais.poe(k, v);
+        let novo = self.arp_mais.age_no_ritmo();
+        if novo != self.arp_ritmo_novo {
+            let antes = self.arp_desenhado();
+            self.arp_ritmo_novo = novo;
+            if antes != self.arp_desenhado() {
+                self.arp_stop();
+                self.arp_rep = 4;
+            }
+        }
+        if (k == 20 || k == 21) && self.arp != Arp::Off {
+            self.arp_mudou = true;
+        }
+        if k == 23 && self.arp_mais.fora_do_hold && self.keys_down == 0 {
+            self.held.clear();
+            self.arp_stop();
+        }
+    }
+
+    /// Toca pelo caminho do desenho: o DESENHO ou um ritmo pronto com ordem ou ajuste novo.
+    #[inline]
+    fn arp_desenhado(&self) -> bool {
+        self.arp_pattern == ARP_DESENHO || self.arp_ritmo_novo || self.arp as u8 > Arp::Gate as u8
+    }
+
+    /// 1º passo e quantos passos o ritmo de agora tem
+    fn arp_tamanho(&self) -> (u8, u8) {
+        let (ini, n) = match &self.arp_velho {
+            _ if self.arp_pattern == 0 => (0, 1),
+            _ if self.arp_pattern != ARP_DESENHO => (0, self.arp_plen),
+            Some(v) => (v.ini, v.plen),
+            None => (self.arp_ini, self.arp_plen),
+        };
+        let ini = ini.min(ARP_PASSOS as u8 - 1);
+        (ini, n.clamp(1, ARP_PASSOS as u8 - ini))
+    }
+
+    /// O passo na posição `i`, com as faixas de tamanho próprio na posição delas.
+    fn arp_monta(&self, i: usize) -> ArpPasso {
+        if self.arp_pattern != ARP_DESENHO {
+            // ritmo pronto: pausa, nota, acento ou oitava acima, sempre na ORDEM
+            let x = if self.arp_pattern == 0 { 2 } else { ARP_PATTERNS[usize::from(self.arp_pattern).min(ARP_PATTERNS.len() - 1)][i % 16] };
+            let mut p = ArpPasso::vazio();
+            p.ordem = x > 0;
+            p.volume = if x == 2 { 1.0 } else { 0.75 };
+            p.dura = 1.0;
+            p.altura = if x == 3 { 12 } else { 0 };
+            return p;
+        }
+        let (passos, faixas) = match &self.arp_velho {
+            Some(v) => (&v.passos, &v.faixas),
+            None => (&self.arp_desenho, &self.arp_faixas),
+        };
+        let mut p = passos[i];
+        for (f, &n) in faixas.iter().enumerate() {
+            if n == 0 {
+                continue;
+            }
+            let q = &passos[self.arp_total as usize % usize::from(n)];
+            match f {
+                ARP_F_VOLUME => p.volume = q.volume,
+                ARP_F_DURA => p.dura = q.dura,
+                ARP_F_ALTURA => p.altura = q.altura,
+                ARP_F_REPETE => p.repete = q.repete,
+                ARP_F_CHANCE => p.chance = q.chance,
+                ARP_F_LADO => p.pan = q.pan,
+                ARP_F_BRILHO => p.brilho = q.brilho,
+                _ => p.atraso = q.atraso,
+            }
+        }
+        p
+    }
+
+    /// Quanto dura o passo de agora: com o SUINGUE, o ímpar dura mais e o par menos.
+    fn arp_cheio(&self) -> f32 {
+        // (o total já conta o passo que está soando)
+        let s = 0.5 * self.arp_mais.swing;
+        if self.arp_total % 2 == 1 { 1.0 + s } else { 1.0 - s }
+    }
+
+    /// Nota do arpejador: nas vozes daqui ou, com `arp_fm`, para o FM-X.
+    fn arp_on(&mut self, note: u8, vel: f32) {
+        if self.arp_fm {
+            self.arp_manda(ArpEv::On(note, (vel * 127.0).round().clamp(1.0, 127.0) as u8));
+        } else {
+            self.voice_on(note, vel);
+        }
+    }
+
+    fn arp_off(&mut self, note: u8) {
+        if self.arp_fm {
+            self.arp_manda(ArpEv::Off(note));
+        } else {
+            self.voice_off(note);
+        }
+    }
+
+    fn arp_manda(&mut self, e: ArpEv) {
+        // cheia, a fila não cresce (a thread de áudio não aloca)
+        if self.arp_ev.len() < ARP_EV_MAX {
+            self.arp_ev.push(e);
+        }
+    }
+
+    /// Diz se a camada toca o FM-X. Na troca, a nota do arpejo que soava é solta no motor antigo;
+    /// as teclas seguras continuam no arpejo.
+    pub fn set_arp_fm(&mut self, on: bool, fm: &mut crate::fm::KvFm) {
+        if on != self.arp_fm {
+            self.arp_stop();
+            self.arp_passa(fm);
+            self.arp_fm = on;
+            self.arp_mudou = true;
+        }
+    }
+
+    /// FM-X com o arpejador ligado: anda uma amostra. Verdadeiro = há notas para `arp_passa`.
+    #[inline]
+    pub fn arp_anda(&mut self) -> bool {
+        self.arp_tick();
+        !self.arp_ev.is_empty()
+    }
+
+    /// Entrega ao FM-X as notas do arpejador que estavam na fila.
+    pub fn arp_passa(&mut self, fm: &mut crate::fm::KvFm) {
+        for e in self.arp_ev.drain(..) {
+            match e {
+                ArpEv::On(n, v) => fm.note_on(n, v),
+                ArpEv::Off(n) => fm.solta(Some(n)),
+                ArpEv::Desliza(semis, t) => fm.desliza(semis, t),
+                ArpEv::Solta => fm.solta(None),
+            }
+        }
+    }
+
+    /// Troca o RITMO. Entrando no desenho ou saindo dele, o que soava é solto.
+    pub fn set_arp_pattern(&mut self, p: u8) {
+        if (p == ARP_DESENHO) != (self.arp_pattern == ARP_DESENHO) {
+            self.arp_stop();
+            self.arp_rep = 4;
+            self.arp_mudou = true;
+            self.arp_larga_velho();
+        }
+        self.arp_pattern = p;
+    }
+
+    /// Dureza do GATE (ENV do Nord): 0 = macio, 1 = duro. A passagem do volume vai de 120 ms a 1,5 ms.
+    pub fn set_arp_dureza(&mut self, h: f32) {
+        let t = 0.0015 * 80f32.powf(1.0 - h.clamp(0.0, 1.0));
+        self.arp_lr_k = 1.0 - (-1.0 / (t * self.sr)).exp();
+    }
+
+    /// O desenho está mexendo no volume da camada?
+    #[inline]
+    pub fn arp_mexe(&self) -> bool {
+        self.arp != Arp::Off && self.arp_desenhado() || self.arp_lr != [1.0; 2] || self.arp_bri_s != 0.0
+    }
+
+    /// Alguma voz ainda soa com o BRILHO ou o DESLIZE do arpejo? (O caminho em SIMD não os tem.)
+    pub fn arp_nas_vozes(&self) -> bool {
+        self.voices.iter().any(|v| v.active && (v.arp_cut != 0.0 || v.arp_gl != 0.0))
+    }
+
+    /// Fim da troca de vaga: vale o desenho novo.
+    fn arp_larga_velho(&mut self) {
+        if let Some(v) = self.arp_velho.take() {
+            self.arp_velho_livre = Some(v);
+        }
+    }
+
+    /// Uma amostra do volume da camada: o corte do GATE e o pan do passo.
+    fn arp_lr_anda(&mut self) {
+        let mut quer = [1.0f32; 2];
+        let mut k = self.arp_pan_k;
+        if self.arp != Arp::Off && self.arp_desenhado() {
+            let p = &self.arp_passo;
+            let mut v = 1.0;
+            if self.arp == Arp::Gate {
+                let rep = f32::from(p.repete);
+                let t = self.arp_t - p.atraso;
+                let k0 = (t.clamp(0.0, 0.9999) * rep).floor();
+                let f = t * rep - k0;
+                v = if self.arp_aberto && !self.arp_parou && t >= 0.0 && f < p.dura * self.arp_mais.dura { p.volume * self.arp_some(k0) } else { 0.0 };
+                k = self.arp_lr_k;
+            }
+            quer = [v * (2.0 - 2.0 * p.pan).min(1.0), v * (2.0 * p.pan).min(1.0)];
+        }
+        let b = if self.arp == Arp::Off || !self.arp_fm { 0.0 } else { self.arp_bri };
+        self.arp_bri_s += (b - self.arp_bri_s) * self.arp_pan_k;
+        if (self.arp_bri_s - b).abs() < 1e-5 {
+            self.arp_bri_s = b;
+        }
+        for (a, q) in self.arp_lr.iter_mut().zip(quer) {
+            *a += (q - *a) * k;
+            if (*a - q).abs() < 1e-5 {
+                *a = q;
+            }
+        }
+    }
+
+    /// Volume da repetição `k` do passo (0 = a primeira), pelo SOME/CRESCE.
+    fn arp_some(&self, k: f32) -> f32 {
+        let (x, n) = (self.arp_mais.rep_vol, f32::from(self.arp_passo.repete));
+        if x < 0.0 { 1.0 + x * k / n } else { 1.0 - x * (n - 1.0 - k).max(0.0) / n }
+    }
+
     fn arp_stop(&mut self) {
+        self.arp_mudou = true;
+        self.arp_espera.clear();
+        self.arp_antes = None;
+        self.arp_bri = 0.0;
+        while let Some(s) = self.arp_sons.pop() {
+            self.arp_off(s.nota);
+        }
         if let Some(n) = self.arp_note.take() {
-            self.voice_off(n);
+            self.arp_off(n);
+        }
+        if self.arp_chord_on && self.arp_fm {
+            self.arp_manda(ArpEv::Solta);
+            self.arp_chord_on = false;
         }
         if self.arp_chord_on {
             for v in self.voices.iter_mut() {
@@ -1027,6 +1608,346 @@ impl KvSynth {
                 }
             }
             self.arp_chord_on = false;
+        }
+    }
+
+    /// Uma amostra do desenho: solta o que venceu, toca as repetições do passo e o passo seguinte.
+    fn arp_desenha(&mut self, anda: f32) {
+        if self.arp == Arp::Gate {
+            if self.arp_mudou {
+                self.arp_segura();
+            }
+            let cheio = self.arp_cheio();
+            if self.arp_t >= cheio {
+                self.arp_t -= cheio;
+                self.arp_proximo();
+            }
+            return;
+        }
+        let mut i = 0;
+        while i < self.arp_sons.len() {
+            self.arp_sons[i].falta -= anda;
+            if self.arp_sons[i].falta <= 0.0 {
+                let s = self.arp_sons.remove(i);
+                self.arp_off(s.nota);
+            } else {
+                i += 1;
+            }
+        }
+        self.arp_espalha_anda(anda);
+        self.arp_repete();
+        let cheio = self.arp_cheio();
+        if self.arp_t < cheio {
+            return;
+        }
+        self.arp_t -= cheio;
+        self.arp_rep = if self.arp_proximo() { 0 } else { 4 };
+        self.arp_repete();
+    }
+
+    /// Toca o passo e as repetições dele, cada uma na sua hora.
+    fn arp_repete(&mut self) {
+        let rep = self.arp_passo.repete;
+        // o ATRASO do passo e o HUMANO empurram todas juntas, sem sair do passo
+        let atraso = self.arp_passo.atraso + self.arp_solto;
+        let cheio = self.arp_cheio();
+        if self.arp_rep < rep && self.arp_t < cheio && self.arp_t >= atraso + f32::from(self.arp_rep) * ((cheio - atraso) / f32::from(rep)) {
+            self.arp_toca_passo();
+            self.arp_rep += 1;
+        }
+    }
+
+    /// Notas do ESPALHAR que chegaram na vez.
+    fn arp_espalha_anda(&mut self, anda: f32) {
+        let mut i = 0;
+        while i < self.arp_espera.len() {
+            self.arp_espera[i].falta -= anda;
+            if self.arp_espera[i].falta <= 0.0 {
+                let e = self.arp_espera.remove(i);
+                self.arp_acende(e);
+            } else {
+                i += 1;
+            }
+        }
+    }
+
+    /// Vai para o passo seguinte. Falso = pausa. A CHANCE vale para o passo inteiro, com as
+    /// repetições.
+    fn arp_proximo(&mut self) -> bool {
+        // hora de entrar o desenho da vaga nova? (0 já, 1 no passo, 2 a cada 4 passos, 3 no fim)
+        if self.arp_velho.is_some() {
+            let fim = self.arp_step >= u32::from(self.arp_tamanho().1);
+            let sai = match self.arp_mais.troca {
+                0 | 1 => true,
+                2 => self.arp_total % 4 == 0,
+                _ => fim,
+            };
+            if sai {
+                self.arp_larga_velho();
+                if self.arp_mais.troca != 1 {
+                    self.arp_step = 0;
+                    self.arp_volta = 0;
+                }
+            }
+        }
+        let (ini, n) = self.arp_tamanho();
+        let n = u32::from(n);
+        if self.arp_step >= n {
+            self.arp_step = 0;
+            self.arp_volta = self.arp_volta.wrapping_add(1);
+        }
+        let m = self.arp_mais;
+        if m.voltas > 0 && self.arp_volta >= m.voltas {
+            self.arp_parou = true;
+        }
+        let (c, casas) = (self.arp_step as usize, n as usize);
+        // por onde o desenho anda: frente, ré, vai e volta (uma volta cada), sorteia, passeia
+        let pos = match m.anda {
+            0 => c,
+            1 => casas - 1 - c,
+            2 => casa_da_vez(2, self.arp_volta as usize % 1024 * casas + c, casas, 0, 0.0),
+            3 => casa_da_vez(3, c, casas, 0, self.arp_sorte()),
+            _ => {
+                let s = self.arp_sorte();
+                casa_da_vez(11, self.arp_total as usize, casas, self.arp_pos.min(casas - 1), s)
+            }
+        };
+        self.arp_pos = pos;
+        self.arp_passo = self.arp_monta(usize::from(ini) + pos);
+        self.arp_step += 1;
+        self.arp_total = self.arp_total.wrapping_add(1);
+        let p = self.arp_passo;
+        let chance = p.chance * m.chance;
+        self.arp_solto = if m.humano > 0.0 { m.humano * 0.2 * self.arp_sorte() } else { 0.0 };
+        self.arp_aberto = !self.arp_parou && !p.pausa() && condicao(p.condicao, self.arp_volta) && (chance >= 1.0 || self.arp_sorte() < chance);
+        self.arp_bri = if self.arp_aberto { p.brilho * m.brilho } else { self.arp_bri };
+        self.arp_aberto
+    }
+
+    /// As teclas seguras com o ACORDE POR TECLA, cada nota uma vez.
+    fn arp_junta(&self, notas: &mut Vec<(u8, f32)>) {
+        notas.clear();
+        let m = &self.arp_mais;
+        if m.acorde == 0 {
+            notas.extend_from_slice(&self.held);
+            return;
+        }
+        let mut sai = [0i32; 4];
+        for &(t, v) in &self.held {
+            let n = acorde_da_tecla(t, m, &mut sai);
+            for &x in &sai[..n] {
+                if (0..=127).contains(&x) && !notas.iter().any(|y| i32::from(y.0) == x) && notas.len() < notas.capacity() {
+                    notas.push((x as u8, v));
+                }
+            }
+        }
+    }
+
+    /// GATE do desenho: as teclas seguras tocam sem parar (o passo só corta o volume).
+    fn arp_segura(&mut self) {
+        self.arp_mudou = false;
+        let mut notas = std::mem::take(&mut self.arp_notes);
+        self.arp_junta(&mut notas);
+        let mut i = 0;
+        while i < self.arp_sons.len() {
+            let n = self.arp_sons[i].nota;
+            if notas.iter().any(|h| h.0 == n) {
+                i += 1;
+            } else {
+                self.arp_sons.remove(i);
+                self.arp_off(n);
+            }
+        }
+        for &(n, v) in &notas {
+            if self.arp_sons.len() < ARP_SONS_MAX && !self.arp_sons.iter().any(|s| s.nota == n) {
+                self.arp_on(n, v);
+                self.arp_sons.push(ArpSom { nota: n, falta: f32::INFINITY, toque: 0 });
+            }
+        }
+        self.arp_notes = notas;
+    }
+
+    /// Linha ORDEM: a próxima nota do arpejo (ou, no POLY, a próxima inversão do acorde), pela
+    /// direção, pelo ZIGZAG e pelas OITAVAS, como no Nord. `notas` = teclas seguras, da grave para
+    /// a aguda (ou, na ordem TOCADA, na ordem das teclas).
+    fn arp_toca_ordem(&mut self, notas: &[(u8, f32)], p: &ArpPasso, dura: f32) {
+        let mut seq = std::mem::take(&mut self.arp_seq);
+        seq.clear();
+        let r = self.arp_range.clamp(1.0, ARP_MAX_RANGE as f32 + 1.0);
+        let (cheias, resto) = (r.floor() as i32, 12.0 * r.fract());
+        let baixa = notas.iter().map(|x| i32::from(x.0)).min().unwrap_or(0);
+        for o in 0..=cheias {
+            for &(n, v) in notas {
+                let (n, sobe) = (i32::from(n), 12 * o);
+                if (o < cheias || ((n - baixa) as f32) < resto - 1e-3) && n + sobe <= 127 && seq.len() < seq.capacity() {
+                    seq.push(((n + sobe) as u8, v));
+                }
+            }
+        }
+        // POLY: uma janela do tamanho do acorde que anda pela lista (as inversões)
+        let poly = matches!(self.arp, Arp::Poly);
+        let mut janela = 1;
+        if poly {
+            seq.sort_unstable_by_key(|x| x.0);
+            seq.dedup_by_key(|x| x.0);
+            janela = notas.len().min(seq.len());
+        }
+        let casas = seq.len() + 1 - janela;
+        if self.arp_rep == 0 {
+            let dir = if poly { self.arp_poly_dir } else { self.arp.direcao() };
+            let c = self.arp_conta as usize + self.arp_mais.comeca;
+            self.arp_conta = self.arp_conta.wrapping_add(1);
+            // ZIGZAG: 0, 2, 1, 3, 2, 4...
+            let c = if self.arp_zigzag { c / 2 + 2 * (c % 2) } else { c };
+            let s = self.arp_sorte();
+            self.arp_vez = casa_da_vez(dir, c, casas, self.arp_vez, s);
+            if self.arp_mais.varia > 0.0 && self.arp_sorte() < self.arp_mais.varia {
+                self.arp_vez = casa_da_vez(3, 0, casas, 0, self.arp_sorte());
+            }
+        }
+        // (as teclas podem ter mudado entre duas repetições)
+        let k = self.arp_vez.min(casas - 1);
+        let sobe = i32::from(p.altura) + self.arp_desloca();
+        for &(n, v) in &seq[k..k + janela] {
+            self.arp_pede(i32::from(n) + sobe, v, dura);
+        }
+        self.arp_seq = seq;
+    }
+
+    /// Toca as linhas acesas do passo atual com as teclas seguras agora. ORDEM: DOWN conta as
+    /// linhas da aguda para a grave e RND sorteia a nota de cada linha; as outras tocam como está
+    /// desenhado. OITAVAS: cada volta do desenho sobe uma oitava.
+    fn arp_toca_passo(&mut self) {
+        let p = self.arp_passo;
+        let mut notes = std::mem::take(&mut self.arp_notes);
+        self.arp_junta(&mut notes);
+        let len = notes.len();
+        let sobe = i32::from(p.altura) + self.arp_desloca() + 12 * (self.arp_volta % self.arp_range.clamp(1.0, ARP_MAX_RANGE as f32 + 1.0) as u32) as i32;
+        let dura = p.dura * self.arp_mais.dura / f32::from(p.repete);
+        self.arp_toque = self.arp_toque.wrapping_add(1);
+        let espera = self.arp_espera.len();
+        if len > 0 {
+            if p.ordem && self.arp == Arp::Tocada {
+                self.arp_toca_ordem(&notes, &p, dura);
+            }
+            // (as notas seguras não se repetem: a ordenação instável dá o mesmo resultado e não aloca)
+            notes.sort_unstable_by_key(|x| x.0);
+            if p.ordem && self.arp != Arp::Tocada {
+                self.arp_toca_ordem(&notes, &p, dura);
+            }
+            for l in 0..ARP_L_BAIXO as usize {
+                if p.linhas & (1 << l) == 0 {
+                    continue;
+                }
+                // linha acima do acorde: sobe a oitava, repete no mesmo lugar, cala ou fica na última
+                let (mut k, mut oit) = (l % len, 12 * (l / len) as i32);
+                match self.arp_mais.sobra {
+                    1 => oit = 0,
+                    2 if l >= len => continue,
+                    3 => (k, oit) = (l.min(len - 1), 0),
+                    _ => {}
+                }
+                let varia = self.arp_mais.varia > 0.0 && self.arp_sorte() < self.arp_mais.varia;
+                let ((n, v), oit) = match self.arp {
+                    Arp::Down if !varia => (notes[len - 1 - k], -oit),
+                    x if varia || x == Arp::Random => (notes[((self.arp_sorte() * len as f32) as usize).min(len - 1)], oit),
+                    _ => (notes[k], oit),
+                };
+                self.arp_pede(i32::from(n) + oit + sobe, v, dura);
+            }
+            if p.linhas & (1 << ARP_L_ACORDE) != 0 {
+                for &(n, v) in &notes {
+                    self.arp_pede(i32::from(n) + sobe, v, dura);
+                }
+            }
+            if p.linhas & (1 << ARP_L_BAIXO) != 0 && (p.baixo == 0 || self.arp_rep == 0) {
+                let (n, v) = notes[0];
+                let d = if p.baixo == 0 { dura } else { f32::from(p.baixo) };
+                self.arp_pede(i32::from(n) - 12 + sobe, v, d);
+            }
+        }
+        self.arp_notes = notes;
+        self.arp_espalha(espera);
+    }
+
+    /// SOBE A CADA VOLTA: semitons a mais nesta volta do desenho.
+    fn arp_desloca(&self) -> i32 {
+        self.arp_mais.sobe * (self.arp_volta % self.arp_mais.sobe_n) as i32
+    }
+
+    /// Uma nota do passo: volume, HUMANO e escala. Toca já ou, com o ESPALHAR, entra na fila.
+    fn arp_pede(&mut self, nota: i32, forca: f32, dura: f32) {
+        let m = self.arp_mais;
+        let p = self.arp_passo;
+        let mut vel = (1.0 + (forca - 1.0) * m.forca) * p.volume;
+        if m.rep_vol != 0.0 {
+            vel *= self.arp_some(f32::from(self.arp_rep));
+        }
+        if m.humano > 0.0 {
+            vel *= 1.0 - 0.35 * m.humano * self.arp_sorte();
+        }
+        let nota = afina(nota, m.escala, m.tom);
+        // fora do teclado MIDI ou com volume 0: não toca
+        if !(0..=127).contains(&nota) || vel <= 0.0 {
+            return;
+        }
+        let e = ArpEspera { falta: 0.0, nota: nota as u8, vel, dura, desliza: p.desliza, brilho: p.brilho * m.brilho, toque: self.arp_toque };
+        if m.espalha == 0.0 {
+            self.arp_acende(e);
+        } else if self.arp_espera.len() < self.arp_espera.capacity() {
+            self.arp_espera.push(e);
+        }
+    }
+
+    /// ESPALHAR: as notas deste toque (da fila `de` em diante) entram uma depois da outra.
+    fn arp_espalha(&mut self, de: usize) {
+        let x = self.arp_mais.espalha;
+        if x == 0.0 || self.arp_espera.len() <= de {
+            return;
+        }
+        let fila = &mut self.arp_espera[de..];
+        fila.sort_unstable_by_key(|e| if x > 0.0 { i32::from(e.nota) } else { -i32::from(e.nota) });
+        // no máximo cabem no espaço da repetição
+        let vao = (x.abs() * 0.25).min(0.9 / (f32::from(self.arp_passo.repete) * fila.len() as f32));
+        for (i, e) in fila.iter_mut().enumerate() {
+            e.falta = vao * i as f32;
+        }
+        self.arp_espalha_anda(0.0);
+    }
+
+    fn arp_acende(&mut self, e: ArpEspera) {
+        if let Some(i) = self.arp_sons.iter().position(|s| s.nota == e.nota) {
+            if self.arp_sons[i].toque == e.toque {
+                self.arp_sons[i].falta = self.arp_sons[i].falta.max(e.dura);
+                return;
+            }
+            self.arp_sons.remove(i);
+            self.arp_off(e.nota);
+        } else if self.arp_sons.len() >= ARP_SONS_MAX {
+            let s = self.arp_sons.remove(0);
+            self.arp_off(s.nota);
+        }
+        let de = self.arp_antes.replace(e.nota).filter(|&n| e.desliza && n != e.nota);
+        self.arp_on(e.nota, e.vel);
+        self.arp_sons.push(ArpSom { nota: e.nota, falta: e.dura, toque: e.toque });
+        let t = self.arp_mais.desliza_s;
+        if self.arp_fm {
+            if let Some(n) = de {
+                self.arp_manda(ArpEv::Desliza(f32::from(n) - f32::from(e.nota), t));
+            }
+            return;
+        }
+        if de.is_none() && e.brilho == 0.0 && !self.mono {
+            return;
+        }
+        let f = de.map(|n| self.note_freq(n));
+        let k = 1.0 - (-1.0 / (t * self.sr * 0.3)).exp();
+        // a voz que acabou de entrar
+        if let Some(v) = self.voices.iter_mut().filter(|v| v.active && v.gate && v.note == e.nota).max_by_key(|v| v.age) {
+            v.arp_cut = e.brilho;
+            if let Some(f) = f {
+                (v.freq, v.freq2, v.arp_gl) = (f, f, k);
+            }
         }
     }
 
@@ -1043,6 +1964,16 @@ impl KvSynth {
         self.keys_down = 0;
         self.held.clear();
         self.arp_note = None;
+        self.arp_sons.clear();
+        self.arp_espera.clear();
+        self.arp_antes = None;
+        self.arp_mudou = true;
+        // no FM-X quem chama solta as notas de lá na hora: nada pode ficar para depois, ou
+        // soltaria uma nota nova
+        self.arp_ev.clear();
+        if self.arp_fm {
+            self.arp_chord_on = false;
+        }
         for v in self.voices.iter_mut() {
             if v.active {
                 v.gate = false;
@@ -1053,15 +1984,30 @@ impl KvSynth {
     }
 
     fn arp_tick(&mut self) {
-        if self.arp == Arp::Off || self.held.is_empty() {
+        if self.arp_mexe() {
+            self.arp_lr_anda();
+        }
+        if self.arp == Arp::Off || self.held.is_empty() && self.arp_mais.gatilho != 2 {
             return;
         }
         // colcheias no andamento
         let rate = match self.arp_sync as usize {
             0 => self.arp_bpm,
-            k => self.tempo.clamp(30.0, 300.0) * ARP_SYNC_STEPS[k.min(6)] * 0.5,
+            k => self.tempo.clamp(30.0, 300.0) * ARP_SYNC_STEPS[k.min(ARP_SYNC_MAX)] * 0.5,
         };
-        self.arp_t += rate.max(10.0) / 60.0 * 2.0 / self.sr;
+        let anda = rate.max(1.0) / 60.0 * 2.0 / self.sr;
+        if self.arp_mais.gatilho == 2 {
+            self.arp_relogio += f64::from(anda);
+            if self.held.is_empty() {
+                return;
+            }
+        }
+        self.arp_desde = self.arp_desde.saturating_add(1);
+        self.arp_t += anda;
+        if self.arp_desenhado() {
+            self.arp_desenha(anda);
+            return;
+        }
         let gate_off = self.arp_t >= 0.5;
         if gate_off && matches!(self.arp, Arp::Gate | Arp::Poly) && self.arp_chord_on && self.arp == Arp::Gate {
             self.arp_stop();
@@ -1072,7 +2018,7 @@ impl KvSynth {
         self.arp_t -= 1.0;
         // passo do PATTERN: pausa, nota, acento ou oitava acima
         let pat = (self.arp_pattern as usize).min(ARP_PATTERNS.len() - 1);
-        let step = if pat == 0 { 1 } else { ARP_PATTERNS[pat][(self.arp_step % u32::from(self.arp_plen.clamp(1, 16))) as usize] };
+        let step = if pat == 0 { 1 } else { ARP_PATTERNS[pat][(self.arp_step % u32::from(self.arp_plen.clamp(1, ARP_PASSOS as u8))) as usize % 16] };
         self.arp_step = self.arp_step.wrapping_add(1);
         if step == 0 {
             self.arp_stop();
@@ -1088,7 +2034,7 @@ impl KvSynth {
             Arp::Poly | Arp::Gate => {
                 self.arp_stop();
                 for &(n, v) in &notes {
-                    self.voice_on((i32::from(n) + up).min(127) as u8, v * vk);
+                    self.arp_on((i32::from(n) + up).min(127) as u8, v * vk);
                 }
                 self.arp_notes = notes;
                 self.arp_chord_on = true;
@@ -1100,9 +2046,9 @@ impl KvSynth {
         notes.sort_unstable_by_key(|x| x.0);
         let mut seq = std::mem::take(&mut self.arp_seq);
         seq.clear();
-        for o in 0..self.arp_range.clamp(1, ARP_MAX_RANGE as u8) {
+        for o in 0..self.arp_range.round().clamp(1.0, ARP_MAX_RANGE as f32) as i32 {
             for (n, v) in &notes {
-                let nn = i32::from(*n) + 12 * i32::from(o);
+                let nn = i32::from(*n) + 12 * o;
                 if nn <= 127 {
                     seq.push((nn as u8, *v));
                 }
@@ -1142,12 +2088,12 @@ impl KvSynth {
         };
         self.arp_i = i;
         if let Some(prev) = self.arp_note.take() {
-            self.voice_off(prev);
+            self.arp_off(prev);
         }
         let (n, v) = seq[i as usize];
         self.arp_seq = seq;
         let n = (i32::from(n) + up).min(127) as u8;
-        self.voice_on(n, v * vk);
+        self.arp_on(n, v * vk);
         self.arp_note = Some(n);
     }
 
@@ -1314,6 +2260,7 @@ impl KvSynth {
                 v.active = false;
                 continue;
             }
+            let glide_k = if v.arp_gl > 0.0 { v.arp_gl } else { glide_k };
             v.freq += (v.target_freq - v.freq) * glide_k;
             v.freq2 += (v.target_freq2 - v.freq2) * glide_k;
             v.acc_env *= acc_k;
@@ -1338,7 +2285,7 @@ impl KvSynth {
             };
             let mut cents = v.desvio + (self.analog * 4.0 + self.realismo * 1.6) * v.drift + vib_amt * self.vib_depth * vib_wave + if self.osc_env_on { self.osc_env * fe * 1200.0 } else { 0.0 };
             let mut ctrl = (self.osc_ctrl + mo[MORPH_CTRL]).clamp(0.0, 1.0);
-            let mut cut_oct = mo[MORPH_CUTOFF] * 5.0;
+            let mut cut_oct = mo[MORPH_CUTOFF] * 5.0 + v.arp_cut;
             match self.lfo_dest {
                 LfoDest::Pitch => cents += lfo * lfo_amt * 1200.0,
                 LfoDest::OscCtrl => ctrl = (ctrl + lfo * lfo_amt * 0.5).clamp(0.0, 1.0),
@@ -1602,6 +2549,9 @@ impl KvSynth {
         let yl = out_l - self.dc[0] + k * self.dc[1];
         let yr = out_r - self.dc[2] + k * self.dc[3];
         self.dc = [out_l, if yl.abs() < 1e-20 { 0.0 } else { yl }, out_r, if yr.abs() < 1e-20 { 0.0 } else { yr }];
+        if self.arp_lr != [1.0; 2] {
+            return [yl * self.arp_lr[0], yr * self.arp_lr[1]];
+        }
         [yl, yr]
     }
 }
@@ -1879,11 +2829,13 @@ impl KvSynth {
     /// Filtro do synth aplicado a um som de fora (FM-X de 8 operadores): mesmo tipo, corte e
     /// ressonância do painel, sem envelope por nota.
     pub fn post_filter(&mut self, l: f32, r: f32) -> [f32; 2] {
-        if !self.filter_on || (self.cutoff >= 19_000.0 && self.filter != Filter::HighPass && self.filter != Filter::BandPass) {
+        // BRILHO do arpejo: aqui o filtro é da camada toda
+        let corte = if self.arp_bri_s == 0.0 { self.cutoff } else { self.cutoff * crate::fastmath::exp2(self.arp_bri_s) };
+        if !self.filter_on || (corte >= 19_000.0 && self.filter != Filter::HighPass && self.filter != Filter::BandPass) {
             return [l, r];
         }
         let sr = self.sr;
-        let fc = self.cutoff.clamp(20.0, sr * 0.45);
+        let fc = corte.clamp(20.0, sr * 0.45);
         let res = self.resonance.clamp(0.0, 1.0);
         match self.filter {
             f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
@@ -2293,7 +3245,7 @@ mod tests {
     fn arp_does_not_allocate_per_step() {
         let mut s = KvSynth::new(SR);
         s.arp = Arp::UpDown;
-        s.arp_range = 4;
+        s.arp_range = 4.0;
         s.arp_bpm = 300.0;
         for n in 40..100 {
             s.note_on(n, 100);
@@ -2610,6 +3562,415 @@ mod tests {
             x = render(&mut s, 4_000);
             // o atraso dos filtros muda: a 1ª amostra pode pular, mas não mais que um ciclo normal
             assert!(max_step(&x) < antes * 4.0 + 0.05, "nível {os}: salto {} (normal {antes})", max_step(&x));
+        }
+    }
+
+    /// Toca o desenho e devolve cada nota: (passo em que entrou, nota, força 0..127, duração em passos).
+    fn toca_desenho(passos: &[(f32, f32)], teclas: &[u8], n: f32, muda: impl Fn(&mut KvSynth)) -> Vec<(f32, u8, u8, f32)> {
+        let mut s = KvSynth::new(48000.0);
+        s.arp = Arp::Up;
+        s.arp_bpm = 120.0; // 0,25 s por passo
+        s.arp_fm = true; // as notas saem na fila, em vez de nas vozes
+        s.arp_plen = passos.len() as u8;
+        s.set_arp_pattern(ARP_DESENHO);
+        for (i, &(a, b)) in passos.iter().enumerate() {
+            s.arp_desenho[i].set_notas(a);
+            s.arp_desenho[i].set_forma(b);
+        }
+        muda(&mut s);
+        for &t in teclas {
+            s.note_on(t, 127);
+        }
+        let mut r: Vec<(f32, u8, u8, f32)> = Vec::new();
+        for i in 0..(n * 12000.0) as usize {
+            s.arp_anda();
+            let t = i as f32 / 12000.0;
+            for e in s.arp_ev.drain(..) {
+                match e {
+                    ArpEv::On(k, v) => r.push((t, k, v, -1.0)),
+                    ArpEv::Off(k) => {
+                        let x = r.iter_mut().rev().find(|x| x.1 == k && x.3 < 0.0).expect("soltou nota que não soava");
+                        x.3 = t - x.0;
+                    }
+                    // 200 = deslize; no lugar da força, 100 + os semitons
+                    ArpEv::Desliza(semis, _) => r.push((t, 200, (100.0 + semis) as u8, 0.0)),
+                    ArpEv::Solta => panic!("o desenho solta nota por nota"),
+                }
+            }
+        }
+        r
+    }
+
+    #[test]
+    fn desenho_guarda_cada_ajuste_no_numero() {
+        let mut p = ArpPasso::vazio();
+        assert_eq!(p, ArpPasso { linhas: 0, volume: 0.8, repete: 1, baixo: 0, dura: 0.8, altura: 0, chance: 1.0, ordem: false, pan: 0.5, brilho: 0.0, desliza: false, atraso: 0.0, condicao: 0 });
+        for (l, v, r, b) in [(0x3FF, 100, 4, 31), (1, 0, 1, 0), (0x201, 57, 3, 17)] {
+            let x = ArpPasso::notas(l, v, r, b);
+            assert!(x <= ARP_NOTAS_MAX && x as u32 as f32 == x);
+            p.set_notas(x);
+            assert_eq!((u32::from(p.linhas), (p.volume * 100.0).round() as u32, u32::from(p.repete), u32::from(p.baixo)), (l, v, r, b));
+        }
+        for (d, a, c) in [(640, 24, 100), (1, -24, 0), (30, 7, 45)] {
+            let x = ArpPasso::forma(d, a, c);
+            assert!(x <= ARP_FORMA_MAX);
+            p.set_forma(x);
+            assert_eq!(((p.dura * 20.0).round() as u32, i32::from(p.altura), (p.chance * 100.0).round() as u32), (d, a, c));
+        }
+    }
+
+    #[test]
+    fn desenho_toca_linhas_volume_duracao_altura_e_repetir() {
+        let n = ArpPasso::notas;
+        let f = ArpPasso::forma;
+        let r = toca_desenho(
+            &[
+                (n(1 << 8 | 1, 100, 1, 3), f(10, 0, 100)), // BAIXO por 3 passos e a nota 1 por meio
+                (n(1 << 3, 50, 1, 0), f(20, 0, 100)),      // nota 4 = a 1 uma oitava acima
+                (n(0, 80, 1, 0), f(16, 0, 100)),           // pausa
+                (n(1 << 9, 100, 2, 0), f(16, 12, 100)),    // acorde 2x, uma oitava acima
+            ],
+            &[64, 60, 67],
+            3.99,
+            |_| {},
+        );
+        let quer: [(f32, u8, u8, f32); 9] = [
+            (0.0, 60, 127, 0.5),
+            (0.0, 48, 127, 3.0),
+            (1.0, 72, 64, 1.0),
+            (3.0, 72, 127, 0.4),
+            (3.0, 76, 127, 0.4),
+            (3.0, 79, 127, 0.4),
+            (3.5, 72, 127, 0.4),
+            (3.5, 76, 127, 0.4),
+            (3.5, 79, 127, 0.4),
+        ];
+        assert_eq!(r.len(), quer.len(), "{r:?}");
+        for (a, b) in r.iter().zip(quer) {
+            assert!((a.0 - b.0).abs() < 1e-2 && a.1 == b.1 && a.2 == b.2 && (a.3 - b.3).abs() < 1e-2, "{a:?} {b:?}");
+        }
+    }
+
+    #[test]
+    fn desenho_ordem_oitavas_16_passos_e_chance() {
+        let n = ArpPasso::notas;
+        let f = ArpPasso::forma;
+        // DOWN conta da aguda para a grave; passando da última, uma oitava abaixo
+        let p: Vec<_> = (0..4).map(|i| (n(1 << i, 100, 1, 0), f(10, 0, 100))).collect();
+        let notas = |r: Vec<(f32, u8, u8, f32)>| r.iter().map(|x| x.1).collect::<Vec<_>>();
+        assert_eq!(notas(toca_desenho(&p, &[60, 64, 67], 3.9, |s| s.arp = Arp::Down)), [67, 64, 60, 55]);
+        // OITAVAS 2: a segunda volta sobe
+        assert_eq!(notas(toca_desenho(&p[..2], &[60, 64], 5.9, |s| s.arp_range = 2.0)), [60, 64, 72, 76, 60, 64]);
+        // 16 passos, só o último toca
+        let mut q = vec![(n(0, 80, 1, 0), f(16, 0, 100)); 16];
+        q[15] = p[0];
+        let r = toca_desenho(&q, &[60], 31.9, |_| {});
+        assert!(r.len() == 2 && (r[0].0 - 15.0).abs() < 0.02 && (r[1].0 - 31.0).abs() < 0.02, "{r:?}");
+        // CHANCE de 30 % toca perto disso, e 0 % nunca toca
+        let r = toca_desenho(&[(n(1, 100, 4, 0), f(10, 0, 30))], &[60], 399.9, |_| {}).len() / 4;
+        assert!((80..160).contains(&r), "{r} de 400");
+        assert!(toca_desenho(&[(n(1, 100, 1, 0), f(10, 0, 0))], &[60], 50.0, |_| {}).is_empty());
+    }
+
+    #[test]
+    fn desenho_ordem_do_nord() {
+        // um passo só, com a linha ORDEM: anda pela direção, pelo ZIGZAG e pelas OITAVAS
+        let toca = |modo: Arp, zig: bool, oit: f32, dir: u8, n: f32| {
+            let r = toca_desenho(&[(ArpPasso::notas(0, 100, 1, 0), ArpPasso::forma(10, 0, 100))], &[64, 60, 67], n - 0.1, |s| {
+                s.arp = modo;
+                s.arp_zigzag = zig;
+                s.arp_range = oit;
+                s.arp_poly_dir = dir;
+                s.arp_desenho[0].set_extra(ArpPasso::extra(true, 50));
+            });
+            r.iter().map(|x| x.1).collect::<Vec<_>>()
+        };
+        assert_eq!(toca(Arp::Up, false, 1.0, 0, 4.0), [60, 64, 67, 60]);
+        assert_eq!(toca(Arp::Down, false, 1.0, 0, 4.0), [67, 64, 60, 67]);
+        assert_eq!(toca(Arp::UpDown, false, 1.0, 0, 6.0), [60, 64, 67, 64, 60, 64]);
+        // sobe dois, volta um
+        assert_eq!(toca(Arp::Up, true, 2.0, 0, 6.0), [60, 67, 64, 72, 67, 76]);
+        // uma oitava e uma quinta: na de cima só entram as notas até a quinta
+        assert_eq!(toca(Arp::Up, false, 1.0 + 5.0 / 12.0, 0, 6.0), [60, 64, 67, 72, 76, 60]);
+        // POLY: as inversões, subindo e descendo
+        assert_eq!(toca(Arp::Poly, false, 2.0, 0, 3.0), [60, 64, 67, 64, 67, 72, 67, 72, 76]);
+        assert_eq!(toca(Arp::Poly, false, 2.0, 1, 2.0), [72, 76, 79, 67, 72, 76]);
+        assert_eq!(toca(Arp::Poly, false, 1.0, 0, 2.0), [60, 64, 67, 60, 64, 67]);
+    }
+
+    /// posição do ajuste em ARP_MAIS_PARAMS
+    fn mais(nome: &str) -> usize {
+        ARP_MAIS_PARAMS.iter().position(|q| q.0 == nome).unwrap()
+    }
+
+    /// Um passo com a linha ORDEM, com os ajustes gerais pedidos: (hora, nota, força).
+    fn toca_mais(modo: Arp, teclas: &[u8], n: f32, ajustes: &[(&str, f32)]) -> Vec<(f32, u8, u8)> {
+        let p: Vec<_> = (0..4).map(|_| (ArpPasso::notas(0, 100, 1, 0), ArpPasso::forma(10, 0, 100))).collect();
+        toca_desenho(&p, teclas, n - 0.05, |s| {
+            s.arp = modo;
+            s.arp_desenho.iter_mut().for_each(|p| p.set_extra(ArpPasso::extra(true, 50)));
+            ajustes.iter().for_each(|&(k, v)| s.set_arp_mais(mais(k), v));
+        })
+        .iter()
+        .map(|x| (x.0, x.1, x.2))
+        .collect()
+    }
+
+    #[test]
+    fn arpejo_ordens_e_ajustes_gerais() {
+        let n = |r: Vec<(f32, u8, u8)>| r.iter().map(|x| x.1).collect::<Vec<_>>();
+        let t = |r: &[(f32, u8, u8)]| r.iter().map(|x| (x.0 * 100.0).round() / 100.0).collect::<Vec<_>>();
+        let ac = [64u8, 60, 67];
+        assert_eq!(n(toca_mais(Arp::Tocada, &ac, 4.0, &[])), [64, 60, 67, 64]);
+        assert_eq!(n(toca_mais(Arp::DeFora, &ac, 4.0, &[])), [60, 67, 64, 60]);
+        assert_eq!(n(toca_mais(Arp::Duas, &ac, 5.0, &[])), [60, 60, 64, 64, 67]);
+        assert_eq!(n(toca_mais(Arp::Up, &ac, 4.0, &[("ArpOffset", 1.0)])), [64, 67, 60, 64]);
+        // SOBE A CADA VOLTA: a volta tem 4 passos
+        assert_eq!(n(toca_mais(Arp::Up, &[60], 13.0, &[("ArpShift", 5.0), ("ArpShiftTimes", 3.0)])), [60, 60, 60, 60, 65, 65, 65, 65, 70, 70, 70, 70, 60]);
+        // duas voltas e para
+        assert_eq!(toca_mais(Arp::Up, &ac, 20.0, &[("ArpRepeats", 2.0)]).len(), 8);
+        // escala de dó maior e acorde por tecla
+        assert_eq!(n(toca_mais(Arp::Up, &[61, 66], 2.0, &[("ArpScale", 1.0)])), [60, 65]);
+        assert_eq!(n(toca_mais(Arp::Up, &[60], 4.0, &[("ArpChord", 4.0)])), [60, 63, 67, 60]);
+        // suingue: o segundo de cada par atrasa, o par inteiro não
+        assert_eq!(t(&toca_mais(Arp::Up, &ac, 5.0, &[("ArpSwing", 0.5)])), [0.0, 1.25, 2.0, 3.25, 4.0]);
+        // força: só o volume do passo
+        let mut r = toca_desenho(&[(ArpPasso::notas(1, 50, 4, 0), ArpPasso::forma(10, 0, 100))], &[60], 0.9, |s| s.set_arp_mais(mais("ArpRepeatFade"), -1.0));
+        assert_eq!(r.drain(..).map(|x| x.2).collect::<Vec<_>>(), [64, 48, 32, 16]);
+        // ESPALHAR: da grave para a aguda e ao contrário
+        for (x, quer) in [(1.0, [60, 64, 67]), (-1.0, [67, 64, 60])] {
+            let r = toca_desenho(&[(ArpPasso::notas(1 << ARP_L_ACORDE, 100, 1, 0), ArpPasso::forma(4, 0, 100))], &ac, 0.95, |s| s.set_arp_mais(mais("ArpStrum"), x));
+            assert_eq!(r.iter().map(|x| x.1).collect::<Vec<_>>(), quer);
+            assert!((r[1].0 - 0.25).abs() < 0.01 && (r[2].0 - 0.5).abs() < 0.01 && r.iter().all(|x| (x.3 - 0.2).abs() < 0.01), "{r:?}");
+        }
+        // HUMANO mexe na hora e na força; VARIAR toca só notas do acorde
+        let r = toca_mais(Arp::Up, &ac, 40.0, &[("ArpHuman", 1.0), ("ArpVary", 1.0)]);
+        assert!(r.len() == 40 && r.iter().any(|x| x.0.fract() > 0.05) && r.iter().any(|x| x.2 < 110) && r.iter().all(|x| ac.contains(&x.1)), "{r:?}");
+        assert!((20..70).contains(&toca_mais(Arp::Up, &ac, 100.0, &[("ArpChance", 0.45)]).len()));
+        // os ritmos prontos também passam a usar os ajustes
+        let r = toca_desenho(&[], &ac, 3.95, |s| {
+            s.arp_plen = 16;
+            s.set_arp_pattern(2); // CONTRA: pausa, nota
+            s.set_arp_mais(mais("ArpSwing"), 1.0);
+        });
+        assert_eq!(r.iter().map(|x| ((x.0 * 100.0).round() / 100.0, x.1)).collect::<Vec<_>>(), [(1.5, 60), (3.5, 64)]);
+    }
+
+    #[test]
+    fn arpejo_passo_com_deslize_atraso_condicao_e_faixas() {
+        let f = |d| ArpPasso::forma(d, 0, 100);
+        let n = |l: u32, v: u32| ArpPasso::notas(l, v, 1, 0);
+        for (b, d, a, c) in [(-64, true, 15, 7), (63, false, 0, 0), (-1, true, 3, 2)] {
+            let x = ArpPasso::extra(true, 100) + ArpPasso::extra2(b, d, a, c);
+            assert!(x <= ARP_EXTRA_MAX);
+            let mut p = ArpPasso::vazio();
+            p.set_extra(x);
+            assert_eq!((p.ordem, p.pan, p.brilho, p.desliza, p.atraso, u32::from(p.condicao)), (true, 1.0, b as f32 / 16.0, d, a as f32 / 32.0, c));
+        }
+        // o passo 2 entra meio quarto atrasado e escorrega do dó; o 3 só toca na 2ª volta de cada duas
+        let r = toca_desenho(&[(n(1, 100), f(10)), (n(2, 100), f(10)), (n(4, 100), f(10))], &[60, 64, 67], 5.9, |s| {
+            s.arp_desenho[1].set_extra(ArpPasso::extra2(0, true, 8, 0));
+            s.arp_desenho[2].set_extra(ArpPasso::extra2(0, false, 0, 2));
+        });
+        assert_eq!(r.iter().map(|x| ((x.0 * 100.0).round() / 100.0, x.1)).collect::<Vec<_>>(), [(0.0, 60), (1.25, 64), (1.25, 200), (3.0, 60), (4.25, 64), (4.25, 200), (5.0, 67)]);
+        assert_eq!(r[2].2, 96, "desliza de -4 semitons");
+        // faixa VOLUME com 3 passos num desenho de 2: os volumes giram
+        let r = toca_desenho(&[(n(1, 100), f(10)), (n(1, 50), f(10)), (n(1, 25), f(10))], &[60], 5.9, |s| {
+            s.arp_plen = 2;
+            s.set_arp_mais(mais("ArpLenVol"), 3.0);
+        });
+        assert_eq!(r.iter().map(|x| x.2).collect::<Vec<_>>(), [127, 64, 32, 127, 64, 32]);
+        // por onde anda: ré, vai e volta, e do passo 2 em diante; 32 passos
+        let anda = |dir: f32, ini: f32, plen: u8, t: f32| {
+            let p: Vec<_> = (0..32).map(|i| (n(1, 100), ArpPasso::forma(10, i % 24, 100))).collect();
+            toca_desenho(&p, &[60], t - 0.1, |s| {
+                s.arp_plen = plen;
+                s.set_arp_mais(mais("ArpPlayDir"), dir);
+                s.set_arp_mais(mais("ArpStart"), ini);
+            })
+            .iter()
+            .map(|x| x.1 - 60)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(anda(1.0, 0.0, 4, 5.0), [3, 2, 1, 0, 3]);
+        assert_eq!(anda(2.0, 0.0, 4, 8.0), [0, 1, 2, 3, 2, 1, 0, 1]);
+        assert_eq!(anda(0.0, 2.0, 3, 5.0), [2, 3, 4, 2, 3]);
+        assert_eq!(anda(0.0, 0.0, 32, 33.0)[22..], [22, 23, 0, 1, 2, 3, 4, 5, 6, 7, 0]);
+        assert!(anda(4.0, 0.0, 8, 50.0).windows(2).all(|w| w[0].abs_diff(w[1]) == 1), "passeia de um em um");
+    }
+
+    #[test]
+    fn arpejo_vagas_gatilho_relogio_e_hold() {
+        let novo = || {
+            let mut s = KvSynth::new(48000.0);
+            s.arp = Arp::Up;
+            s.arp_bpm = 120.0; // 12000 amostras por passo
+            s.arp_fm = true;
+            s.arp_plen = 4;
+            s.set_arp_pattern(ARP_DESENHO);
+            s.arp_desenho.iter_mut().for_each(|p| {
+                p.set_notas(ArpPasso::notas(1, 100, 1, 0));
+                p.set_forma(ArpPasso::forma(10, 0, 100));
+            });
+            s
+        };
+        let anda = |s: &mut KvSynth, passos: f32| {
+            let mut r = Vec::new();
+            for i in 0..(passos * 12000.0) as usize {
+                s.arp_anda();
+                r.extend(s.arp_ev.drain(..).filter_map(|e| if let ArpEv::On(n, _) = e { Some(((i as f32 / 1200.0).round() / 10.0, n)) } else { None }));
+            }
+            r
+        };
+        // VAGA nova no meio da volta: o desenho antigo toca até o fim dela (troca 3) ou até o passo (1)
+        for (troca, quer) in [(3.0, [60, 60, 72, 72]), (1.0, [72, 72, 72, 72])] {
+            let mut s = novo();
+            s.set_arp_mais(mais("ArpLaunch"), troca);
+            s.note_on(60, 100);
+            anda(&mut s, 1.5);
+            s.set_arp_mais(mais("ArpSlot"), 1.0);
+            s.arp_desenho.iter_mut().for_each(|p| p.set_forma(ArpPasso::forma(10, 12, 100)));
+            assert_eq!(anda(&mut s, 4.0).iter().map(|x| x.1).collect::<Vec<_>>(), quer, "troca {troca}");
+        }
+        // CADA TECLA recomeça; as teclas do mesmo acorde não
+        let mut s = novo();
+        s.set_arp_mais(mais("ArpTrigger"), 1.0);
+        s.note_on(60, 100);
+        s.note_on(64, 100);
+        assert_eq!(anda(&mut s, 1.5), [(0.0, 60), (1.0, 60)]);
+        s.note_on(67, 100);
+        assert_eq!(anda(&mut s, 1.5), [(0.0, 60), (1.0, 60)]);
+        // RELÓGIO: a nota espera a batida, também com suingue
+        for (sw, quer) in [(0.0, [(0.7, 60), (1.7, 60), (2.7, 60)]), (1.0, [(1.2, 60), (1.7, 60), (3.2, 60)])] {
+            let mut s = novo();
+            s.set_arp_mais(mais("ArpTrigger"), 2.0);
+            s.set_arp_mais(mais("ArpSwing"), sw);
+            anda(&mut s, 2.3);
+            s.note_on(60, 100);
+            assert_eq!(anda(&mut s, 3.5), quer, "suingue {sw}");
+        }
+        // HOLD que soma: teclas novas entram, a repetida sai; FORA DO HOLD solta normal
+        let mut s = novo();
+        s.set_arp_hold(true);
+        s.set_arp_mais(mais("ArpHoldAdd"), 1.0);
+        for k in [60, 64, 60] {
+            s.note_on(k, 100);
+            s.note_off(k);
+        }
+        assert_eq!(s.held.iter().map(|x| x.0).collect::<Vec<_>>(), [64]);
+        s.set_arp_mais(mais("ArpHoldOff"), 1.0);
+        assert!(s.held.is_empty());
+        s.note_on(60, 100);
+        s.note_off(60);
+        assert!(s.held.is_empty());
+    }
+
+    #[test]
+    fn arpejo_brilho_e_deslize_nas_vozes() {
+        let mut s = KvSynth::new(48000.0);
+        s.arp = Arp::Up;
+        s.arp_bpm = 120.0;
+        s.arp_plen = 2;
+        s.set_arp_pattern(ARP_DESENHO);
+        for (i, e) in [ArpPasso::extra(true, 50), ArpPasso::extra(true, 50) + ArpPasso::extra2(32, true, 0, 0)].into_iter().enumerate() {
+            s.arp_desenho[i].set_notas(ArpPasso::notas(0, 100, 1, 0));
+            s.arp_desenho[i].set_extra(e);
+        }
+        s.note_on(48, 100);
+        s.note_on(60, 100);
+        (0..12_010).for_each(|_| {
+            s.render_frame();
+        });
+        let v = s.voices.iter().find(|v| v.active && v.note == 60).unwrap();
+        assert!(v.arp_cut == 2.0 && v.freq < 135.0, "{} {}", v.arp_cut, v.freq);
+        (0..11_000).for_each(|_| {
+            s.render_frame();
+        });
+        assert!((s.voices.iter().find(|v| v.active && v.note == 60).unwrap().freq - 261.6).abs() < 3.0);
+        assert!(s.arp_nas_vozes());
+    }
+
+    #[test]
+    fn desenho_gate_segura_a_nota_e_corta_o_volume() {
+        let mut s = KvSynth::new(48000.0);
+        s.analog = 0.0;
+        s.arp = Arp::Gate;
+        s.arp_bpm = 120.0; // 12000 amostras por passo
+        s.arp_plen = 4;
+        s.set_arp_dureza(1.0);
+        s.set_arp_pattern(ARP_DESENHO);
+        for (i, (l, d, pan)) in [(1 << 9, 10, 50), (0, 16, 50), (1 << 9, 20, 0), (1 << 9, 20, 100)].into_iter().enumerate() {
+            s.arp_desenho[i].set_notas(ArpPasso::notas(l, 100, 1, 0));
+            s.arp_desenho[i].set_forma(ArpPasso::forma(d, 0, 100));
+            s.arp_desenho[i].set_extra(ArpPasso::extra(false, pan));
+        }
+        s.note_on(57, 110);
+        s.note_on(64, 110);
+        let mut x = Vec::new();
+        for _ in 0..48000 {
+            x.push(s.render_frame());
+        }
+        let pico = |a: usize, b: usize, c: usize| x[a..b].iter().fold(0f32, |m, v| m.max(v[c].abs()));
+        assert!(pico(1000, 5000, 0) > 0.02 && pico(1000, 5000, 1) > 0.02, "passo aberto");
+        assert!(pico(7500, 23900, 0) < 1e-3, "meio passo e pausa: {}", pico(7500, 23900, 0));
+        assert!(pico(25000, 35000, 0) > 0.02 && pico(25000, 35000, 1) < 1e-3, "esquerda");
+        assert!(pico(37000, 47000, 1) > 0.02 && pico(37000, 47000, 0) < 1e-3, "direita");
+        assert_eq!(s.voices.iter().filter(|v| v.gate).count(), 2, "o GATE não toca de novo");
+        s.note_off(57);
+        s.render_frame();
+        assert_eq!(s.voices.iter().filter(|v| v.gate).count(), 1);
+        s.note_off(64);
+        s.arp = Arp::Off;
+        for _ in 0..4000 {
+            s.render_frame();
+        }
+        assert!(s.arp_lr == [1.0; 2] && s.voices.iter().all(|v| !v.gate));
+    }
+
+    /// Soltar as teclas, sair do desenho ou desligar o arpejo nunca deixa nota presa.
+    #[test]
+    fn desenho_nao_prende_nota() {
+        for jeito in 0..4 {
+            let mut s = KvSynth::new(48000.0);
+            s.release = 0.01;
+            s.arp = Arp::Up;
+            s.arp_bpm = 240.0;
+            s.arp_plen = 4;
+            s.set_arp_pattern(ARP_DESENHO);
+            for p in s.arp_desenho.iter_mut() {
+                p.set_notas(ArpPasso::notas(0x3FF, 100, 3, 31));
+                p.set_forma(ArpPasso::forma(640, 0, 100));
+                p.set_extra(ArpPasso::extra(true, 50) + ArpPasso::extra2(20, true, 5, 0));
+            }
+            s.set_arp_mais(mais("ArpStrum"), 1.0);
+            s.set_arp_mais(mais("ArpChord"), 9.0);
+            for k in [48, 52, 55, 60, 64, 67, 71, 74, 77, 81] {
+                s.note_on(k, 100);
+            }
+            let mut pico = 0.0f32;
+            for _ in 0..20000 {
+                pico = pico.max(s.render_frame()[0].abs());
+            }
+            assert!(pico > 0.01, "mudo");
+            match jeito {
+                0 => [48, 52, 55, 60, 64, 67, 71, 74, 77, 81].iter().for_each(|&k| s.note_off(k)),
+                1 => s.all_notes_off(),
+                2 => {
+                    // os outros ritmos voltam a tocar nota curta: nada do desenho continua
+                    s.set_arp_pattern(0);
+                    assert!(s.arp_sons.is_empty());
+                    s.all_notes_off();
+                }
+                _ => {
+                    s.set_arp_hold(true);
+                    s.set_arp_hold(false);
+                    [48, 52, 55, 60, 64, 67, 71, 74, 77, 81].iter().for_each(|&k| s.note_off(k));
+                }
+            }
+            for _ in 0..24000 {
+                s.render_frame();
+            }
+            assert!(s.render_frame()[0].abs() < 1e-4 && s.voices.iter().all(|v| !v.gate), "jeito {jeito} prendeu nota");
         }
     }
 }

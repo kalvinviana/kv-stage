@@ -61,28 +61,38 @@ Exemplos (A / D / R, e quantidade do envelope em `sd+287`):
 
 ## 3. Arpejador (por camada do synth, no sub-bloco layer)
 
-| campo | posição | bits | valores vistos | confiança |
+Refeito em 22/12/2026 com **639 programas** (123 camadas com o arpejo ligado). A ordem dos campos segue a do
+painel. `ly+138` não é a direção, como se pensava, e `ly+206` não são as oitavas.
+
+| campo | posição | bits | valores | confiança |
 |---|---|---|---|---|
-| liga | `ly+135` | 1 | 1 em 51 camadas de 30 programas | **confirmado** |
-| modo | `ly+136` | 2 | 0, 1, 2 | **provável**: 0 Arp, 1 Poly, 2 Gate |
-| direção | `ly+138` | 2 | 0–3 | provável: Up, Down, Up/Down, Random (ordem não conferida) |
-| (4 bits) | `ly+171` | 4 | 0 desligado; 0–12 ligado | não identificado (padrão/divisão do clock?) |
-| velocidade (RATE) | `ly+175` | 7, **morfável** | 54 em 1059 de 1101 camadas desligadas; 0–124 ligado | **confirmado** |
-| oitavas? | `ly+206` | 3 | 3 desligado (padrão); 0,1,3,5,6,7 ligado | provável (a tabela valor→oitavas não foi conferida) |
+| liga | `ly+135` | 1 | | **confirmado** |
+| modo | `ly+136` | 2 | 0 Arp, 1 Poly, 2 Gate | **confirmado** pelos nomes |
+| PATTERN ligado | `ly+138` | 1 | ligado em 93% das camadas com desenho e em 13% das sem | **confirmado** pelos dados |
+| KB SYNC | `ly+139` | 1 | raro | provável |
+| RANGE / ENV | `ly+140` | 7, **morfável** | 0–127 = 0 a 4 oitavas; no Gate, a dureza | provável |
+| direção | `ly+171` | 2 | 0 Up, 1 Down, 2 Up/Down, 3 Random | provável (ordem do painel) |
+| ZIGZAG | `ly+173` | 1 | | provável |
+| MST CLK | `ly+174` | 1 | 0 em *Unclocked Pad* | **confirmado** pelos nomes |
+| velocidade (RATE) | `ly+175` | 7, **morfável** | ver abaixo | **confirmado** |
+| tamanho do padrão | `ly+206` | 4 | passos − 2 (6 = 8 passos, 14 = 16) | **confirmado** |
+| acento | `ly+210` | 16 × 2 | 0 sem, o resto com | provável |
+| duração | `ly+242` | 16 × 2 | 0 = colcheia (padrão), 1 = curta, 2 = inteira, ligada à próxima, 3 = vazio | vazio **confirmado**; 1 e 2 prováveis |
+| lado (pan) | `ly+274` | 16 × 2 | 0 centro, 1 esquerda, 2 direita | provável (os lados podem estar trocados) |
 
-Posições no arquivo, camada A: liga 0x1A6 bit 7; modo 0x1A7 bit 0; direção 0x1A7 bit 2; campo de 4 bits
-0x1AB bit 3; velocidade 0x1AB bit 7; oitavas? 0x1AF bit 6. Camada B: some 408 bits (51 bytes) → liga
-0x1D9 bit 7, velocidade 0x1DE bit 7. Camada C: liga 0x20C bit 7, velocidade 0x211 bit 7.
+- **Os passos são gravados de trás para a frente:** o passo 1 é o último par de bits de cada campo e o 16 é o
+  primeiro. Conferido nos padrões curtos, em que só os últimos pares têm desenho.
+- **RATE com o MST CLK ligado:** o curso do knob é dividido em nove partes iguais: 1/2, 1/2T, 1/4, 1/4T, 1/8,
+  1/8T, 1/16, 1/16T e 1/32. Bate com os nomes: *TripletGroove* 82 = 1/8T, *16th Note Bass* 89 a 92 = 1/16.
+- **RATE com o MST CLK desligado:** o KV usa 30 a 300 BPM no curso do knob; é aproximado.
+- **O andamento do programa** (BPM do MST CLK) não foi achado no arquivo: o KV usa o TEMPO dele.
+- Camada B: some 408 bits; camada C: 816. O arpejo é guardado mesmo com a camada desligada (*Dual Gates*, camada
+  C): o código olha também `syn+10..12`.
 
-Como foi confirmado:
-- `ly+135` = 1 nos programas com nome de arpejo: *5th Poly Arp*, *ZigZag Arp J3*, *Dual Gates*,
-  *Gravity Pattern*, *16th Note Bass*, *FM Harpies*, *Time Warp Saw*, *Rudiments*, *Ostinato Whl*,
-  *Moving Chords*, *Synth Engine*... e 0 nos pads, metais e baixos sem arpejo.
-- O modo bate com os nomes: *5th Poly Arp* e *Moving Chords* = 1 (Poly); *Dual Gates* = 2 (Gate).
-- A velocidade fica parada em 54 nas camadas que nunca usaram o arpejo e varia só nas que usam; tem os
-  3 campos de morph depois dela (é o único parâmetro do arpejo morfável).
-- Em *Dual Gates* a camada C tem o arpejo ligado mas a camada desligada: o arpejo é guardado mesmo com a
-  camada fora (o código deve olhar também `syn+10..12`, camadas ligadas).
+No KV (`arpejo_ns4`, em `nordlib.rs`) o padrão vira o DESENHO do editor, na linha PROXIMA: acento = volume 100 e
+sem acento = 75; colcheia = metade do passo, curta = 90%, inteira = 100%. Com o PATTERN desligado, um passo só.
+Os passos 17 a 32 e os ajustes que o Nord não tem (0.34.0: suingue, escala, deslize...) entram neutros. O KB SYNC
+(`ly+139`, raro) ainda não é usado: no KV o arpejo recomeça na primeira tecla.
 
 ## 4. Morphs (roda, aftertouch, pedal)
 
@@ -115,7 +125,7 @@ Synth, por camada (L = 0, 1, 2):
 | ressonância | `sd+252` | 8 / 0 |
 | quantidade do env. do filtro | `sd+287` | 23 / 0 |
 | velocidade do arpejo | `ly+175` | 0 / 0 |
-| não identificado | `ly+140` (valor quase sempre 0) | 1 / 0 |
+| RANGE / ENV do arpejo | `ly+140` | 1 / 0 |
 | não identificado | `ly+308`, `ly+339` (valor 0) | 0 / 0 |
 
 Efeitos (mesma estrutura em cada bloco de efeitos de 55 B: 3 do synth, 2 do piano em `pno+296+440·L`,
@@ -158,8 +168,8 @@ sempre 1 (não faz parte do campo). A unidade (centésimos de semitom ou passos 
 
 ## 6. O que ficou em aberto
 
-- O significado exato de cada valor da direção (`ly+138`), do campo de 4 bits (`ly+171`) e das oitavas
-  (`ly+206`) do arpejo; e de onde ficam sincronia com o clock, KB Sync e Run (latch).
-- Os parâmetros morfáveis em `ly+140`, `ly+308` e `ly+339`.
+- No arpejo: a duração curta contra a ligada, os lados do pan, a ordem da direção, o Run (latch), a escala do RATE
+  sem o MST CLK e o andamento do programa.
+- Os parâmetros morfáveis em `ly+308` e `ly+339`.
 - `sd+339` (1 bit logo depois do envelope do filtro).
 - O jeito de confirmar: salvar no Stage 4 dois programas iguais mudando só um botão e comparar os bits.

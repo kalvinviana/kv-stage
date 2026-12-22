@@ -164,6 +164,17 @@ for (n in ["OscMode", "Waveform", "Wavetable", "OscCtrl", "Pitch", "OscEnvAmount
 	"ArpSyncMode", "MorphWheelCutoff", "MorphWheelRes", "MorphWheelCtrl", "MorphWheelFEnv", "MorphWheelLfo", "MorphWheelVol",
 	"MorphAtCutoff", "MorphAtRes", "MorphAtCtrl", "MorphAtFEnv", "MorphAtLfo", "MorphAtVol",
 	"MorphPedalCutoff", "MorphPedalRes", "MorphPedalCtrl", "MorphPedalFEnv", "MorphPedalLfo", "MorphPedalVol"]) SYN_LAYER_P[n] = 1;
+// RITMO e PASSOS do arpejo e o desenho do editor (desde a 0.33.0), também um por camada
+if (isDefined(KVP["ArpStepNotes1"]))
+{
+	for (n in ["ArpPattern", "ArpPatternLength", "ArpZigzag", "ArpGateHard", "ArpPolyDir"]) SYN_LAYER_P[n] = 1;
+	// desde a 0.34.0 (ARP_MAIS_PARAMS do motor); o ArpGroup vale para as quatro camadas juntas
+	for (n in ["ArpSwing", "ArpLength", "ArpChance", "ArpHuman", "ArpKeyVel", "ArpShift", "ArpShiftTimes", "ArpOffset", "ArpRepeats", "ArpTrigger", "ArpPlayDir", "ArpStart",
+		"ArpSlot", "ArpLaunch", "ArpSlideTime", "ArpStrum", "ArpRepeatFade", "ArpScale", "ArpRoot", "ArpVary", "ArpChord", "ArpChordInv", "ArpHoldAdd", "ArpHoldOff", "ArpWrap", "ArpBright",
+		"ArpLenVol", "ArpLenDur", "ArpLenPitch", "ArpLenRep", "ArpLenChance", "ArpLenPan", "ArpLenBright", "ArpLenDelay"]) SYN_LAYER_P[n] = 1;
+	for (k = 1; k <= 16; k++)
+		for (n in ["ArpStepNotes", "ArpStepShape", "ArpStepExtra"]) { SYN_LAYER_P[n + k] = 1; SYN_LAYER_P[n + (k + 16)] = 1; }
+}
 const var ORG_LAYER_P = {};
 for (n in ["OrganModel", "Drawbar1", "Drawbar2", "Drawbar3", "Drawbar4", "Drawbar5", "Drawbar6", "Drawbar7", "Drawbar8",
 	"Drawbar9", "PercOn", "PercThird", "PercFast", "PercSoft", "VibOn", "VibType", "OrganClick"]) ORG_LAYER_P[n] = 1;
@@ -188,7 +199,13 @@ inline function kvSet(name0, v)
 	if (!KV_BULK.on) KVState.setValue(kvValues);
 }
 
-inline function kvGet(name) { return kvValues[KVP[layerName(name)] - KVP_OFFSET]; }
+inline function kvGet(name)
+{
+	local v = kvValues[KVP[layerName(name)] - KVP_OFFSET];
+	// arpejo das camadas B, C e D sem escolha própria (RITMO -1, PASSOS 0): vale o da camada A
+	if (LAYER.syn > 0 && ((v < 0 && name == "ArpPattern") || (v == 0 && name == "ArpPatternLength"))) return kvValues[KVP[name] - KVP_OFFSET];
+	return v;
+}
 
 // ---------- IR por motor (memória da última escolha; o resto fica junto do EDITAR) ----------
 // motor de cada modelo (PianoModel / OrganModel): chave da memória de IR
@@ -277,7 +294,7 @@ const var LISTS = {
 	filter: ["LP12", "LP24", "LADDER", "BP", "HP", "SEM 12", "IR3109", "MS-20", "CS-80", "SSM", "CEM", "DIODO", "ARP", "DIGITAL"],
 	vibSel: ["none", "ON", "DELAY", "WHEEL", "A.TOUCH", "PEDAL"],
 	arpMode: ["Arp", "Poly", "Gate"],
-	arpDir: ["UP", "DOWN", "UP/DN", "RND"],
+	arpDir: ["UP", "DOWN", "UP/DN", "RND", "UP/DN +", "DN/UP", "DN/UP +", "TOCADA", "FORA", "DENTRO", "RND 1x", "PASSEIA", "2x", "4x"],
 	model: ["B3", "VOX", "FARFISA", "PIPE 1", "PIPE 2"],
 	percVol: ["Normal", "Soft"],
 	percDecay: ["Slow", "Fast"],
@@ -288,7 +305,7 @@ const var LISTS = {
 	amp: ["SMALL", "JC", "TWIN", "ROTARY", "LP FILT", "HP FILT", "PEDAL OD"],
 	comp: ["SLOW", "FAST"],
 	onoff: ["OFF", "ON"],
-	arpPattern: ["– –", "ACENTO", "CONTRA", "GALOPE", "TRESILLO", "CLAVE", "OITAVAS", "SALTO", "PULSO"],
+	arpPattern: ["– –", "ACENTO", "CONTRA", "GALOPE", "TRESILLO", "CLAVE", "OITAVAS", "SALTO", "PULSO", "DESENHO"],
 	delay: ["NORMAL", "PING"],
 	reverb: ["BOOTH", "ROOM", "STAGE", "SPRING", "HALL", "CATHEDRL"],
 	touch: ["LIGHT", "MEDIUM", "HEAVY"],
@@ -454,7 +471,7 @@ inline function formatValue(e, v)
 	else if (e.fmt == "hz") s = fmtHz(v);
 	else if (e.fmt == "hz1") s = fmtNum(v, 1) + " Hz";
 	else if (e.fmt == "bpm") s = fmtNum(v, 0) + " bpm";
-	else if (e.fmt == "oct") s = fmtNum(v, 0) + " oct";
+	else if (e.fmt == "oct") s = fmtNum(v, Math.abs(v - Math.round(v)) < 0.02 ? 0 : 1) + " oct";
 	else if (e.fmt == "semi") s = (v > 0 ? "+" : "") + fmtNum(v, 0) + " semi";
 	else if (e.fmt == "ten") s = fmtTen(v);
 	else if (e.fmt == "tenth") s = fmtNum(v / 10, 1);
@@ -528,7 +545,7 @@ inline function applyArp()
 	{
 		if (arpMode == 1) m = 5;
 		else if (arpMode == 2) m = 6;
-		else m = 1 + arpDir;
+		else m = arpDir < 4 ? 1 + arpDir : 3 + arpDir;
 	}
 	kvSet("ArpMode", m);
 }
@@ -606,7 +623,7 @@ inline function stepDisp(id, dir)
 			if (ri < 6) { kvSet(fxKey("ReverbType"), ri); kvSet(fxKey("ReverbIR"), 0); }
 			else { kvSet(fxKey("ReverbType"), 4); kvSet(fxKey("ReverbIR"), ri - 5); }
 		}
-		else { arpDir = (arpDir + dir + 4) % 4; applyArp(); }
+		else { arpDir = (arpDir + dir + LISTS.arpDir.length) % LISTS.arpDir.length; applyArp(); }
 		showDisp(id);
 		return;
 	}
@@ -899,7 +916,21 @@ const var NORD_SMP = [];
 // synSmp = amostra Nord de cada camada do synth ("" = motor do synth)
 // ver = versão do KV Stage que gravou o programa (desde a 0.18.8; os programas de antes não têm)
 const var NAMES = {pnoA: "", pnoB: "", pnoBPath: "", pnoBIdx: -1, syn: ["Synth Init", "Synth Init", "Synth Init", "Synth Init"], org: ["Organ Init", "Organ Init"],
-	synIdx: [0, 0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", "", ""], ver: Engine.getVersion()};
+	synIdx: [0, 0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", "", ""], ver: Engine.getVersion(), arpv: []};
+// as 12 vagas de desenho do arpejo de cada camada do synth ([] = vaga vazia), gravadas com o programa
+inline function arpVagasVazias()
+{
+	local o = [];
+	local l = 0;
+	local i = 0;
+	for (l = 0; l < 4; l++)
+	{
+		o.push([]);
+		for (i = 0; i < 12; i++) o[l].push([]);
+	}
+	return o;
+}
+NAMES.arpv = arpVagasVazias();
 // versão gravada no programa que acabou de abrir ("" = programa de antes da 0.18.8)
 const var PRESET_VER = {lida: ""};
 // true quando a versão a ("0.18.8") é mais nova que b
@@ -1010,7 +1041,7 @@ inline function syncSynthPanel()
 	arpOn = m > 0;
 	if (m == 5) arpMode = 1;
 	else if (m == 6) arpMode = 2;
-	else if (m > 0) { arpMode = 0; arpDir = m - 1; }
+	else if (m > 0) { arpMode = 0; arpDir = m < 5 ? m - 1 : m - 3; }
 	local vm = Math.round(kvGet("VibMode"));
 	if (vm > 0) vibSel = vm;
 	setBtn("Btn_17", arpOn ? 1 : 0);
@@ -1783,6 +1814,8 @@ inline function onNames(component, value)
 	PRESET_VER.lida = isDefined(value.ver) ? "" + value.ver : "";
 	for (key in value) if (key != "synSmp" && key != "ver") NAMES[key] = value[key];
 	NAMES.ver = Engine.getVersion();
+	// programas de antes da 0.34.0 não têm vagas de arpejo
+	if (!isDefined(value.arpv)) NAMES.arpv = arpVagasVazias();
 	// presets de antes da camada D: 3 camadas
 	while (NAMES.syn.length < 4) NAMES.syn.push("Synth Init");
 	while (NAMES.synIdx.length < 4) NAMES.synIdx.push(0);
@@ -1893,7 +1926,7 @@ const var EDIT_PAGES = {
 	// MORPH / ARPEJO: o arpejador seguindo o TEMPO e o MORPH (a roda, o aftertouch e o pedal
 	// de expressão movem vários ajustes ao mesmo tempo; 0 = não move, + abre, - fecha)
 	"synthm": [
-		["ArpSyncMode", "LIVRE 1/4 1/8 1/8T 1/16 1/16T 1/32", 1],
+		["ArpSyncMode", "LIVRE 1/4 1/8 1/8T 1/16 1/16T 1/32 1/2 1/2T 1/4T 1/1 1/1T 1/1. 1/2. 1/4. 1/8. 1/16. 1/32. 1/32T 1/64 1/64T", 1],
 		["MorphWheelCutoff", "CORTE"], ["MorphWheelRes", "RESSONANCIA"], ["MorphWheelCtrl", "OSC CTRL"], ["MorphWheelFEnv", "ENV FILTRO"], ["MorphWheelLfo", "LFO"], ["MorphWheelVol", "VOLUME"],
 		["MorphAtCutoff", "CORTE"], ["MorphAtRes", "RESSONANCIA"], ["MorphAtCtrl", "OSC CTRL"], ["MorphAtFEnv", "ENV FILTRO"], ["MorphAtLfo", "LFO"], ["MorphAtVol", "VOLUME"],
 		["MorphPedalCutoff", "CORTE"], ["MorphPedalRes", "RESSONANCIA"], ["MorphPedalCtrl", "OSC CTRL"], ["MorphPedalFEnv", "ENV FILTRO"], ["MorphPedalLfo", "LFO"], ["MorphPedalVol", "VOLUME"]
@@ -2369,12 +2402,12 @@ const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 856, 432, 160, 
 // o original. Só usa o que o motor já tem: cada camada tem um oscilador e um filtro, então emprestar
 // um filtro troca o filtro da camada, e emprestar um oscilador troca o motor.
 // Itens: parâmetro, formato do visor, passo (s), meio do knob (m) e y (1 = atualiza o painel, 2 = remonta a página)
-LISTS["synArp"] = ["OFF", "UP", "DOWN", "UP/DN", "RND", "POLY", "GATE"];
+LISTS["synArp"] = ["OFF", "UP", "DOWN", "UP/DN", "RND", "POLY", "GATE", "UP/DN +", "DN/UP", "DN/UP +", "TOCADA", "DE FORA", "DE DENTRO", "RND S/ REPETIR", "PASSEIA", "2 VEZES", "4 VEZES"];
 LISTS["synQual"] = ["LEVE", "ALTA"];
 LISTS["osc2Wave"] = ["SERRA", "PULSO", "TRI", "SENO", "ANEL"];
 LISTS["glideMode"] = ["SEMPRE", "LIGADO"];
 LISTS["notePrio"] = ["ULTIMA", "GRAVE", "AGUDA"];
-LISTS["arpSync"] = ["LIVRE", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"];
+LISTS["arpSync"] = ["LIVRE", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/2", "1/2T", "1/4T", "1/1", "1/1T", "1/1.", "1/2.", "1/4.", "1/8.", "1/16.", "1/32.", "1/32T", "1/64", "1/64T"];
 const var SYN_CTRL = ["SYNC", "DETUNE", "PW", "FOLD", "FEEDB"];
 const var SYN_IT = {
 	"osc": {p: "OscMode", e: {list: "osc"}, s: 1, y: 2},
@@ -5190,6 +5223,9 @@ inline function applyNordProgram(p, arm)
 	local s = 0;
 	local l = 0;
 	for (s = 0; s < 3; s++) { setBtn(SECTION[names[s]].on, secs[s]); applySection(names[s]); }
+	// as vagas de arpejo são do programa que estava aberto
+	NAMES.arpv = arpVagasVazias();
+	kvSet("ArpGroup", 0);
 	// piano A: o arquivo da pasta ou, sem ele, a modelagem
 	selectLayer("Piano", 0);
 	local pa = p.pianos.length > 0 ? p.pianos[0] : "";
@@ -5222,7 +5258,18 @@ inline function applyNordProgram(p, arm)
 		local k2 = a != "" ? nordFindSample(a) : -1;
 		local layerOnNow = has ? p.ns4.syn[l] : (l == 0 && k2 >= 0 ? 1 : -1);
 		LAYER.syn = l;
-		if (k2 >= 0) applySound("syn", nf + k2);
+		if (k2 >= 0)
+		{
+			applySound("syn", nf + k2);
+			// a amostra Nord também toca com o arpejo do programa
+			if (has && isDefined(p.ns4.synv))
+			{
+				KV_BULK.on = true;
+				for (n in p.ns4.synv[l]) if (n.indexOf("Arp") == 0) kvSet(n, p.ns4.synv[l][n]);
+				KV_BULK.on = false;
+				KVState.setValue(kvValues);
+			}
+		}
 		else if (has && isDefined(p.ns4.synv)) applySynthValues(l, p.ns4.synv[l], p.nome + " " + LAYER_ABC[l]);
 		else if (layerOnNow > 0) applySound("syn", 0);
 		if (layerOnNow >= 0) { setBtn(LAYERS["Synth"][l].on, layerOnNow); layerOn("Synth", l, layerOnNow); }

@@ -11,6 +11,7 @@
 //! aparece em caminhos do Windows). Os backups da Nord são ZIP sem compressão: o timbre é lido
 //! direto do backup, sem extrair nem converter nada.
 
+use crate::synth::{ArpPasso, ARP_DESENHO, ARP_MAIS_PARAMS, ARP_PASSOS};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -546,20 +547,7 @@ fn synth_layer_kv(syn: &[u8], l: usize) -> Vec<(&'static str, f32)> {
     // afinação fina: 7 bits com sinal (-64..63); a unidade não foi conferida no teclado, então
     // a faixa inteira vira -50..+50 cents (aproximado)
     v.push(("FineTune", (signed(bits(syn, sd + 56, 7), 7) as f32 * 50.0 / 64.0).clamp(-50.0, 50.0)));
-    // arpejador: liga, modo (0 Arp, 1 Poly, 2 Gate: provável) e velocidade. A direção e as
-    // oitavas ainda não têm tradução conferida: ficam neutras (para cima, 1 oitava, sem TEMPO)
-    let arp_on = bits(syn, ly + 135, 1) != 0;
-    let arp_mode = match (arp_on, bits(syn, ly + 136, 2)) {
-        (false, _) => 0.0,
-        (true, 1) => 5.0,
-        (true, 2) => 6.0,
-        _ => 1.0,
-    };
-    v.push(("ArpMode", arp_mode));
-    v.push(("ArpRange", 1.0));
-    v.push(("ArpSyncMode", 0.0));
-    // velocidade 0..127 -> 30..300 do KV (aproximado: a escala do Nord não foi conferida)
-    v.push(("ArpRate", 30.0 + bits(syn, ly + 175, 7) as f32 * 270.0 / 127.0));
+    arpejo_ns4(syn, ly, &mut v);
     // MORPH: cada parâmetro morfável tem o valor (7 bits) e três campos de 8 bits (roda,
     // aftertouch, pedal) com 127 + deslocamento; 127 = sem morph (seção 4)
     let lp_hp = bits(syn, sd + 218, 3) == 3;
@@ -584,6 +572,66 @@ fn synth_layer_kv(syn: &[u8], l: usize) -> Vec<(&'static str, f32)> {
         v.push((morph_name(pre, "Vol"), lin(18 + 31 * l)));
     }
     v
+}
+
+/// Nome do passo `s` (0..15) do desenho do arpejo; k = 0 Notes, 1 Shape, 2 Extra.
+fn arp_passo_nome(k: usize, s: usize) -> &'static str {
+    static N: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+        ["ArpStepNotes", "ArpStepShape", "ArpStepExtra"].iter().flat_map(|n| (1..=ARP_PASSOS).map(move |s| format!("{n}{s}"))).collect()
+    });
+    &N[k * ARP_PASSOS + s]
+}
+
+/// Passos do padrão no Stage 4
+const NORD_PASSOS: usize = 16;
+
+/// Arpejador do Stage 4 (docs/ns4p-formato.md, seção 3) -> DESENHO do arpejo do KV. Sem PATTERN é
+/// um passo só, que se repete. Os passos ficam no arquivo de trás para a frente.
+fn arpejo_ns4(syn: &[u8], ly: usize, v: &mut Vec<(&'static str, f32)>) {
+    let b = |at: usize, n: usize| bits(syn, ly + at, n);
+    if b(135, 1) == 0 {
+        v.push(("ArpMode", 0.0));
+        return;
+    }
+    // o que o Nord não tem (suingue, escala...) volta ao neutro
+    v.extend(ARP_MAIS_PARAMS.iter().map(|q| (q.0, q.3)));
+    let modo = b(136, 2);
+    let dir = b(171, 2) as f32; // Up, Down, Up/Down, Random: a ordem do KV
+    v.push(("ArpMode", match modo { 1 => 5.0, 2 => 6.0, _ => 1.0 + dir }));
+    v.push(("ArpPolyDir", dir));
+    v.push(("ArpZigzag", b(173, 1) as f32));
+    // o mesmo botão é RANGE (0 a 4 oitavas) no Arp/Poly e ENV (dureza) no Gate
+    let botao = b(140, 7) as f32 / 127.0;
+    if modo == 2 {
+        v.push(("ArpRange", 1.0));
+        v.push(("ArpGateHard", botao));
+    } else {
+        // "2 oitavas" no Nord vai até a nota mais grave duas oitavas acima, inclusive
+        let semis = (botao * 48.0).round();
+        v.push(("ArpRange", if semis > 0.0 { ((semis + 1.0) / 12.0).max(1.0) } else { 1.0 }));
+    }
+    // MST CLK: o botão anda por nove divisões (1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32)
+    let rate = b(175, 7);
+    let sync = if b(174, 1) != 0 { [7.0, 8.0, 1.0, 9.0, 2.0, 3.0, 4.0, 5.0, 6.0][(rate as usize * 9 / 128).min(8)] } else { 0.0 };
+    v.push(("ArpSyncMode", sync));
+    // sem o clock: 0..127 -> 30..300 do KV (aproximado: a escala do Nord não foi conferida)
+    v.push(("ArpRate", 30.0 + rate as f32 * 270.0 / 127.0));
+    let padrao = b(138, 1) != 0;
+    let n = if padrao { (b(206, 4) as usize + 2).min(NORD_PASSOS) } else { 1 };
+    v.push(("ArpPattern", f32::from(ARP_DESENHO)));
+    v.push(("ArpPatternLength", n as f32));
+    let campo = |at: usize, s: usize| if padrao { b(at + 2 * (15 - s), 2) } else { 0 };
+    let acentos = (0..n).any(|s| campo(210, s) != 0);
+    for s in 0..NORD_PASSOS {
+        let (acento, corte, pan) = (campo(210, s) != 0, campo(242, s), campo(274, s));
+        // 0 = colcheia (padrão), 1 = semínima curta, 2 = semínima ligada ao próximo passo, 3 = pausa
+        let dura = [10, 18, 20, 10][corte as usize];
+        // sem nenhum acento a força é a tocada; com acentos, os outros passos descem
+        let vol = if acento || !acentos { 100 } else { 75 };
+        v.push((arp_passo_nome(0, s), ArpPasso::notas(0, vol, 1, 0)));
+        v.push((arp_passo_nome(1, s), ArpPasso::forma(dura, 0, 100)));
+        v.push((arp_passo_nome(2, s), ArpPasso::extra(corte != 3, [50, 0, 100, 50][pan as usize])));
+    }
 }
 
 /// Nome do parâmetro de MORPH do KV (fonte Wheel/At/Pedal + destino).
@@ -1886,9 +1934,11 @@ pub(crate) mod tests {
         put(syn, sd + 332, 7, 30);
         // afinação fina -8
         put(syn, sd + 56, 7, (-8i32 as u32) & 0x7f);
-        // arpejo ligado, modo Poly, velocidade 54
+        // arpejo ligado, modo Poly, velocidade 54, sem PATTERN, sem clock
         put(syn, ly + 135, 1, 1);
         put(syn, ly + 136, 2, 1);
+        put(syn, ly + 138, 1, 0);
+        put(syn, ly + 171, 4, 0);
         put(syn, ly + 175, 7, 54);
         // roda abre o corte de 64 para 80 (uma faixa da curva = 1,34 oitava); volume 0 -> 126
         // na roda (Strings Trem Whl); aftertouch baixa o OSC CTRL em 85
@@ -1908,6 +1958,7 @@ pub(crate) mod tests {
         assert_eq!(get(1, "ArpMode"), 5.0);
         assert!((get(1, "ArpRate") - (30.0 + 54.0 * 270.0 / 127.0)).abs() < 1e-3);
         assert_eq!(get(1, "ArpSyncMode"), 0.0);
+        assert_eq!((get(1, "ArpPattern"), get(1, "ArpPatternLength"), get(1, "ArpStepExtra1")), (9.0, 1.0, ArpPasso::extra(true, 50)));
         let oct = (curve(&CUTOFF_HZ, 80) / curve(&CUTOFF_HZ, 64)).log2();
         assert!((get(1, "MorphWheelCutoff") - oct / 5.0).abs() < 1e-5);
         assert!((get(1, "MorphWheelVol") - 126.0 / 127.0).abs() < 1e-6);
@@ -1924,6 +1975,56 @@ pub(crate) mod tests {
         assert_eq!(get(1, "FEnvSustain"), 1.0);
         assert_eq!(get(1, "FEnvDecay"), 45.0);
         assert_eq!(get(1, "ArpMode"), 0.0);
+    }
+
+    #[test]
+    fn stage4_padrao_do_arpejo() {
+        let mut f = ns4p("EP1 Deep Timbre Lrg 6.1", "Studio Strings 4.0");
+        let syn = &mut f[48 + 327..48 + 820];
+        let ly = 248;
+        put(syn, ly + 135, 1, 1);
+        put(syn, ly + 136, 2, 0); // Arp
+        put(syn, ly + 138, 1, 1); // PATTERN ligado
+        put(syn, ly + 140, 7, 77); // RANGE: 29 semitons (2 oitavas e uma quarta)
+        put(syn, ly + 171, 2, 2); // Up/Down
+        put(syn, ly + 173, 1, 1); // ZIGZAG
+        put(syn, ly + 174, 1, 1); // MST CLK
+        put(syn, ly + 175, 7, 82); // 1/8T
+        put(syn, ly + 206, 4, 3); // 5 passos
+        for at in [210, 242, 274] {
+            for k in 0..4 {
+                put(syn, ly + at + 8 * k, 8, 0);
+            }
+        }
+        // o passo 1 é o último do arquivo
+        put(syn, ly + 210 + 30, 2, 1); // acento no 1
+        put(syn, ly + 242 + 28, 2, 3); // pausa no 2
+        put(syn, ly + 242 + 26, 2, 2); // 3 ligado ao 4
+        put(syn, ly + 242 + 24, 2, 1); // 4 inteiro, mas curto
+        put(syn, ly + 274 + 26, 2, 1); // 3 na esquerda
+        put(syn, ly + 274 + 24, 2, 2); // 4 na direita
+        let p = parse_ns4p(&f).unwrap();
+        let get = |k: &str| p.synth_kv[0].iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
+        for (k, x) in [("ArpMode", 3.0), ("ArpZigzag", 1.0), ("ArpRange", 2.5), ("ArpSyncMode", 3.0), ("ArpPattern", 9.0), ("ArpPatternLength", 5.0)] {
+            assert_eq!(get(k), x, "{k}");
+        }
+        let quer = [(100, 10, true, 50), (75, 10, false, 50), (75, 20, true, 0), (75, 18, true, 100), (75, 10, true, 50)];
+        for (s, (vol, dura, toca, pan)) in quer.into_iter().enumerate() {
+            assert_eq!(get(&format!("ArpStepNotes{}", s + 1)), ArpPasso::notas(0, vol, 1, 0), "volume {s}");
+            assert_eq!(get(&format!("ArpStepShape{}", s + 1)), ArpPasso::forma(dura, 0, 100), "duração {s}");
+            assert_eq!(get(&format!("ArpStepExtra{}", s + 1)), ArpPasso::extra(toca, pan), "nota e pan {s}");
+        }
+        // todos os nomes existem no KV
+        for (k, x) in &p.synth_kv[0] {
+            let q = (0..crate::engine::NUM_PARAMS).filter_map(crate::engine::param_info).find(|q| q.0 == *k).unwrap_or_else(|| panic!("{k}"));
+            assert!((q.1..=q.2).contains(x), "{k} = {x}");
+        }
+        // GATE: o mesmo botão vira a dureza
+        put(&mut f[48 + 327..48 + 820], ly + 136, 2, 2);
+        let p = parse_ns4p(&f).unwrap();
+        let get = |k: &str| p.synth_kv[0].iter().find(|x| x.0 == k).map(|x| x.1).unwrap();
+        assert_eq!((get("ArpMode"), get("ArpRange")), (6.0, 1.0));
+        assert!((get("ArpGateHard") - 77.0 / 127.0).abs() < 1e-6);
     }
 
     #[test]

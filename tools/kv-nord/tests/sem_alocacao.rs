@@ -62,8 +62,8 @@ fn conta(params: &[(String, f32)], mexer: &[(&str, f32)]) -> usize {
     let keys = [36u8, 48, 55, 60, 64, 67, 72, 79, 84, 91, 96];
     // cenários com roteiro próprio (pedal, nota repetida, acordes...): tocam o roteiro, com os
     // acontecimentos no começo do bloco em que caem, e as mesmas trocas de parâmetro no bloco 120
-    if rot != 0 {
-        let ev = kv_nord::cenarios::eventos(rot, sr);
+    if rot != 0 || params.iter().any(|(k, _)| k.contains('@')) {
+        let ev = kv_nord::cenarios::eventos_do(params, rot, sr);
         let mut j = 0;
         for b in 0..(sr * 3 / 256) {
             // as notas e o pedal chegam na thread de áudio (no HISE, dentro do callback): contam
@@ -125,8 +125,39 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         casos.push((format!("motor_{m}_max"), synth(&[("OscMode", m as f32), ("OscCtrl", 0.5), ("OversampleMode", 2.0)])));
     }
     casos.push(("arpejo".into(), synth(&[("ArpMode", 1.0), ("ArpRate", 3.0)])));
+    // FM-X: o arpejador entrega as notas por uma fila que não pode crescer
+    for m in 1..7 {
+        casos.push((format!("arpejo_fmx_{m}"), synth(&[("OscMode", 3.0), ("ArpMode", m as f32), ("ArpRate", 300.0), ("ArpRange", 4.0)])));
+    }
+    // DESENHO do editor: todas as linhas, 4x por passo, notas que duram mais que o desenho
+    for (m, modo) in [(0.0, 1.0), (3.0, 1.0), (0.0, 5.0), (3.0, 6.0), (0.0, 6.0)] {
+        let mut c = synth(&[("OscMode", m), ("ArpMode", modo), ("ArpRate", 300.0), ("ArpRange", 5.0), ("ArpPattern", 9.0), ("ArpPatternLength", 16.0)]);
+        for i in 1..=16 {
+            c.push((format!("ArpStepNotes{i}"), kv_nord::synth::ArpPasso::notas(0x3FF, 100, 4, 31)));
+            c.push((format!("ArpStepShape{i}"), kv_nord::synth::ArpPasso::forma(640, i - 8, 90)));
+            c.push((format!("ArpStepExtra{i}"), kv_nord::synth::ArpPasso::extra(true, 6 * i as u32)));
+        }
+        casos.push((format!("arpejo_desenho_{m}_{modo}"), c));
+    }
+    // tudo o que a 0.34.0 põe na fila: acorde por tecla, espalhar, deslize, 32 passos e GROUP
+    for (m, modo) in [(0.0, 7.0), (3.0, 11.0), (0.0, 14.0), (3.0, 5.0)] {
+        let mut c = synth(&[("OscMode", m), ("ArpMode", modo), ("ArpRate", 300.0), ("ArpRange", 5.0), ("ArpPattern", 9.0), ("ArpPatternLength", 32.0), ("ArpChord", 9.0), ("ArpStrum", 1.0), ("ArpSwing", 1.0), ("ArpHuman", 1.0), ("ArpVary", 0.5), ("ArpScale", 1.0), ("ArpLenVol", 5.0), ("ArpLength", 2.0), ("ArpGroup", 1.0), ("SynthLayerBOn", 1.0), ("ArpHold", 1.0), ("ArpHoldAdd", 1.0)]);
+        for i in 1..=32 {
+            c.push((format!("ArpStepNotes{i}"), kv_nord::synth::ArpPasso::notas(0x3FF, 100, 4, 31)));
+            c.push((format!("ArpStepShape{i}"), kv_nord::synth::ArpPasso::forma(640, i - 16, 90)));
+            c.push((format!("ArpStepExtra{i}"), kv_nord::synth::ArpPasso::extra(true, 3 * i as u32) + kv_nord::synth::ArpPasso::extra2(i - 16, true, 3, 0)));
+        }
+        casos.push((format!("arpejo_completo_{m}_{modo}"), c));
+    }
     casos.push(("camadas_abcd".into(), synth(&[("SynthLayerBOn", 1.0), ("SynthLayerCOn", 1.0), ("SynthLayerDOn", 1.0), ("SynBOscMode", 3.0), ("SynCOscMode", 8.0)])));
     let mexer: &[(&str, f32)] = &[
+        ("ArpSlot", 3.0),
+        ("ArpMode", 9.0),
+        ("ArpSwing", 0.5),
+        ("ArpScale", 4.0),
+        ("ArpChord", 2.0),
+        ("ArpMode", 0.0),
+        ("ArpHold", 0.0),
         ("OscMode", 2.0),
         ("FilterType", 9.0),
         ("Unison", 3.0),

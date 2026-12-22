@@ -7,7 +7,52 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Conta de CPU dos PRs:** `tools/qa/cpu.sh` mede também com o REALISMO no Cheio, que é como o programa nasce. Antes, um PR podia deixar o REALISMO mais pesado sem o teste acusar.
 - **CPU:** o cenário mais pesado gasta 1,4% mais que na 0.31.0 com o REALISMO desligado e 14% mais com ele no Cheio, custo já esperado da 0.32.0.
 - **Correção de números:** as rodadas 1 e 2 contavam também a preparação das wavetables, que oscila. Só com a rotina de áudio, o ganho do SIMD no cenário mais pesado é de 47%, e não 36%. Da 0.19.1 para a 0.29.0 a diferença é de 0,4%: a conclusão da tarefa 91 não muda.
-- **Documentos:** a ficha de CPU ganhou os motores com o REALISMO; VETOR e PPG são os que mais pesam com ele (tarefa 122). A trava do main está anotada como ligada.
+- **Documentos:** a ficha de CPU ganhou os motores com o REALISMO; VETOR e PPG são os que mais pesam com ele (tarefa 125). A trava do main está anotada como ligada.
+
+## 0.34.0 (22/12/2026, PR #114): todos os recursos de arpejo do Nord e dos VSTs
+- Pedido do Kalvin: "colocar os parâmetros" do Nord e "todos os recursos referente a arpejador" dos VSTs do mercado. A lista saiu do Nord Stage 4, Omnisphere, Serum 2, Pigments, Cthulhu, Stepic, Avenger, Cream, Spire e Hydrasynth. Tudo em BOUTIQUE > SYNTH · MOVIMENTO > EDITAR PASSOS, um por camada, e vale também no FM-X.
+- **Desenho:** até 32 passos (duas páginas) e 12 vagas por camada, gravadas com o programa. A troca de vaga tocando espera o passo, o tempo ou o fim do desenho.
+- **Por passo, além do que já havia:** BRILHO (abre ou fecha o filtro), ATRASO, DESLIZE e QUANDO (toca em voltas alternadas, uma volta de cada quatro ou só na primeira). Cada faixa pode ter um tamanho diferente do desenho.
+- **ORDEM:** mais 10 (UP/DN +, DN/UP, DN/UP +, TOCADA, DE FORA, DE DENTRO, RND sem repetir, PASSEIA, 2 VEZES, 4 VEZES), também no painel do Stage. Desenho para a frente, para trás, vai e volta, sorteado ou passeando, a partir de qualquer passo.
+- **TEMPO:** mais 11 divisões, de 1/1 a 1/64, com ponto e tercina. SUINGUE, DURACAO, ESPALHAR o acorde, HUMANO e RECOMECA (na 1ª tecla, em cada tecla ou seguindo o RELOGIO).
+- **NOTAS:** ACORDE POR TECLA com inversões, ESCALA (12) e TOM, SOBE POR VOLTA, VARIAR, FORCA DA TECLA, COMECA NA NOTA e o que fazer quando o desenho pede uma nota que falta no acorde.
+- **Mais:** VOLTAS antes de parar, SOME / CRESCE nas repetições, SEGURA E SOMA, FORA DO SEGURA (o EXCLUDE do Nord) e GRUPO (as quatro camadas tocam o arpejo da A, o GROUP do Nord).
+- **Ferramentas:** EUCLIDES, GROOVE, DOBRAR, SORTEAR por faixa e TRAVAR, GRAVAR tocando (uma nota ou acorde por passo) e a marca do passo que está soando. A marca é calculada pela tela e some no RELOGIO e nas ordens sorteadas de passo.
+- **O som muda** só nos desenhos com CHANCE ou ORDEM RND da 0.33.0: o sorteio do desenho agora é próprio do arpejo, para sair igual nas camadas em GRUPO (`syn_arp_desenho`, `syn_arp_desenho_rnd` e `syn_fmx_arp_desenho`). As outras 1866 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
+- **329 parâmetros novos no fim da tabela (agora 1433)**; tabela congelada em `compat/tabela-0.34.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+- Ficou de fora: ler e gravar o desenho em arquivo MIDI, e trocar de vaga por uma tecla do teclado. Falta tocar no PC.
+
+## 0.33.0 (22/12/2026, PR #111): editor de arpejo em passos, compatível com o Nord
+- Pedido do Kalvin: um editor de arpejo no KV, "tem que ser compatível com os teclados" Nord, com recursos a mais.
+- **Editor (BOUTIQUE > SYNTH · MOVIMENTO > ARPEJO > EDITAR PASSOS):** grade de 16 passos por camada (A a D). Cada linha é uma nota do acorde, da 1ª (a mais grave) à 8ª, e há mais três: BAIXO (uma oitava abaixo), ACORDE (todas) e PROXIMA (a seguinte pela ORDEM, como no arpejo comum). Puxar a nota para o lado alonga.
+- **Ajuste de cada passo:** VOLUME, DURACAO, ALTURA (-24 a +24), REPETIR (1 a 4), CHANCE e LADO. TAMANHO de 1 a 16. Começa de um dos 8 ritmos que já existiam. GIRAR, SORTEAR, LIMPAR, COPIAR e COLAR (também entre camadas), com DESFAZER.
+- **Compatível com o arpejo do Nord Stage 4:** RANGE de 0 a 4 oitavas com valores quebrados (o KV vai a 5), ZIGZAG, POLY com inversões, GATE que corta a nota segura com a dureza do RANGE/ENV, acento, nota curta, longa e ligada, lado esquerdo e direito, e 1/2, 1/2T e 1/4T no tempo.
+- **Programas `.ns4p`:** o arpejo inteiro passa a ser lido (direção, zigzag, oitavas, tempo, tamanho e os 16 passos) e abre no editor. Antes a direção e as oitavas ficavam neutras. Levantamento em 639 programas: `docs/ns4p-formato.md`.
+- **Muda ao usar:** o RITMO e os PASSOS passam a ser de cada camada (B, C e D seguem a A até serem mexidos), carregar um som no synth zera o ritmo daquela camada, e camadas com amostra Nord também arpejam quando o programa pede. Para trazer o arpejo novo, os programas Nord já importados precisam do IMPORTAR TUDO outra vez.
+- **O resto não muda:** as 1861 assinaturas antigas do `kv-golden hashes` são as mesmas, bit a bit; CPU do cenário mais pesado +0,1%. 8 cenários novos (`*_arp_desenho*` e `*_arp_nord_*`), iguais com e sem o SIMD.
+- **210 parâmetros novos no fim da tabela (agora 1104)**; tabela congelada em `compat/tabela-0.33.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+- Falta conferir ao lado de um Nord: nota curta contra ligada, esquerda contra direita, a velocidade fora do MST CLK e o andamento do programa, que não foi achado no arquivo. Ficam para depois: 32 passos, vagas de padrão, deslize, brilho, gravar tocando e a marca do passo que está soando.
+
+## 0.32.5 (22/12/2026, PR #105): o arpejador funciona no FM-X
+- Pedido do Kalvin (tarefa 105). Com o motor FM-X, ligar o arpejador não mudava nada: as notas iam direto para o FM. Agora passam pelo mesmo arpejador dos outros motores, nas camadas A a D: UP, DOWN, UP/DN, RND, POLY, GATE, RANGE, RATE, NO TEMPO, PATTERN e KB HOLD.
+- O pedal de sustain segura o acorde que está sendo arpejado, e não cada nota do arpejo, como nos outros motores.
+- **PANIC (erro antigo, em todos os motores do synth):** na camada A ele não parava o arpejo preso pelo KB HOLD. Agora para.
+- Programas em FM-X gravados com o arpejador ligado soavam sem ele; agora vão arpejar.
+- **O resto do som não muda:** as 1797 assinaturas do `kv-golden hashes` são as mesmas, bit a bit. 4 cenários novos (`syn_fmx_arp_*`), iguais com e sem o SIMD.
+- Só a `kv_nord.dll` muda. Nenhum parâmetro novo. Falta o Kalvin tocar no PC.
+
+## 0.32.4 (22/12/2026, PR #102): correções da revisão do SIMD
+- Pedido do Kalvin: "passar por revisão". O código do SIMD (PRs #91 e #96) foi relido e um teste novo troca parâmetros, efeitos e motores ao acaso com notas soando, e compara o som com o SIMD desligado, em 4 e em 8.
+- **ENSEMBLE logo depois do SPIN (erro do SIMD, desde a 0.30.0):** o lado direito tocava com o atraso errado e podia estalar.
+- **REALISMO com a SOBREAMOSTRAGEM ligada:** ao ligar o REALISMO ou trocar de motor com notas soando, a nota que roubava o lugar de outra começava um pouco diferente com o SIMD. Diferença pequena, só no começo da nota.
+- **FÍSICO com notas muito agudas (erro antigo):** a corda ficava instável perto de 11 kHz (oitava +2 com transpose e bend) e o som virava um número inválido. Agora ela para no limite.
+- **Do FORMANTES para o BANCO DE FILTROS com notas soando (erro antigo, pequeno):** o fim das notas que estavam soando saía com os filtros do FORMANTES. O RUÍDO afinado tinha o mesmo problema.
+- **O resto do som não muda:** as 1766 assinaturas de referência do `kv-golden hashes` são as mesmas, bit a bit. Teste novo `simd_trocas`, também no GitHub.
+- **`kv-golden` mais fino** (pedido do Kalvin: "coloca esses parâmetros no kv golden, deixar mais refinado"): 20 cenários novos `troca_*`, em que o som muda com notas soando (os quatro casos acima e a passagem por todos os efeitos, motores, filtros e ondas), e o comando `kv-golden trocas`, que sorteia essas mudanças e, quando algo falha, mostra só o que causa o erro.
+- **Troca da SOBREAMOSTRAGEM tocando:** acontece na mesma amostra com qualquer tamanho de bloco (antes andava até 64 amostras, dentro do silêncio da troca). Achado pelos cenários novos.
+- **Troca da SOBREAMOSTRAGEM com o órgão e a LESLIE:** podia dar um estalo pequeno logo depois da volta do som, porque as reflexões da caixa (até 18 ms) repetiam o degrau da troca. O silêncio da troca passou de 3 para 22 ms (a pausa inteira, de ~13 para ~32 ms). Antes o estalo aparecia ou não conforme o momento da troca; o teste agora troca em 12 momentos diferentes.
+- **Ajustar um parâmetro não aloca memória** (`Shared::set` montava o nome do parâmetro só para ler a faixa).
+- Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.32.0.
 
 ## Sem versão nova (22/12/2026, PR #110): sobras do começo do projeto retiradas
 - Pedido do Kalvin. Saíram o script `tools/render-samples/` e os textos sobre o programa usado no começo, no README, nos documentos e nos comentários do código.

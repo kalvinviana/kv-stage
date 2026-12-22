@@ -147,7 +147,7 @@ núcleo. O programa nasce com o REALISMO Cheio. Para repetir: `KV_NUCLEOS=1 KV_R
 | órgão Pipe 1 (com Leslie) | 4,64 | 4,75 (1,0x) |
 | órgão Pipe 2 (com Leslie) | 3,49 | 5,09 (1,5x) |
 
-O VETOR e o PPG são os que mais pesam com ele (tarefa 122). No VETOR as instruções sobem só 1,7 vez e o tempo 3,7 vezes:
+O VETOR e o PPG são os que mais pesam com ele (tarefa 125). No VETOR as instruções sobem só 1,7 vez e o tempo 3,7 vezes:
 provavelmente é espera pela memória, na leitura das tabelas das duas cópias de cada nota.
 
 Resumo (sem o SIMD): uma nota do synth custa de 0,3 a 0,6 ponto, umas 5 a 10 vezes uma nota de piano modelado

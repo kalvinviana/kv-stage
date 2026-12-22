@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.32.3** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.34.0** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -65,6 +65,9 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] Recursos de arpejo do Nord e dos VSTs: 32 passos, vagas, suingue, deslize, escala, gravar tocando (0.34.0); precisa recompilar o nó
+- [ ] Editor de arpejo em passos, que também lê o arpejo dos programas do Stage 4 (0.33.0); precisa recompilar o nó
+- [ ] Arpejador no motor FM-X (0.32.5)
 - [ ] REALISMO em todos os motores, com o Rhodes, o Wurlitzer, o Clavinet e os órgãos refeitos (0.32.0)
 - [ ] VOLUME DA SAIDA em +6 dB (0.31.0)
 - [ ] Telas sem textos colados e BOUTIQUE que se ajusta à janela (0.29.0)
@@ -87,7 +90,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-51 tarefas pendentes (42 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+53 tarefas pendentes (45 no PC, 4 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -194,10 +197,12 @@ canais, as bandas do VOCODER, as linhas do REVERB.
 `diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). Falta medir no PC de palco.
 
 **O som.** Igual, bit a bit, ao de uma nota por vez: as 1766 assinaturas do `kv-golden hashes` não mudaram, e os 2058
-casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais.
+casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou
+dois casos que escapavam, corrigidos na 0.32.4: o ENSEMBLE logo depois do SPIN e notas roubadas com o REALISMO.
+O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
 
 **O que ele cobre.** Os 21 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
-da tabela abaixo. Uma nota sozinha, o arpejo e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
+da tabela abaixo. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
 usam.
 
 **Como medir no PC** (uns 2 a 4 minutos, depois do `Atualizar-KV.ps1` e com o navegador fechado):
@@ -211,6 +216,7 @@ C:\KV\ferramentas\avx2\kv-bench.exe simd
 | `kv-bench simd` | compara tempo e som com 1, 4 e 8 por vez |
 | `kv-bench simd motores` (ou `vozes`, `tudo`, `efeitos`) | só uma parte |
 | `kv-golden simd` | confere o som bit a bit em todos os cenários |
+| `kv-golden trocas 200` | sorteia 200 histórias com tudo mudando enquanto as notas soam; se uma falha, mostra só o que causa o erro |
 | `KV_SIMD=0` | variável de ambiente que desliga o SIMD, no KV Stage e nas ferramentas (4 e 8 escolhem quantas por vez) |
 | `KV_SIMD_RAPIDO=1` | seno e exponencial por aproximação: ajuda o FM-X, mas muda o som em até -120 dBFS nos motores. Desligado |
 
@@ -364,6 +370,14 @@ O código está em `hise/Scripts/KVBoutique.js`. As imagens de cada aba, em jane
 estão em `layout/boutique-tela/`, desenhadas pelos próprios scripts num simulador (`sim-telas.js`, que também
 desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de modelo em
 `layout/boutique-esboco-3/`. Cada pasta tem um `LEIA-ME.txt` (na primeira, dentro de `codigo/`).
+
+**Editor de arpejo** (0.33.0 e 0.34.0): em SYNTH · MOVIMENTO, no bloco ARPEJO, botão EDITAR PASSOS
+([imagem](layout/boutique-tela/21-editor-arpejo.png)). São até 32 passos e 12 vagas de desenho por camada. A linha
+escolhe a nota do acorde (1 a 8, BAIXO, ACORDE ou PROXIMA, que segue a ORDEM) e cada passo tem volume, duração,
+altura, repetição, chance, lado, brilho, atraso, deslize e em que volta toca. As abas ORDEM, TEMPO, NOTAS e PASSOS
+têm os ajustes gerais (suingue, escala, acorde por tecla, espalhar, grupo e outros), e há EUCLIDES, GROOVE, SORTEAR
+com TRAVAR e GRAVAR tocando. O arpejo dos programas `.ns4p` do Nord Stage 4 abre nele e pode ser mudado; o que foi conferido e o que é
+aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 
 ## Pastas
 

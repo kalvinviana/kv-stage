@@ -18,6 +18,11 @@
 //! pastas, a diferença de B para A nos cenários que mudaram.
 //! KV_SIMD=4|8 renderiza com a simulação das vozes do synth juntas (src/synth_simd.rs), em
 //! qualquer comando; `kv-golden simd [filtro]` confere que ela não muda o som, bit a bit.
+//! Os cenários `troca_*` mudam parâmetros com notas soando (um efeito, motor, filtro ou onda depois do outro).
+//! `kv-golden trocas [quantos] [primeiro]`: sorteia histórias (parâmetros, efeitos, motores, notas,
+//! pedal, bend e tamanho de bloco mudando com o som tocando) e confere cada uma com o SIMD desligado, em
+//! 4 e em 8: som igual bit a bit, sem NaN e sem passar de 0 dBFS. Quando uma falha, corta a história até
+//! sobrar só o que causa o problema e mostra. O mesmo número é sempre a mesma história.
 //! `kv-golden cobertura [filtro]`: parâmetros do motor que nenhum cenário mexe.
 //! Roteiros (dez/2026): o pseudoparâmetro "Roteiro" de cada cenário escolhe o que se toca (arpejo,
 //! pedal, nota repetida, curva de força, pontas do teclado, staccato, trilo, acordes; ver
@@ -28,7 +33,7 @@ use kv_nord::engine::*;
 use std::io::Write;
 fn idx(name: &str) -> usize { (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false)).unwrap_or_else(|| panic!("{name}")) }
 
-use kv_nord::cenarios::{eventos, preparar, scenarios, tocar, ROTEIROS};
+use kv_nord::cenarios::{eventos_do, preparar, scenarios, tocar, ROTEIROS};
 
 fn render(params: &[(String, f32)]) -> Vec<f32> {
     // KV_GOLDEN_OS=1|2: renderiza tudo com a SOBREAMOSTRAGEM ligada (para A/B com a desligada)
@@ -56,7 +61,7 @@ fn render_simd(params: &[(String, f32)], sr: usize, bloco: usize, os: Option<f32
     let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     let mut out = Vec::with_capacity(total * 2 + bloco * 2);
     // os acontecimentos entram no começo do bloco em que caem (como sempre foi no kv-golden)
-    let ev = eventos(rot, sr);
+    let ev = eventos_do(params, rot, sr);
     let (mut c, mut j) = (0usize, 0usize);
     while c < total {
         while j < ev.len() && ev[j].0 <= c { tocar(&mut e, ev[j].1); j += 1; }
@@ -88,7 +93,7 @@ fn render_exato(params: &[(String, f32)], bloco: usize) -> Vec<f32> {
     e.simd_do_ambiente();
     let rot = roteiro_de(&e, params);
     let total = sr * 3;
-    let ev = eventos(rot, sr);
+    let ev = eventos_do(params, rot, sr);
     let (mut l, mut r) = (vec![0f32; bloco], vec![0f32; bloco]);
     let mut out = Vec::with_capacity(total * 2);
     let (mut c, mut j) = (0usize, 0usize);
@@ -119,7 +124,8 @@ fn variacoes() -> Vec<(String, Vec<(String, f32)>, usize, usize, Option<f32>)> {
             || n == "syn_w0_f0_u3_c0.6" || n == "fx_amp_2" || n == "rig_p5_a2" || n == "syn_vocoder"
     };
     for (os, nome) in [(1.0f32, "os_eco"), (2.0, "os_max")] {
-        for (n, p) in base.iter().filter(|(n, _)| grupo(n)) { v.push((format!("{n}@{nome}"), p.clone(), 48_000, 256, Some(os))); }
+        // (as trocas também: o erro das notas roubadas com o REALISMO só aparecia com ela ligada)
+        for (n, p) in base.iter().filter(|(n, _)| grupo(n) || n.starts_with("troca_")) { v.push((format!("{n}@{nome}"), p.clone(), 48_000, 256, Some(os))); }
     }
     for sr in [44_100usize, 96_000] {
         for (n, p) in base.iter().filter(|(n, _)| grupo(n)) { v.push((format!("{n}@{}k", sr / 1000), p.clone(), sr, 256, None)); }
@@ -267,6 +273,36 @@ fn main() {
             println!("{} casos (cenário x modo), {cobertos} com vozes do synth em SIMD; {} iguais bit a bit com 4 e com 8 por vez, {mudaram} mudaram", lista.len(), lista.len() - mudaram);
             if mudaram > 0 { std::process::exit(1); }
         }
+        "trocas" => {
+            // muitos motores ao mesmo tempo: cada um numa thread só
+            std::env::set_var("KV_NUCLEOS", "1");
+            let num = |i: usize, d: u32| a.get(i).map_or(d, |v| v.parse().unwrap_or_else(|_| panic!("número inválido: {v}")));
+            let (n, ini) = (num(2, 200), num(3, 0));
+            let nucleos = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).max(1);
+            let prox = std::sync::atomic::AtomicU32::new(ini);
+            let falhas = std::sync::Mutex::new(Vec::new());
+            let mudas = std::sync::atomic::AtomicU32::new(0);
+            std::thread::scope(|sc| {
+                for _ in 0..nucleos {
+                    sc.spawn(|| loop {
+                        let caso = prox.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if caso >= ini + n { break; }
+                        let h = kv_nord::trocas::historia(caso);
+                        let (problema, soou) = h.problema();
+                        if !soou { mudas.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+                        if let Some(p) = problema {
+                            let curta = h.reduzir(std::time::Duration::from_secs(20));
+                            falhas.lock().unwrap().push((caso, p, curta.texto()));
+                        }
+                    });
+                }
+            });
+            let mut f = falhas.into_inner().unwrap();
+            f.sort();
+            for (caso, p, t) in &f { println!("FALHOU história {caso}: {p}\n    basta isto: {t}"); }
+            println!("{n} histórias ({ini} a {}), {} mudas; {} certas, {} com problema", ini + n - 1, mudas.into_inner(), n as usize - f.len(), f.len());
+            if !f.is_empty() { std::process::exit(1); }
+        }
         "spectrum" => {
             // A/B quando o algoritmo muda de propósito (ex.: sobreamostragem): o atraso dos
             // filtros impede comparar amostra a amostra, então compara o espectro médio (Welch)
@@ -325,7 +361,7 @@ fn main() {
         "cobertura" => {
             // quais parâmetros do motor nenhum cenário mexe (o kv-golden não veria mudança neles)
             let lista = scenarios();
-            let usados: std::collections::HashSet<String> = lista.iter().flat_map(|(_, p)| p.iter().map(|(k, _)| k.clone())).collect();
+            let usados: std::collections::HashSet<String> = lista.iter().flat_map(|(_, p)| p.iter().map(|(k, _)| k.split('@').next().unwrap_or(k).to_string())).collect();
             let mut faltam: Vec<String> = Vec::new();
             let mut total = 0;
             for i in 0..NUM_PARAMS {
@@ -340,7 +376,7 @@ fn main() {
             println!("roteiros: {}", ROTEIROS.iter().enumerate().map(|(i, n)| format!("{i} {n}")).collect::<Vec<_>>().join(", "));
         }
         _ => {
-            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|spectrum|relatorio|verificar|medidas|cobertura (ver o começo de kv-golden.rs)");
+            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|trocas|spectrum|relatorio|verificar|medidas|cobertura (ver o começo de kv-golden.rs)");
             std::process::exit(2);
         }
     }
