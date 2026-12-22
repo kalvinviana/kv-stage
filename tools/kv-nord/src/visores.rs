@@ -246,8 +246,8 @@ mod tests {
             let (_, q) = com_seno(f, 1.0);
             let e = &q[ESPECTRO..ESPECTRO + FAIXAS];
             let (i, m) = e.iter().enumerate().fold((0, 0.0), |a, (i, &v)| if v > a.1 { (i, v) } else { a });
-            let certo = (f / 20.0).ln() / 1000f32.ln() * FAIXAS as f32;
-            assert!((i as f32 + 0.5 - certo).abs() < 2.0, "{f} Hz caiu na faixa {i}, esperado {certo}");
+            let esperada = (f / 20.0).ln() / 1000f32.ln() * FAIXAS as f32;
+            assert!((i as f32 + 0.5 - esperada).abs() < 2.0, "{f} Hz caiu na faixa {i}, esperado {esperada}");
             assert!(m > 0.95, "{f} Hz: nivel {m}");
         }
     }
