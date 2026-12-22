@@ -1,6 +1,7 @@
 # Decisões
 
-- **Nome:** KV Stage. **Repositório:** privado.
+- **Nome:** KV Stage. **Repositório:** público por enquanto (decisão do Kalvin em 22/12/2026: outras IAs
+  estão analisando o projeto). Antes de fechar, ajustar o `build/Atualizar-KV.ps1`, que baixa a dll sem senha.
 - **Base:** HISE (mesma ferramenta do OD Stage). No começo, a leitura dos arquivos Nord usava o ND Matrix 1 como dependência; desde 08/12/2026 os leitores são do KV.
 - **Começo:** seção de piano.
 - **Versão do HISE:** 4.1.0 (estável). A versão em desenvolvimento exige Visual Studio 2026;

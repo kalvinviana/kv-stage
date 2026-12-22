@@ -9,6 +9,8 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **FÍSICO com notas muito agudas (erro antigo):** a corda ficava instável perto de 11 kHz (oitava +2 com transpose e bend) e o som virava um número inválido. Agora ela para no limite.
 - **Do FORMANTES para o BANCO DE FILTROS com notas soando (erro antigo, pequeno):** o fim das notas que estavam soando saía com os filtros do FORMANTES. O RUÍDO afinado tinha o mesmo problema.
 - **O resto do som não muda:** as 1766 assinaturas de referência do `kv-golden hashes` são as mesmas, bit a bit. Teste novo `simd_trocas`, também no GitHub.
+- **`kv-golden` mais fino** (pedido do Kalvin: "coloca esses parâmetros no kv golden, deixar mais refinado"): 20 cenários novos `troca_*`, em que o som muda com notas soando (os quatro casos acima e a passagem por todos os efeitos, motores, filtros e ondas), e o comando `kv-golden trocas`, que sorteia essas mudanças e, quando algo falha, mostra só o que causa o erro.
+- **Troca da SOBREAMOSTRAGEM tocando:** acontece na mesma amostra com qualquer tamanho de bloco (antes andava até 64 amostras, dentro do silêncio da troca). Achado pelos cenários novos.
 - Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.32.0.
 
 ## 0.32.0 (22/12/2026, PR #99): REALISMO, corpo e estéreo em todos os motores

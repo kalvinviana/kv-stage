@@ -3169,6 +3169,12 @@ impl KvEngine {
                     self.os_hold = (OS_HOLD_SECONDS * self.sample_rate) as usize;
                 }
                 m = m.min(64);
+                // descendo: o pedaço acaba onde o volume chega a zero, para a troca cair sempre na
+                // mesma amostra, com qualquer tamanho de bloco (6.5; achado pelo kv-golden troca_*)
+                if self.os_target != self.os_level && self.os_gain > 0.0 {
+                    let faltam = (self.os_gain * OS_FADE_SECONDS * self.sample_rate) as usize;
+                    m = m.min(faltam.saturating_sub(1).max(1));
+                }
             }
             self.render_block(&mut left[done..done + m], &mut right[done..done + m]);
             if fading {

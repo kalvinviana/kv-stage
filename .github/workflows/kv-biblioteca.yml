@@ -111,6 +111,10 @@ jobs:
       - name: Conferir que o bloco cabe numa pilha pequena
         working-directory: tools/kv-nord
         run: cargo test --release --test pilha
+      - name: Histórias sorteadas com o som mudando enquanto toca (kv-golden trocas)
+        working-directory: tools/kv-nord
+        shell: bash
+        run: ./target/release/kv-golden.exe trocas 200
       - name: SIMD igual bit a bit ao trocar parâmetros, efeitos e motores com notas soando
         working-directory: tools/kv-nord
         run: cargo test --release --test simd_trocas
