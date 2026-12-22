@@ -2,6 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+<<<<<<< HEAD
 ## Sem versão nova (22/12/2026, PR #120): um comando só para atualizar, compilar, testar e conferir o PC
 - Pedido do Kalvin: "um comando só faz tudo". O `build/Atualizar-Tudo.ps1` atualiza o repositório, o motor, os scripts e as ferramentas, compila o nó e gera o `KVStage.exe` pelo HISE sem abrir a janela dele, abre o programa para ver se o motor carrega, otimiza o Windows, testa som e CPU e confere tudo no fim. Ele pula o que já está em dia e, se algo falha, continua de onde parou.
 - **O que falta:** com `-SoVer` ele só mostra o que está em dia e o que ficou pendente, sem mudar nada.
@@ -9,6 +10,16 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Dll da versão certa:** logo depois de uma junção o GitHub leva de 25 a 40 minutos para gerar a `kv_nord.dll`. O atualizador instalava os scripts novos com a dll velha; agora espera, sem trocar nada enquanto isso.
 - **Teste:** `tools/qa/testar-atualizar-tudo.ps1` roda o comando inteiro num Windows do GitHub, com um HISE de mentira, em todo PR. Falta provar no PC, com o HISE de verdade.
 - O motor, o som, os parâmetros e as telas não mudam.
+=======
+## 0.36.0 (22/12/2026, PR #117): MONO e GRAVE MONO no master
+- Pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que ainda faltava.
+- **MONO:** junta esquerdo e direito no fim de tudo, para PA ou mesa que só pega um cabo. O efeito estéreo (chorus, Leslie, reverb) vira um som só, sem sumir nada.
+- **GRAVE MONO:** deixa no centro só o grave abaixo da frequência escolhida (40 a 300 Hz, 0 = desligado), com o agudo ainda aberto. Corte de 24 dB por oitava (Linkwitz-Riley).
+- Onde fica: EDITAR > MASTER, bloco MONO, e BOUTIQUE > AMP · MASTER, bloco MONO. Os dois nascem desligados e ligam ou desligam tocando sem estalo (rampa de uns 10 ms). Como dependem do PA e não do som, valem para todos os programas e voltam ao abrir o KV (ficam no `settings.json`, como o VOLUME DA SAIDA).
+- **O som não muda** com os dois desligados: as 1876 assinaturas do `kv-golden hashes` são as mesmas, bit a bit; 5 cenários novos (`master_mono`, `master_grave_mono` e `troca_master_mono_troca` nos três modos).
+- **CPU:** cerca de 0,03% de um núcleo ligado e nada desligado (medido na nuvem, 48 kHz, bloco 480).
+- **2 parâmetros novos no fim da tabela (agora 1435)**; tabela congelada em `compat/tabela-0.36.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+>>>>>>> origin/main
 
 ## 0.35.0 (22/12/2026, PR #116): luzes do STAGE e visores da BOUTIQUE ao vivo
 - Pedido do Kalvin, com esboço aprovado: as luzes ao lado dos faders eram só pintura e os visores eram calculados dos ajustes. Agora o motor manda o som para a tela.

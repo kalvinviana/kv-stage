@@ -180,6 +180,9 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         ("SynthRigOn", 1.0),
         ("SynthRigCabIR", 1.0),
         ("LeslieIR", 1.0),
+        // MONO e GRAVE MONO do master (0.36.0)
+        ("MasterMonoOn", 1.0),
+        ("MasterBassMonoHz", 120.0),
     ];
     let mut ruins = Vec::new();
     for (nome, p) in &casos {
