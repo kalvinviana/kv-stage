@@ -662,17 +662,11 @@ impl<V: Vf> Motor<V> {
                             1.0 + 11.0 * (seed as f32 / u32::MAX as f32)
                         };
                         let fk = f * c(z);
-                        // `tilt.powi(k)`, por quadrados
-                        let (mut e, mut base, mut pot) = (k, tilt, um);
-                        while e > 0 {
-                            if e & 1 == 1 {
-                                pot = pot * base;
-                            }
-                            e >>= 1;
-                            if e > 0 {
-                                base = base * base;
-                            }
-                        }
+                        // no Windows o `powi` com expoente variável vira `pow` da biblioteca C, e o último
+                        // bit não é o das multiplicações: chama a mesma função, sem deixar o compilador
+                        // desenrolar (black_box)
+                        let e = std::hint::black_box(k as i32);
+                        let pot = mapa(tilt, |t| t.powi(e));
                         let g = entre((c(20_000.0) - fk) * c(1.0 / 4_000.0), 0.0, 1.0) * pot * fk.lt(c(sr * 0.45)).and(um);
                         let [gg, kk] = vbp_coefs(fk.min(c(sr * 0.45)), fk / q, sr);
                         self.nc[k] = [gg, kk, g];
