@@ -52,7 +52,7 @@ fn main() {
                         1 => { s.wave = Wave::Saw; s.filter = Filter::Ladder; s.cutoff = 600.0; s.resonance = 0.55; s.filter_env = 0.5; s.decay = 0.35; s.sustain = 0.4; s.release = 0.08; s.mono = true; s.glide = 0.06; }
                         2 => { s.wave = Wave::Saw; s.osc_ctrl = 0.35; s.osc_env = 0.0; s.filter = Filter::Lp24; s.cutoff = 3500.0; s.resonance = 0.2; s.mono = true; s.legato = true; s.glide = 0.05; s.vibrato = Vibrato::Delay; s.vib_depth = 25.0; s.lfo_dest = LfoDest::OscCtrl; s.lfo_rate = 0.4; s.lfo_amount = 0.5; s.release = 0.3; }
                         3 => { s.wave = Wave::SuperSaw; s.osc_ctrl = 0.6; s.filter = Filter::Lp12; s.cutoff = 6000.0; s.decay = 0.3; s.sustain = 0.3; s.release = 0.15; }
-                        4 => { s.wave = Wave::Pulse; s.osc_ctrl = 0.4; s.filter = Filter::Ladder; s.cutoff = 1800.0; s.resonance = 0.6; s.lfo_dest = LfoDest::Cutoff; s.lfo_rate = 0.25; s.lfo_amount = 0.5; s.arp = Arp::UpDown; s.arp_range = 2; s.arp_bpm = 132.0; s.decay = 0.18; s.sustain = 0.0; s.release = 0.12; }
+                        4 => { s.wave = Wave::Pulse; s.osc_ctrl = 0.4; s.filter = Filter::Ladder; s.cutoff = 1800.0; s.resonance = 0.6; s.lfo_dest = LfoDest::Cutoff; s.lfo_rate = 0.25; s.lfo_amount = 0.5; s.arp = Arp::UpDown; s.arp_range = 2.0; s.arp_bpm = 132.0; s.decay = 0.18; s.sustain = 0.0; s.release = 0.12; }
                         _ => { s.wave = Wave::Pulse; s.osc_ctrl = 0.15; s.filter = Filter::Lp24; s.cutoff = 600.0; s.resonance = 0.15; s.filter_env = 0.55; s.attack = 0.04; s.decay = 0.6; s.sustain = 0.6; s.release = 0.4; s.unison = 1; s.vibrato = Vibrato::Delay; s.vib_depth = 12.0; }
                     }
                 }
