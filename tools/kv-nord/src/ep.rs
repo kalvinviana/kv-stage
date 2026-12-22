@@ -197,8 +197,9 @@ fn noise(rng: &mut u32) -> f32 {
 }
 
 /// Variações fixas de cada tecla (o instrumento real não é perfeito): número pseudoaleatório.
-fn key_rand(key: u8, salt: u32) -> f32 {
-    let mut x = u32::from(key).wrapping_mul(2_654_435_761) ^ salt.wrapping_mul(0x9E37_79B9);
+/// `qual` separa os sorteios da mesma tecla.
+fn key_rand(key: u8, qual: u32) -> f32 {
+    let mut x = u32::from(key).wrapping_mul(2_654_435_761) ^ qual.wrapping_mul(0x9E37_79B9);
     x ^= x >> 15;
     x = x.wrapping_mul(0x2C1B_3C6D);
     x ^= x >> 12;
