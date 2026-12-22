@@ -16,8 +16,8 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Versão | 0.29.0 (22/12/2026, PR #87): telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 24 (2 de 11 achados, 10 de 21 correções, 4 de 6 problemas, 8 de 11 decisões) |
-| Tarefas pendentes | 43, 7 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 21/12/2026 às 23:51 (versão 0.29.0) |
+| Tarefas pendentes | 46, 8 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 21/12/2026 às 23:55 (versão 0.29.0) |
 
 <!-- situacao:fim -->
 
@@ -85,6 +85,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 22/12/2026 | #94 | — | — | repositório e PC organizados |
 | sem versão | 21/12/2026 | #92 | — | — | manutenção a cada 5 PRs, primeira rodada |
 | sem versão | 21/12/2026 | #90 | — | — | uma cópia só dos scripts, em `hise/Scripts/` |
 | 0.29.0 | 22/12/2026 | #87 | 52312dd | — | telas sem textos colados e BOUTIQUE que se ajusta à janela |
@@ -297,7 +298,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
 6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
-8. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11
+8. Decidir se o repositório kv-stage continua público (Aguardando você, tarefa 102)
+9. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11
 
 <!-- proximos:fim -->
 

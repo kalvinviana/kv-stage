@@ -204,7 +204,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 ## Espera o seu sim
 
-1. **Apagar sobras do ND**: `tools/render-samples/` e os mapas de teste `SampleMaps/RoyalGrand.*`
+1. **Apagar sobras do ND**: `tools/render-samples/` e os mapas de teste `hise/SampleMaps/RoyalGrand.*`
    (gravados com o motor do ND), e corrigir o comentário do `kv_piano.h`. Confira antes se o projeto
    do HISE no seu PC ainda usa o `RoyalGrand`.
 2. **Sala limpa**: só se for distribuir. Reescrever os leitores Nord por alguém que nunca viu o ND.
