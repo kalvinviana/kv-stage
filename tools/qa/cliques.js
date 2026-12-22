@@ -195,7 +195,7 @@ module.exports = async (sim) => {
     hits.forEach((h, i) => {
       if (!so.test(h[4])) return;
       const [x0, y0, x1, y1, t, a, b] = h;
-      const base = `${t} ${typeof a == 'string' ? a : JSON.stringify(a)}${typeof b == 'string' && b ? ' ' + b : ''}`, nome = (vistos[base] = (vistos[base] || 0) + 1) > 1 ? `${base} (${vistos[base]})` : base;
+      const base = `${t} ${typeof a == 'string' ? a : JSON.stringify(a)}${(typeof b == 'string' && b) || /^ar[ag]$/.test(t) ? ' ' + b : ''}`, nome = (vistos[base] = (vistos[base] || 0) + 1) > 1 ? `${base} (${vistos[base]})` : base;
       const px = (x) => x * S, py = (y) => oy + y * S;
       if (x0 < -1 || y0 < -1 || px(x1) > ui[0] + 1 || py(y1) > ui[1] + 1) erro(nome, `sai da janela (${[x0, y0, x1, y1].map(Math.round)})`);
       if (t == 'popclose') { testar(nome, () => clicar(px(20), py(20))); return; }
@@ -227,8 +227,9 @@ module.exports = async (sim) => {
       else if (t == 'grip') {
         testar(`${nome} arrastar`, () => arrastar(X, Y, -150, -150));
         testar(`${nome} duplo clique`, () => { arrastar(X, Y, -150, -150); const p = porId.BqPanel.data.hits.find((k) => k[4] == 'grip'); duplo(px((p[0] + p[2]) / 2), py((p[1] + p[3]) / 2)); }, { podeNada: true, depois: () => { const e = sim.estado().ui; if (e[0] != 1540 || e[1] != 1236) return `o duplo clique não volta ao tamanho do Stage (${e})`; } });
-      } else if (t == 'ara' && a === app.eval('BQ.arpAba')) return;
-      else if (/^ar.$/.test(t)) testar(`${nome}`, () => { const v = retrato(); clicar(X, Y); if (retrato() === v) arrastar(X, Y, -30); if (retrato() === v) arrastar(X, Y, 30); });
+      }
+      else if (/^ar.$/.test(t)) testar(`${nome}`, () => { const v = retrato(); clicar(X, Y); if (retrato() === v) arrastar(X, Y, -30); if (retrato() === v) arrastar(X, Y, 30); }, { podeNada: () => // a aba ou a vaga que já está escolhida
+        (t == 'ara' && b < 3 && a === app.eval(['BQ.arpAba', 'BQ.arpGer', 'BQ.arpPag'][b])) || (t == 'arg' && b == 2 && a === app.eval('Math.round(bqGet("ArpSlot"))')) });
       else {
         // o que já está escolhido, ou não tem o que desfazer, pode não mudar nada
         const atual = { tab: 'BQ.tab', chain: 'BQ.fxChain', amsec: 'BQ.amSec', fxsel: 'BQ.fxSel', ab: 'BQ.ab', motor: 'Math.round(bqGet("OscMode"))', omodel: 'Math.round(bqGet("OrganModel"))' }[t];

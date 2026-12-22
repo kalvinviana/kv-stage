@@ -2,6 +2,18 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.34.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
+- Pedido do Kalvin: testar todos os botões de todas as telas (STAGE e BOUTIQUE), ver se está tudo bem espaçado e corrigir o que não funciona. Um teste novo clica em cada botão, knob, seletor, lista e visor de 129 telas (STAGE, EDITAR, SETTINGS e BOUTIQUE, com o editor de arpejo da 0.34.0): 8.535 ações, nenhuma com defeito depois das correções. Ele roda em todo PR.
+- **Duplo clique:** nas listas pulava um passo a mais ou abria a coisa errada; na BOUTIQUE, o duplo clique que volta o knob ao padrão, o do canto da janela e o do arpejo não funcionavam no HISE.
+- **O STAGE mostra o que está valendo:** depois de abrir um programa Nord ou de mexer na BOUTIQUE ou no EDITAR, os botões (ROTARY, por exemplo), os knobs e os visores do STAGE ficavam com o valor antigo.
+- **Piano na camada B:** a tela mostra a categoria e a posição na lista, e escolher um piano na A e outro na B em seguida não perde mais o primeiro.
+- **Modelo do piano e do órgão:** a troca pela lista ou pela BOUTIQUE volta os IRs do motor escolhido, como no STAGE, e o DESFAZER devolve tudo junto.
+- **BOUTIQUE:** IR DO CORPO, MISTURA CORPO, GRAVE CENTRO e COMP. DINAMICA agora funcionam; os seletores só oferecem vozes, tabelas e IRs que existem; a lista de IRs rola ao arrastar; VARIACAO só aparece nos motores em que muda o som; os ajustes de MIDI ficam guardados ao fechar.
+- **AMP:** quando os ajustes não são de nenhum preset, aparece "Ajuste livre" em vez do nome errado, e cada seção tem a sua posição na lista.
+- **LEDs:** clicar em cima da luz agora aciona o botão; antes ela acendia ou apagava sozinha, sem mudar nada.
+- **Espaço e textos:** luzes, visores e nomes do STAGE afastados (havia texto debaixo de knob e um PAN repetido); o EDITAR cobre as seções de baixo até a borda; o SETTINGS não deixa ver o painel atrás; na BOUTIQUE as fileiras vão até a borda e os visores do AMP ficaram maiores.
+- **O som não muda** e a `kv_nord.dll` é igual, fora o número da versão. Nenhum parâmetro novo. **Precisa exportar o `.exe` de novo.** O teste roda num simulador: falta ver no HISE de verdade.
+
 ## Sem versão nova (22/12/2026, PR #112): manutenção, terceira rodada
 - Rodada automática depois de 9 PRs juntados (#99, #101, #103, #104 e #106 a #110). O motor, o som, os parâmetros e as telas não mudam.
 - **Conta de CPU dos PRs:** `tools/qa/cpu.sh` mede também com o REALISMO no Cheio, que é como o programa nasce. Antes, um PR podia deixar o REALISMO mais pesado sem o teste acusar.
@@ -21,18 +33,6 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **O som muda** só nos desenhos com CHANCE ou ORDEM RND da 0.33.0: o sorteio do desenho agora é próprio do arpejo, para sair igual nas camadas em GRUPO (`syn_arp_desenho`, `syn_arp_desenho_rnd` e `syn_fmx_arp_desenho`). As outras 1866 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
 - **329 parâmetros novos no fim da tabela (agora 1433)**; tabela congelada em `compat/tabela-0.34.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
 - Ficou de fora: ler e gravar o desenho em arquivo MIDI, e trocar de vaga por uma tecla do teclado. Falta tocar no PC.
-
-## 0.33.1 (22/12/2026, PR #113): todos os botões e telas testados e corrigidos
-- Pedido do Kalvin: testar todos os botões de todas as telas (STAGE e BOUTIQUE), ver se está tudo bem espaçado e corrigir o que não funciona. Um teste novo clica em cada botão, knob, seletor, lista e visor de 111 telas (STAGE, EDITAR, SETTINGS e BOUTIQUE): 7.833 ações, nenhuma com defeito depois das correções. Ele roda em todo PR.
-- **Duplo clique:** nas listas pulava um passo a mais ou abria a coisa errada; na BOUTIQUE, o duplo clique que volta o knob ao padrão, o do canto da janela e o do arpejo não funcionavam no HISE.
-- **O STAGE mostra o que está valendo:** depois de abrir um programa Nord ou de mexer na BOUTIQUE ou no EDITAR, os botões (ROTARY, por exemplo), os knobs e os visores do STAGE ficavam com o valor antigo.
-- **Piano na camada B:** a tela mostra a categoria e a posição na lista, e escolher um piano na A e outro na B em seguida não perde mais o primeiro.
-- **Modelo do piano e do órgão:** a troca pela lista ou pela BOUTIQUE volta os IRs do motor escolhido, como no STAGE, e o DESFAZER devolve tudo junto.
-- **BOUTIQUE:** IR DO CORPO, MISTURA CORPO, GRAVE CENTRO e COMP. DINAMICA agora funcionam; os seletores só oferecem vozes, tabelas e IRs que existem; a lista de IRs rola ao arrastar; VARIACAO só aparece nos motores em que muda o som; os ajustes de MIDI ficam guardados ao fechar.
-- **AMP:** quando os ajustes não são de nenhum preset, aparece "Ajuste livre" em vez do nome errado, e cada seção tem a sua posição na lista.
-- **LEDs:** clicar em cima da luz agora aciona o botão; antes ela acendia ou apagava sozinha, sem mudar nada.
-- **Espaço e textos:** luzes, visores e nomes do STAGE afastados (havia texto debaixo de knob e um PAN repetido); o EDITAR cobre as seções de baixo até a borda; o SETTINGS não deixa ver o painel atrás; na BOUTIQUE as fileiras vão até a borda e os visores do AMP ficaram maiores.
-- **O som não muda** e a `kv_nord.dll` é igual, fora o número da versão. Nenhum parâmetro novo. **Precisa exportar o `.exe` de novo.** O teste roda num simulador: falta ver no HISE de verdade.
 
 ## 0.33.0 (22/12/2026, PR #111): editor de arpejo em passos, compatível com o Nord
 - Pedido do Kalvin: um editor de arpejo no KV, "tem que ser compatível com os teclados" Nord, com recursos a mais.
