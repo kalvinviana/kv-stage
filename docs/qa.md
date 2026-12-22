@@ -17,8 +17,9 @@ Este documento diz o que cada termo é aqui, onde roda e o que impede um erro de
 
 **Trava do main** (decisão do Kalvin, 22/12/2026): o GitHub só junta um PR com `build`, `Scripts e telas`,
 `Dependências, arquivos gerados e CPU` e `verificar` verdes. Num PR que não toca no código, o `build` é pulado e conta
-como verde. **Ligada desde 22/12/2026.** Fica em Settings > Rules > Rulesets, e só o Kalvin muda ou desliga; a cópia está
-em [`trava-do-main.json`](trava-do-main.json).
+como verde. Ligada em 22/12/2026, em Settings > Rules > Rulesets, sem exceção: enviar direto para o main
+também é recusado. O arquivo [`trava-do-main.json`](trava-do-main.json) é a cópia da regra, para importar de novo se for
+preciso. Só o Kalvin muda ou desliga a trava, na mesma tela.
 
 O `KVStage.exe` ainda é exportado à mão no HISE, no PC: essa parte do CD não é automática.
 
