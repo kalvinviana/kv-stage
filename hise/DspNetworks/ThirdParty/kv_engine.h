@@ -142,6 +142,10 @@ template <int NV> struct kv_engine : public data::display_buffer_base<true>
 			KvEngineApi::get().destroy(engine);
 	}
 
+	// tipo comum de DisplayBuffer: o que vem na base (ModPlotter) não aceita menos de 4096 e gira o conteúdo
+	struct Quadro { static constexpr int PropertyIndex = 0; };
+	void registerPropertyObject(SimpleRingBuffer::Ptr b) override { b->template registerPropertyObject<Quadro>(); }
+
 	void prepare(PrepareSpecs specs) override
 	{
 		auto& api = KvEngineApi::get();
