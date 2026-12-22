@@ -1,5 +1,5 @@
 // ============================================================================
-// KV Stage – kv_piano: o motor de piano do ND (biblioteca kv_nord) dentro do HISE.
+// KV Stage – kv_piano: o motor de piano do KV (biblioteca kv_nord) dentro do HISE.
 //
 // - Toca os arquivos originais (.npno ou .sfz), sem converter.
 // - O piano abre em segundo plano; ao trocar, as notas seguradas terminam no piano antigo.

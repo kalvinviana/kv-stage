@@ -1,7 +1,6 @@
 # Plano mestre: o que já existe e o que dá para fazer
 
-Conferência dos dois documentos de 15/12/2026 ("Documento mestre de arquitetura" e "Plano de purga
-total do ND") contra o código do principal em 15/12/2026 (commit 4ce0f19, versão 0.12.0; revisto depois do pacote V4, PRs #31 e #32), item por
+Conferência do "Documento mestre de arquitetura", de 15/12/2026, contra o código do principal em 15/12/2026 (commit 4ce0f19, versão 0.12.0; revisto depois do pacote V4, PRs #31 e #32), item por
 item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`.
 
 ## Como ler
@@ -18,15 +17,10 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 
 ## Resumo
 
-- **A purga do ND já foi feita em 08/12/2026.** O código do ND Matrix 1 nunca foi copiado para o
-  repositório: o KV usava o ND como dependência do Cargo (`nord-core`, do fork `kalvinviana/nd-4-`).
-  Os commits 13e1d17 e 77cac8e trocaram isso por leitores escritos pelo KV (`nordfile.rs`,
-  `kv-biblioteca/src/nord.rs`), conferidos amostra por amostra (1372 amostras do Royal Grand 3D XL).
-  O `nordlib.rs` (pasta NORD, backups, programas) veio depois, já sem o ND, e o `ns4p-formato.md`
-  saiu dos seus 384 programas. Sobram só **textos e um script** com o nome do ND (lista na seção B).
-- O que sobra do plano de purga é **uma decisão sua**: se o KV vai ser distribuído um dia, se precisa
-  de uma reescrita "de sala limpa" (escrita por quem nunca viu o ND) e se o histórico do Git precisa
-  ser limpo. Para uso pessoal, nada disso é necessário.
+- **Os leitores dos arquivos Nord são do KV** (`nordfile.rs`, `nordlib.rs`, `kv-biblioteca/src/nord.rs`), conferidos
+  amostra por amostra (1372 amostras do Royal Grand 3D XL). O `ns4p-formato.md` saiu dos seus 384 programas.
+- Falta **uma decisão sua**: se o KV vai ser distribuído um dia, com que licença, e se o histórico do Git
+  precisa ser limpo. Para uso pessoal, nada disso é necessário.
 - Da Fase 0, o que dava para fazer daqui sem mudar o som foi feito na 0.13.0: tier em cada
   parâmetro, teste que impede preset antigo de quebrar, caminhos `C:\KV` restantes pela `KV_ROOT`,
   README novo e este quadro.
@@ -69,13 +63,12 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 | Formato de preset versionado e migrável | FEITO 0.13.0 (parte do motor) / PC (parte do script) | a tabela só cresce no fim; o teste `nomes_antigos_no_mesmo_lugar` falha se um parâmetro antigo mudar de lugar (tabela congelada em `compat/nomes-0.12.0.txt`). Gravar um número de versão dentro do preset é no `KVMotor.js` e precisa ser testado no HISE |
 | Regra de ouro: modos diferem só no que mostram | FEITO | o tier é só informação; nada nele muda o som |
 
-### Seção 5: reescrever o que depende do ND
+### Seção 5: leitura dos arquivos Nord
 
 | Item | Situação | Observação |
 |---|---|---|
-| nordlib.rs / nordfile.rs derivados do ND | FEITO em 08/12 | escritos pelo KV depois de tirar a dependência do ND; ver Resumo |
-| tools/render-samples (chama o `ns4` com caminho absoluto) | DECISÃO (apagar) | o script ainda está lá, mas não é mais usado: o motor toca os `.npno` direto do backup. Apagar espera o seu sim |
-| docs/ns4p-formato.md | FEITO (é do KV) | foi feito lendo os seus 384 programas, não o ND. Recomendo **manter**: ele já é a especificação neutra do `.ns4p` |
+| nordlib.rs / nordfile.rs | FEITO em 08/12 | escritos pelo KV; ver Resumo |
+| docs/ns4p-formato.md | FEITO (é do KV) | foi feito lendo os seus 384 programas. Recomendo **manter**: ele já é a especificação neutra do `.ns4p` |
 | Tabelas Nord → KV | FEITO (do KV) | `synth_layer_kv`, `fx_block_kv` etc., escritas no KV a partir dos arquivos |
 | Especificação neutra em docs/format/ | FEITO 0.19.1 | `docs/format/README.md`, escrita a partir do código do KV |
 | Parser modular em src/format/ | DAQUI (mover) | mover o código atual para módulos separados, sem mudar o que ele faz. Para conferir que não mudou nada, o ideal é rodar os dumps nos seus arquivos (PC) |
@@ -164,7 +157,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | Fuzz | FEITO 0.19.1 (`src/fuzz_leitores.rs`; achou e corrigiu um pedido de 8,7 GB num `.npno` estragado) |
 | Preset nunca quebra | FEITO 0.13.0 (teste da tabela congelada) |
 | Versão Rust e HISE iguais | FEITO (teste em `versao.rs`) |
-| Zero código ND | FEITO (código) / DECISÃO (textos e histórico, seção B) |
+| Código próprio | FEITO |
 
 ### Seção 13: fases
 
@@ -175,7 +168,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | 0.3 kv-golden idêntico | FEITO (159/159) |
 | 0.4 preset versionado + teste de migração | FEITO 0.13.0 no motor; número de versão dentro do preset = PC |
 | 0.5 extrair só o KVCore.js | DAQUI + PC (testar) |
-| 0.6 reescrever a camada Nord | FEITO em 08/12 / DECISÃO (sala limpa) |
+| 0.6 reescrever a camada Nord | FEITO em 08/12 |
 | 0.7 README atualizado | FEITO 0.13.0 |
 | 0.8 decidir a licença | DECISÃO |
 | Fase 1 (som) | DAQUI + OUVIR, item por item |
@@ -183,32 +176,20 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | Fase 3 e 4 (BOUTIQUE) | PC + DAQUI + OUVIR; o documento pede para não começar antes da Fase 2 |
 | Fase 5 (limpeza final) | mistura: dividir arquivos é DAQUI; renomear componentes é PC; licença é DECISÃO |
 
-## B. Plano de purga do ND
+## B. Leitores dos arquivos Nord
 
 | Item | Situação | Observação |
 |---|---|---|
-| 2.1 remover nordlib.rs, nordfile.rs | NÃO RECOMENDO | já são do KV (ver Resumo); apagar tiraria a leitura dos arquivos Nord |
-| 2.2 remover render_all.sh e chamadas ao ns4 | DECISÃO | o único lugar que chama o `ns4` é `tools/render-samples/render_all.sh`, que não é mais usado |
-| 2.3 remover ns4p-formato.md | NÃO RECOMENDO | foi feito dos seus arquivos; "ns4" nele e no `KVMotor.js` quer dizer Nord Stage 4, não o programa do ND |
-| 2.4 tirar menções ao ND Matrix 1, nd-4-, PolyForm | FEITO 0.13.0 no README (fica só uma nota de histórico) / DECISÃO no resto | sobram: `docs/decisoes.md` (linha da base do projeto), `SampleMaps/RoyalGrand.sfz` e `.xml` (o piano de teste do começo, gravado com o motor do ND; as amostras estão no seu PC), o comentário do `kv_piano.h` ("o motor de piano do ND"; o nó em si chama a `kv_nord.dll`, que é do KV, e está registrado no `AdditionalSourceCode/nodes/factory.cpp` do pacote V4, então **não** deve ser apagado) e `tools/render-samples` |
-| 2.5 auditoria das palavras nd-4, ND Matrix, ns4, PolyForm | FEITO (esta lista) | |
-| 2.6 histórico do Git limpo (ramo órfão ou repositório novo) | DECISÃO | o histórico tem o `Cargo.toml` antigo que apontava para o fork, mas nenhum arquivo de código do ND. Só importa se o repositório for publicado |
 | Endereços do `.ns3f` conferidos com o ns3-program-viewer | DECISÃO | `nordlib.rs` diz "só consultado"; se for distribuir, vale ver a licença desse projeto |
 | 3 nova arquitetura kv-nord-format / kv-nord-extract | DAQUI (só mover) / NÃO RECOMENDO (extract) | separar os leitores atuais numa biblioteca própria dá para fazer daqui; o extract não é necessário (ver seção A.5) |
 | 3 sem panic, limites em todo campo, CRC32 do ZIP | FEITO 0.19.1 | pente fino pelos testes com arquivos estragados; o CRC é conferido pelo `kv-nord-info` (abrir um timbre não confere, para não ficar mais lento) |
 | 4 validação: dumps JSON, SHA-256 das amostras, SampleMaps | PC | precisa dos seus arquivos Nord |
 | 4.8 testes com arquivos cortados e corrompidos (fuzz) | FEITO 0.19.1 | |
 | 5 detecção de versão, extração incremental, cache, CLI scan/dump/verify | DAQUI | o `kv-nord-info` já faz parte do "dump" |
-| 6.14 limpar histórico | DECISÃO | |
-| 7 licença depende só do HISE | DECISÃO | depende do ponto acima e da sala limpa |
 
 ## Espera o seu sim
 
-1. **Apagar sobras do ND**: `tools/render-samples/` e os mapas de teste `hise/SampleMaps/RoyalGrand.*`
-   (gravados com o motor do ND), e corrigir o comentário do `kv_piano.h`. Confira antes se o projeto
-   do HISE no seu PC ainda usa o `RoyalGrand`.
-2. **Sala limpa**: só se for distribuir. Reescrever os leitores Nord por alguém que nunca viu o ND.
-3. **Histórico do Git**: limpar (ramo órfão ou repositório novo) só se for publicar.
-4. **Licença** (Fase 0.8).
-5. **Mudanças de som** da Fase 1: escolha por onde começar. Sugestão do documento: Wavetable,
+1. **Histórico do Git**: limpar (ramo órfão ou repositório novo) só se for preciso para distribuir.
+2. **Licença** (Fase 0.8).
+3. **Mudanças de som** da Fase 1: escolha por onde começar. Sugestão do documento: Wavetable,
    FM4, Phase Dist, Ensemble, DCO e a compensação de atraso entre seções.

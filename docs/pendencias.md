@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 12:52 (versão 0.32.3). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 12:58 (versão 0.32.3). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**51 pendentes.**
+**52 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (42)
+## No PC: tocar, ouvir e atualizar (43)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -43,6 +43,7 @@ Planilha: Atualizada em 22/12/2026 às 12:52 (versão 0.32.3). A aba 'O que falt
 | 20 | Conferir com o Nord a direção e as oitavas do arpejo dos programas Stage 4 | Baixa | Testar no PC | 6 Instrumentos | 0.11.0 | Hoje ficam neutras (para cima, 1 oitava). Escala da afinação fina e da velocidade do arpejo é aproximada. |
 | 16 | Conferir se ainda há nomes cortados no EDITAR (VALV/FITA/TRAFO, CENTRO/BORDA, FILTRO LEVE/ALTA, CORNETA/TAMBOR) | Baixa | Testar no PC | 7 Performance e integração | PR #13 | O PR #13 (knobs menores) deve ter resolvido; o teste de 15/12 foi antes dele chegar ao PC. |
 | 87 | Testar no PC: marcas de alteração (*), mesmo som com qualquer bloco, ASIO ocupado | Baixa | Testar no PC | 7 Performance e integração | PR #49, #55, #62, #106 | 22/12: driver ocupado refeito na 0.32.3, porque a troca automática da 0.18.2 não acontecia na abertura. Rodar o Atualizar-KV.ps1, exportar o .exe e abrir o KV com o navegador tocando na UR22. 21/12: 0.18.2, 0.18.4 e 0.19.0 já no main. |
+| 121 | Tirar do projeto do HISE no PC o piano de teste RoyalGrand (não toca mais) | Baixa | A fazer | 7 Performance e integração | PR #109 | 22/12: no HISE, abrir o Sampler1 e limpar o mapa de amostras (o Sampler1 fica: o script usa), salvar e exportar o .exe. Só depois tirar SampleMaps\RoyalGrand* e Samples\RoyalGrand*: antes disso o HISE reclama de amostra faltando. |
 | 57 | Modo BELL do Nord | Baixa | Testar no PC | 8 Recursos novos | — | Guia de síntese 15/12. Coberto pelo ADITIVO (sino) e pelo FM/FM-X. Ouvir se chega perto dos Bell do Nord. |
 | 58 | Modo NOISE do Nord como forma própria (ruído com cor) | Baixa | Testar no PC | 8 Recursos novos | PR #69 · 0.20.0 | Guia de síntese 15/12. Já existe ruído no mixer (NoiseLevel, 0.9.0), mas não como forma do oscilador. 21/12: motor RUÍDO no synth (OscMode 19). WAVs em /mnt/project-files/modos-novos/. |
 | 59 | Modo MISC do Nord (outras formas analógicas) | Baixa | Testar no PC | 8 Recursos novos | PR #71 | Guia de síntese 15/12. Refinamento: levantar quais formas do MISC faltam. 21/12: formas ESaw e ESquare no ANALOG. WAVs em /mnt/project-files/misc-formas/. |

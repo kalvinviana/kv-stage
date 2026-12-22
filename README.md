@@ -86,7 +86,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-51 tarefas pendentes (42 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+52 tarefas pendentes (43 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 26 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -368,7 +368,7 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 
 | Pasta | O que tem |
 |---|---|
-| `hise/` | Cópia do projeto HISE (scripts, redes DSP, imagens, mapas de amostras do piano, `project_info.xml`) |
+| `hise/` | Cópia do projeto HISE (scripts, redes DSP, imagens, `project_info.xml`) |
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
@@ -379,7 +379,6 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 | `tools/banda/` | Músicas de teste em banda: o KV toca com bateria e baixo gravados |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
-| `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
@@ -391,7 +390,5 @@ biblioteca Nord e não vão para o GitHub.
 
 ## Licença
 
-Uso pessoal. O HISE gratuito é GPL. O motor e a leitura dos arquivos Nord são do KV: até 08/12/2026
-o KV usava como dependência o código do ND Matrix 1 (fork `kalvinviana/nd-4-`, licença PolyForm
-Noncommercial), que foi trocado por leitores próprios. A decisão sobre licença e distribuição está
+Uso pessoal. O HISE gratuito é GPL. O motor e a leitura dos arquivos Nord são do KV. A decisão sobre licença e distribuição está
 em aberto (ver `docs/plano-mestre-status.md`).

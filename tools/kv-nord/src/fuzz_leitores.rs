@@ -1,4 +1,4 @@
-//! Arquivos cortados e corrompidos nos leitores (plano de purga, itens 3 e 4.8; portão "Fuzz").
+//! Arquivos cortados e corrompidos nos leitores (portão "Fuzz").
 //!
 //! Cada leitor recebe versões estragadas de um arquivo bom: cortado em todo tamanho, com bytes
 //! trocados ao acaso e com campos de 16 e 32 bits trocados por valores extremos (0, 1, máximo).
