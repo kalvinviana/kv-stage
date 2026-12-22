@@ -250,6 +250,25 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         }
         v.push((nome.into(), b));
     }
+    // os recursos da 0.34.0: ordens e divisões novas, suingue, escala, acorde por tecla, brilho,
+    // deslize, atraso, condição, faixas de tamanho próprio, 32 passos, GROUP e espalhar
+    let completo = |v: &mut Vec<(String, Vec<(String, f32)>)>, nome: &str, motor: f32, base: &[(&str, f32)]| {
+        use crate::synth::ArpPasso as P;
+        let mut b = only("Synth");
+        b.extend([("OscMode", motor), ("ArpRate", 240.0), ("ArpRange", 2.0), rot(7)].map(|(k, x)| (k.to_string(), x)));
+        b.extend(base.iter().map(|&(k, x)| (k.to_string(), x)));
+        for i in 0..32 {
+            let extra = P::extra(true, 50) + P::extra2([0, 24, -30, 40][i % 4], i % 3 == 2, [0, 0, 5][i % 3], [0, 0, 0, 1, 2][i % 5]);
+            b.push((format!("ArpStepExtra{}", i + 1), extra));
+        }
+        v.push((nome.into(), b));
+    };
+    for (m, motor) in [("syn", 0.0), ("syn_fmx", 3.0)] {
+        completo(&mut v, &format!("{m}_arp_tudo"), motor, &[("ArpMode", 11.0), ("ArpPattern", 9.0), ("ArpPatternLength", 32.0), ("ArpSwing", 0.4), ("ArpScale", 2.0), ("ArpLenBright", 3.0), ("ArpPlayDir", 2.0)]);
+        completo(&mut v, &format!("{m}_arp_acorde"), motor, &[("ArpMode", 5.0), ("ArpPattern", 9.0), ("ArpPatternLength", 8.0), ("ArpChord", 9.0), ("ArpStrum", 0.6), ("ArpShift", 5.0), ("ArpShiftTimes", 2.0)]);
+        completo(&mut v, &format!("{m}_arp_ritmo"), motor, &[("ArpMode", 14.0), ("ArpPattern", 3.0), ("ArpPatternLength", 16.0), ("ArpSyncMode", 14.0), ("ArpTrigger", 2.0), ("ArpHuman", 0.5), ("ArpLength", 1.5)]);
+    }
+    completo(&mut v, "syn_arp_grupo", 9.0, &[("ArpMode", 8.0), ("ArpGroup", 1.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", 3.0), ("SynBArpMode", 2.0), ("ArpPattern", 9.0), ("ArpPatternLength", 12.0)]);
     // TROCAS (0.32.4): o parâmetro muda com notas soando ("Nome@segundos"). Até aqui cada cenário
     // começava com tudo ajustado, e os erros da revisão do SIMD só apareciam na passagem de um som
     // para o outro.

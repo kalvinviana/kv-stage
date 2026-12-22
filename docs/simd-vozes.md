@@ -144,7 +144,7 @@ juntar. Com 2 notas o ganho já é de 15% a 39%, e com 4, em blocos de 64, de 39
   todos os filtros, envelopes, LFO, vibrato, MORPH e glide, nos 3 modos da SOBREAMOSTRAGEM.
 - **Uma voz por vez dentro do grupo:** os filtros de época (SEM, MS-20 e os outros) e, na ECONÔMICA e na
   MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP.
-- **De fora:** uma nota sozinha, arpejo e amostras Nord no synth, piano e órgão.
+- **De fora:** uma nota sozinha, arpejo (no FM-X, só enquanto uma nota desliza) e amostras Nord no synth, piano e órgão.
 
 Código: `tools/kv-nord/src/simd.rs` (as contas de 4 e 8), `synth_simd.rs`, `synth_engines_simd.rs`,
 `fm_simd.rs`, `oversample_simd.rs` e `kvfx_simd.rs`; no VOCODER, CALOR, FITA e RIG, dentro do próprio arquivo.
