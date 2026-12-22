@@ -11,13 +11,13 @@ demorar o que o sistema quiser e o áudio estala.
 ## Como é conferido
 
 `tools/kv-nord/tests/sem_alocacao.rs` troca o alocador por um que conta as alocações e
-liberações feitas dentro de `render_add`. Roda os 159 cenários do `kv-golden` (lista em
-`src/cenarios.rs`) e mais 50: os 16 motores do synth em DESLIGADA, ECO e MAX, arpejo,
-camadas A–D, e em todos troca parâmetros tocando (motor, filtro, unison, reverb, AMP,
+liberações feitas dentro de `render_add`. Roda todos os cenários do `kv-golden` (lista em
+`src/cenarios.rs`) e mais 65: os 21 motores do synth em DESLIGADA, ECO e MAX, arpejo e
+camadas A–D, com o SIMD ligado, e em todos troca parâmetros tocando (motor, filtro, unison, reverb, AMP,
 sobreamostragem, polifonia, vocoder, IR de gabinete e da Leslie). Roda no CI.
 
 Para ver o teste falhar de propósito: pôr `let _t = std::hint::black_box(vec![0u8; 3]);` no
-começo de `render_add` (209 de 209 cenários acusam).
+começo de `render_add` (todos os cenários acusam).
 
 ## O que o teste achou e foi corrigido
 

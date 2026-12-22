@@ -33,6 +33,7 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
    `python3 tools/manutencao/organizar.py --ramos` mostra arquivos repetidos, gerados ou grandes demais, o que está
    na raiz e fora do README, links quebrados e ramos que já entraram no main. O script só mostra. Os arquivos se
    arrumam no PR da rodada. Um ramo só é apagado com o sim do Kalvin, e só se estiver na lista "já juntados".
+   O acesso do Claude ao GitHub recusa apagar ramo: a resposta da rodada traz o comando para ele rodar no PC.
 7. **Organização do PC** (`C:\KV`): a rotina roda na nuvem e só enxerga o PC quando ele está ligado e a pasta foi
    liberada. Se enxergar, compara o que existe com a lista de `docs/organizacao.md`, sem mudar nada, e diz o que
    sobra. Quem arruma é o `build/Organizar-PC.ps1`, que o Kalvin roda: sem opção ele só simula. Se não enxergar, a
@@ -59,3 +60,4 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
 | Rodada | Data | Até o PR | Commit revisado | CPU (instruções) | O que mudou | O que ficou como tarefa |
 |---|---|---|---|---|---|---|
 | 1 | 21/12/2026 | #90 | f6ee5c9 | 11,38 bilhões na 0.19.1, 11,51 na 0.29.0 (+1,2%) | 5 funções sem uso tiradas do motor; os 5 motores novos do synth na ficha de CPU e em `docs/motores.md`; cópias antigas do pacote V4 apagadas da raiz (tarefa 97, com o sim do Kalvin) | nada |
+| 2 | 22/12/2026 | #97 | cacbf08 | 7,37 bilhões na 0.31.0 (-36% que na 0.29.0, pelo SIMD); com `KV_SIMD=0`, 11,47 (igual à rodada 1) | 3 listas de nomes sem uso tiradas do motor; ficha de CPU com o synth medido de novo com o SIMD; arquitetura e memória do áudio em dia com o SIMD e o VOLUME DA SAIDA | nada |

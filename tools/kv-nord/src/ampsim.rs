@@ -10,10 +10,6 @@ use crate::piano::Biquad;
 /// Pico típico de uma nota forte neste ponto do caminho (instrumento já com o volume interno).
 const FULL: f32 = 1.0;
 
-pub const PRE_NAMES: [&str; 7] = ["Desligado", "Suitcase 79", "Suitcase 82", "Palco passivo", "Hot Rod", "Valvula 12AX7", "Transistor"];
-pub const CAB_NAMES: [&str; 7] = ["Desligado", "Gabinete Suitcase", "Britanico 30W", "Americano limpo", "Duo valvulado", "Combo transistor", "PA limpo"];
-pub const MIC_NAMES: [&str; 4] = ["Linha (sem mic)", "Dinamico", "Condensador", "Fita"];
-
 #[derive(Clone, Copy, PartialEq)]
 enum Sat {
     /// válvula: assimétrica (harmônicos pares), joelho suave
