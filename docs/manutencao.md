@@ -47,4 +47,4 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
 
 | Rodada | Data | Até o PR | Commit revisado | CPU (instruções) | O que mudou | O que ficou como tarefa |
 |---|---|---|---|---|---|---|
-| 1 | 21/12/2026 | #88 (e #89 e #90, ainda abertos) | f6ee5c9 | 11,38 bilhões na 0.19.1, 11,51 na 0.29.0 (+1,2%) | 5 funções sem uso tiradas do motor; os 5 motores novos do synth na ficha de CPU e em `docs/motores.md` | cópias antigas do pacote V4 na raiz (tarefa 97) |
+| 1 | 21/12/2026 | #88 (e #89 e #90, ainda abertos) | f6ee5c9 | 11,38 bilhões na 0.19.1, 11,51 na 0.29.0 (+1,2%) | 5 funções sem uso tiradas do motor; os 5 motores novos do synth na ficha de CPU e em `docs/motores.md`; cópias antigas do pacote V4 apagadas da raiz (tarefa 97, com o sim do Kalvin) | nada |

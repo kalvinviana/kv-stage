@@ -2,9 +2,9 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 21/12/2026 às 22:42 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 21/12/2026 às 22:45 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**44 pendentes.**
+**43 pendentes.**
 
 ## No PC: tocar, ouvir e atualizar (37)
 
@@ -48,12 +48,11 @@ Planilha: Atualizada em 21/12/2026 às 22:42 (versão 0.29.0). A aba 'O que falt
 | 65 | [P2] Modelagem de circuitos: falta só um pedal de drive (estilo Tube Screamer) na cadeia do synth | Baixa | Testar no PC | 8 Recursos novos | PR #70 | Guia de síntese 15/12. Divergência: boa parte já existe: AMP com pré 12AX7 e transistor e amplificadores (ampsim.rs), fita, transformador Neve, CALOR e drive. Fica como efeito, não como modo do oscilador. Sobreamostragem obrigatória (1ª linha do guia). 21/12: AMP PEDAL OD estilo Tube Screamer (4x + ADAA). |
 | 82 | Fase 9: teste prolongado de várias horas, regressão completa e versão candidata | Baixa | A fazer | 9 Homologação | — | Plano mestre 15/12. |
 
-## Esperando uma decisão sua (5)
+## Esperando uma decisão sua (4)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
-| 97 | Apagar as cópias antigas do pacote V4 na raiz do repositório (Images/, DspNetworks/, AdditionalSourceCode/, Autosave_*.hip e outras) | Baixa | Aguardando você | 0 Preparação | — | Manutenção de 21/12: as 13 imagens são iguais às de hise/Images; o kv_engine.h da raiz e o de AdditionalSourceCode/ são versões velhas. As etiquetas pill_*.svg vão para layout/macros-v4/. Ficam Presets/KVStage.hip e XmlPresetBackups/, que só existem ali. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |

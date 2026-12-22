@@ -6,6 +6,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Pedido do Kalvin: "a cada 5 pr fazer manutençao automaticamente". `tools/manutencao/contar.py` conta os PRs juntados no main e `docs/manutencao.md` tem o roteiro, as regras e a tabela das rodadas. O som, os parâmetros e as telas não mudam.
 - **Código sem uso:** saíram 5 funções do motor que nada chamava. As 1766 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
 - **CPU:** o cenário mais pesado (TUDO + synth A-D na MÁXIMA, bloco 128) gasta 1,2% mais instruções na 0.29.0 que na 0.19.1. A subida de 52,8% para 65,2% vista no teste do PC (tarefa 91) não vem do código.
+- **Cópias antigas apagadas** (escolha do Kalvin): `Images/`, `DspNetworks/`, `AdditionalSourceCode/` e `Presets/Autosave_*.hip` da raiz, do pacote V4 (PR #31). As imagens eram iguais às de `hise/Images/` e o `kv_engine.h` era de versões velhas. As etiquetas dos macros foram para `layout/macros-v4/`. O projeto usado, em `hise/`, não mudou.
 - **Ficha de CPU:** `kv-bench ficha` mede também FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE, e aceita `KV_BENCH_FILTRO`. Os cinco entraram em `docs/motores.md` e `docs/cpu-ficha.md`.
 
 ## Sem versão nova (21/12/2026, PR #90): uma cópia só dos scripts, em `hise/Scripts/`
