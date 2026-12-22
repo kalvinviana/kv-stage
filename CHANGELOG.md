@@ -9,6 +9,11 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **`kv-golden simd`** confere o som bit a bit: 380 cenários cobertos, todos iguais. Entrou no GitHub, em cada PR.
 - Detalhes, limites e próximos passos em `docs/simd-vozes.md`.
 
+## Sem versão nova (21/12/2026, PR #90): uma cópia só dos scripts, em `hise/Scripts/`
+- Decisão 8.10 e correção 6.16 da auditoria: a pasta `Scripts/` da raiz (pacote V4, parada em 15/12) saiu, e os scripts do HISE ficam só em `hise/Scripts/`. As partes que só existiam nela, o protótipo dos macros do Stage, foram para `layout/macros-v4/`.
+- `build/Atualizar-KV.ps1`: saiu a trava que conferia a cópia antiga. Ele já copiava de `hise/Scripts/`.
+- O programa, o som e o motor não mudam. Não precisa recompilar o nó nem exportar o `.exe`.
+
 ## 0.29.0 (22/12/2026, PR #87, commit 52312dd): telas sem textos colados e BOUTIQUE que se ajusta à janela
 - Pedido do Kalvin: "otimizar as telas para telas maiores, tem coisas juntas" e "o app fazer ajustes automáticos quando deixa a janela grande e quando diminui". Só as telas mudam: som, parâmetros (892) e programas salvos continuam iguais. Não precisa recompilar o nó do HISE; precisa atualizar os scripts e exportar o `.exe`.
 - **BOUTIQUE:** cada página distribui os blocos sozinha conforme o tamanho da janela (mais blocos lado a lado na janela larga, mais fileiras na alta), com espaço entre os nomes. Ganhou o canto de arrastar embaixo à direita, que antes ficava escondido por trás dela; duplo clique volta ao tamanho do STAGE. Ao voltar ao STAGE, a janela volta ao tamanho que tinha.
