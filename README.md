@@ -22,7 +22,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   ([`docs/pianos-variantes.md`](docs/pianos-variantes.md)).
 - **Synth, 21 motores:** ANALOG, WAVETABLE, FM 2 OP, FM-X (8 operadores, abre patches de DX7), PHASE DIST,
   ADITIVO, GRANULAR, FÍSICO, FM 4 OP, RING/AM, DCO, PPG, VETOR, LA, iPD, ENSEMBLE, FORMANTES, BANCO DE
-  FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)). Os 16 primeiros
+  FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)). Todos
   estão explicados em [`docs/motores.md`](docs/motores.md).
 - **Telas:** STAGE (o painel de tocar), EDITAR (ajustes finos de cada seção) e BOUTIQUE (todos os ajustes
   do motor, em 7 abas; abre pelo botão ABRIR BOUTIQUE no rodapé do EDITAR).
@@ -35,6 +35,8 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   [`docs/compatibilidade-presets.md`](docs/compatibilidade-presets.md)).
 - **Pasta do KV:** `C:\KV`. Para usar outra, defina a variável de ambiente `KV_ROOT` (motor, módulo do
   HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
+- **Manutenção a cada 5 PRs:** uma rodada automática procura sobras, código sem uso, perda de CPU e documentos
+  velhos, sem mudar o som, e abre um PR ([`docs/manutencao.md`](docs/manutencao.md)).
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança
   no main, publica a `kv_nord.dll` e as ferramentas no ramo `builds`. O `.exe` do KV Stage é gerado no
   HISE, no PC.
@@ -73,7 +75,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-43 tarefas pendentes (36 no PC, 4 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 24 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+43 tarefas pendentes (37 no PC, 4 esperando decisão sua, 2 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 24 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -235,6 +237,7 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
+| `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |
 | `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
 | `tools/render-samples/` | Script antigo do primeiro teste de piano (não é mais usado) |
@@ -243,7 +246,7 @@ desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de m
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
 | `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), atualizar o PC (`Atualizar-KV.ps1`), testar o PC (`Testar-KV.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `SampleMaps/` | Mapas de amostras do piano |
-| `Images/`, `DspNetworks/`, `Presets/` e outras na raiz | Arquivos do pacote V4 (PR #31). O projeto que vai para o PC é o de `hise/`, e os scripts ficam só em `hise/Scripts/` |
+| `Presets/`, `XmlPresetBackups/` e `UserPresets/` na raiz | O que restou do pacote V4 (PR #31): cópia do projeto do HISE de 15/12. O projeto que vai para o PC é o de `hise/` |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua
 biblioteca Nord e não vão para o GitHub.

@@ -643,10 +643,6 @@ impl IrSlot {
         let w = self.want?;
         self.conv.as_deref_mut().filter(|c| c.key == w)
     }
-
-    pub fn loaded(&self) -> Option<(IrKey, f32)> {
-        self.conv.as_ref().map(|c| (c.key, c.seconds))
-    }
 }
 
 impl Drop for IrSlot {
