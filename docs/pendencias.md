@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 21/12/2026 às 22:22 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 21/12/2026 às 22:37 (versão 0.29.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**43 pendentes.**
+**45 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (36)
+## No PC: tocar, ouvir e atualizar (37)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -17,6 +17,7 @@ Planilha: Atualizada em 21/12/2026 às 22:22 (versão 0.29.0). A aba 'O que falt
 | 7 | Tocar as 4 camadas do synth (A, B, C, D) no teclado | Alta | Testar no PC | 4 Motores de síntese | — |  |
 | 73 | Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo | Alta | Testar no PC | 4 Motores de síntese | PR #74, #79 · 0.22-0.26 | Plano mestre 15/12.  21/12: no main: WAVETABLE sem degrau no glide (0.22.0), FM 4 op por operador (0.23.0), PHASE DIST sem serrilhado (0.24.0), ENSEMBLE/DCO (0.25.0), ANALOG polyBLEP 4 pontos e ANTI-SERRILHADO do FM 4 op (0.26.0). Mudam o som: ouvir no PC. Granular e aditivo: aditivo com metade da CPU (PR #30). |
 | 85 | Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) | Alta | Testar no PC | 4 Motores de síntese | PR #79 · 0.23-0.26 | 21/12: o ANALOG é o motor padrão; mudou um pouco o som de quem usa ele. |
+| 95 | Rodar a simulação de SIMD no PC: C:\KV\ferramentas\avx2\kv-bench.exe simd (uns 30 segundos) | Média | Testar no PC | 3 Desempenho | PR #91 | 22/12: rodar o Atualizar-KV.ps1 antes, com o navegador fechado. Diz se o ganho da nuvem vale no i7-8550U. |
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |
@@ -47,10 +48,11 @@ Planilha: Atualizada em 21/12/2026 às 22:22 (versão 0.29.0). A aba 'O que falt
 | 65 | [P2] Modelagem de circuitos: falta só um pedal de drive (estilo Tube Screamer) na cadeia do synth | Baixa | Testar no PC | 8 Recursos novos | PR #70 | Guia de síntese 15/12. Divergência: boa parte já existe: AMP com pré 12AX7 e transistor e amplificadores (ampsim.rs), fita, transformador Neve, CALOR e drive. Fica como efeito, não como modo do oscilador. Sobreamostragem obrigatória (1ª linha do guia). 21/12: AMP PEDAL OD estilo Tube Screamer (4x + ADAA). |
 | 82 | Fase 9: teste prolongado de várias horas, regressão completa e versão candidata | Baixa | A fazer | 9 Homologação | — | Plano mestre 15/12. |
 
-## Esperando uma decisão sua (4)
+## Esperando uma decisão sua (5)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
+| 96 | Decidir se o SIMD entra no motor que toca (ANALOG primeiro, depois a SOBREAMOSTRAGEM e os outros motores) | Média | Aguardando você | 3 Desempenho | PR #91 | 22/12: decidir depois da medida no PC. O protótipo ainda não cobre ECONÔMICA/MÁXIMA, OSC 2, sub, ruído, passa-altas, anel, arpejo, filtros de época nem os outros 20 motores. |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |

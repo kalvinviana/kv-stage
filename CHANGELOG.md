@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (22/12/2026, PR #NN): simulação das vozes do synth juntas (SIMD) nas ferramentas de teste
+## Sem versão nova (22/12/2026, PR #91): simulação das vozes do synth juntas (SIMD) nas ferramentas de teste
 - Pedido do Kalvin: mais um parâmetro nas ferramentas de teste para simular SIMD. **O KV Stage que toca não muda:** o motor só usa isso quando uma ferramenta liga. As 1766 assinaturas do `kv-golden hashes` são as mesmas.
 - **`KV_SIMD=4` ou `KV_SIMD=8`** no kv-bench e no kv-golden: calcula 4 ou 8 notas do synth ANALOG de uma vez, nos sons que o protótipo cobre (`tools/kv-nord/src/synth_simd.rs`). Os outros sons continuam uma nota por vez.
 - **`kv-bench simd`** compara tempo e som em uns 30 segundos. Na nuvem, 12 notas do ANALOG gastam de 68% a 74% menos com 4 por vez e de 75% a 80% menos com 8; "TUDO + synth A-D" com a SOBREAMOSTRAGEM desligada cai de 38,0% para 22,4%. Falta medir no PC.

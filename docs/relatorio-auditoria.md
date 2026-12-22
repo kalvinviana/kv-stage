@@ -16,8 +16,8 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Versão | 0.29.0 (22/12/2026, PR #87): telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
 | Itens da auditoria em aberto | 26 (2 de 11 achados, 11 de 21 correções, 4 de 6 problemas, 9 de 11 decisões) |
-| Tarefas pendentes | 43, 7 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 21/12/2026 às 22:22 (versão 0.29.0) |
+| Tarefas pendentes | 45, 7 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 21/12/2026 às 22:37 (versão 0.29.0) |
 
 <!-- situacao:fim -->
 
@@ -87,6 +87,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 22/12/2026 | #91 | — | — | simulação das vozes do synth juntas (SIMD) nas ferramentas de teste |
 | 0.29.0 | 22/12/2026 | #87 | 52312dd | — | telas sem textos colados e BOUTIQUE que se ajusta à janela |
 | sem versão | 21 e 22/12/2026 | #83 a #86 | 026a28d a b0a9716 | — | pendências, planilha de tarefas e README |
 | 0.28.0 | 21/12/2026 | #81 | 76100d9 | 196 | ano / modelo dos Rhodes, Wurlitzer e Clavinet |
