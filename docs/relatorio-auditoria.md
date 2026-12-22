@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 22/12/2026, 0.35.0 build 303, build/Testar-KV.ps1 (19:47), navegador fechado: Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,7%, mas bloco 128 com 43,2%, bloco 64 com 50,7% e 96 kHz com 96,9%, mais que dez minutos antes. Com os testes rodando, na mesma noite: 93-94 °C e processador de uns 3,9 para 2,5 a 3,0 GHz |
 | Itens da auditoria em aberto | 27 (2 de 11 achados, 15 de 29 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 57, 10 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 20:28 (versão 0.36.0) |
+| Planilha | Atualizada em 22/12/2026 às 20:49 (versão 0.36.0) |
 
 <!-- situacao:fim -->
 
@@ -108,6 +108,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | sem versão | 22/12/2026 | #119 | — | — | teste do PC mais preciso, com calor e ventoinha |
+| sem versão | 22/12/2026 | #118 | — | — | alertas de segurança do GitHub |
 | sem versão | 22/12/2026 | #120 | — | — | um comando só para atualizar, compilar, testar e conferir o PC |
 | 0.36.0 | 22/12/2026 | #117 | — | — | MONO e GRAVE MONO no master |
 | 0.35.0 | 22/12/2026 | #116 | — | — | luzes do STAGE e visores da BOUTIQUE ao vivo |
