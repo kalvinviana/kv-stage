@@ -23,6 +23,15 @@
 //! pedal, bend e tamanho de bloco mudando com o som tocando) e confere cada uma com o SIMD desligado, em
 //! 4 e em 8: som igual bit a bit, sem NaN e sem passar de 0 dBFS. Quando uma falha, corta a história até
 //! sobrar só o que causa o problema e mostra. O mesmo número é sempre a mesma história.
+//! `kv-golden analisar <pasta> [pasta_b] [saida.md]`: volume percebido (LUFS), pico entre as amostras,
+//! estéreo e soma em mono, nível parado, corte no teto e estalos. Com duas pastas, mostra o que mudou e
+//! sai com erro se apareceu estalo, corte ou nível parado que não havia.
+//! `kv-golden pagina <a> <b> <saida.html> [quantos]`: página para ouvir antes, depois e só a diferença, com a
+//! forma da onda e o espectrograma dos cenários que mais mudaram (12, se não disser).
+//! `kv-golden compare a b <limite>`: com o limite (dBFS, ex.: -100), sai com erro se passar dele.
+//! `kv-golden sujeira [quantos] [filtro]`: abre o cenário num motor que já tocou de tudo e compara com um motor
+//! novo (nota presa, volume e timbre); depois muda parâmetros de outra linha de execução enquanto toca.
+//! `kv-golden midi <arquivo.mid> <saida.wav> [cenário] [Nome=valor...]`: toca um arquivo MIDI no motor.
 //! `kv-golden cobertura [filtro]`: parâmetros do motor que nenhum cenário mexe.
 //! Roteiros (dez/2026): o pseudoparâmetro "Roteiro" de cada cenário escolhe o que se toca (arpejo,
 //! pedal, nota repetida, curva de força, pontas do teclado, staccato, trilo, acordes; ver
@@ -170,6 +179,10 @@ fn main() {
                 println!("{n:32} diferença {db:7.1} dB do sinal, {dbfs:7.1} dBFS (pico {:6.1} dBFS){}", 20.0 * md.log10(), if nonfinite { " NÃO FINITO!" } else { "" });
             }
             println!("{} cenários, {} idênticos bit a bit; pior diferença {:.1} dBFS", names.len(), exact, worst);
+            if let Some(lim) = a.get(4) {
+                let lim: f64 = lim.parse().unwrap_or_else(|_| panic!("limite inválido: {lim}"));
+                if !(worst <= lim) { println!("passa do limite de {lim} dBFS"); std::process::exit(1); }
+            }
         }
         "hashes" => {
             // FNV-1a de 64 bits sobre os bytes da saída: basta para saber se é igual bit a bit
@@ -358,6 +371,100 @@ fn main() {
                 None => print!("{txt}"),
             }
         }
+        "analisar" => {
+            let db = a.get(3).filter(|x| !x.ends_with(".md")).map(|x| x.as_str());
+            let (txt, novos) = analisar(&a[2], db);
+            match a.iter().skip(3).find(|x| x.ends_with(".md")) {
+                Some(f) => { std::fs::write(f, &txt).unwrap(); println!("análise em {f}"); }
+                None => print!("{txt}"),
+            }
+            if novos > 0 { std::process::exit(1); }
+        }
+        "pagina" => {
+            let quantos = a.get(5).map_or(12, |v| v.parse().unwrap_or_else(|_| panic!("número inválido: {v}")));
+            pagina(&a[2], &a[3], &a[4], quantos);
+        }
+        "sujeira" => {
+            std::env::set_var("KV_NUCLEOS", "1");
+            let n: usize = a.get(2).map_or(60, |v| v.parse().unwrap_or_else(|_| panic!("número inválido: {v}")));
+            let filt = a.get(3).cloned().unwrap_or_default();
+            let todos: Vec<_> = scenarios().into_iter().filter(|(x, _)| x.contains(&filt) && !x.starts_with("troca_")).collect();
+            // espalhados pela lista toda, para passar por todas as seções
+            let lista: Vec<_> = (0..n.min(todos.len())).map(|i| &todos[i * todos.len() / n.min(todos.len())]).collect();
+            use kv_nord::trocas::{historia, sujeira, Historia, Sujeira};
+            let compara = |a: &Sujeira, b: &Sujeira| {
+                let mut v = Vec::new();
+                let vol = rms_dbfs(&b.som) - rms_dbfs(&a.som);
+                if rms_dbfs(&a.som).max(rms_dbfs(&b.som)) > -80.0 && vol.abs() > SUJEIRA_VOLUME_DB { v.push(format!("volume {vol:+.1} dB")); }
+                let (hz, d) = pior_banda(&a.som, &b.som, -50.0);
+                if d.abs() > SUJEIRA_BANDA_DB { v.push(format!("{d:+.1} dB em {hz:.0} Hz")); }
+                v
+            };
+            let res = em_paralelo(lista.len(), |i| {
+                let p = &lista[i].1;
+                let novo = sujeira(p, None, 0);
+                // quanto o cenário já varia sozinho: só se precisar
+                let outros = std::cell::OnceCell::new();
+                let ve = |h: &Historia| {
+                    let s = sujeira(p, Some(h), 0);
+                    let mut v = Vec::new();
+                    if let Some(k) = (0..NUM_PARAMS).find(|&k| s.valores[k] != novo.valores[k]) { v.push(format!("{} não voltou ao valor do programa", param_info(k).unwrap().0)); }
+                    let outros = || outros.get_or_init(|| (1..9).map(|n| sujeira(p, None, n)).collect::<Vec<_>>());
+                    // (um DELAY com a realimentação no máximo repete para sempre: aí o cenário também não cala sozinho)
+                    if s.resto > -80.0 && outros().iter().all(|o| s.resto > o.resto + 12.0) { v.push(format!("não calou: {:.0} dBFS seis segundos depois de soltar tudo", s.resto)); }
+                    let d = compara(&novo, &s);
+                    // fora do que o cenário já varia sozinho, e continua assim depois de outras notas (não foi
+                    // só uma coincidência de fases): é sujeira
+                    let fora = |s: &Sujeira| !outros().iter().chain([&novo]).any(|o| compara(o, s).is_empty());
+                    if !d.is_empty() && fora(&s) && (1..7).all(|n| fora(&sujeira(p, Some(h), n))) { v.extend(d); }
+                    v
+                };
+                let h = historia(i as u32);
+                let mut v = ve(&h);
+                if !v.is_empty() {
+                    let c = h.reduzir_por(std::time::Duration::from_secs(40), |h| !ve(h).is_empty());
+                    v.push(format!("\n    basta antes: {}", c.texto()));
+                }
+                v
+            });
+            let mut falhas = 0;
+            for ((nome, _), v) in lista.iter().zip(&res) {
+                if v.is_empty() { continue; }
+                if let Some((_, por)) = SUJEIRA_CONHECIDA.iter().find(|c| c.0 == nome) { println!("conhecido {nome}: {por}"); continue; }
+                falhas += 1;
+                println!("SUJO {nome:32} {}", v.join("; "));
+            }
+            let linhas: Vec<_> = em_paralelo(24, |i| kv_nord::trocas::duas_linhas(i as u32)).into_iter().enumerate().filter_map(|(i, e)| e.map(|e| (i, e))).collect();
+            for (i, e) in &linhas { println!("FALHOU duas linhas, caso {i}: {e}"); }
+            println!("{} cenários depois de outro programa: {} soam como num motor novo, {falhas} não; 24 casos com a tela mudando parâmetros ao mesmo tempo: {} com problema", lista.len(), lista.len() - falhas, linhas.len());
+            if falhas + linhas.len() > 0 { std::process::exit(1); }
+        }
+        "midi" => {
+            const SR: usize = 48_000;
+            let ev = kv_nord::analise::ler_midi(&std::fs::read(&a[2]).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", a[2]));
+            let mut e = KvEngine::new(SR as f32);
+            for p in a.iter().skip(4) {
+                match p.split_once('=') {
+                    Some((k, v)) => e.set_param(idx(k), v.parse().unwrap_or_else(|_| panic!("valor inválido: {p}"))),
+                    None => { let (_, c) = scenarios().into_iter().find(|(n, _)| n == p).unwrap_or_else(|| panic!("cenário desconhecido: {p}")); preparar(&e, &c); }
+                }
+            }
+            // o arquivo todo e mais 4 s de cauda (no máximo 20 minutos)
+            let total = ((ev.last().map_or(0.0, |x| x.0) + 4.0).min(1200.0) * SR as f64) as usize;
+            let (mut out, mut c, mut j) = (Vec::with_capacity(total * 2), 0usize, 0usize);
+            let na = |j: usize| ev.get(j).map_or(usize::MAX, |x| (x.0 * SR as f64) as usize);
+            while c < total {
+                while na(j) <= c { tocar(&mut e, ev[j].1); j += 1; }
+                let m = 256.min(total - c).min(na(j) - c);
+                let (mut l, mut r) = ([0f32; 256], [0f32; 256]);
+                e.render_add(&mut l[..m], &mut r[..m]);
+                for i in 0..m { out.push(l[i]); out.push(r[i]); }
+                c += m;
+            }
+            std::fs::write(&a[3], kv_nord::analise::wav16(&out, SR as u32)).unwrap();
+            let m = kv_nord::analise::analisar(&out);
+            println!("{} acontecimentos, {:.1} s em {}; {:.1} LUFS, pico real {:.1} dBTP", ev.len(), total as f64 / SR as f64, a[3], m.lufs, m.pico_real);
+        }
         "cobertura" => {
             // quais parâmetros do motor nenhum cenário mexe (o kv-golden não veria mudança neles)
             let lista = scenarios();
@@ -376,7 +483,7 @@ fn main() {
             println!("roteiros: {}", ROTEIROS.iter().enumerate().map(|(i, n)| format!("{i} {n}")).collect::<Vec<_>>().join(", "));
         }
         _ => {
-            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|trocas|spectrum|relatorio|verificar|medidas|cobertura (ver o começo de kv-golden.rs)");
+            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|trocas|sujeira|spectrum|relatorio|verificar|medidas|analisar|pagina|midi|cobertura (ver o começo de kv-golden.rs)");
             std::process::exit(2);
         }
     }
@@ -592,4 +699,109 @@ fn medidas(da: &str, db: Option<&str>) -> String {
         }
     }
     t
+}
+
+/// Quanto o volume e a pior banda podem andar entre um motor novo e um que já tocou outro programa.
+/// LFO, motores aleatórios e efeitos de modulação começam em outro ponto, então o som nunca é igual; e, se
+/// passar, ainda se compara com o próprio cenário depois de outras notas.
+const SUJEIRA_VOLUME_DB: f64 = 1.5;
+const SUJEIRA_BANDA_DB: f64 = 9.0;
+/// O que já se sabe e ainda não foi resolvido (não reprova).
+const SUJEIRA_CONHECIDA: [(&str, &str); 2] = [("syn_layers", "três camadas na mesma nota somam ou se cancelam conforme a fase entre elas"), ("org_layerB", "as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)")];
+
+/// Faz `n` contas, uma por núcleo, e devolve na ordem.
+fn em_paralelo<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let prox = std::sync::atomic::AtomicUsize::new(0);
+    let res = std::sync::Mutex::new((0..n).map(|_| None).collect::<Vec<Option<T>>>());
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1) {
+            s.spawn(|| loop {
+                let i = prox.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= n { break; }
+                let v = f(i);
+                res.lock().unwrap()[i] = Some(v);
+            });
+        }
+    });
+    res.into_inner().unwrap().into_iter().map(|v| v.unwrap()).collect()
+}
+
+/// (Hz, dB) da banda de 1/3 de oitava que mais mudou, entre as que têm som acima de `piso` dBFS.
+fn pior_banda(x: &[f32], y: &[f32], piso: f64) -> (f64, f64) {
+    let mut p = (0.0, 0.0f64);
+    for (a, b) in bands(x).0.iter().zip(&bands(y).0) {
+        if a.0.max(b.0) > piso && (b.0 - a.0).abs() > p.1.abs() { p = (a.1, b.0 - a.0); }
+    }
+    p
+}
+
+fn arquivos(d: &str) -> Vec<String> {
+    let mut v: Vec<_> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|n| n.ends_with(".f32")).collect();
+    v.sort();
+    v
+}
+
+/// A tabela e quantos defeitos novos (estalo, corte, nível parado, cancelamento em mono) apareceram em `db`.
+fn analisar(da: &str, db: Option<&str>) -> (String, usize) {
+    use kv_nord::analise::{analisar, avisos, estalos_novos};
+    use std::fmt::Write as _;
+    let nomes = arquivos(da);
+    let em = |v: &[usize]| v.iter().take(4).map(|i| format!("{:.3} s", *i as f64 / 48_000.0)).collect::<Vec<_>>().join(", ");
+    let mut t = String::new();
+    let Some(db) = db else {
+        let l = em_paralelo(nomes.len(), |i| {
+            let m = analisar(&ler(&format!("{da}/{}", nomes[i])));
+            let mut av = avisos(&m);
+            if !m.estalos.is_empty() { av.push(format!("salto isolado em {}", em(&m.estalos))); }
+            format!("| {} | {:.1} | {:.1} | {:.1} | {:.2} | {:.1} | {:.0} | {} |\n", nomes[i].trim_end_matches(".f32"), m.lufs, m.lufs_max, m.pico_real, m.correlacao, m.perda_mono, m.dc, av.join("; "))
+        });
+        let _ = write!(t, "# kv-golden analisar: {da}\n\n| cenário | LUFS | LUFS (400 ms mais fortes) | pico real dBTP | correlação | perda em mono dB | nível parado dBFS | olhar |\n|---|---|---|---|---|---|---|---|\n{}", l.concat());
+        return (t, 0);
+    };
+    let l = em_paralelo(nomes.len(), |i| {
+        let Ok(_) = std::fs::metadata(format!("{db}/{}", nomes[i])) else { return Some((format!("| {} | falta em B | | | | |\n", nomes[i]), true)) };
+        let (x, y) = (ler(&format!("{da}/{}", nomes[i])), ler(&format!("{db}/{}", nomes[i])));
+        if x == y { return None; }
+        let (p, q) = (analisar(&x), analisar(&y));
+        // o mesmo aviso (sem os números) já existia antes: não é novo
+        let chave = |s: &str| s.split(|c: char| c.is_ascii_digit() || c == '-').next().unwrap_or("").to_string();
+        let ja: Vec<_> = avisos(&p).iter().map(|s| chave(s)).collect();
+        let mut av: Vec<_> = avisos(&q).into_iter().filter(|s| !ja.contains(&chave(s))).collect();
+        let e = estalos_novos(&p.estalos, &q.estalos);
+        if !e.is_empty() { av.push(format!("estalo novo em {}", em(&e))); }
+        Some((format!("| {} | {:+.1} ({:.1}) | {:+.1} | {:+.2} | {:+.1} | {} |\n", nomes[i].trim_end_matches(".f32"), q.lufs - p.lufs, q.lufs, q.pico_real - p.pico_real, q.correlacao - p.correlacao, q.perda_mono - p.perda_mono, av.join("; ")), !av.is_empty()))
+    });
+    let mudaram: Vec<_> = l.into_iter().flatten().collect();
+    let novos = mudaram.iter().filter(|m| m.1).count();
+    let _ = write!(t, "# kv-golden analisar: {da} contra {db} (B - A)\n\n{} cenários, {} iguais bit a bit, {novos} com defeito que não havia.\n\n", nomes.len(), nomes.len() - mudaram.len());
+    if !mudaram.is_empty() {
+        let _ = write!(t, "| cenário | LUFS | pico real dB | correlação | perda em mono dB | defeito novo |\n|---|---|---|---|---|---|\n{}", mudaram.iter().map(|m| m.0.as_str()).collect::<String>());
+    }
+    (t, novos)
+}
+
+fn pagina(da: &str, db: &str, saida: &str, quantos: usize) {
+    let nomes = arquivos(da);
+    let mut dif: Vec<(f64, usize)> = em_paralelo(nomes.len(), |i| {
+        if std::fs::metadata(format!("{db}/{}", nomes[i])).is_err() { return None; }
+        let d = dif_db(&ler(&format!("{da}/{}", nomes[i])), &ler(&format!("{db}/{}", nomes[i])), 0);
+        (d > f64::NEG_INFINITY).then_some((d, i))
+    }).into_iter().flatten().collect();
+    dif.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mostra = &dif[..dif.len().min(quantos)];
+    let cartoes = em_paralelo(mostra.len(), |k| {
+        let (d, i) = mostra[k];
+        let (x, y) = (ler(&format!("{da}/{}", nomes[i])), ler(&format!("{db}/{}", nomes[i])));
+        // a diferença sobe até 0,5 de pico para se ouvir
+        let r: Vec<f32> = x.iter().zip(&y).map(|(a, b)| b - a).collect();
+        let g = 0.5 / r.iter().fold(1e-9f32, |m, v| m.max(v.abs()));
+        let r: Vec<f32> = r.iter().map(|v| v * g).collect();
+        let (p, q) = (kv_nord::analise::analisar(&x), kv_nord::analise::analisar(&y));
+        let (hz, b) = pior_banda(&x, &y, -70.0);
+        let texto = format!("Diferença de {d:.1} dB do sinal. Volume {:+.1} LU, maior mudança {b:+.1} dB em {hz:.0} Hz, estéreo {:+.2}.", q.lufs - p.lufs, q.correlacao - p.correlacao).replace("NaN", "0,0");
+        kv_nord::analise::cartao(nomes[i].trim_end_matches(".f32"), &texto, &[("Antes", &x), ("Depois", &y), (&format!("Só a diferença ({:+.0} dB)", 20.0 * g.log10()), &r)])
+    }).concat();
+    let resumo = format!("{} cenários, {} iguais bit a bit, {} mudaram; aqui estão os {} que mais mudaram.", nomes.len(), nomes.len() - dif.len(), dif.len(), mostra.len());
+    std::fs::write(saida, kv_nord::analise::pagina("O que mudou no som", &resumo, &cartoes)).unwrap();
+    println!("{resumo} Página em {saida}");
 }

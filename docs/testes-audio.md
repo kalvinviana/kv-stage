@@ -12,9 +12,31 @@ O que roda sozinho (no CI a cada PR e com `cargo test --release` aqui), sem o HI
 | kv-golden | o som não mudou sem querer (cenários comparados bit a bit com o main) | `kv-golden render a`, `kv-golden compare a b` |
 | kv-golden troca_* | cenários em que efeito, motor, filtro, onda, UNISON, REALISMO ou SOBREAMOSTRAGEM mudam com notas soando (entram em todos os comandos) | `kv-golden simd troca_` |
 | kv-golden trocas | histórias sorteadas (parâmetros, notas, pedal, bend, taxa e tamanho de bloco): mesmo som com o SIMD desligado, em 4 e em 8, sem NaN e sem passar de 0 dBFS. Quando uma falha, corta a história até sobrar a causa | `kv-golden trocas 200` (`kv-golden trocas 1 57` repete a 57) |
+| kv-golden sujeira | um programa aberto depois de outro soa como num motor novo (nota presa, volume, timbre), e a tela pode mudar parâmetros enquanto o som toca | `kv-golden sujeira 150` |
+| kv-golden analisar | volume percebido, pico entre as amostras, estéreo, perda em mono, nível parado, corte e estalos; com duas pastas, acusa só o que não havia | `kv-golden analisar a b` |
+| kv-golden pagina | página para ouvir antes, depois e só a diferença, com a onda e o espectrograma | `kv-golden pagina a b mudou.html` |
+| kv-golden midi | toca um arquivo MIDI num cenário e grava WAV | `kv-golden midi musica.mid saida.wav syn_mode8 Cutoff=3000` |
 | kv-golden simd | as vozes do synth e as contas dos efeitos calculadas juntas ([simd-vozes.md](simd-vozes.md)) dão o mesmo som, bit a bit, nos 3 modos da SOBREAMOSTRAGEM | `kv-golden simd` |
 | kv-aliasing | serrilhado de cada estágio e de cada motor | `kv-aliasing <nota>` |
 | kv-bench | CPU por cenário e por motor | `kv-bench` |
+
+## De onde vieram as ideias
+
+O código é todo do KV; das outras ferramentas veio só a ideia (22/12/2026).
+
+| Ferramenta | O que ela tem de melhor | No kv-golden |
+|---|---|---|
+| [Audio Attest](https://github.com/keithhetrick/bellweather-audio-attest) | medidas do som pronto: LUFS, pico verdadeiro, estéreo, estalos, DC, corte | `analisar` (THD e serrilhado já são do `kv-aliasing`) |
+| [pluginval](https://github.com/Tracktion/pluginval) | estado que volta igual, parâmetros mudados por outra linha de execução, tolerância na comparação | `sujeira`, limite no `compare` (parâmetros ao acaso, tamanho de bloco e alocação já existiam) |
+| [AudioSnapshotTesting](https://github.com/AudioKit/AudioSnapshotTesting) e [insta-fun](https://docs.rs/crate/insta-fun) | desenho da onda e do espectro quando algo muda | `pagina`, com o som para ouvir |
+| [DawDreamer](https://github.com/DBraun/DawDreamer) | tocar MIDI sem abrir o programa e gravar | `midi` |
+
+Ficou de fora: a assinatura digital da referência (o git já guarda quem mudou o quê) e os testes de janela e de
+formato de plugin, que só valem para VST.
+
+**Limites.** O `analisar` acha um estalo quando ele se destaca do que toca em volta; num som cheio, um estalo pequeno
+passa. O `sujeira` não vê o que dura só a primeira nota, e dois cenários com camadas na mesma nota ficam numa lista de
+conhecidos, porque o volume deles depende da fase entre as camadas.
 
 ## Matriz (`tests/matriz_audio.rs`)
 
