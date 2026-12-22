@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.35.0 (22/12/2026): MONO e GRAVE MONO no master
+- Pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que ainda faltava.
+- **MONO:** junta esquerdo e direito no fim de tudo, para PA ou mesa que só pega um cabo. O efeito estéreo (chorus, Leslie, reverb) vira um som só, sem sumir nada.
+- **GRAVE MONO:** deixa no centro só o grave abaixo da frequência escolhida (40 a 300 Hz, 0 = desligado), com o agudo ainda aberto. Corte de 24 dB por oitava (Linkwitz-Riley).
+- Onde fica: EDITAR > MASTER, bloco MONO, e BOUTIQUE > AMP · MASTER, bloco MONO. Os dois nascem desligados e ligam ou desligam tocando sem estalo (rampa de uns 10 ms).
+- **O som não muda** com os dois desligados: as 1876 assinaturas do `kv-golden hashes` são as mesmas, bit a bit; 5 cenários novos (`master_mono`, `master_grave_mono` e `troca_master_mono_troca` nos três modos).
+- **CPU:** cerca de 0,03% de um núcleo ligado e nada desligado (medido na nuvem, 48 kHz, bloco 480).
+- **2 parâmetros novos no fim da tabela (agora 1435)**; tabela congelada em `compat/tabela-0.35.0.txt`. **Precisa recompilar o nó do HISE e exportar o `.exe`.**
+
 ## Sem versão nova (22/12/2026, PR #112): manutenção, terceira rodada
 - Rodada automática depois de 9 PRs juntados (#99, #101, #103, #104 e #106 a #110). O motor, o som, os parâmetros e as telas não mudam.
 - **Conta de CPU dos PRs:** `tools/qa/cpu.sh` mede também com o REALISMO no Cheio, que é como o programa nasce. Antes, um PR podia deixar o REALISMO mais pesado sem o teste acusar.

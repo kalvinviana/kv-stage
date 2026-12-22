@@ -14,6 +14,7 @@ pub mod fm;
 pub mod kvfx;
 pub mod latcomp;
 pub mod limiter;
+pub mod mono;
 pub mod nordfile;
 pub mod oversample;
 pub mod cenarios;

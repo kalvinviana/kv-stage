@@ -231,7 +231,7 @@ inline function bqFromFrac(p, u, f)
 	else v = r[0] + (r[1] - r[0]) * f;
 	// OITAVAS do arpejo: inteiras, ou quebradas em semitons (como o RANGE do Nord)
 	if (u == "octq") v = Math.abs(v - Math.round(v)) < 0.12 ? Math.round(v) : Math.round(v * 12) / 12;
-	if (u == "semi" || u == "cent" || u == "cents" || u == "int" || u == "oct" || u == "ms" || u == "nota" || u == "ch" || u == "int1" || u == "voltas") v = Math.round(v);
+	if (u == "semi" || u == "cent" || u == "cents" || u == "int" || u == "oct" || u == "ms" || u == "nota" || u == "ch" || u == "int1" || u == "voltas" || u == "hzd") v = Math.round(v);
 	return Math.range(v, r[0], r[1]);
 }
 const var BQ_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -241,6 +241,7 @@ inline function bqFmt(v, u)
 	if (u == "pctb") return (v > 0 ? "+" : "") + fmtNum(Math.round(v * 100), 0) + " %";
 	if (u == "hz") return v >= 1000 ? fmtNum(v / 1000, 1) + " kHz" : (v >= 10 ? fmtNum(v, 0) + " Hz" : fmtNum(v, 2) + " Hz");
 	if (u == "hzl") return fmtNum(v, 2) + " Hz";
+	if (u == "hzd") return v < 20 ? "DESL" : fmtNum(Math.max(40, v), 0) + " Hz";
 	if (u == "tm") return v < 1 ? fmtNum(Math.round(v * 1000), 0) + " ms" : (v < 10 ? fmtNum(v, 2) + " s" : fmtNum(v, 1) + " s");
 	if (u == "db") return v <= 0.0005 ? "-inf dB" : ((v >= 1 ? "+" : "") + fmtNum(20 * Math.log(v) / Math.log(10), 1) + " dB");
 	if (u == "dbr") return (v >= 0 ? "+" : "") + fmtNum(v, 1) + " dB";
@@ -2631,6 +2632,7 @@ inline function bqPageAmp(g)
 	local mas = [["MasterGain", "VOLUME GERAL", "db"], ["MasterFxOn", "EFEITOS DO MASTER", "b"], ["EffectsOn", "TODOS OS EFEITOS", "b"], ["Transpose", "TRANSPOSE", "semi"], ["MasterWarmth", "CALOR", "pct"]];
 	local tape = [["TapeOn", "FITA", "b"], ["TapeSpeedMode", "VELOCIDADE", "L:tape"], ["TapeDrive", "DRIVE", "dbr"], ["TapeMix", "MISTURA", "pct"], ["TrafoOn", "TRAFO", "b"], ["TrafoDrive", "DRIVE TRAFO", "dbr"]];
 	local q = [["OversampleMode", "SOBRE- AMOSTRAGEM", "L:os"], ["SynthFilterQuality", "FILTRO SYNTH", "L:qual"], ["TempoBpm", "TEMPO", "bpm"]];
+	local mono = [["MasterMonoOn", "MONO", "b"], ["MasterBassMonoHz", "GRAVE MONO", "hzd"]];
 	local mid = [["MidiMulti", "MULTI CANAL", "b"], ["MidiChPiano", "CANAL PIANO", "ch"], ["MidiChSynth", "CANAL SYNTH", "ch"], ["MidiChOrgan", "CANAL ORGAO", "ch"]];
 	local acc = [["AcceptSustain", "SUSTAIN", "b"], ["AcceptPbMod", "PITCH / MOD", "b"], ["AcceptAftertouch", "AFTERTOUCH", "b"], ["AcceptExpression", "EXPRESSAO", "b"]];
 	local all = [];
@@ -2646,13 +2648,13 @@ inline function bqPageAmp(g)
 	}
 	else if (BQ.amSec == 3)
 	{
-		bqHeader(g, [], 0, "", "", "MASTER: volume geral, fita, trafo e calor no fim de tudo. SOBREAMOSTR. e FILTRO SYNTH trocam qualidade por CPU.");
-		bl = [["MASTER", mas, {}, "", 0], ["QUALIDADE E TEMPO", q, {}, "", 0], ["FITA E TRAFO", tape, {}, "", 0],
+		bqHeader(g, [], 0, "", "", "MASTER: volume geral, fita, trafo e calor no fim de tudo. SOBREAMOSTR. e FILTRO SYNTH trocam qualidade por CPU. MONO e GRAVE MONO para PA de um cabo.");
+		bl = [["MASTER", mas, {}, "", 0], ["QUALIDADE E TEMPO", q, {}, "", 0], ["MONO", mono, {}, "", 0], ["FITA E TRAFO", tape, {}, "", 0],
 			["LIMITADOR", [["", "TETO", "pct", "-0.3 dB"], ["", "SOLTURA", "pct", "80 ms"]], {kind: "prop"}, "", 0]];
 		y = bqPlanDraw(g, bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 420), y);
 		bqVizKeys(g, x0, y, vw, BQG.vz, "TECLADO: FAIXA DE CADA SECAO");
 		bqVizLive(g, x0 + vw + 10, y, vw, BQG.vz, "NIVEL DO MASTER");
-		all = [mas, q, tape];
+		all = [mas, q, mono, tape];
 	}
 	else
 	{

@@ -1956,6 +1956,14 @@ if (isDefined(KVP["OversampleMode"]))
 	EDIT_PAGES["master"].push(["OversampleMode", "SOBREAMOSTR. DESL / ECO / MAX", 1]);
 	EDIT_GROUPS["master"].push(["QUALIDADE", 1, "k"]);
 }
+// MONO e GRAVE MONO do master (desligados por padrão), quando os parâmetros existem: para mesa
+// ou PA que só pega um cabo; o GRAVE MONO junta só o grave abaixo da frequência (0 = desligado)
+if (isDefined(KVP["MasterMonoOn"]))
+{
+	EDIT_PAGES["master"].push(["MasterMonoOn", "MONO", 1]);
+	EDIT_PAGES["master"].push(["MasterBassMonoHz", "GRAVE MONO HZ", 1]);
+	EDIT_GROUPS["master"].push(["MONO", 2, "k"]);
+}
 // FILTRO LEVE/ALTA do synth, quando o parâmetro existe (motores dos clássicos)
 if (isDefined(KVP["SynthFilterQuality"]))
 {
