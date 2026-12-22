@@ -170,6 +170,8 @@ try {
     Mostrar
 
     Write-Host '9. O .exe fecha sozinho ao abrir: avisa'
+    # e com backup ja feito neste minuto: tem de criar outro, sem misturar nem parar
+    foreach ($i in 0, 1) { New-Item -ItemType Directory -Force ("$raiz\backup\" + (Get-Date).AddMinutes($i).ToString('yyyyMMdd-HHmm') + '\Scripts\Scripts') | Out-Null }
     $env:KV_TESTE_FALHA = 'abrir'
     Rodar -SemPerguntar -SemTestar -NaoAbrir -Refazer
     Confere 'sai com 1' ($codigo -eq 1)

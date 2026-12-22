@@ -52,7 +52,12 @@ $Base = if ($env:KV_BUILDS_URL) { $env:KV_BUILDS_URL } else { 'https://github.co
 $Repo = Join-Path $Raiz 'kv-stage'
 $KV = Join-Path $Raiz 'KVStage'
 $Ferramentas = Join-Path $Raiz 'ferramentas'
-$Backup = Join-Path (Join-Path $Raiz 'backup') (Get-Date -Format 'yyyyMMdd-HHmm')
+# nome livre: duas rodadas no mesmo minuto nao podem misturar os backups
+$horaBackup = Get-Date
+do {
+    $Backup = Join-Path (Join-Path $Raiz 'backup') $horaBackup.ToString('yyyyMMdd-HHmm')
+    $horaBackup = $horaBackup.AddMinutes(1)
+} while (Test-Path $Backup)
 
 function Passo($texto) { Write-Host ''; Write-Host "== $texto" -ForegroundColor Cyan }
 function Ok($texto) { Write-Host "   OK: $texto" -ForegroundColor Green }

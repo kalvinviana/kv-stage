@@ -8,7 +8,9 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Imagens do painel:** o atualizador não copiava `hise/Images`, então os botões corrigidos na 0.35.0 não chegavam ao PC. Agora copia, com backup.
 - **Dll da versão certa:** logo depois de uma junção o GitHub leva de 25 a 40 minutos para gerar a `kv_nord.dll`. O atualizador instalava os scripts novos com a dll velha; agora espera, sem trocar nada enquanto isso.
 - **Teste:** `tools/qa/testar-atualizar-tudo.ps1` roda o comando inteiro num Windows do GitHub, com um HISE de mentira, em todo PR. Falta provar no PC, com o HISE de verdade.
+- **Backup:** duas atualizações no mesmo minuto usavam a mesma pasta de backup e a segunda parava. Agora cada uma tem a sua.
 - O motor, o som, os parâmetros e as telas não mudam.
+
 ## 0.36.0 (22/12/2026, PR #117): MONO e GRAVE MONO no master
 - Pedido do Kalvin ("Começar pelo mono"), primeiro item do roteiro 0.34.0 que ainda faltava.
 - **MONO:** junta esquerdo e direito no fim de tudo, para PA ou mesa que só pega um cabo. O efeito estéreo (chorus, Leslie, reverb) vira um som só, sem sumir nada.
