@@ -175,7 +175,7 @@ const amb = {
     findFiles: (d, mascara) => Object.keys(disco).filter((k) => k.startsWith(d.toString(0) + '/') && k.endsWith(mascara.replace('*', ''))).map(arquivo),
     browse: () => chamados.push('escolher arquivo'), browseForDirectory: () => chamados.push('escolher pasta'),
   }, semNada),
-  Synth: { getEffect: () => ({ setAttribute: (i, v) => { atributos[i] = v; chamados.push(`motor ${i} = ${v}`); }, getNumAttributes: () => cfg.noVelho ? 0 : 1e6 }), getDisplayBufferSource: () => ({ getDisplayBuffer: () => ({ setRingBufferProperties() {}, copyReadBuffer(b) { quadroVivo(b); } }) }), getChildSynth: () => nada(), addVolumeFade() {}, isKeyDown: () => false }, Message: nada(), Console: { print() {} },
+  Synth: { getEffect: () => ({ setAttribute: (i, v) => { atributos[i] = v; chamados.push(`motor ${i} = ${v}`); }, getNumAttributes: () => cfg.noVelho ? 0 : 1e6 }), getDisplayBufferSource: () => ({ getDisplayBuffer: () => ({ setRingBufferProperties() { cfg.tamVivo = 1024; }, getReadBuffer: () => ({ length: cfg.tamVivo || 512 }), copyReadBuffer(b) { quadroVivo(b); } }) }), getChildSynth: () => nada(), addVolumeFade() {}, isKeyDown: () => false }, Message: nada(), Console: { print() {} },
   Buffer: { create: (n) => new Float32Array(n) },
   isDefined: (v) => v !== undefined && v !== null, __it: (o) => Array.isArray(o) ? o : Object.keys(o),
 };

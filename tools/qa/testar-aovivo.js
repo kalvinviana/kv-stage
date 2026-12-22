@@ -58,6 +58,10 @@ module.exports = async ({ cfg, porId, chamados, recomecar, abrirTela, passar, G 
   app = abre('boutique:2', { onda: 0, corte: 0, env: [0, 0], fenv: [0, 0] }); pintaPagina(); passar(2000);
   ok(visiveis().length == 0, 'sem som fica o desenho calculado');
 
+  // o HISE mudou o tamanho do quadro: o script pede de novo e segue
+  app = abre('stage', { nivel: [1, 0, 0, 0, 0, 0, 0, 0] }); passar(200); cfg.tamVivo = 512; passar(200);
+  ok(cfg.tamVivo == 1024 && luz().fila[0] == 11, 'tamanho do quadro trocado volta ao certo');
+
   // nó antigo (sem DisplayBuffer): nada liga, nada quebra
   cfg.noVelho = true; app = abre('stage', {}); passar(500);
   ok(modos().length == 0 && app.eval('VIVO.novo') === false, 'com o nó antigo nada muda');

@@ -3444,8 +3444,8 @@ for (i = 0; i < 4; i++)
 	VIVO_P[i].set("enabled", false); // o clique passa para a BOUTIQUE
 	VIVO_P[i].set("opaque", true);   // redesenha só ele, não a página que está atrás
 	VIVO_P[i].set("visible", false);
-	VIVO_P[i].data.d = 0;
-	VIVO_P[i].setPaintRoutine(function(g) { if (isDefined(this.data.d.tipo)) vivoPinta(g, this.data.d); });
+	VIVO_P[i].data.pronto = false;
+	VIVO_P[i].setPaintRoutine(function(g) { if (this.data.pronto) vivoPinta(g, this.data.d); });
 }
 // números que os desenhos usam, uma vez por quadro
 inline function vivoConta()
@@ -3490,6 +3490,8 @@ inline function vivoPasso()
 		KV.setAttribute(KVP_VISORES, m);
 		for (i = 0; i < 4; i++) VIVO_P[i].set("visible", false);
 	}
+	// se o HISE mudar o tamanho (ao trocar a placa de som, por exemplo), pede de novo em vez de dar erro
+	if (VIVO_RB.getReadBuffer().length != 1024) { VIVO_RB.setRingBufferProperties({"BufferLength": 1024, "NumChannels": 1}); return; }
 	VIVO_RB.copyReadBuffer(VIVO_Q);
 	// quadro de outro modo ou que não anda mais (áudio parado): nada a mostrar
 	VIVO.parado = VIVO_Q[22] == VIVO.conta ? VIVO.parado + 1 : 0;
@@ -3504,6 +3506,7 @@ inline function vivoPasso()
 		{
 			d = VIVO.vis[i];
 			P.data.d = d;
+			P.data.pronto = true;
 			if (P.get("x") != Math.round(d.x * BQS) || P.get("y") != Math.round(d.y * BQS) || P.get("width") != Math.round(d.w * BQS) || P.get("height") != Math.round(d.h * BQS))
 				P.setPosition(Math.round(d.x * BQS), Math.round(d.y * BQS), Math.round(d.w * BQS), Math.round(d.h * BQS));
 			if (!P.get("visible")) P.set("visible", true);
