@@ -1,0 +1,33 @@
+name: tarefas
+
+# Confere se a planilha de tarefas, o docs/pendencias.md e o README estão iguais.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "docs/pendencias.md"
+      - "docs/tarefas/**"
+      - "tools/tarefas/**"
+      - ".github/workflows/tarefas.yml"
+  pull_request:
+    paths:
+      - "README.md"
+      - "docs/pendencias.md"
+      - "docs/tarefas/**"
+      - "tools/tarefas/**"
+      - ".github/workflows/tarefas.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl==3.1.5
+      - run: python3 tools/tarefas/gerar.py --verificar
