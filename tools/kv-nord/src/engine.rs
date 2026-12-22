@@ -1400,12 +1400,27 @@ struct SynJob<'a> {
 impl SynJob<'_> {
     fn run(self) {
         let n = self.n;
+        self.syn.set_arp_fm(self.use_fm, self.fm);
+        // FM-X com o arpejador: o relógio do arpejo é o do synth, e as notas dele vão para o FM-X
+        let arp = self.use_fm && self.syn.arp != ksyn::Arp::Off;
         // vozes juntas em SIMD: o caminho normal. O de baixo, uma voz por vez, serve de referência
         // para os testes (KV_SIMD=0) e para processadores que não são x86-64
         #[cfg(target_arch = "x86_64")]
         if self.syn.simd != 0 {
             if self.use_fm {
-                self.fm.render_block_simd(&mut self.l[..n], self.syn.simd, self.syn.simd_rapido);
+                let (simd, rapido) = (self.syn.simd, self.syn.simd_rapido);
+                let mut feito = 0;
+                if arp {
+                    // o bloco é cortado na amostra em que o arpejo toca ou solta uma nota
+                    for i in 0..n {
+                        if self.syn.arp_anda() {
+                            self.fm.render_block_simd(&mut self.l[feito..i], simd, rapido);
+                            feito = i;
+                            self.syn.arp_passa(self.fm);
+                        }
+                    }
+                }
+                self.fm.render_block_simd(&mut self.l[feito..n], simd, rapido);
                 for i in 0..n {
                     let a = self.l[i];
                     let [a, b] = self.syn.abre_fm([a, a]);
@@ -1424,6 +1439,9 @@ impl SynJob<'_> {
         }
         for i in 0..n {
             let [a, b] = if self.use_fm {
+                if arp && self.syn.arp_anda() {
+                    self.syn.arp_passa(self.fm);
+                }
                 let x = self.fm.render_frame();
                 let [a, b] = self.syn.abre_fm(x);
                 self.syn.post_filter(a, b)
@@ -2480,6 +2498,7 @@ impl KvEngine {
                 };
                 if a != self.va.arp {
                     self.va.all_notes_off();
+                    self.fm.solta(None);
                 }
                 self.va.arp = a;
             }
@@ -2807,11 +2826,12 @@ impl KvEngine {
                 for p in self.syn_smp.iter_mut() {
                     p.note_off(n);
                 }
-                if self.fm_mode {
+                // com o arpejador, quem solta as notas do FM-X é ele (a tecla sai em `syn_va_off`)
+                if self.fm_mode && self.va.arp == ksyn::Arp::Off {
                     self.fm.note_off(n);
                 }
                 for l in 0..3 {
-                    if self.fm_mode_l[l] {
+                    if self.fm_mode_l[l] && self.syn_l[l].arp == ksyn::Arp::Off {
                         self.fm_l[l].note_off(n);
                     }
                 }
@@ -2839,8 +2859,8 @@ impl KvEngine {
         }
     }
 
-    /// Solta a nota nas camadas do synth que tocam pelo synth (oscilador ou amostra Nord; no FM a
-    /// nota não está lá e soltar não muda nada).
+    /// Solta a nota nas camadas do synth que tocam pelo synth (oscilador, amostra Nord ou arpejador; no
+    /// FM-X sem arpejo a nota não está lá e soltar não muda nada).
     fn syn_va_off(&mut self, n: u8) {
         self.va.note_off(n);
         for l in 0..3 {
@@ -2873,6 +2893,9 @@ impl KvEngine {
             self.all_notes_off(s);
         }
         self.piano_b.all_notes_off();
+        // a camada A também: com o KB HOLD ou o pedal, soltar as teclas não parava o som dela
+        self.va.all_notes_off();
+        self.fm.all_notes_off();
         for l in 0..3 {
             self.syn_l[l].all_notes_off();
             self.fm_l[l].all_notes_off();
@@ -2936,7 +2959,7 @@ impl KvEngine {
                         if self.smp_live(l + 1) {
                             // amostra Nord: toca pelo synth (filtro, envelopes, LFO e vibrato)
                             self.syn_l[l].note_on(n, velocity);
-                        } else if self.fm_mode_l[l] {
+                        } else if self.fm_mode_l[l] && self.syn_l[l].arp == ksyn::Arp::Off {
                             self.fm_l[l].note_on(n, velocity);
                         } else {
                             self.syn_l[l].note_on(n, velocity);
@@ -2969,7 +2992,8 @@ impl KvEngine {
                     self.synth_pedal_held[n as usize] = false;
                     self.va.note_on(n, velocity)
                 }
-                SEC_SYNTH if self.fm_mode => self.fm.note_on(n, velocity),
+                // FM-X; com o arpejador ligado a tecla vai para o synth, que tem o arpejo
+                SEC_SYNTH if self.fm_mode && self.va.arp == ksyn::Arp::Off => self.fm.note_on(n, velocity),
                 SEC_SYNTH => {
                     self.synth_pedal_held[n as usize] = false;
                     self.va.note_on(n, velocity)
@@ -3775,6 +3799,151 @@ pub(crate) mod tests {
         // banco carregado por lista (arquivo que não existe é ignorado)
         let names = e.shared.load_fm_list("C:/nao/existe.syx\n");
         assert_eq!(names.lines().count(), crate::fm::presets().len());
+    }
+
+    /// Volume a cada 10 ms.
+    fn janelas(x: &[f32]) -> Vec<f32> {
+        x.chunks(480).map(rms).collect()
+    }
+
+    fn fmx_arp(modo: f32) -> KvEngine {
+        let e = only(SEC_SYNTH);
+        e.set_param(P_SYN_OSC_MODE, 3.0);
+        e.set_param(P_SYN_ARP_MODE, modo);
+        e.set_param(P_SYN_ARP_RATE, 120.0);
+        e
+    }
+
+    /// As teclas que soam no FM-X (não soltas).
+    fn no_fm(f: &KvFm) -> Vec<u8> {
+        let mut v = f.teclas();
+        v.sort_unstable();
+        v
+    }
+
+    #[test]
+    fn arpejo_toca_o_fmx_nas_quatro_camadas() {
+        // 120 BPM em colcheias: um passo a cada 0,25 s
+        for simd in [0, 8] {
+            for l in 0..4 {
+                let mut e = fmx_arp(1.0);
+                e.set_simd(simd);
+                if l > 0 {
+                    let p = ["SynB", "SynC", "SynD"][l - 1];
+                    e.set_param(idx(["SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn"][l - 1]), 1.0);
+                    e.set_param(idx(&format!("{p}OscMode")), 3.0);
+                    e.set_param(idx(&format!("{p}ArpMode")), 1.0);
+                    e.set_param(idx(&format!("{p}ArpRate")), 120.0);
+                }
+                for n in [60, 64, 67] {
+                    e.note_on(n, 100);
+                }
+                render(&mut e, 0.1);
+                for quer in [60, 64, 67, 60] {
+                    let f = if l == 0 { &e.fm } else { &e.fm_l[l - 1] };
+                    assert_eq!(no_fm(f), [quer], "simd {simd} camada {l}");
+                    let (x, _) = render(&mut e, 0.25);
+                    assert!(rms(&x) > 1e-3, "mudo");
+                }
+                for n in [60, 64, 67] {
+                    e.note_off(n);
+                }
+                render(&mut e, 0.02);
+                let f = if l == 0 { &e.fm } else { &e.fm_l[l - 1] };
+                assert!(no_fm(f).is_empty(), "nota presa: simd {simd} camada {l}");
+            }
+        }
+    }
+
+    #[test]
+    fn arpejo_no_fmx_modos_pedal_e_hold() {
+        // POLY toca o acorde inteiro; GATE solta no meio do passo
+        for (modo, meio) in [(5.0, 3), (6.0, 0)] {
+            let mut e = fmx_arp(modo);
+            for n in [60, 64, 67] {
+                e.note_on(n, 100);
+            }
+            render(&mut e, 0.05);
+            assert_eq!(no_fm(&e.fm), [60, 64, 67]);
+            render(&mut e, 0.15);
+            assert_eq!(no_fm(&e.fm).len(), meio, "modo {modo}");
+        }
+        // o pedal segura as teclas, não os passos: continua uma nota por vez
+        let mut e = fmx_arp(1.0);
+        e.controller(64, 127);
+        for n in [60, 64, 67] {
+            e.note_on(n, 100);
+        }
+        render(&mut e, 0.1);
+        for n in [60, 64, 67] {
+            e.note_off(n);
+        }
+        for quer in [64, 67, 60] {
+            render(&mut e, 0.25);
+            assert_eq!(no_fm(&e.fm), [quer]);
+        }
+        e.controller(64, 0);
+        render(&mut e, 0.02);
+        assert!(no_fm(&e.fm).is_empty(), "preso depois do pedal");
+        // KB HOLD: continua sem as teclas; o PANIC para
+        e.set_param(E_ARP_HOLD, 1.0);
+        e.note_on(60, 100);
+        e.note_on(64, 100);
+        render(&mut e, 0.1);
+        e.note_off(60);
+        e.note_off(64);
+        render(&mut e, 0.25);
+        assert_eq!(no_fm(&e.fm), [64]);
+        e.panic();
+        render(&mut e, 0.5);
+        assert!(no_fm(&e.fm).is_empty(), "o PANIC não parou o HOLD");
+    }
+
+    #[test]
+    fn desligar_o_arpejo_no_fmx_nao_prende_nem_corta() {
+        for modo in [1.0, 5.0] {
+            let mut e = fmx_arp(modo);
+            e.note_on(60, 100);
+            render(&mut e, 0.1);
+            e.set_param(P_SYN_ARP_MODE, 0.0);
+            // nota nova antes do próximo bloco: toca normal, sem arpejo, e não é cortada
+            e.note_on(72, 100);
+            e.set_param(E_ARP_HOLD, 1.0);
+            render(&mut e, 0.1);
+            e.set_param(E_ARP_HOLD, 0.0);
+            render(&mut e, 0.5);
+            assert_eq!(no_fm(&e.fm), [72], "modo {modo}");
+            e.note_off(72);
+            e.note_off(60);
+            render(&mut e, 0.02);
+            assert!(no_fm(&e.fm).is_empty());
+            // ligar com uma nota segura solta a nota, como nos outros motores
+            e.note_on(60, 100);
+            render(&mut e, 0.1);
+            e.set_param(P_SYN_ARP_MODE, modo);
+            render(&mut e, 0.1);
+            assert!(no_fm(&e.fm).is_empty());
+        }
+    }
+
+    #[test]
+    fn arpejo_no_fmx_igual_com_e_sem_simd() {
+        // o bloco cortado na nota do arpejo dá o mesmo som, bit a bit, que uma amostra por vez
+        let run = |simd: u8, os: f32| {
+            let mut e = fmx_arp(3.0);
+            e.set_simd(simd);
+            e.set_param(idx("OversampleMode"), os);
+            e.set_param(P_SYN_ARP_RATE, 287.0);
+            for n in [48, 55, 60, 64] {
+                e.note_on(n, 100);
+            }
+            render(&mut e, 1.5).0
+        };
+        for os in [0.0, 1.0] {
+            let (a, b) = (run(0, os), run(8, os));
+            assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()), "sobreamostragem {os}");
+            assert!(janelas(&a).iter().any(|&v| v > 1e-3));
+        }
     }
 
     #[test]

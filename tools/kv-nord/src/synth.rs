@@ -196,6 +196,16 @@ impl std::ops::IndexMut<usize> for GHist {
 }
 /// RANGE do arpejador: até 4 oitavas
 const ARP_MAX_RANGE: usize = 4;
+/// O que o arpejador manda para o FM-X
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum ArpEv {
+    On(u8, u8),
+    Off(u8),
+    /// solta tudo (acorde do POLY/GATE, fim do arpejo)
+    Solta,
+}
+/// Um passo gera no máximo 128 notas e 2 solturas; a fila é esvaziada a cada amostra.
+const ARP_EV_MAX: usize = 256;
 const MAX_OSC: usize = 7;
 /// DETUNE padrão do unison em cents, de ponta a ponta (os analógicos ficam entre 5 e 15)
 pub const UNI_DETUNE_DEFAULT: f32 = 12.0;
@@ -544,6 +554,9 @@ pub struct KvSynth {
     /// listas de trabalho do arpejador, já com espaço reservado (a thread de áudio não aloca)
     arp_notes: Vec<(u8, f32)>,
     arp_seq: Vec<(u8, f32)>,
+    /// a camada toca o FM-X: os passos do arpejador saem em `arp_ev`, e não nas vozes daqui
+    arp_fm: bool,
+    arp_ev: Vec<ArpEv>,
     /// sobra da voz roubada, que cai a zero em ~3 ms em vez de sumir de uma vez (estalo)
     steal_tail: [f32; 2],
     steal_k: f32,
@@ -673,6 +686,8 @@ impl KvSynth {
             arp_step: 0,
             arp_notes: Vec::with_capacity(128),
             arp_seq: Vec::with_capacity(128 * ARP_MAX_RANGE),
+            arp_fm: false,
+            arp_ev: Vec::with_capacity(ARP_EV_MAX),
             steal_tail: [0.0; 2],
             steal_k: (-1.0 / (0.003 * sample_rate)).exp(),
             steals: 0,
@@ -1014,9 +1029,65 @@ impl KvSynth {
         self.voice_off(note);
     }
 
+    /// Nota do arpejador: nas vozes daqui ou, com `arp_fm`, para o FM-X.
+    fn arp_on(&mut self, note: u8, vel: f32) {
+        if self.arp_fm {
+            self.arp_manda(ArpEv::On(note, (vel * 127.0).round().clamp(1.0, 127.0) as u8));
+        } else {
+            self.voice_on(note, vel);
+        }
+    }
+
+    fn arp_off(&mut self, note: u8) {
+        if self.arp_fm {
+            self.arp_manda(ArpEv::Off(note));
+        } else {
+            self.voice_off(note);
+        }
+    }
+
+    fn arp_manda(&mut self, e: ArpEv) {
+        // cheia, a fila não cresce (a thread de áudio não aloca)
+        if self.arp_ev.len() < ARP_EV_MAX {
+            self.arp_ev.push(e);
+        }
+    }
+
+    /// Diz se a camada toca o FM-X. Na troca, a nota do arpejo que soava é solta no motor antigo;
+    /// as teclas seguras continuam no arpejo.
+    pub fn set_arp_fm(&mut self, on: bool, fm: &mut crate::fm::KvFm) {
+        if on != self.arp_fm {
+            self.arp_stop();
+            self.arp_passa(fm);
+            self.arp_fm = on;
+        }
+    }
+
+    /// FM-X com o arpejador ligado: anda uma amostra. Verdadeiro = há notas para `arp_passa`.
+    #[inline]
+    pub fn arp_anda(&mut self) -> bool {
+        self.arp_tick();
+        !self.arp_ev.is_empty()
+    }
+
+    /// Entrega ao FM-X as notas do arpejador que estavam na fila.
+    pub fn arp_passa(&mut self, fm: &mut crate::fm::KvFm) {
+        for e in self.arp_ev.drain(..) {
+            match e {
+                ArpEv::On(n, v) => fm.note_on(n, v),
+                ArpEv::Off(n) => fm.solta(Some(n)),
+                ArpEv::Solta => fm.solta(None),
+            }
+        }
+    }
+
     fn arp_stop(&mut self) {
         if let Some(n) = self.arp_note.take() {
-            self.voice_off(n);
+            self.arp_off(n);
+        }
+        if self.arp_chord_on && self.arp_fm {
+            self.arp_manda(ArpEv::Solta);
+            self.arp_chord_on = false;
         }
         if self.arp_chord_on {
             for v in self.voices.iter_mut() {
@@ -1043,6 +1114,12 @@ impl KvSynth {
         self.keys_down = 0;
         self.held.clear();
         self.arp_note = None;
+        // no FM-X quem chama solta as notas de lá na hora: nada pode ficar para depois, ou
+        // soltaria uma nota nova
+        self.arp_ev.clear();
+        if self.arp_fm {
+            self.arp_chord_on = false;
+        }
         for v in self.voices.iter_mut() {
             if v.active {
                 v.gate = false;
@@ -1088,7 +1165,7 @@ impl KvSynth {
             Arp::Poly | Arp::Gate => {
                 self.arp_stop();
                 for &(n, v) in &notes {
-                    self.voice_on((i32::from(n) + up).min(127) as u8, v * vk);
+                    self.arp_on((i32::from(n) + up).min(127) as u8, v * vk);
                 }
                 self.arp_notes = notes;
                 self.arp_chord_on = true;
@@ -1142,12 +1219,12 @@ impl KvSynth {
         };
         self.arp_i = i;
         if let Some(prev) = self.arp_note.take() {
-            self.voice_off(prev);
+            self.arp_off(prev);
         }
         let (n, v) = seq[i as usize];
         self.arp_seq = seq;
         let n = (i32::from(n) + up).min(127) as u8;
-        self.voice_on(n, v * vk);
+        self.arp_on(n, v * vk);
         self.arp_note = Some(n);
     }
 

@@ -218,6 +218,10 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     add(&mut v, "real_flauta".into(), only("Synth"), &[("OscMode", 7.0), ("Waveform", 2.0), ("Realism", 1.0), rot(3)]);
     for m in 1..7 { add(&mut v, format!("real_pno{m}"), only("Piano"), &[("PianoModel", m as f32), ("Realism", 1.0), rot(m)]); }
     add(&mut v, "real_b3".into(), only("Organ"), &[("Realism", 1.0), rot(2)]);
+    // ARPEJADOR no FM-X (0.32.2): uma nota por vez, acorde inteiro, acorde cortado e com o pedal
+    for (nome, modo, r) in [("up", 1.0, 0usize), ("poly", 5.0, 7), ("gate", 6.0, 7), ("pedal", 3.0, 1)] {
+        add(&mut v, format!("syn_fmx_arp_{nome}"), only("Synth"), &[("OscMode", 3.0), ("ArpMode", modo), ("ArpRate", 240.0), ("ArpRange", 2.0), rot(r)]);
+    }
     v
 }
 

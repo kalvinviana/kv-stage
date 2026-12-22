@@ -125,6 +125,10 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         casos.push((format!("motor_{m}_max"), synth(&[("OscMode", m as f32), ("OscCtrl", 0.5), ("OversampleMode", 2.0)])));
     }
     casos.push(("arpejo".into(), synth(&[("ArpMode", 1.0), ("ArpRate", 3.0)])));
+    // FM-X: o arpejador entrega as notas por uma fila que não pode crescer
+    for m in 1..7 {
+        casos.push((format!("arpejo_fmx_{m}"), synth(&[("OscMode", 3.0), ("ArpMode", m as f32), ("ArpRate", 300.0), ("ArpRange", 4.0)])));
+    }
     casos.push(("camadas_abcd".into(), synth(&[("SynthLayerBOn", 1.0), ("SynthLayerCOn", 1.0), ("SynthLayerDOn", 1.0), ("SynBOscMode", 3.0), ("SynCOscMode", 8.0)])));
     let mexer: &[(&str, f32)] = &[
         ("OscMode", 2.0),
