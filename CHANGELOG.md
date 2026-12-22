@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (21/12/2026, PR #92): manutenção a cada 5 PRs, primeira rodada
+- Pedido do Kalvin: "a cada 5 pr fazer manutençao automaticamente". `tools/manutencao/contar.py` conta os PRs juntados no main e `docs/manutencao.md` tem o roteiro, as regras e a tabela das rodadas. O som, os parâmetros e as telas não mudam.
+- **Código sem uso:** saíram 5 funções do motor que nada chamava. As 1766 assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
+- **CPU:** o cenário mais pesado (TUDO + synth A-D na MÁXIMA, bloco 128) gasta 1,2% mais instruções na 0.29.0 que na 0.19.1. A subida de 52,8% para 65,2% vista no teste do PC (tarefa 91) não vem do código.
+- **Ficha de CPU:** `kv-bench ficha` mede também FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE, e aceita `KV_BENCH_FILTRO`. Os cinco entraram em `docs/motores.md` e `docs/cpu-ficha.md`.
+
 ## Sem versão nova (21/12/2026, PR #90): uma cópia só dos scripts, em `hise/Scripts/`
 - Decisão 8.10 e correção 6.16 da auditoria: a pasta `Scripts/` da raiz (pacote V4, parada em 15/12) saiu, e os scripts do HISE ficam só em `hise/Scripts/`. As partes que só existiam nela, o protótipo dos macros do Stage, foram para `layout/macros-v4/`.
 - `build/Atualizar-KV.ps1`: saiu a trava que conferia a cópia antiga. Ele já copiava de `hise/Scripts/`.
