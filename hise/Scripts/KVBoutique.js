@@ -48,7 +48,7 @@ const var BQ = {
 	open: {}, editTier: false, dev: false, ab: 0, abStore: [0, 0],
 	undo: [], redo: [], clip: 0, clipTab: -1, op: 1, alg: -1,
 	drag: {on: false, p: "", u: "", f0: 0.0, y0: 0},
-	busca: "", buscaRes: [], msg: "", msgT: 0, cpu: 0.0,
+	pnoAcu: -1, busca: "", buscaRes: [], msg: "", msgT: 0, cpu: 0.0,
 	lab: {}, unit: {}, inGrey: false, palco: false, pop: "", popTitle: "", chain: 2,
 	labAll: {}, where: {}, pageParams: [], sum: 0.0, irTop: 0,
 	arp: false, arpAba: 0, arpPasso: -1, arpClip: [], arpG: {}, grupo: 0, my: 0, mdbl: false
@@ -166,6 +166,7 @@ inline function bqGrey(g, x0, y0, x1, y1, label)
 	}
 	g.setColour(0xA8141416);
 	g.fillRoundedRectangle(bqA(x0, y0, x1 - x0, y1 - y0), 7 * BQS);
+	if (label == "") return;
 	local w = label.length * 7.6 + 14;
 	bqRR(g, x1 - w - 10, y1 - 27, x1 - 10, y1 - 8, 4, 0xFF3C3C40, 0);
 	bqText(g, label, x1 - w - 3, y1 - 24, w, 12, true, false, 0xFFE1E1E6, "left");
@@ -361,11 +362,46 @@ inline function bqSeen(p, label, u)
 	BQ.pageParams.push(p);
 }
 // texto dos seletores especiais (tabela, jogo de formas do FM 4 op, voz e algoritmo do FM-X)
+// quantas escolhas o seletor tem de verdade: só vozes, tabelas e IRs que existem
+inline function bqSelN(p, u)
+{
+	local r = bqRange(p);
+	local n = r[1] - r[0] + 1;
+	local m = n;
+	local om = 0;
+	local lst = [];
+	if (u.indexOf("L:") == 0 || u == "W")
+	{
+		lst = u == "W" ? bqWaveList() : bqList(u.substring(2, u.length));
+		if (lst.length > 0) m = lst.length;
+	}
+	else if (u == "FMV") { if (FM_NAMES.length > 0) m = FM_NAMES.length; }
+	else if (u == "IR") m = 1 + IR_NAMES.length;
+	else if (u == "CAB") m = 2 + IR_LISTS[0].items.length;
+	else if (u == "BODY") m = 2 + IR_LISTS[2].items.length;
+	else if (u == "WT")
+	{
+		om = Math.round(bqGet("OscMode"));
+		if (om == 1) m = 64 + WT_NAMES.length;
+		else if (om == 11 || om == 12) m = 64;
+		else if (om == 20) m = LISTS.rsSons.length;
+		else m = 8;
+	}
+	return Math.min(n, m);
+}
+inline function bqIrCaixa(t, i, zero)
+{
+	if (i <= 0) return zero;
+	if (i == 1) return "FABRICA";
+	return i - 2 < IR_LISTS[t].items.length ? IR_LISTS[t].items[i - 2][1] : "IR " + fmtNum(i, 0);
+}
 inline function bqSelText(p, u, v)
 {
 	local i = Math.round(v);
 	local om = Math.round(bqGet("OscMode"));
-	if (u == "WT") return om == 1 ? wavetableName(i) : fmtNum(i + 1, 0);
+	if (u == "WT") return om == 1 ? wavetableName(i) : (om == 20 ? LISTS.rsSons[i % LISTS.rsSons.length] : fmtNum(i % bqSelN(p, u) + 1, 0));
+	if (u == "CAB") return bqIrCaixa(0, i, "MODELADO");
+	if (u == "BODY") return bqIrCaixa(2, i, "nenhum");
 	if (u == "FMSET") return "W" + fmtNum(Math.floor(i / 8) % 8 + 1, 0) + " · A" + fmtNum(i % 8 + 1, 0);
 	if (u == "FMV") return i < FM_NAMES.length ? FM_NAMES[i] : "Voz " + fmtNum(i + 1, 0);
 	if (u == "FMA") return i == 0 ? "DA VOZ" : fmtNum(i, 0);
@@ -407,7 +443,7 @@ inline function bqCell(g, x, y, it)
 		return;
 	}
 	v = bqGet(p);
-	if (u == "WT" || u == "FMSET" || u == "FMV" || u == "FMA" || u == "IR")
+	if (u == "WT" || u == "FMSET" || u == "FMV" || u == "FMA" || u == "IR" || u == "CAB" || u == "BODY")
 	{
 		bqSelCell(g, x, yc, bqSelText(p, u, v), it[1]);
 		bqHit(x, y, x + BQG.cw, y + BQG.ch, "s", p, u);
@@ -456,7 +492,7 @@ inline function bqBlock(g, x, y, title, items, cols, o)
 	bqText(g, title, x + 28, y + 8, bw - 40, 15, true, false, BQC.acc, "left");
 	bqText(g, col ? ">" : "v", x + 10, y + 8, 14, 13, true, false, BQC.txt3, "left");
 	if (BQ.dev && isDefined(o.kind)) rx -= bqTag(g, rx, y + 8, o.kind == "new" ? "NOVO NA TELA" : "PROPOSTO · MOTOR", o.kind == "new" ? BQC.nova : BQC.prop, true) + 6;
-	if (isDefined(o.note)) bqTag(g, rx, y + 8, o.note, BQC.txt3, true);
+	if (isDefined(o.note) && (BQ.dev || o.note != "EXISTE")) bqTag(g, rx, y + 8, o.note, BQC.txt3, true);
 	if (isDefined(o.key)) bqHit(x, y, x + bw, y + 32, "pop", o.key, title);
 	if (col) return [bw, bh];
 	bqLine(g, x + 8, y + 32, x + bw - 8, y + 32, BQC.line, 1);
@@ -913,7 +949,7 @@ inline function bqVizTouch(g, x, y, w, h, title)
 		BQ_PTS.clear();
 		for (i = 0; i < 50; i++) { BQ_PTS.push(i / 49); BQ_PTS.push(1 - Math.pow(i / 49, gm[j])); }
 		bqPoly(g, BQ_PTS, x + 10, y + 30, w - 20, h - 40, cs[j], j == tc ? 4 : 1);
-		bqText(g, LISTS.touch[j], x + 14 + j * 90, y + h - 28, 80, 11, true, true, cs[j], "left");
+		bqText(g, LISTS.touch[j], x + w - 280 + j * 90, y + h - 28, 80, 11, true, true, cs[j], "right");
 	}
 	bqText(g, "forca da nota  ->  volume", x + w - 220, y + 7, 210, 11, false, true, BQC.txt3, "right");
 }
@@ -1232,7 +1268,8 @@ inline function bqPlanDraw(g, plan, y)
 			{
 				BQG.cw = cw;
 				w = e[1] * cw + 20;
-				if (r.nx == 0 && j == r.b.length - 1 && extra < 330) w += extra;
+				// a sobra é repartida: a fileira vai sempre até a borda, com os knobs no meio de cada bloco
+				if (r.nx == 0) w += j == r.b.length - 1 ? extra - Math.floor(extra / r.b.length) * j : Math.floor(extra / r.b.length);
 				o.w = w;
 				bqBlock(g, x, y, b[0], b[1], e[1], o);
 			}
@@ -1358,7 +1395,7 @@ inline function bqVizFm4(g, x, y, w, h, alg, ws)
 		if (e[0] <= 0 && e[1] <= 0) e = [0.0, 0.0, 1.0];
 		bqEnvPts(Math.min(3, e[0]), Math.min(6, e[1]), e[2], 0.0, Math.max(0.05, bqGet("Fm4Op" + op + "Level")), 0);
 		bqPoly(g, BQ_PTS, x + 10, y + 30, w - 20, h - 40, cs[i], (BQ_ALG4[alg][1] & (1 << i)) ? 3 : 1.5);
-		bqText(g, "OP" + op + ((BQ_ALG4[alg][1] & (1 << i)) ? " saida" : " modula"), x + w - 140, y + 34 + i * 18, 130, 12, true, true, cs[i], "left");
+		bqText(g, "OP" + op + ((BQ_ALG4[alg][1] & (1 << i)) ? " saida" : " modula"), x + w - 410 + i * 100, y + 8, 98, 12, true, true, cs[i], "left");
 	}
 }
 inline function bqPageFm4(g)
@@ -1508,7 +1545,8 @@ inline function bqPageSynthSom(g)
 	else
 		osc = [["OscMode", "MOTOR", "L:osc"], ["Waveform", "FORMA", "W"], ["OscCtrl", "OSC CTRL", "pct"], ["Pitch", "AFINACAO", "semi"],
 			["FineTune", "AFINACAO FINA", "cent"], ["OscEnvAmount", "ENV NO OSC", "pct"], ["Analog", "DERIVA ANALOG.", "pct"]];
-	if (!isAn && om != 3) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
+	// a tabela só muda o som destes motores
+	if (om == 14 || om == 16 || om == 17 || om == 18 || om == 20) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
 	bl.push(["OSCILADOR", osc, {}, "", 0]);
 	if (isAn) bl.push(["OSC 2 / SUB / RUIDO", BQI_OSC2, {}, "", 0]);
 	else bl.push(["RUIDO", [["NoiseLevel", "RUIDO", "pct"], ["EnvOscCtrl", "ENV NO CTRL", "pctb"]], {}, "", 0]);
@@ -1573,7 +1611,7 @@ inline function bqPageMov(g)
 	// MORPH 3 x 6: linhas = fonte, colunas = destino (knob pequeno, -100 a +100 %)
 	bqRR(g, x0, y, BQG.x1, y + 214, 7, BQC.panel, BQC.line);
 	bqText(g, "MORPH (roda, aftertouch, pedal)", x0 + 28, y + 8, 400, 15, true, false, BQC.acc, "left");
-	bqTag(g, BQG.x1 - 10, y + 8, "EXISTE", BQC.txt3, true);
+	if (BQ.dev) bqTag(g, BQG.x1 - 10, y + 8, "EXISTE", BQC.txt3, true);
 	bqLine(g, x0 + 8, y + 32, BQG.x1 - 8, y + 32, BQC.line, 1);
 	cw = (BQG.x1 - x0 - 190) / 6;
 	for (j = 0; j < 6; j++) bqText(g, BQ_MORPH_DST_TXT[j], x0 + 170 + cw * j, y + 40, cw, 13, true, false, BQC.txt3, "centred");
@@ -2056,19 +2094,19 @@ inline function bqPagePiano(g)
 	local bl = [];
 	local sec = [["PianoOn", "LIGA", "b"], ["PianoGain", "VOLUME", "db"], ["PianoPan", "PAN", "pan"], ["PianoOctave", "OITAVA", "oct"],
 		["PianoModel", "MODELO", "L:pmodel"], ["PianoTimbre", "TIMBRE", "L:timbre"], ["PianoKeyLow", "TECLA GRAVE", "nota"], ["PianoKeyHigh", "TECLA AGUDA", "nota"]];
-	local toq = [["PianoTouch", "TOQUE", "L:touch"], ["", "COMP. DINAMICA", "T:", "OFF"], ["PianoUnison", "UNISON", "L:level3"],
+	local toq = [["PianoTouch", "TOQUE", "L:touch"], ["PianoDynComp", "COMP. DINAMICA", "L:level3"], ["PianoUnison", "UNISON", "L:level3"],
 		["PianoStrRes", "RESS. CORDAS", "pct"], ["PianoSoftRel", "SOLTURA SUAVE", "b"], ["PianoPedalNoise", "RUIDO PEDAL", "pct"]];
 	local sol = [["PianoRelease", "RELEASE", "pct"], ["PianoSustain", "CAUDA", "pct"], ["PianoReleaseNoise", "SOM SOLTURA", "pct"]];
-	local cor = [["PianoResonance", "RESSONANCIA", "pct"], ["PianoSoundboard", "TAMPO", "pct"], ["", "IR DO CORPO", "T:", "nenhum"], ["", "MISTURA CORPO", "pct", "50 %"]];
-	local img = [["PianoWidth", "ESTEREO", "pct"], ["", "GRAVE CENTRO", "pct", "100 %"]];
+	local cor = [["PianoResonance", "RESSONANCIA", "pct"], ["PianoSoundboard", "TAMPO", "pct"], ["PianoBodyIR", "IR DO CORPO", "BODY"], ["PianoBodyMix", "MISTURA CORPO", "pct"]];
+	local img = [["PianoWidth", "ESTEREO", "pct"], ["PianoBassMono", "GRAVE CENTRO", "pct"]];
 	local cal = [["PianoWarmth", "CALOR", "pct"], ["PianoWarmthChar", "VALV / FITA / TRAFO", "L:charw"]];
 	local ep = [["EpHardness", "DUREZA", "pct"], ["EpBark", "LATIDO", "pct"], ["EpPickup", "CAPTADOR", "pct"], ["EpBell", "SINO", "pct"],
 		["EpSustain", "SUSTAIN", "pct"], ["EpBeat", "BATIMENTO", "pct"], ["EpDamper", "ABAFADOR", "pct"], ["EpNoise", "RUIDO", "pct"],
 		["EpBass", "GRAVES", "dbr"], ["EpTreble", "AGUDOS", "dbr"], ["EpVariation", "VARIACAO", "pct"]];
 	local clav = [["ClavVariant", "MODELO", "L:clvar"], ["ClavPickup", "CAPTADORES", "L:clavp"], ["ClavBrilliant", "BRILLIANT", "b"], ["ClavTreble", "TREBLE", "b"], ["ClavMedium", "MEDIUM", "b"],
-		["ClavSoft", "SOFT", "b"], ["ClavMute", "MUTE", "b"]];
+		["ClavSoft", "SOFT", "b"], ["ClavMute", "MUTE", "pct"]];
 	local all = [sec, sol, cal];
-	bqHeader(g, ["A", "B", "C"], LAYER.pno, "pno", "",
+	bqHeader(g, ["A", "B"], LAYER.pno, "pno", "",
 		m == 0 ? "Piano acustico: so os blocos dele. Rhodes, Wurli e CP mostram PIANO ELETRICO; Clavinet mostra o D6." :
 		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." : "Piano eletrico modelado: o timbre do martelo, do captador e do sino."));
 	bl.push(["SECAO", sec, {}, "", 0]);
@@ -2104,10 +2142,10 @@ inline function bqPagePiano(g)
 	bqVizLive(g, x0 + vw + 10, y, vw, BQG.vz, "NIVEL POR SECAO (folga ate o corte)");
 	bqPlanDraw(g, plan, y + BQG.vz + 10);
 	y = BQG.h - 46 - 34;
-	bqBlock(g, x0, y, "CAMADAS A / B / C (volumes)", [], 0, {collapsed: true, w: 440, key: "pnolay", note: "CLIQUE PARA ABRIR"});
+	bqBlock(g, x0, y, "CAMADAS A / B (volumes)", [], 0, {collapsed: true, w: 440, key: "pnolay", note: "CLIQUE PARA ABRIR"});
 	bqBlock(g, x0 + 450, y, "MICROFONES E CAMADAS DE FORCA DA AMOSTRA", [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});
 	bqGrey(g, x0 + 450, y, BQG.x1, y + 34, "EM DESENVOLVIMENTO");
-	bqTierPanel(g, "MACROS · PIANO " + ["A", "B", "C"][LAYER.pno] + " (" + bqMacros(all).length + "/8)", bqMacros(all), bqCount(all));
+	bqTierPanel(g, "MACROS · PIANO " + ["A", "B"][LAYER.pno] + " (" + bqMacros(all).length + "/8)", bqMacros(all), bqCount(all));
 }
 
 // ---------- ÓRGÃO: drawbars (B3, VOX, PIPE) ou abas (FARFISA) ----------
@@ -2270,6 +2308,8 @@ inline function bqPageFx(g)
 	bqLine(g, ix + 8, y + 32, BQG.x1 - 8, y + 32, BQC.line, 1);
 	ly = y + 42;
 	BQG.irn = Math.floor((yb - ly - 26) / 34);
+	// a lista inteira arrasta; as linhas entram depois, por cima, para o clique escolher
+	if (IR_NAMES.length >= BQG.irn) bqHit(ix, y + 32, BQG.x1, yb, "irscroll", 0, 0);
 	for (i = 0; i < BQG.irn; i++)
 	{
 		k = BQ.irTop + i;
@@ -2280,11 +2320,7 @@ inline function bqPageFx(g)
 		ly += 34;
 	}
 	if (IR_NAMES.length == 0) bqText(g, "Nenhum IR na pasta (C:\\KV\\Biblioteca\\IRs).", ix + 14, ly + 4, iw - 28, 13, false, false, BQC.txt3, "left");
-	if (IR_NAMES.length >= BQG.irn)
-	{
-		bqText(g, "rolar: arraste a lista", ix + 14, yb - 22, iw - 28, 12, false, false, BQC.txt3, "left");
-		bqHit(ix, y + 32, BQG.x1, yb, "irscroll", 0, 0);
-	}
+	if (IR_NAMES.length >= BQG.irn) bqText(g, "rolar: arraste a lista", ix + 14, yb - 22, iw - 28, 12, false, false, BQC.txt3, "left");
 	y = bqPlanDraw(g, plan, y);
 	vw = Math.floor((ix - 20 - x0) / 2);
 	bqVizEq(g, x0, y, vw, BQG.vz, "CURVA DO AMP / EQ", P);
@@ -2302,7 +2338,7 @@ inline function bqPageAmp(g)
 	local vw = Math.floor((BQG.x1 - BQ_X0 - 10) / 2);
 	local bl = [];
 	local pre = [[s + "RigOn", "LIGA", "b"], [s + "RigPreType", "PRE", "L:pre"], [s + "RigPreDrive", "DRIVE", "pct"], [s + "RigPreTone", "TOM", "pctb"], [s + "RigPreMix", "MISTURA", "pct"]];
-	local amp = [[s + "RigAmpType", "GABINETE", "L:cab"], [s + "RigAmpGain", "GANHO", "pct"], [s + "RigAmpMix", "MISTURA", "pct"], [s + "RigCabIR", "IR DA CAIXA", "int"]];
+	local amp = [[s + "RigAmpType", "GABINETE", "L:cab"], [s + "RigAmpGain", "GANHO", "pct"], [s + "RigAmpMix", "MISTURA", "pct"], [s + "RigCabIR", "IR DA CAIXA", "CAB"]];
 	local mic = [[s + "RigMicType", "MICROFONE", "L:mic"], [s + "RigMicPos", "CENTRO / BORDA", "pct"], [s + "RigMicMix", "MISTURA", "pct"], [s + "RigLevel", "VOLUME", "dbr"]];
 	local mas = [["MasterGain", "VOLUME GERAL", "db"], ["MasterFxOn", "EFEITOS DO MASTER", "b"], ["EffectsOn", "TODOS OS EFEITOS", "b"], ["Transpose", "TRANSPOSE", "semi"], ["MasterWarmth", "CALOR", "pct"]];
 	local tape = [["TapeOn", "FITA", "b"], ["TapeSpeedMode", "VELOCIDADE", "L:tape"], ["TapeDrive", "DRIVE", "dbr"], ["TapeMix", "MISTURA", "pct"], ["TrafoOn", "TRAFO", "b"], ["TrafoDrive", "DRIVE TRAFO", "dbr"]];
@@ -2315,7 +2351,7 @@ inline function bqPageAmp(g)
 		bqHeader(g, [], 0, "", "", "AMP da secao " + BQ_AMSEC[BQ.amSec][0] + ": pre, gabinete e microfone, depois da cadeia de efeitos. As escolhas de fabrica ficam no EDITAR da secao.");
 		bl = [["PRE-AMPLIFICADOR", pre, {}, "", 0], ["GABINETE", amp, {}, "", 0], ["MICROFONE E SAIDA", mic, {}, "", 0],
 			["POSICAO DO MIC NA CAIXA", [["", "DISTANCIA", "pct", "15 cm"], ["", "ANGULO", "pct", "30 graus"], ["", "SALA", "pct", "20 %"]], {kind: "prop"}, "", 0]];
-		y = bqPlanDraw(g, bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 420), y);
+		y = bqPlanDraw(g, bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 640), y);
 		bqVizEq(g, x0, y, vw, BQG.vz, "CURVA DO EQ DA CADEIA " + BQ_AMSEC[BQ.amSec][0], s);
 		bqVizLive(g, x0 + vw + 10, y, vw, BQG.vz, "NIVEL DEPOIS DO AMP");
 		all = [pre, amp, mic];
@@ -2325,7 +2361,7 @@ inline function bqPageAmp(g)
 		bqHeader(g, [], 0, "", "", "MASTER: volume geral, fita, trafo e calor no fim de tudo. SOBREAMOSTR. e FILTRO SYNTH trocam qualidade por CPU.");
 		bl = [["MASTER", mas, {}, "", 0], ["QUALIDADE E TEMPO", q, {}, "", 0], ["FITA E TRAFO", tape, {}, "", 0],
 			["LIMITADOR", [["", "TETO", "pct", "-0.3 dB"], ["", "SOLTURA", "pct", "80 ms"]], {kind: "prop"}, "", 0]];
-		y = bqPlanDraw(g, bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 420), y);
+		y = bqPlanDraw(g, bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 640), y);
 		bqVizKeys(g, x0, y, vw, BQG.vz, "TECLADO: FAIXA DE CADA SECAO");
 		bqVizLive(g, x0 + vw + 10, y, vw, BQG.vz, "NIVEL DO MASTER");
 		all = [mas, q, tape];
@@ -2335,7 +2371,7 @@ inline function bqPageAmp(g)
 		bqHeader(g, [], 0, "", "", "MIDI: um canal so (todas as secoes juntas) ou MULTI CANAL, cada secao no seu. Os botoes ACEITA deixam passar cada tipo de controle.");
 		bl = [["CANAIS", mid, {}, "", 0], ["ACEITA", acc, {}, "", 0],
 			["APRENDER CONTROLE (MIDI LEARN)", [["", "CONTROLE", "T:", "CC 74"], ["", "DESTINO", "T:", "CORTE"], ["", "FAIXA", "pct", "0-100 %"]], {kind: "prop"}, "", 0]];
-		y = bqPlanDraw(g, bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 420), y);
+		y = bqPlanDraw(g, bqPlan(bl, x0, BQG.x1, bqAvail(0), 150, 640), y);
 		bqVizKeys(g, x0, y, BQG.x1 - x0, BQG.vz, "TECLADO: FAIXA DE CADA SECAO");
 		all = [mid, acc];
 	}
@@ -2345,15 +2381,15 @@ inline function bqPageAmp(g)
 // ---------- janela por cima (blocos fechados que abrem com um clique) ----------
 inline function bqPopItems(key)
 {
-	local L = ["A", "B", "C"];
+	local L = ["A", "B"];
 	local a = [];
 	local i = 0;
 	if (key == "ring") return BQI_RING;
 	if (key == "voz") return BQI_VOZ;
 	if (key == "pnolay")
 	{
-		for (i = 0; i < 3; i++) a.push(["PianoLayer" + L[i] + "On", "CAMADA " + L[i], "b"]);
-		for (i = 0; i < 3; i++) a.push(["PianoLayer" + L[i] + "Gain", "VOLUME " + L[i], "db"]);
+		for (i = 0; i < 2; i++) a.push(["PianoLayer" + L[i] + "On", "CAMADA " + L[i], "b"]);
+		for (i = 0; i < 2; i++) a.push(["PianoLayer" + L[i] + "Gain", "VOLUME " + L[i], "db"]);
 		return a;
 	}
 	return [];
@@ -2414,8 +2450,27 @@ inline function bqSetRaw(full, v)
 	if (!KV_BULK.on) KVState.setValue(kvValues);
 }
 inline function bqGetRaw(full) { return kvValues[KVP[full] - KVP_OFFSET]; }
+// o piano da camada A na tela é o do modelo que está valendo (o DESFAZER e o A/B também mudam o modelo)
+inline function bqPianoSync()
+{
+	local m = Math.round(kvGet("PianoModel"));
+	local j = 0;
+	if (pianoIndex >= 0 && pianoIndex < PIANOS.length && PIANOS[pianoIndex].model == m) return;
+	if (m > 0) j = m - 1;
+	else j = BQ.pnoAcu;
+	if (j < 0 || j >= PIANOS.length || PIANOS[j].model != m) return;
+	if (pianoIndex >= 0 && pianoIndex < PIANOS.length && PIANOS[pianoIndex].model == 0) BQ.pnoAcu = pianoIndex;
+	pianoIndex = j;
+	PNO_PEND.a = false;
+	if (m == 0) loadPianoPath(PIANOS[j].path);
+	else KVPianoPath.setValue("");
+	NAMES.pnoA = PIANOS[j].nome;
+	saveNames();
+	HOOK.pianoLayer();
+}
 inline function bqAfterChange()
 {
+	bqPianoSync();
 	syncSynthPanel();
 	syncOrganPanel();
 	updateScreens();
@@ -2469,21 +2524,54 @@ inline function bqAB(n)
 	KVState.setValue(kvValues);
 	bqAfterChange();
 }
+// troca de modelo do piano ou do órgão: volta os IRs do motor escolhido, como no STAGE, e o
+// DESFAZER devolve tudo junto
+inline function bqModelo(p, v, sec)
+{
+	local ps = [p, sec + "RigCabIR", sec == "Piano" ? "PianoBodyIR" : "LeslieIR"];
+	local o = [];
+	local i = 0;
+	if (Math.round(kvGet(p)) == v) return;
+	for (i = 0; i < 3; i++) o.push(kvGet(ps[i]));
+	BQ.grupo = BQ.grupo + 1;
+	kvSet(p, v);
+	if (sec == "Piano" || LAYER.org == 0) irRecall(sec);
+	for (i = 0; i < 3; i++)
+		if (kvGet(ps[i]) != o[i]) BQ.undo.push([layerName(ps[i]), o[i], kvGet(ps[i]), BQ.grupo]);
+	BQ.redo.clear();
+	bqAfterChange();
+}
+// piano: modelo 0 = o piano da biblioteca (o último acústico, ou o primeiro da lista), 1..6 =
+// modelagens. Vale sempre para a camada A: a B só toca pianos de amostras
+inline function bqPianoModel(m)
+{
+	local j = 0;
+	local i = pianoIndex;
+	if (LAYER.pno == 1) bqMsg("O modelo e o da camada A (a B toca so pianos de amostras).");
+	if (Math.round(kvGet("PianoModel")) == m) return;
+	if (i >= 0 && i < PIANOS.length && PIANOS[i].model == 0) BQ.pnoAcu = i;
+	if (m == 0)
+	{
+		if (BQ.pnoAcu >= PIANOS.length || (BQ.pnoAcu >= 0 && PIANOS[BQ.pnoAcu].model != 0)) BQ.pnoAcu = -1;
+		for (j = 0; j < PIANOS.length; j++) if (BQ.pnoAcu < 0 && PIANOS[j].model == 0) BQ.pnoAcu = j;
+		if (BQ.pnoAcu < 0) { bqMsg("Nenhum piano acustico na biblioteca."); return; }
+	}
+	bqModelo("PianoModel", m, "Piano");
+}
 // seletor: anda um passo (com volta) dentro da faixa
 inline function bqStep(p, u, dir)
 {
 	local r = bqRange(p);
 	local v = Math.round(bqGet(p));
-	local n = r[1] - r[0] + 1;
-	local lst = [];
+	local n = bqSelN(p, u);
 	if (u == "FMSET") { bqSet(p, (v + dir * 8 + 128) % 128); return; }
-	if (u.indexOf("L:") == 0 || u == "W")
-	{
-		lst = u == "W" ? bqWaveList() : bqList(u.substring(2, u.length));
-		if (lst.length > 0 && lst.length < n) n = lst.length;
-	}
-	bqSet(p, r[0] + (v - r[0] + dir + n) % n);
-	if (p == "OscMode" || p == "Waveform" || p == "FilterType" || p == "OrganModel") bqAfterChange();
+	v = r[0] + (v - r[0] + dir + n) % n;
+	// corpo do piano: não há IR de fábrica (1)
+	if (u == "BODY" && v == 1) v = n > 2 ? (dir > 0 ? 2 : 0) : 0;
+	if (p == "PianoModel") { bqPianoModel(v); return; }
+	if (p == "OrganModel") { bqModelo("OrganModel", v, "Organ"); return; }
+	bqSet(p, v);
+	if (p == "OscMode" || p == "Waveform" || p == "FilterType") bqAfterChange();
 }
 const var BQ_KEEP = {"OscMode": 1, "Waveform": 1, "Wavetable": 1, "OrganModel": 1, "PianoModel": 1, "LfoDest": 1, "FmPatch": 1};
 inline function bqRestorePage()
@@ -2492,20 +2580,6 @@ inline function bqRestorePage()
 		if (!isDefined(BQ_KEEP[p]) && bqHas(p)) bqSet(p, bqRange(p)[2]);
 	bqAfterChange();
 	bqMsg("Ajustes desta pagina voltaram ao padrao (motor, modelo e tabela ficaram).");
-}
-// piano: modelo 0 = o piano da biblioteca (o primeiro acústico), 1..6 = modelagens
-inline function bqPianoModel(m)
-{
-	local i = -1;
-	local j = 0;
-	if (m > 0) i = m - 1;
-	else for (j = 0; j < PIANOS.length; j++) if (i < 0 && PIANOS[j].model == 0) i = j;
-	if (i < 0 || i >= PIANOS.length) { bqMsg("Nenhum piano acustico na biblioteca."); return; }
-	pianoIndex = i;
-	kvSet("PianoModel", PIANOS[i].model);
-	if (PIANOS[i].model == 0) loadPianoPath(PIANOS[i].path);
-	else KVPianoPath.setValue("");
-	showPiano(PIANOS[i].nome, PIANOS[i].cat);
 }
 inline function bqLayerSel(kind, i)
 {
@@ -2592,10 +2666,12 @@ inline function bqClose()
 	BqPanel.stopTimer();
 	BqPanel.set("visible", false);
 	BqFind.set("visible", false);
+	settingsSave(); // os ajustes de MIDI ficam no arquivo do SETTINGS, não no programa
 	if (editPage != "") editOpen(editPage);
+	else syncPainel();
 }
 
-inline function bqClick(h, x, dbl)
+inline function bqClick(h, x)
 {
 	local t = h[4];
 	local a = h[5];
@@ -2603,7 +2679,6 @@ inline function bqClick(h, x, dbl)
 	local n = 0;
 	local f = 0;
 	if (t == "k" || t == "s" || t == "b") bqSelect(a, t == "b" ? "pct" : b);
-	if (dbl && (t == "k" || t == "s" || t == "b")) { bqSet(a, bqRange(a)[2]); bqAfterChange(); return; }
 	if (t == "k") { BQ.drag = {on: true, p: a, u: b, f0: bqFrac(a, b, bqGet(a)), v0: bqGet(a)}; return; }
 	if (t == "s") { bqStep(a, b, x < (h[0] + h[2]) / 2 ? -1 : 1); return; }
 	if (t == "b") { bqSet(a, bqGet(a) > 0.5 ? 0 : 1); bqAfterChange(); return; }
@@ -2612,7 +2687,7 @@ inline function bqClick(h, x, dbl)
 	if (t.indexOf("ar") == 0 && t.length == 3) { ardClick(t, a, b, x); return; }
 	if (t == "motor") { bqSet("OscMode", a); bqAfterChange(); return; }
 	if (t == "pmodel") { bqPianoModel(a); return; }
-	if (t == "omodel") { bqSet("OrganModel", a); bqAfterChange(); return; }
+	if (t == "omodel") { bqModelo("OrganModel", a, "Organ"); return; }
 	if (t == "chain") { BQ.fxChain = a; return; }
 	if (t == "amsec") { BQ.amSec = a; return; }
 	if (t == "fxsel") { BQ.fxSel = a; return; }
@@ -2666,8 +2741,8 @@ inline function bqClick(h, x, dbl)
 	if (t == "alg") { n = Math.round(bqGet("Wavetable")); bqSet("Wavetable", Math.floor(n / 8) * 8 + a); return; }
 	if (t == "oprow") { BQ.op = BQ.op == a ? 0 : a; return; }
 	if (t == "aba") { bqSet(a, bqGet(a) >= 4 ? 0 : 8); bqAfterChange(); return; }
-	if (t == "ir") { bqSet(b + "ReverbIR", a); if (a > 0) bqSet(b + "ReverbOn", 1); return; }
-	if (t == "irscroll") { BQ.drag = {on: true, p: "", u: "ir", f0: BQ.irTop, v0: 0}; return; }
+	// lista de IRs: arrastar rola, soltar sem arrastar escolhe a linha
+	if (t == "ir" || t == "irscroll") { BQ.drag = {on: true, p: "", u: "ir", f0: BQ.irTop, v0: 0, ir: t == "ir" ? a : -1, cad: b, andou: false}; return; }
 	if (t == "pop")
 	{
 		if (a == "go3") { BQ.tab = 3; return; }
@@ -2686,19 +2761,33 @@ BqPanel.setMouseCallback(function(event)
 	var v = 0.0;
 	var full = "";
 	var z = Settings.getZoomLevel();
+	// no HISE o duplo clique é um evento à parte, que chega depois dos dois cliques
+	if (event.doubleClick)
+	{
+		h = bqHitAt(x, y);
+		if (h == 0) return;
+		if (h[4] == "grip") { bqJanela(KV_UI_W * BQG.zs, KV_UI_H * BQG.zs); BQG.jw = 0; }
+		else if (h[4] == "k") { bqSelect(h[5], h[6]); bqSet(h[5], bqRange(h[5])[2]); bqAfterChange(); }
+		else if (h[4] == "arv")
+		{
+			BQ.my = y;
+			BQ.mdbl = true;
+			bqClick(h, x);
+			BQ.mdbl = false;
+			if (BQ.drag.on) ardSolta(BQ.drag);
+			BQ.drag = {on: false, p: "", u: "", f0: 0.0, v0: 0.0};
+		}
+		this.repaint();
+		return;
+	}
 	if (event.clicked)
 	{
 		BQ.drag = {on: false, p: "", u: "", f0: 0.0, v0: 0.0};
 		h = bqHitAt(x, y);
 		BQ.my = y;
-		BQ.mdbl = event.doubleClick;
-		if (h != 0 && h[4] == "grip")
-		{
-			// duplo clique: volta ao tamanho do Stage; arrastar: guarda a distância do mouse ao canto
-			if (event.doubleClick) { bqJanela(KV_UI_W * BQG.zs, KV_UI_H * BQG.zs); BQG.jw = 0; }
-			else BQ.drag = {on: true, p: "", u: "grip", f0: (BQG.iw - event.x) * z, v0: (BQG.ih - event.y) * z};
-		}
-		else if (h != 0) bqClick(h, x, event.doubleClick);
+		// canto: arrastar guarda a distância do mouse ao canto (duplo clique volta ao tamanho do Stage)
+		if (h != 0 && h[4] == "grip") BQ.drag = {on: true, p: "", u: "grip", f0: (BQG.iw - event.x) * z, v0: (BQG.ih - event.y) * z};
+		else if (h != 0) bqClick(h, x);
 		this.repaint();
 		return;
 	}
@@ -2713,7 +2802,14 @@ BqPanel.setMouseCallback(function(event)
 			return;
 		}
 		if (d.u == "ard") { ardDrag(d, x, y); this.repaint(); return; }
-		if (d.u == "ir") { BQ.irTop = Math.range(Math.round(d.f0 - event.dragY / (34 * BQS)), 0, Math.max(0, IR_NAMES.length + 2 - BQG.irn)); this.repaint(); return; }
+		if (d.u == "ir")
+		{
+			if (!d.andou && Math.abs(event.dragY) < 6) return;
+			BQ.drag.andou = true;
+			BQ.irTop = Math.range(Math.round(d.f0 - event.dragY / (34 * BQS)), 0, Math.max(0, IR_NAMES.length + 1 - BQG.irn));
+			this.repaint();
+			return;
+		}
 		v = bqFromFrac(d.p, d.u, d.f0 - event.dragY / ((event.shiftDown ? 800 : 200) * BQS));
 		if (v != bqGet(d.p)) { kvSet(d.p, v); this.repaint(); }
 		return;
@@ -2721,6 +2817,11 @@ BqPanel.setMouseCallback(function(event)
 	if (event.mouseUp && d.on)
 	{
 		if (d.u == "ard") ardSolta(d);
+		if (d.u == "ir" && !d.andou && d.ir >= 0)
+		{
+			bqSet(d.cad + "ReverbIR", d.ir);
+			if (d.ir > 0) bqSet(d.cad + "ReverbOn", 1);
+		}
 		if (d.p != "" && bqGet(d.p) != d.v0)
 		{
 			full = layerName(d.p);
@@ -2764,6 +2865,8 @@ inline function bqOpen(tab)
 	BQ.ab = 0;
 	if (IR_NAMES.length == 0) loadIrNames();
 	if (WT_NAMES.length == 0) loadWtNames();
+	if (IR_LISTS[0].items.length == 0) irLoad(0);
+	if (IR_LISTS[2].items.length == 0) irLoad(2);
 	// abre com a última janela escolhida nesta sessão (na primeira vez, a do Stage)
 	BQG.zs = Settings.getZoomLevel();
 	if (BQG.jw > 0) bqJanela(BQG.jw, BQG.jh);

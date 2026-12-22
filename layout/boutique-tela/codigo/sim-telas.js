@@ -6,6 +6,8 @@
 //         janela [largura, altura] da janela em pontos (só a BOUTIQUE muda de proporção)
 //         vals   {parâmetro: valor}   bq {estado da BOUTIQUE}   js 'código antes de abrir'   monitor [largura, altura]
 //         juntos true = conta os textos que encostam um no outro (sem desenhar por cima)
+//         arquivos {caminho: conteúdo} arquivos de mentira que o script encontra no disco
+//         roteiro  um .js que recebe o simulador e clica na tela (ver tools/qa/testar-botoes.js)
 const fs = require('fs');
 const path = require('path');
 const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas');
@@ -17,7 +19,7 @@ GlobalFonts.registerFromPath(F + 'dejavu/DejaVuSansMono-Bold.ttf', 'KvMonoBold')
 
 const [, , SCR, OUT, CFG] = process.argv;
 const VERSAO = (/<Version value="([^"]+)/.exec(fs.readFileSync(path.join(__dirname, '../../../hise/project_info.xml'), 'utf8')) || [])[1] || '0';
-const cfg = Object.assign({ tela: 'stage', janela: [1540, 1236], monitor: [2576, 1488], vals: {}, bq: {}, js: '' }, JSON.parse(CFG || '{}'));
+const cfg = Object.assign({ tela: 'stage', janela: [1540, 1236], monitor: [2576, 1488], vals: {}, bq: {}, js: '', arquivos: {}, roteiro: '' }, JSON.parse(CFG || '{}'));
 const IMG = path.join(SCR, '..', 'Images', 'kv');
 let ui = [1540, 1236], zoom = 1;
 let ctx = createCanvas(8, 8).getContext('2d');
@@ -84,6 +86,23 @@ const G = {
 const nada = (nome) => new Proxy(function () {}, { get: (o, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? undefined : (k in o && k !== 'name' && k !== 'length' ? o[k] : nada(k)), apply: () => undefined });
 const lista = [];
 const porId = {};
+// relógio de mentira: os timers só andam quando o roteiro chama passar(ms)
+const timers = new Map();
+let agora = 0;
+const ligaTimer = (dono, f, ms) => timers.set(dono, { f, ms, prox: agora + ms });
+const desligaTimer = (dono) => timers.delete(dono);
+function passar(ms) {
+  const fim = agora + ms;
+  for (;;) {
+    let dono = null;
+    for (const [d, t] of timers) if (t.prox <= fim && (!dono || t.prox < timers.get(dono).prox)) dono = d;
+    if (!dono) break;
+    const t = timers.get(dono);
+    agora = t.prox; t.prox += t.ms;
+    const f = t.f(); if (f) f.call(dono);
+  }
+  agora = fim;
+}
 function comp(id, tipo, x, y) {
   if (porId[id]) return porId[id];
   const c = {
@@ -93,7 +112,8 @@ function comp(id, tipo, x, y) {
     getWidth() { return this.props.width; }, getHeight() { return this.props.height; },
     setValue(v) { this.v = v; }, getValue() { return this.v; },
     setZLevel(z) { this.z = z; }, setPaintRoutine(f) { this.paint = f; }, setMouseCallback(f) { this.mouse = f; }, setTimerCallback(f) { this.timer = f; }, setControlCallback(f) { this.cb = f; },
-    repaint() {}, startTimer() {}, stopTimer() {}, isTimerRunning() { return false; }, grabFocus() {}, addItem(t) { this.props.items = (this.props.items || '') + '\n' + t; }, changed() {}, sendRepaintMessage() {},
+    startTimer(ms) { ligaTimer(px, () => c.timer, ms); }, stopTimer() { desligaTimer(px); }, isTimerRunning() { return timers.has(px); },
+    setKeyPressCallback(f) { this.tecla = f; }, repaint() {}, grabFocus() {}, loseFocus() {}, addItem(t) { this.props.items = (this.props.items || '') + '\n' + t; }, changed() {}, sendRepaintMessage() {},
   };
   const px = new Proxy(c, { get: (o, k) => k in o ? o[k] : (typeof k == 'string' && /^(set|get|is|load|register|add|show|fade|start|stop|update|link|attach|create)/.test(k) ? () => undefined : undefined) });
   porId[id] = px; lista.push(px);
@@ -105,7 +125,16 @@ const Content = {
   createPath: () => new Path(), getComponent: (id) => comp(id, 'panel'), makeFrontInterface(w, h) { ui = [w, h]; }, setWidth(w) { ui[0] = w; }, setHeight(h) { ui[1] = h; },
   getScreenBounds: () => [0, 0, cfg.monitor[0], cfg.monitor[1]],
 };
-const arquivo = () => new Proxy({ isFile: () => false, isDirectory: () => false, loadAsObject: () => undefined, loadAsString: () => '', toString: () => '', getChildFile: () => arquivo(), writeString: () => true, writeObject: () => true, createDirectory: () => arquivo() }, { get: (o, k) => k in o ? o[k] : () => undefined });
+// disco de mentira: o que está em cfg.arquivos e o que o script gravar
+const disco = Object.assign({}, cfg.arquivos), limpo = (p) => String(p).replace(/\\/g, '/');
+const semNada = { get: (o, k) => k in o ? o[k] : () => undefined };
+const arquivo = (p = '') => new Proxy({
+  isFile: () => limpo(p) in disco, isDirectory: () => Object.keys(disco).some((k) => k.startsWith(limpo(p) + '/')),
+  loadAsString: () => String(disco[limpo(p)] === undefined ? '' : disco[limpo(p)]), loadAsObject: () => limpo(p) in disco ? JSON.parse(disco[limpo(p)]) : undefined,
+  toString: (f) => f === 1 ? path.basename(limpo(p)).replace(/\.[^.]*$/, '') : limpo(p), getChildFile: (n) => arquivo(limpo(p) + '/' + n), createDirectory: (n) => arquivo(limpo(p) + '/' + n),
+  writeString: (t) => { disco[limpo(p)] = String(t); return true; }, writeObject: (o) => { disco[limpo(p)] = JSON.stringify(o); return true; },
+  deleteFileOrDirectory: () => delete disco[limpo(p)],
+}, semNada);
 Math.range = (v, a, b) => Math.min(b, Math.max(a, v)); Math.randInt = (a) => a;
 Array.prototype.clear = function () { this.length = 0; };
 Array.prototype.removeElement = function (i) { this.splice(i, 1); };
@@ -116,26 +145,43 @@ Array.prototype.reserve = function () {};
 Array.prototype.clone = function () { return this.slice(); };
 String.prototype.contains = function (v) { return this.indexOf(v) >= 0; };
 for (const p of [Array.prototype, String.prototype]) for (const k of ['clear', 'removeElement', 'remove', 'insert', 'contains', 'reserve', 'clone']) if (Object.getOwnPropertyDescriptor(p, k)) Object.defineProperty(p, k, { enumerable: false });
-const cronometro = () => ({ setTimerCallback() {}, startTimer() {}, stopTimer() {}, isTimerRunning: () => false });
+const cronometro = () => { const t = { setTimerCallback(f) { t.cb = f; }, startTimer(ms) { ligaTimer(t, () => t.cb, ms); }, stopTimer() { desligaTimer(t); }, isTimerRunning: () => timers.has(t) }; return t; };
+// preset do HISE: os componentes com saveInPreset, gravados e devolvidos com o callback
+const copia = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const chamados = []; // o que o script pediu ao HISE (parâmetros do motor, janelas de escolher arquivo...)
+function gravarPreset(nome) { const o = {}; for (const c of lista) if (c.props.saveInPreset !== false) o[c.id] = copia(c.v); disco['PRESETS/' + nome + '.preset'] = JSON.stringify(o); }
+function abrirPreset(f) { const o = f.loadAsObject(); for (const c of lista) if (o[c.id] !== undefined) { c.v = copia(o[c.id]); if (c.cb) c.cb.call(c, c, c.v); } }
 const amb = {
   Content, G, comp, include() {},
   Colours: { white: 0xFFFFFFFF, black: 0xFF000000, withAlpha: (c, a) => (((Math.round(a * 255) & 255) << 24) | (c & 0xFFFFFF)) >>> 0, mix: (a) => a },
-  Engine: new Proxy({ getCpuUsage: () => 18, doubleToString: (v, d) => Number(v).toFixed(d), createTimerObject: cronometro, getUptime: () => 0, getVersion: () => VERSAO, isPlugin: () => false, getStringWidth: (t, n, s, sp) => { ctx.font = cssFont(n, s); return ctx.measureText(t).width; } }, { get: (o, k) => k in o ? o[k] : () => undefined }),
+  Engine: new Proxy({ getCpuUsage: () => 18, doubleToString: (v, d) => Number(v).toFixed(d), createTimerObject: cronometro, getUptime: () => agora / 1000, saveUserPreset: gravarPreset, loadUserPreset: abrirPreset, getVersion: () => VERSAO, isPlugin: () => false, getStringWidth: (t, n, s, sp) => { ctx.font = cssFont(n, s); return ctx.measureText(t).width; } }, { get: (o, k) => k in o ? o[k] : () => undefined }),
   Settings: new Proxy({ getZoomLevel: () => zoom, setZoomLevel(z) { zoom = z; }, getAvailableDeviceTypes: () => [], getAvailableDeviceNames: () => [], getAvailableBufferSizes: () => [], getAvailableSampleRates: () => [], getCurrentAudioDevice: () => 'UR22', getCurrentAudioDeviceType: () => 'ASIO', getCurrentSampleRate: () => 48000 }, { get: (o, k) => k in o ? o[k] : () => undefined }),
-  FileSystem: new Proxy({ fromAbsolutePath: arquivo, getFolder: arquivo, findFiles: () => [] }, { get: (o, k) => k in o ? o[k] : () => undefined }),
-  Synth: { getEffect: () => nada(), getChildSynth: () => nada(), addVolumeFade() {} }, Message: nada(), Console: { print() {} },
+  FileSystem: new Proxy({
+    UserPresets: 'PRESETS', UserHome: 'CASA', AppData: 'APPDATA', fromAbsolutePath: arquivo, getFolder: arquivo,
+    findFiles: (d, mascara) => Object.keys(disco).filter((k) => k.startsWith(d.toString(0) + '/') && k.endsWith(mascara.replace('*', ''))).map(arquivo),
+    browse: () => chamados.push('escolher arquivo'), browseForDirectory: () => chamados.push('escolher pasta'),
+  }, semNada),
+  Synth: { getEffect: () => ({ setAttribute: (i, v) => chamados.push(`motor ${i} = ${v}`) }), getChildSynth: () => nada(), addVolumeFade() {} }, Message: nada(), Console: { print() {} },
   isDefined: (v) => v !== undefined && v !== null, __it: (o) => Array.isArray(o) ? o : Object.keys(o),
 };
 function js(src) {
-  return src.replace(/^\s*\/\/.*$/gm, '').replace(/for\s*\((var |local )?(\w+) in ([^\n]+?)\)(?=\s*(?:\n|for|if|\{|[\w.]+))/g, (m, v, a, b) => `for (${v ? 'var ' : ''}${a} of __it(${b}))`)
+  // for (x in lista) do HISE anda pelos valores: a lista pode ocupar várias linhas
+  src = src.replace(/^\s*\/\/.*$/gm, '');
+  let sai = '', de = 0;
+  for (const m of src.matchAll(/\bfor\s*\((var |local )?(\w+) in /g)) {
+    let i = m.index + m[0].length, nivel = 1, texto = '';
+    for (; nivel; i++) { const c = src[i]; if (texto) { if (c == '\\') i++; else if (c == texto) texto = ''; } else if (c == '"') texto = c; else if (c == '(') nivel++; else if (c == ')') nivel--; }
+    sai += src.slice(de, m.index) + `for (${m[1] ? 'var ' : ''}${m[2]} of __it(${src.slice(m.index + m[0].length, i - 1)}))`; de = i;
+  }
+  src = sai + src.slice(de);
+  return src
     .replace(/inline function/g, 'function').replace(/\bconst var\b/g, 'var').replace(/\blocal /g, 'var ').replace(/\breg /g, 'var ').replace(/^include\(.*$/gm, '');
 }
 const ler = (f) => js(fs.readFileSync(path.join(SCR, f), 'utf8'));
 const code = ler('KVInterface.js') + '\n' + ler('KVParams.js') + '\n' + ler('KVMotor.js') + '\n' + ler('KVBoutique.js') + `
 ;return {eval: function (s) { return eval(s); }};`;
 
-(async () => {
-  const app = new Function(...Object.keys(amb), code)(...Object.values(amb));
+function abrirTela(app) {
   for (const [k, v] of Object.entries(cfg.vals)) app.eval(`kvSet(${JSON.stringify(k)}, ${JSON.stringify(v)})`);
   const [tela, arg] = cfg.tela.split(':');
   if (cfg.js) app.eval(cfg.js);
@@ -145,6 +191,24 @@ const code = ler('KVInterface.js') + '\n' + ler('KVParams.js') + '\n' + ler('KVM
     if (app.eval('typeof bqJanela') == 'function') app.eval(`bqJanela(${cfg.janela[0]}, ${cfg.janela[1]})`);
     else zoom = Math.min(cfg.janela[0] / ui[0], cfg.janela[1] / ui[1]);
   } else zoom = Math.min(cfg.janela[0] / ui[0], cfg.janela[1] / ui[1]);
+  return tela;
+}
+let fabrica = null; // compila uma vez só
+const novoApp = () => (fabrica = fabrica || new Function(...Object.keys(amb), code))(...Object.values(amb));
+// começa de novo, do zero (o roteiro usa entre um clique e outro)
+function recomecar() {
+  lista.length = 0; for (const k of Object.keys(porId)) delete porId[k];
+  for (const k of Object.keys(disco)) delete disco[k];
+  Object.assign(disco, cfg.arquivos); timers.clear(); agora = 0; zoom = 1; ui = [1540, 1236]; chamados.length = 0;
+  return novoApp();
+}
+// ordem de pintura (e, ao contrário, a de quem recebe o clique)
+const nivel = { Back: -1, Front: 1, AlwaysOnTop: 2 };
+const ordenar = () => lista.map((c, i) => [c, i]).sort((a, b) => (nivel[a[0].z] || 0) - (nivel[b[0].z] || 0) || a[1] - b[1]).map((a) => a[0]);
+
+async function main() {
+  if (cfg.roteiro) return require(path.resolve(cfg.roteiro))({ cfg, amb, G, lista, porId, disco, chamados, recomecar, abrirTela, ordenar, passar, copia, cssFont, estado: () => ({ ui, zoom, agora }) });
+  const app = novoApp(), tela = abrirTela(app);
   const canvas = createCanvas(Math.round(ui[0] * zoom), Math.round(ui[1] * zoom));
   ctx = canvas.getContext('2d'); ctx.scale(zoom, zoom); ctx.fillStyle = '#111'; ctx.fillRect(0, 0, ui[0], ui[1]);
   const imgs = {};
@@ -161,15 +225,15 @@ const code = ler('KVInterface.js') + '\n' + ler('KVParams.js') + '\n' + ler('KVM
       if (i) { const f = Math.round(Math.range((Number(c.v) - p.min) / ((p.max - p.min) || 1), 0, 1) * (n - 1)), fh = i.height / n; ctx.drawImage(i, 0, f * fh, i.width, fh, 0, 0, p.width, p.height); }
     } else if (c.tipo == 'button') {
       const i = p.filmstripImage ? await img(p.filmstripImage) : null;
-      if (i) ctx.drawImage(i, 0, 0, i.width, i.height / 2, 0, 0, p.width, p.height);
+      if (i) ctx.drawImage(i, 0, Number(c.v) > 0.5 ? i.height / 2 : 0, i.width, i.height / 2, 0, 0, p.width, p.height);
       else { G.setColour(0xFF141414); G.fillRoundedRectangle([0, 0, p.width, p.height], 4); G.setFont('Arial Bold', 12); G.setColour(0xFFFFFFFF); G.drawFittedText(p.text, [4, 0, p.width - 8, p.height], 'centred', 1, 0.7); }
+    } else if (c.tipo == 'combo') { G.setColour(0xFF2A2A2A); G.fillRoundedRectangle([0, 0, p.width, p.height], 4); G.setFont('Arial', 14); G.setColour(p.enabled === false ? 0x60FFFFFF : 0xFFFFFFFF); G.drawFittedText(String(p.items || '').split('\n')[Math.round(Number(c.v)) - 1] || '', [8, 0, p.width - 30, p.height], 'left', 1, 0.7);
     } else if (c.tipo == 'label') { G.setFont((p.fontName || 'Arial') + (p.fontStyle == 'Bold' ? ' Bold' : ''), p.fontSize); G.setColour(p.textColour || 0xFFFFFFFF); G.drawAlignedText(p.text, [4, 0, p.width - 8, p.height], p.alignment || 'centred'); }
     ctx.restore();
     for (const f of ordem.filter((o) => o.props.parentComponent == c.id)) await desenha(f);
     ctx.restore(); origem = [origem[0] - p.x, origem[1] - p.y];
   }
-  const nivel = { Back: -1, Front: 1, AlwaysOnTop: 2 };
-  const ordem = lista.map((c, i) => [c, i]).sort((a, b) => (nivel[a[0].z] || 0) - (nivel[b[0].z] || 0) || a[1] - b[1]).map((a) => a[0]);
+  const ordem = ordenar();
   const topo = tela == 'boutique' ? [porId.BqPanel] : ordem.filter((o) => !o.props.parentComponent && o.id != 'BqPanel');
   for (const c of topo) await desenha(c);
   // textos que encostam: mesma linha e menos de 6 pontos da interface entre um e outro
@@ -182,4 +246,5 @@ const code = ler('KVInterface.js') + '\n' + ler('KVParams.js') + '\n' + ler('KVM
   }
   fs.writeFileSync(OUT, canvas.toBuffer('image/png'));
   console.log(path.basename(OUT), `interface ${ui[0]}x${ui[1]} zoom ${zoom.toFixed(3)} textos juntos: ${juntos.length}` + (cfg.juntos ? '\n  ' + juntos.join('\n  ') : ''));
-})();
+}
+main();
