@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.31.0 (22/12/2026, PR #97): mais volume, com o VOLUME DA SAIDA |
+| Versão | 0.31.1 (22/12/2026, PR #102): três correções da revisão do SIMD |
 | Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 25 (2 de 11 achados, 12 de 23 correções, 4 de 6 problemas, 7 de 12 decisões) |
+| Itens da auditoria em aberto | 25 (2 de 11 achados, 12 de 24 correções, 4 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 46, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 10:29 (versão 0.31.0) |
+| Planilha | Atualizada em 22/12/2026 às 11:36 (versão 0.31.1) |
 
 <!-- situacao:fim -->
 
@@ -87,6 +87,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.31.1 | 22/12/2026 | #102 | — | — | três correções da revisão do SIMD |
 | sem versão | 22/12/2026 | #100 | — | — | manutenção, segunda rodada |
 | 0.31.0 | 22/12/2026 | #97 | — | — | mais volume, com o VOLUME DA SAIDA |
 | 0.30.0 | 22/12/2026 | #96 | — | — | SIMD no motor, várias notas do synth calculadas juntas |
@@ -275,6 +276,8 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 **Som.** Igual bit a bit: as 1766 assinaturas do `kv-golden hashes` são as de antes, e os 2058 casos do `kv-golden simd` (686 cenários nos 3 modos) saem iguais com 1, 4 e 8 por vez. O modo rápido opcional, desligado, (`KV_SIMD_RAPIDO=1`) muda o som em até -120 dBFS nos motores e -91 dBFS nos efeitos, e só compensa nos motores com muitos senos, como o FM-X.
 
+**Revisão (22/12, PR #102, 0.31.1).** O código foi relido e um teste novo (`simd_trocas`) passou a trocar parâmetros, efeitos e motores ao acaso com notas soando. Achou um erro do SIMD: o ENSEMBLE logo depois do SPIN lia o lado direito com o atraso errado, porque o SPIN só escreve no atraso da esquerda. Achou também dois erros antigos, que valiam com e sem SIMD: o FÍSICO virava um número inválido com notas perto de 11 kHz, e o BANCO DE FILTROS tocava com os filtros do FORMANTES depois de trocar de um para o outro com notas soando. Os três estão corrigidos, e 750 sorteios seguidos saíram iguais com 0, 4 e 8 por vez.
+
 **Achado no caminho.** O GitHub, que compila para Windows, acusou o BANCO DE FILTROS diferente no último bit: lá a potência inteira usa outra função. O SIMD passou a chamar a mesma função do motor.
 
 **Limites.** Arpejo e amostras Nord no synth seguem uma nota por vez, e o piano e o órgão não usam. O ganho aparece a partir de duas notas.
@@ -334,6 +337,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | **Testar no PC** (tarefas 58, 61, 62, 63, 64) | 0.20.0 e 0.21.0 | FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE no synth |
 | 6.18 | SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC (tarefa 95) | **Testar no PC** (tarefa 95) | 0.30.0 | PR #91 (simulação) e #96 (no motor): 21 motores e efeitos, nos 3 modos; na nuvem 48% a 76% menos por motor, som igual bit a bit. Números no fim da seção 6 |
 | 6.19 | Volume baixo com os faders no máximo | Decisão 8.11 | **Testar no PC** (tarefa 106) | 0.31.0 | PR #97: VOLUME DA SAIDA no SETTINGS (0 a +12 dB, nasce em +6). O padrão do motor é 0 e as assinaturas antigas são as mesmas |
+| 6.20 | Revisão do SIMD: ENSEMBLE depois do SPIN, FÍSICO agudo e FORMANTES para BANCO DE FILTROS | PR #102 | **Feito** | 0.31.1 | 22/12: achados na revisão do código e no teste simd_trocas; o resto do som é igual bit a bit |
 
 <!-- correcoes:fim -->
 

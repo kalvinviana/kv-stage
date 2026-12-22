@@ -111,6 +111,9 @@ jobs:
       - name: Conferir que o bloco cabe numa pilha pequena
         working-directory: tools/kv-nord
         run: cargo test --release --test pilha
+      - name: SIMD igual bit a bit ao trocar parâmetros, efeitos e motores com notas soando
+        working-directory: tools/kv-nord
+        run: cargo test --release --test simd_trocas
       - name: Matriz de filtros, envelopes, LFO e efeitos
         working-directory: tools/kv-nord
         run: cargo test --release --test matriz_audio

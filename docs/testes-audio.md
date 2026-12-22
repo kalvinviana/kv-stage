@@ -6,6 +6,7 @@ O que roda sozinho (no CI a cada PR e com `cargo test --release` aqui), sem o HI
 |---|---|---|
 | unitários (`--lib`) | cada bloco: filtros, osciladores, efeitos, leitores Nord, matemática rápida | `cargo test --release --lib` |
 | `sem_alocacao` | a thread de áudio não aloca nem libera memória em nenhum cenário | `cargo test --release --test sem_alocacao` |
+| `simd_trocas` | o SIMD toca igual, bit a bit, quando parâmetros, efeitos e motores mudam com notas soando (sorteio; `KV_SORTEIOS=250` faz mais) | `cargo test --release --test simd_trocas` |
 | `pilha` | o bloco de áudio, com tudo ligado e 12 notas, cabe em 256 KB de pilha | `cargo test --release --test pilha` |
 | `matriz_audio` | matriz de filtros, envelopes, LFO e efeitos (abaixo) | `cargo test --release --test matriz_audio` |
 | kv-golden | o som não mudou sem querer (cenários comparados bit a bit com o main) | `kv-golden render a`, `kv-golden compare a b` |

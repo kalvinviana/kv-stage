@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.31.0** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.31.1** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -185,7 +185,9 @@ canais, as bandas do VOCODER, as linhas do REVERB.
 `diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). Falta medir no PC de palco.
 
 **O som.** Igual, bit a bit, ao de uma nota por vez: as 1766 assinaturas do `kv-golden hashes` não mudaram, e os 2058
-casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais.
+casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou um
+caso que escapava, o ENSEMBLE logo depois do SPIN (lado direito com o atraso errado), corrigido na 0.31.1. O teste
+`simd_trocas` agora troca parâmetros, efeitos e motores ao acaso com notas soando e confere o mesmo som.
 
 **O que ele cobre.** Os 21 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
 da tabela abaixo. Uma nota sozinha, o arpejo e as amostras Nord no synth seguem uma por vez. O piano e o órgão não

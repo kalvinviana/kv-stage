@@ -1684,7 +1684,8 @@ impl ExtVoice {
         const METAL: [f32; 12] = [1.0, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16, 3.50, 3.60, 4.06, 4.15, 4.60];
         const GLASS: [f32; 12] = [1.0, 2.32, 4.25, 6.63, 9.38, 12.5, 2.01, 4.6, 7.0, 10.1, 13.4, 16.0];
         const BELL: [f32; 12] = [0.5, 1.0, 1.19, 1.56, 2.0, 2.51, 2.66, 3.01, 4.1, 5.4, 6.8, 8.2];
-        if self.new_key(f, ctrl, sr, sub, table) {
+        // (0x40: a conta do FORMANTES com a mesma nota não vale aqui, quando se troca de motor)
+        if self.new_key(f, ctrl, sr, sub | 0x40, table) {
             let mut seed = 0x9E37_79B9u32 ^ (table as u32).wrapping_mul(2_654_435_761);
             // OSC CTRL: duração das ressonâncias (Q) e brilho (quanto os altos pesam)
             let q = 20.0 + 380.0 * ctrl.clamp(0.0, 1.0);
@@ -1787,7 +1788,7 @@ impl ExtVoice {
             }
             // afinado: passa-banda na nota, OSC CTRL = ressonância
             _ => {
-                if self.new_key(f, c, sr, sub, 0) {
+                if self.new_key(f, c, sr, sub | 0x80, 0) {
                     let q = 4.0 + 150.0 * c;
                     self.nc[0] = Self::bp_coefs(f, f / q, sr, 1.0);
                 }
@@ -1815,7 +1816,9 @@ impl ExtVoice {
             // corda dedilhada / friccionada (Karplus-Strong com passa-tudo fracionário)
             0 | 1 => {
                 let a = 0.1 + 0.6 * (1.0 - ctrl);
-                let tl = total - a / (1.0 - a);
+                // nas notas agudas demais (perto de 11 kHz) a corda não cabe no laço: com menos de 2
+                // amostras o passa-tudo fica instável e o som vira NaN
+                let tl = (total - a / (1.0 - a)).max(2.0);
                 let len = tl.floor().max(2.0) as usize;
                 let d = tl - len as f32;
                 let c = (1.0 - d) / (1.0 + d);

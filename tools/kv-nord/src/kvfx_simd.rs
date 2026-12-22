@@ -40,7 +40,10 @@ fn vread<V: Vf>(b: &[&Delay; LMAX], d: V) -> V {
     let c = V::s;
     let n = b[0].n;
     let d = entre(d, 1.0, (n - 3) as f32);
-    let pos = c(b[0].w as f32 - 1.0) - d + c(n as f32);
+    // cada atraso tem o seu ponto de escrita: o SPIN só escreve no da esquerda, e o ENSEMBLE que vem
+    // depois dele encontra os dois em lugares diferentes
+    let w: [f32; LMAX] = std::array::from_fn(|j| b[j].w as f32 - 1.0);
+    let pos = V::load(&w) - d + c(n as f32);
     let i = pos.trunc();
     let t = pos - i;
     let mut ia = [0f32; LMAX];

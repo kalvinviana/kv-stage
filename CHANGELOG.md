@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.31.1 (22/12/2026, PR #102): três correções da revisão do SIMD
+- Pedido do Kalvin: "passar por revisão". O código do SIMD (PRs #91 e #96) foi relido e um teste novo troca parâmetros, efeitos e motores ao acaso com notas soando, e compara o som com o SIMD desligado, ligado em 4 e em 8.
+- **ENSEMBLE logo depois do SPIN (erro do SIMD, desde a 0.30.0):** o lado direito tocava com o atraso errado e podia estalar.
+- **FÍSICO com notas muito agudas (erro antigo):** a corda ficava instável perto de 11 kHz (oitava +2 com transpose e bend) e o som virava um número inválido. Agora ela para no limite.
+- **Do FORMANTES para o BANCO DE FILTROS com notas soando (erro antigo):** o banco tocava com os filtros do FORMANTES até a altura mudar. O RUÍDO afinado tinha o mesmo problema.
+- **O resto do som não muda:** as 1766 assinaturas de referência do `kv-golden hashes` são as mesmas, bit a bit. Teste novo `simd_trocas`, também no GitHub.
+- Só a `kv_nord.dll` muda. Nenhum parâmetro novo em relação à 0.31.0.
+
 ## Sem versão nova (22/12/2026, PR #100): manutenção, segunda rodada
 - Rodada automática depois de 5 PRs juntados (#91, #93, #94, #96 e #97). O som, os parâmetros e as telas não mudam: as assinaturas do `kv-golden hashes` são as mesmas, bit a bit.
 - **CPU:** o cenário mais pesado (TUDO + synth A-D na MÁXIMA, bloco 128) gasta 36% menos instruções que na 0.29.0, por causa do SIMD. Com o SIMD desligado, o número é o da rodada anterior.
