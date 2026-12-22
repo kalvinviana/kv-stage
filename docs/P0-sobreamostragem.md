@@ -150,5 +150,6 @@ o ECO fica perto de 77. Com tudo DESLIGADO e sem AMP: zero.
 Trocar a SOBREAMOSTRAGEM com notas soando mudava o caminho do som de uma vez (os filtros novos
 começam vazios e o atraso muda), e a onda pulava: com o synth, de ECO ou MAX para DESLIGADA, cerca
 de 8 vezes o passo normal. Agora `KvEngine::render_add` abaixa o volume em 5 ms, aplica a troca no
-silêncio, segura 3 ms (o maior atraso, ~90 amostras, cabe nisso a 44,1 kHz ou mais) e volta em 5 ms.
+silêncio, segura 22 ms e volta em 5 ms. Até a 0.32.0 segurava 3 ms, que bastavam para o maior atraso
+(~90 amostras) mas não para as reflexões da caixa da LESLIE (até 18 ms), que repetiam o degrau.
 Antes do primeiro bloco (programa abrindo) a troca vale na hora, sem a pausa.

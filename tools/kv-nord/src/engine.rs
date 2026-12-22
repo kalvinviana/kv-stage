@@ -474,8 +474,10 @@ pub const X_REALISMO: usize = X_OUT_BOOST + 1;
 pub const NUM_PARAMS: usize = X_REALISMO + 1;
 /// Duração de cada metade da passagem ao trocar a SOBREAMOSTRAGEM tocando (desce e sobe).
 const OS_FADE_SECONDS: f32 = 0.005;
-/// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras).
-const OS_HOLD_SECONDS: f32 = 0.003;
+/// Silêncio depois da troca, até o som passar pelos filtros novos (atraso máximo ~90 amostras) e
+/// pelas reflexões da caixa da Leslie (até 17,9 ms): com 3 ms elas repetiam o degrau da troca já
+/// com o volume de volta, um estalo pequeno no órgão.
+const OS_HOLD_SECONDS: f32 = 0.022;
 pub const E_PNO_RELEASE: usize = P_EDIT_BASE;
 pub const E_PNO_REL_NOISE: usize = P_EDIT_BASE + 1;
 pub const E_PNO_SUSTAIN: usize = P_EDIT_BASE + 2;
@@ -934,6 +936,8 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
 pub struct Shared {
     values: Vec<AtomicU32>,
     dirty: Vec<AtomicU64>,
+    /// mínimo e máximo de cada parâmetro (`param_info` monta o nome, o que aloca memória)
+    faixas: Vec<(f32, f32)>,
     /// vozes do FM: as do KV e depois as dos bancos .syx carregados
     pub fm_bank: Mutex<Vec<FmPatch>>,
 }
@@ -944,7 +948,8 @@ impl Shared {
             .map(|i| AtomicU32::new(param_info(i).unwrap().3.to_bits()))
             .collect();
         let dirty = (0..NUM_PARAMS.div_ceil(64)).map(|_| AtomicU64::new(u64::MAX)).collect();
-        Self { values, dirty, fm_bank: Mutex::new(crate::fm::presets()) }
+        let faixas = (0..NUM_PARAMS).map(|i| param_info(i).map_or((0.0, 1.0), |p| (p.1, p.2))).collect();
+        Self { values, dirty, faixas, fm_bank: Mutex::new(crate::fm::presets()) }
     }
 
     fn mark(&self, i: usize) {
@@ -976,7 +981,7 @@ impl Shared {
     }
 
     pub fn set(&self, i: usize, v: f32) {
-        if let Some((_, min, max, _)) = param_info(i) {
+        if let Some(&(min, max)) = self.faixas.get(i) {
             let v = if v.is_finite() { v.clamp(min, max) } else { return };
             self.values[i].store(v.to_bits(), Ordering::Relaxed);
             self.dirty[i / 64].fetch_or(1 << (i % 64), Ordering::Release);
@@ -3160,8 +3165,8 @@ impl KvEngine {
                 m = m.min(RAMPA - self.layer_pos);
             }
             // troca da SOBREAMOSTRAGEM tocando: o caminho do som muda de atraso de uma vez, o que
-            // estalava. O volume desce em 5 ms, a troca acontece no silêncio, espera 3 ms (os filtros
-            // novos começam vazios e o som leva até ~90 amostras para passar) e volta em 5 ms.
+            // estalava. O volume desce em 5 ms, a troca acontece no silêncio, espera 22 ms (os
+            // filtros novos começam vazios e a caixa da Leslie ainda repete o degrau) e volta em 5 ms.
             let fading = self.os_target != self.os_level || self.os_gain < 1.0;
             if fading {
                 if self.os_target != self.os_level && self.os_gain <= 0.0 {
@@ -3964,17 +3969,21 @@ pub(crate) mod tests {
     fn trocar_a_sobreamostragem_tocando_nao_estala_no_motor() {
         // antes: tocando o synth, trocar ECO ou MAX para DESLIGADA saltava ~8 vezes o passo normal
         let step = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
-        for sec in [SEC_SYNTH, SEC_ORGAN] {
+        // vários começos: a troca pega o som (e as reflexões da Leslie) em fases diferentes
+        for (sec, atraso) in [SEC_SYNTH, SEC_ORGAN].into_iter().flat_map(|s| (0..12).map(move |k| (s, k * 37))) {
             let mut e = only(sec);
             chord(&mut e);
             let (l, _) = render(&mut e, 1.0);
+            let mut antes = [vec![0.0; atraso], vec![0.0; atraso]];
+            let [al, ar] = &mut antes;
+            e.render_add(al, ar);
             let normal = step(&l[24_000..]);
             for os in [1.0, 2.0, 0.0, 2.0, 1.0, 0.0] {
                 e.set_param(X_OVERSAMPLE, os);
                 let (l, r) = render(&mut e, 0.1);
                 assert!(l.iter().chain(&r).all(|x| x.is_finite()));
                 let s = step(&l);
-                assert!(s < normal * 1.5 + 1e-3, "seção {sec}, nível {os}: salto {s} (normal {normal})");
+                assert!(s < normal * 1.5 + 1e-3, "seção {sec}, começo {atraso}, nível {os}: salto {s} (normal {normal})");
                 assert_eq!(e.os_level, os as u8, "a troca tem que acontecer em 0,1 s");
             }
         }
