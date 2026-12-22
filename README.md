@@ -69,14 +69,13 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-42 tarefas pendentes (36 no PC, 4 esperando decisão sua, 2 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Este trecho é gerado por `tools/tarefas/gerar.py`.
+42 tarefas pendentes (35 no PC, 4 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
-- Atualizar o PC para o main 0.28.0: recompilar o nó do HISE, conferir o kv_engine.h, gerar o exe e ouvir o que mudou (Em andamento)
 - Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha (Testar no PC)
-- Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Testar no PC)
-- Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Testar no PC)
+- Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Em andamento)
+- Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Em andamento)
 - Tocar o synth no teclado para confirmar que não está mudo (Testar no PC)
 - Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC)
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
