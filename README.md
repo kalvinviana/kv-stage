@@ -69,7 +69,6 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
 - [ ] Listas das telas pretas abrindo com os itens (e a busca pelo teclado), botões do SETTINGS bem visíveis e as luzes sem passar por cima do EDITAR (0.38.2)
 - [ ] BOUTIQUE com cada fileira de blocos no seu lugar, sem uma tapar a outra (0.38.1)
-- [ ] BOUTIQUE com cada fileira de blocos no seu lugar, sem uma tapar a outra (0.38.1)
 - [ ] Abrir um SFZ ou Decent Sampler com round robin e ouvir as gravações se revezando, a subida e a soltura do arquivo (0.38.0)
 - [ ] Abrir direto nas configurações, com o PC já otimizado e a lista do que pesa (0.37.0)
 - [ ] Trocar de programa e de timbre no painel e ouvir o piano, as amostras e os ajustes certos, sem importar a pasta de novo (0.36.3)
