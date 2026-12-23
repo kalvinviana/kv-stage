@@ -24,7 +24,8 @@ preciso. Só o Kalvin muda ou desliga a trava, na mesma tela.
 O nó e o `KVStage.exe` só podem ser gerados no PC, onde está o HISE. O `build/Atualizar-Tudo.ps1` faz isso sem abrir o HISE,
 junto com a atualização, os testes e a conferência; quem roda o comando é o Kalvin. O próprio comando é testado em todo PR
 num Windows do GitHub (`tools/qa/testar-atualizar-tudo.ps1`, trabalho "Comando único do PC (Windows)"), com um HISE de mentira. No mesmo trabalho,
-o `tools/qa/testar-sensores.ps1` roda o `Testar-KV.ps1` inteiro com programas e temperaturas de mentira.
+o `tools/qa/testar-sensores.ps1` roda o `Testar-KV.ps1` inteiro com programas e temperaturas de mentira,
+e o `tools/qa/testar-otimizar.ps1` otimiza o Windows com um KV Stage de mentira e confere que tudo volta quando ele fecha.
 
 ## O que o CI passou a barrar
 
@@ -36,6 +37,7 @@ o `tools/qa/testar-sensores.ps1` roda o `Testar-KV.ps1` inteiro com programas e 
 | faz uma tela dar erro ao abrir ou cola textos no STAGE ou na BOUTIQUE | falha em "Todas as telas abrem"; as imagens ficam no resultado da rodada | — |
 | deixa um botão, knob, seletor ou lista sem efeito, coberto por outro, ou o STAGE mostrando um valor que não é o que vale | falha em "Todos os botões funcionam", com a tela e o botão | — |
 | faz um programa abrir com o piano, a amostra ou o nome de outro | falha em "IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa" | — |
+| faz o KV não abrir no SETTINGS, ou a lista do OTIMIZAR O PC não aparecer | falha em "Abertura no SETTINGS, com o OTIMIZAR O PC" | — |
 | faz as luzes ou os visores pararem, ou animarem na tela fechada | falha em "Luzes do STAGE e visores da BOUTIQUE ao vivo" | — |
 | faz o IMPORTAR TUDO, o STORE ou o SAVE PROG perder ou trocar um programa | falha em "IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa" | — |
 | faz um botão aparecer cortado, porque a imagem é maior que o espaço dele | falha em "Todas as telas abrem", com o nome do botão | — |
@@ -67,6 +69,7 @@ node tools/qa/testar-botoes.js           # clica em tudo, em todas as telas (uns
 node tools/qa/testar-botoes.js organ     # só as telas com "organ" no nome
 node tools/qa/testar-aovivo.js           # luzes do STAGE e visores da BOUTIQUE, com um motor de mentira
 node tools/qa/testar-programas.js        # IMPORTAR TUDO, STORE e SAVE PROG gravam, e cada programa abre com os seus timbres
+node tools/qa/testar-abertura.js         # abre no SETTINGS, otimiza o PC e mostra o que pesa
 python3 tools/qa/sombras.py              # sombras e brilhos dos botões cortados (numpy e pillow)
 powershell -File tools\qa\testar-corrigir-hise.ps1   # no Windows: as correções entram no HISE 4.1.0 e se desfazem
 tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrind)

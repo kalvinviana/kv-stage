@@ -2,6 +2,18 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.37.0 (23/12/2026, PR #128): abre nas configurações e deixa o PC pronto para tocar
+- Pedidos do Kalvin (23/12): "um comando quando abrir o kv-stage otimiza tudo" e "já abre a página de configurações [...] e o programa analisa o que está sendo pesado ou não".
+- **Abre no SETTINGS:** placa de áudio, MIDI e biblioteca ficam à mão antes de tocar. FECHAR vai para o STAGE. O botão ABRIR NESTA TELA desliga isso.
+- **Bloco OTIMIZAR O PC, no SETTINGS:** uma linha para energia, carregador, calor, navegador, antivírus, Windows Update, tarefas automáticas e outros programas, cada uma com o peso (LEVE, ATENCAO ou PESADO) e o que fazer. VER DE NOVO só mede.
+- **OTIMIZAR AO ABRIR (nasce ligado) e OTIMIZAR AGORA:** plano de energia "Alto desempenho", USB sem economia, KV Stage com prioridade alta e tarefas escolhidas em pausa. Não precisa de administrador.
+- **Volta sozinho:** quando o KV Stage fecha, o Windows fica como estava. Se o PC desligar no meio, volta no próximo início.
+- `build/Otimizar-Windows.ps1`: `-Pausar nome` guarda a tarefa agendada que fica em pausa enquanto o KV Stage está aberto; `-Antivirus ignorar` faz o antivírus do Windows deixar de olhar só a pasta do KV (pede administrador uma vez; `-Antivirus normal` desfaz). Aberto pelo script, o KV Stage também desfaz tudo ao fechar: antes o plano de energia ficava ligado até o `-Desfazer`.
+- `build/Analisar-PC.ps1` (novo): a mesma lista no PowerShell, sem mudar nada.
+- **Testes:** `tools/qa/testar-abertura.js` (tela) e `tools/qa/testar-otimizar.ps1` (num Windows de verdade), em todo PR.
+- **Medido no PC em 23/12 (9:46), com o navegador e o KV Stage fechados:** 11 OK, 1 ATENÇÃO, 0 FALHOU; o cenário mais pesado usa 31,4% do bloco. O calor de 90 a 94 °C vem do próprio teste. Com o PC sem uso, uma tarefa automática que roda a cada minuto levava o processador a 94 °C; com ela em pausa, o pico de cada minuto sumiu (média de 63 para 57 °C, 3 minutos de cada jeito, uma rodada).
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
+
 ## Sem versão nova (22/12/2026, PR #122): manutenção, quarta rodada
 - Rodada automática depois de 12 PRs juntados (#102, #105, #111 e #113 a #121). O motor, o som, os parâmetros e as telas não mudam.
 - **Sobras:** saiu a pasta `telas/` da raiz, com 54 imagens (18 MB) que o teste das telas grava. Ela entrou por engano no PR #116. O teste refaz as imagens quando roda, e o Git passa a ignorar a pasta.
