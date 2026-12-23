@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 22/12/2026, 0.36.0 build 317, build/Atualizar-Tudo.ps1 (21:29), navegador fechado: Comando único até o fim em 15 min: nó KVStage23, KVStage.exe das 21:28, programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 0 ATENÇÃO, 0 FALHOU. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,2%, bloco 128 com 29,2%, bloco 64 com 31,5% e 96 kHz com 56,7% |
 | Itens da auditoria em aberto | 30 (2 de 11 achados, 18 de 33 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 60, 13 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 23:18 (versão 0.36.3) |
+| Planilha | Atualizada em 23/12/2026 às 07:00 (versão 0.36.3) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 22/12/2026 | #122 | — | — | manutenção, quarta rodada |
 | 0.36.3 | 22/12/2026 | #126 | — | — | trocar de programa troca também o piano |
 | 0.36.2 | 22/12/2026 | #125 | — | — | o som não some mais ao trocar de piano, e os programas importados são gravados |
 | sem versão | 22/12/2026 | #123 | — | — | o comando único não acusa mais pendência falsa |
