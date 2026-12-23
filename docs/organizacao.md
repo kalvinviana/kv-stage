@@ -25,6 +25,7 @@ PC**, pelo `build/Atualizar-Tudo.ps1` (que chama o `build/Atualizar-KV.ps1`).
 | `testes` | Relatórios do `Testar-KV.ps1` (o último é `relatorio.txt`; cada pasta guarda também `sensores.csv` e `simd.csv`) e `organizacao.txt` |
 | `backup` | O que o atualizador trocou, uma pasta por data. `otimizar-estado.txt` e `tarefas-pausadas.txt` são do `Otimizar-Windows.ps1`: não apagar |
 | `pausar-ao-tocar.txt` (arquivo) | Tarefas agendadas do Windows que ficam em pausa com o KV Stage aberto, uma por linha |
+| `limite-processador.txt` (arquivo) | Velocidade máxima do processador com o KV Stage aberto, em MHz (0 = sem limite). Só existe se você escolheu com `-Limite` |
 | `arquivo` | O que o `Organizar-PC.ps1` tirou do caminho, com a lista de onde estava cada item |
 | `.claude` | Configuração do Claude |
 

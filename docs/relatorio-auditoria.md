@@ -14,10 +14,10 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Hoje |  |
 |---|---|
 | Versão | 0.38.4 (23/12/2026, PR #137): cada tela aparece inteira ao trocar |
-| Último teste no PC | 23/12/2026, 0.37.0 build 349, build/Atualizar-Tudo.ps1 (13:20) e abertura com o OTIMIZAR: Comando único até o fim em 35 min. Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO (calor), 0 FALHOU. Média de 93 °C, 2,1 a 2,9 GHz. Mais pesado: 32,2%. TUDO + synth A-D na MÁXIMA: bloco 480 com 32,0%, bloco 128 com 32,2% e bloco 64 com 33,3%. O KV abriu no SETTINGS, otimizou e voltou tudo ao fechar; aberto sem tocar, 80 °C de média e 0,8% de CPU |
-| Itens da auditoria em aberto | 35 (2 de 11 achados, 23 de 39 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
+| Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 39 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 63, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 19:47 (versão 0.38.4) |
+| Planilha | Atualizada em 23/12/2026 às 20:22 (versão 0.38.4) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 49%** (33 de 68 itens fechados).
+**Auditoria concluída: 51%** (35 de 68 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 16 | 39 | 41% |
+| Correções | 18 | 39 | 46% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **33** | **68** | **49%** |
+| **Total** | **35** | **68** | **51%** |
 
-Esperando só o teste no PC: 17 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.28, 6.29, 6.30, 6.31, 6.32, 6.33, 6.34, 6.35, 6.36, P1, P2). Com eles aprovados, o total vai a 74%.
+Esperando só o teste no PC: 15 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.28, 6.29, 6.30, 6.33, 6.34, 6.35, 6.36, P1, P2). Com eles aprovados, o total vai a 74%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 23/12/2026 | #138 | — | — | menos calor com o KV Stage aberto |
 | 0.38.4 | 23/12/2026 | #137 | — | — | cada tela aparece inteira ao trocar |
 | sem versão | 23/12/2026 | #132 | — | — | o otimizador não perde mais o plano de energia |
 | sem versão | 23/12/2026 | #133 | — | — | manutenção, quinta rodada |
@@ -202,6 +203,8 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Data | Versão | Teste | Resultado | Situação |
 |---|---|---|---|---|
+| 23/12/2026 | 0.38.3 build 372 | build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS | No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C | Ok: 2,4 GHz é o melhor |
+| 23/12/2026 | 0.38.3 build 372 | build/Atualizar-Tudo.ps1 (16:39) e telas na janela do KVStage.exe (19:15) | Comando único até o fim em 17 min. 11 OK, 1 ATENÇÃO (calor), 0 FALHOU; mais pesado: 32,9%; até 94 °C, de 2,7 para 2,1 GHz. Fechar e abrir o KV em 2 segundos: tudo voltou como estava. Listas do STAGE, botões do SETTINGS e as 7 abas da BOUTIQUE certos | Ok; calor |
 | 23/12/2026 | 0.37.0 build 349 | build/Atualizar-Tudo.ps1 (13:20) e abertura com o OTIMIZAR | Comando único até o fim em 35 min. Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO (calor), 0 FALHOU. Média de 93 °C, 2,1 a 2,9 GHz. Mais pesado: 32,2%. TUDO + synth A-D na MÁXIMA: bloco 480 com 32,0%, bloco 128 com 32,2% e bloco 64 com 33,3%. O KV abriu no SETTINGS, otimizou e voltou tudo ao fechar; aberto sem tocar, 80 °C de média e 0,8% de CPU | Ok; calor |
 | 23/12/2026 | 0.37.0 build 349 | Janela do KVStage.exe, com clique de verdade (13:41) | Troca de programa certa em 9 programas dos bancos N (piano, timbres, órgão, efeitos e nome); STORE em H09 e H10 gravou e reabriu com o piano certo. Luzes dos faders e espectro da BOUTIQUE se mexem com notas do teclado da tela. O som não foi ouvido. Três defeitos de tela, corrigidos na 0.38.3 | Ok; falta ouvir |
 | 23/12/2026 | 0.36.3 build 342 | build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados | Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C | Ok; calor |
@@ -424,8 +427,8 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.28 | Motor mudo até reabrir depois de duas trocas de piano com notas soando | PR #125 | **Testar no PC** (tarefa 133) | 0.36.2 | 22/12: a nota antiga era lida no piano novo, que tem menos gravações. Agora ela some antes de o piano novo entrar, e um motor calado tenta de novo a cada segundo |
 | 6.29 | IMPORTAR TUDO, STORE e SAVE PROG diziam que gravaram, mas o arquivo não ia para a pasta de programas | PR #125 | **Testar no PC** (tarefa 134) | 0.36.2 | 22/12: agora grava na hora, no arquivo certo, confere no disco e avisa se falhou; tools/qa/testar-programas.js em todo PR |
 | 6.30 | Ao abrir um programa, o piano da camada A não trocava e a tela mostrava o nome errado | PR #126 | **Testar no PC** (tarefa 135) | 0.36.3 | 22/12: o HISE devolve texto solto como zero; agora o caminho vai no objeto do KVNames. Conferido com o catálogo real em tools/qa/testar-programas.js |
-| 6.31 | BOUTIQUE: fileiras de blocos desenhadas na mesma altura, uma tapando a outra | PR #129 | **Testar no PC** (tarefa 137) | 0.38.1 | 23/12: visto numa foto do PC. O simulador não via; agora o analisar-scripts.js acusa em todo PR. |
-| 6.32 | Listas das telas pretas abriam numa busca vazia ("undefined"), sem mostrar bancos, pianos, sons e motores | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: um "reg k" da raiz tapava a tecla recebida. O simulador não via; agora o analisar-scripts.js acusa em todo PR. |
+| 6.31 | BOUTIQUE: fileiras de blocos desenhadas na mesma altura, uma tapando a outra | PR #129 | **Feito** | 0.38.1 | 23/12: visto numa foto do PC. O simulador não via; agora o analisar-scripts.js acusa em todo PR. Conferido no PC em 23/12 com a 0.38.3. |
+| 6.32 | Listas das telas pretas abriam numa busca vazia ("undefined"), sem mostrar bancos, pianos, sons e motores | PR #131 | **Feito** | 0.38.2 | 23/12: um "reg k" da raiz tapava a tecla recebida. O simulador não via; agora o analisar-scripts.js acusa em todo PR. Conferido no PC em 23/12 com a 0.38.3. |
 | 6.33 | SYN B, SYN C e ORGAN B com valores fora da faixa ao abrir o programa | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: estado antigo guardado no projeto, de antes da ordem atual dos parâmetros. A camada com valor impossível volta ao som de fábrica. |
 | 6.34 | Desenho: luzes por cima do EDITAR, IR DO CORPO sobre AMP / MICROFONE no CP-70/CP-80, botões do SETTINGS quase invisíveis, textos cortados ou fora do lugar | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: achados na revisão das 129 telas e estados com o programa de verdade. |
 | 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Testar no PC** (tarefa 140) | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. |
@@ -488,16 +491,16 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 1. Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha (Testar no PC, tarefa 48)
 2. Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Em andamento, tarefa 49)
 3. Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Em andamento, tarefa 71)
-4. Tocar o synth no teclado para confirmar que não está mudo (Testar no PC, tarefa 6)
-5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
-6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
-7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
-8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
-9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-10. Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC, tarefa 133)
-11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
-12. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
-13. Ver no PC a BOUTIQUE: cada fileira de blocos no seu lugar em todas as abas (Testar no PC, tarefa 137)
+4. Ver no PC o limite de 2,4 GHz: o SETTINGS mostra "ate 2.4 GHz" em ENERGIA, tocar uma música longa sem chiar e o limite sair ao fechar (Testar no PC, tarefa 142)
+5. Tocar o synth no teclado para confirmar que não está mudo (Testar no PC, tarefa 6)
+6. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
+7. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
+8. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
+9. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
+10. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
+11. Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC, tarefa 133)
+12. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
+13. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
 14. Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC, tarefa 139)
 15. Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC, tarefa 141)
 16. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
@@ -528,5 +531,6 @@ O `git pull` vem antes porque o PowerShell lê o script inteiro ao começar: sem
 - [build/Atualizar-Tudo.ps1](../build/Atualizar-Tudo.ps1): um comando só para atualizar, compilar, testar e conferir.
 - [build/Atualizar-KV.ps1](../build/Atualizar-KV.ps1): atualizador do PC.
 - [build/Otimizar-Windows.ps1](../build/Otimizar-Windows.ps1): prepara o Windows para tocar (e `-Desfazer`).
+- [build/Medir-Calor.ps1](../build/Medir-Calor.ps1): compara o calor do notebook com ajustes de energia diferentes.
 - [build/Analisar-PC.ps1](../build/Analisar-PC.ps1): o que pesa no PC, para o SETTINGS > OTIMIZAR O PC.
 - Ferramentas no ramo `builds`: `kv_nord.dll`, `kv-engine-teste.exe`, `kv-bench.exe`, `kv-golden.exe`, `kv-aliasing.exe`, `kv-nord-teste.exe`, `kv-nord-info.exe`, `kv-biblioteca.exe`.
