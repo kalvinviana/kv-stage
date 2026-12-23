@@ -3294,7 +3294,7 @@ BqOpenBtn.setControlCallback(onBqOpenBtn);
 // 14 = synth inteiro; 20 = piano; 30 = órgão; 40 = saída; 0 = nada (MODO PALCO).
 const var VIVO_DT = 0.033;
 const var VIVO_RB = VIVO.novo ? Synth.getDisplayBufferSource("HardcodedMasterFX1").getDisplayBuffer(0) : 0;
-const var LUZ = {sob: false, fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
+const var LUZ = {sob: 0, fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
 const var LUZ_ON = [["PianoOn", "PianoLayerAOn"], ["PianoOn", "PianoLayerBOn"], ["SynthOn", "SynthLayerAOn"], ["SynthOn", "SynthLayerBOn"],
 	["SynthOn", "SynthLayerCOn"], ["SynthOn", "SynthLayerDOn"], ["OrganOn", "OrganLayerAOn"], ["OrganOn", "OrganLayerBOn"]];
 // barrinha laranja: segura meio segundo e cai 6,5 luzes por segundo; com a camada desligada, 3 (bem devagar)
@@ -3330,18 +3330,21 @@ for (i = 0; i < 8; i++)
 		}
 	});
 }
+// no .exe as luzes aparecem na frente da página que está por cima. O EDITAR cobre o PIANO e o SYNTH
+// (as 6 primeiras colunas); a BOUTIQUE cobre tudo. Roda também com a BOUTIQUE aberta.
+inline function luzesEsconde()
+{
+	local i = 0;
+	local sob = BqPanel.get("visible") == true ? 8 : (EditPanel.get("visible") == true ? 6 : 0);
+	if (sob == LUZ.sob) return;
+	LUZ.sob = sob;
+	for (i = 0; i < 8; i++) LUZES[i].set("visible", i >= sob);
+}
 inline function luzesPasso()
 {
 	local i = 0;
 	local f = 0.0;
 	local p = 0.0;
-	local sob = EditPanel.get("visible") == true;
-	// o EDITAR fica por cima do PIANO e do SYNTH: no .exe as luzes deles apareciam na frente da página
-	if (sob != LUZ.sob)
-	{
-		LUZ.sob = sob;
-		for (i = 0; i < 6; i++) LUZES[i].set("visible", !sob);
-	}
 	for (i = 0; i < 8; i++)
 	{
 		f = VIVO.ok ? 11 * vivoDb(VIVO_Q[2 + i]) : 0.0;
@@ -3499,6 +3502,7 @@ inline function vivoPasso()
 	local i = 0;
 	local d = 0;
 	local P = 0;
+	luzesEsconde();
 	if (m != VIVO.modo)
 	{
 		VIVO.modo = m;

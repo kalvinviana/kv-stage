@@ -45,6 +45,14 @@ module.exports = async ({ cfg, porId, chamados, recomecar, abrirTela, passar, G 
   ok(luzesVistas() == '78', 'EDITAR aberto: nenhuma luz por cima da página (' + luzesVistas() + ')');
   app.eval('onEditClose(EditClose, 1)'); passar(100);
   ok(luzesVistas() == '12345678', 'EDITAR fechado: as luzes voltam');
+  // a BOUTIQUE cobre tudo, também quando abre por cima do EDITAR; ao fechar, o EDITAR continua aberto
+  app.eval('editOpen("synth")'); passar(100);
+  app.eval('bqOpen(2)'); passar(100);
+  ok(luzesVistas() == '', 'BOUTIQUE aberta: nenhuma luz por cima (' + luzesVistas() + ')');
+  app.eval('bqClose()'); passar(100);
+  ok(luzesVistas() == '78', 'BOUTIQUE fechada com o EDITAR aberto: só as do ORGAN (' + luzesVistas() + ')');
+  app.eval('onEditClose(EditClose, 1)'); passar(100);
+  ok(luzesVistas() == '12345678', 'tudo fechado: as luzes voltam');
 
   // BOUTIQUE: cada aba pede o som certo, só ela anima, e sem som fica o desenho calculado
   const abas = [[0, {}, 20], [1, {}, 30], [2, {}, 10], [3, {}, 10], [4, {}, 14], [5, { fxChain: 0 }, 20], [5, { fxChain: 2 }, 10], [5, { fxChain: 5 }, 13], [5, { fxChain: 7 }, 30], [5, { fxChain: 8 }, 40], [6, { amSec: 0 }, 20], [6, { amSec: 1 }, 14], [6, { amSec: 2 }, 30], [6, { amSec: 3 }, 40]];

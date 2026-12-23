@@ -1023,6 +1023,8 @@ inline function layerNames(s, arr)
 {
 	local t = "";
 	local j = 0;
+	// seção desligada não toca: não mostra nome
+	if (kvGet(s + "On") < 0.5) return "– – –";
 	for (j = 0; j < arr.length; j++)
 		if (kvGet(s + "Layer" + LAYER_ABC[j] + "On") > 0.5 && arr[j] != "") t += (t == "" ? "" : " + ") + arr[j];
 	return t == "" ? "– – –" : t;
@@ -1142,9 +1144,9 @@ inline function onControl(component, value)
 }
 
 // (funções com estado: HISE não captura variáveis em laço, então cada uma é escrita à parte)
-CONTROL["Piano_OnOff"] = function(v) { applySection("Piano"); };
-CONTROL["Synth_OnOff"] = function(v) { applySection("Synth"); };
-CONTROL["Organ_OnOff"] = function(v) { applySection("Organ"); };
+CONTROL["Piano_OnOff"] = function(v) { applySection("Piano"); updateScreens(); };
+CONTROL["Synth_OnOff"] = function(v) { applySection("Synth"); updateScreens(); };
+CONTROL["Organ_OnOff"] = function(v) { applySection("Organ"); updateScreens(); };
 CONTROL["Btn_ON_OFF_1"] = function(v) { layerOn("Piano", 0, v); };
 CONTROL["Btn_ON_OFF_2"] = function(v) { layerOn("Piano", 1, v); };
 CONTROL["Btn_ON_OFF_3"] = function(v) { layerOn("Synth", 0, v); };
@@ -4493,6 +4495,8 @@ inline function onProgram(component, value)
 for (b in PROG_BTN)
 {
 	Content.getComponent(b).set("isMomentary", true);
+	// solto ao abrir: o PROGRAM 1 nascia apertado, e o primeiro clique nele não mudava nada
+	Content.getComponent(b).setValue(0);
 	Content.getComponent(b).setControlCallback(onProgram);
 }
 inline function progBank(dir)
