@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.36.0 (22/12/2026, PR #117): MONO e GRAVE MONO no master |
+| Versão | 0.36.1 (22/12/2026, PR #124): falhas de desenho das telas |
 | Último teste no PC | 22/12/2026, 0.36.0 build 317, build/Atualizar-Tudo.ps1 (21:29), navegador fechado: Comando único até o fim em 15 min: nó KVStage23, KVStage.exe das 21:28, programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 0 ATENÇÃO, 0 FALHOU. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,2%, bloco 128 com 29,2%, bloco 64 com 31,5% e 96 kHz com 56,7% |
-| Itens da auditoria em aberto | 26 (2 de 11 achados, 14 de 29 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 56, 9 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 21:53 (versão 0.36.0) |
+| Itens da auditoria em aberto | 27 (2 de 11 achados, 15 de 30 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 57, 10 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 22:52 (versão 0.36.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 55%** (32 de 58 itens fechados).
+**Auditoria concluída: 54%** (32 de 59 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 15 | 29 | 52% |
+| Correções | 15 | 30 | 50% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **32** | **58** | **55%** |
+| **Total** | **32** | **59** | **54%** |
 
-Esperando só o teste no PC: 8 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, P1, P2). Com eles aprovados, o total vai a 69%.
+Esperando só o teste no PC: 9 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.27, P1, P2). Com eles aprovados, o total vai a 69%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -108,6 +108,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | sem versão | 22/12/2026 | #123 | — | — | o comando único não acusa mais pendência falsa |
+| 0.36.1 | 22/12/2026 | #124 | — | — | falhas de desenho das telas |
 | sem versão | 22/12/2026 | #119 | — | — | teste do PC mais preciso, com calor e ventoinha |
 | sem versão | 22/12/2026 | #121 | — | — | o comando único completa o projeto do HISE |
 | sem versão | 22/12/2026 | #118 | — | — | alertas de segurança do GitHub |
@@ -404,6 +405,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.23 | Bend, roda e pedal presos ao abrir um programa que não os aceita | PR #115 | **Feito** | 0.34.2 | 22/12: achado pelo kv-golden sujeira. O gesto de soltar era ignorado; agora o motor solta sozinho quando o programa deixa de aceitar. |
 | 6.24 | Botões do painel: borda do fader cortada, sombra de um quadro vazando no seguinte, sombra girando com o knob | PR #116 | **Testar no PC** (tarefa 127) | 0.35.0 | 22/12: achados pelo Kalvin no fader do SYN D; tools/qa/sombras.py confere todas as tiras em todo PR |
 | 6.26 | Atualizador: imagens do painel não chegavam ao PC, e scripts novos entravam com a dll velha enquanto o GitHub gerava a nova | PR #120 | **Feito** | sem versão | 22/12: as 12 tiras de imagem da 0.35.0 estavam faltando em C:\KV\KVStage\Images; agora o atualizador copia as imagens e espera a dll da versão certa |
+| 6.27 | Telas: botões do EDITAR cortados, janela que não acompanhava o maximizar e o restaurar, e botões de texto apagados | PR #124 | **Testar no PC** (tarefa 132) | 0.36.1 | 22/12: achados pelo Kalvin em duas capturas. O simulador escondia o corte; agora o testar-telas.js acusa. |
 
 <!-- correcoes:fim -->
 
@@ -468,7 +470,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
 9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-10. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+10. Ver no PC as telas corrigidas: botões inteiros no EDITAR, maximizar e restaurar, e botões de texto legíveis (Testar no PC, tarefa 132)
+11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

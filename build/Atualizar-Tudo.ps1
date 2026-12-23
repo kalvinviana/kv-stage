@@ -184,7 +184,7 @@ function EstadoExe {
         if (Test-Path $p) { $entra += Get-Item $p }
     }
     # os arquivos do HISE que o Corrigir-HISE.ps1 mudou (tem o .original ao lado)
-    $entra += @(Get-ChildItem -Recurse -File (Join-Path $Raiz 'hise410\hi_core') -Filter '*.original' -ErrorAction SilentlyContinue |
+    $entra += @(Get-ChildItem -Recurse -File (Join-Path $Raiz 'hise410\hi_core'), (Join-Path $Raiz 'hise410\hi_frontend') -Filter '*.original' -ErrorAction SilentlyContinue |
         ForEach-Object { $_.FullName -replace '\.original$', '' } | Where-Object { Test-Path $_ } | Get-Item)
     $no = NoAtual
     if ($no) { $entra += $no }
