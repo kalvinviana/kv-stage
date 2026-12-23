@@ -19,7 +19,9 @@ Uma vez so (guardam a escolha e saem, sem otimizar nem abrir nada):
 
 O que faz:
   1. Guarda o plano de energia atual e a economia de energia do USB em C:\KV\backup\otimizar-estado.txt.
-  2. Liga o plano "Alto desempenho" do Windows (o processador nao reduz a velocidade no meio do som).
+  2. Liga o plano "Alto desempenho" do Windows (o processador nao reduz a velocidade no meio do som). Se o Windows
+     esconde esse plano, cria uma copia so, chamada "KV Stage", e usa sempre a mesma. Se ja estiver ligado um plano
+     de palco ("Palco - ..."), fica nele.
   3. Desliga a "suspensao seletiva do USB" nesse plano (a UR22 nao e desligada para economizar energia).
   4. Avisa se o navegador, o Windows Update ou a bateria podem atrapalhar.
   5. Abre o KV Stage (ou acha o que ja esta aberto) e poe ele com prioridade ALTA.
@@ -46,6 +48,7 @@ $Estado = Join-Path $PastaBackup 'otimizar-estado.txt'
 
 # GUIDs fixos do Windows
 $PlanoAlto = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'      # Alto desempenho
+$PlanoKV = '4b565374-6167-4500-8000-4b5653746167'         # a copia nossa, quando o Alto desempenho vem escondido
 $UsbGrupo = '2a737441-1930-4402-8d77-b2bebba308a3'       # Configuracoes de USB
 $UsbSuspensao = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'   # Suspensao seletiva do USB
 
@@ -110,6 +113,16 @@ function PlanoAtivo {
     return $null
 }
 
+# So um de cada vez mexe no plano e no arquivo de estado: o vigia pode estar desfazendo na hora em que o KV abre de
+# novo. O Windows solta a vez sozinho quando este script termina.
+function EsperarVez {
+    $script:vez = New-Object System.Threading.Mutex($false, 'Local\KVStageOtimizarWindows')
+    try { if (-not $vez.WaitOne(60000)) { Aviso 'outro otimizador nao terminou em 1 minuto; seguindo assim mesmo' } }
+    catch [System.Threading.AbandonedMutexException] { }   # o outro fechou no meio: a vez e nossa
+}
+function SoltarVez { try { $vez.ReleaseMutex() } catch { } }
+function DonoDoEstado { if (Test-Path $Estado) { (Get-Content $Estado | Where-Object { $_ -match '^dono=\d+$' } | Select-Object -Last 1) -replace '^dono=', '' } }
+
 function PlanoExiste($guid) {
     $lista = (powercfg /list) | Out-String
     return $lista.ToLower().Contains($guid.ToLower())
@@ -138,7 +151,19 @@ function GravarUsb($plano, $tomada, $bateria) {
 if ($Vigiar) {
     # escondido, atras do KV Stage: espera ele fechar (e se foi so fechar e abrir de novo, continua esperando)
     Wait-Process -Id $Vigiar -ErrorAction SilentlyContinue
-    do { Start-Sleep -Seconds 3 } while (@(KVAberto).Count)
+    while ($true) {
+        do { Start-Sleep -Seconds 3 } while (@(KVAberto).Count)
+        EsperarVez
+        if (-not @(KVAberto).Count) { break }
+        SoltarVez   # abriu de novo enquanto esperava a vez
+    }
+    # alguem otimizou de novo depois (um teste, ou voce a mao): o plano agora e dele, e so as tarefas voltam
+    $dono = DonoDoEstado
+    if ($dono -ne "$Vigiar") {
+        if (Test-Path $Pausadas) { ReligarTarefas }
+        if ($dono -eq '0' -and -not (Test-Path $Pausadas)) { Remove-ItemProperty $ChaveVoltar $NomeVoltar -ErrorAction SilentlyContinue }
+        exit 0
+    }
     $Desfazer = $true
 }
 
@@ -169,6 +194,7 @@ if ($Pausar.Count -or $Antivirus) { exit 0 }
 
 # ---------------------------------------------------------------- Desfazer
 if ($Desfazer) {
+    if (-not $Vigiar) { EsperarVez }
     Passo 'Voltando o Windows como estava antes do otimizador'
     if (Test-Path $Pausadas) { ReligarTarefas }
     # o que nao religou tenta de novo no proximo inicio do Windows
@@ -195,6 +221,7 @@ if ($Desfazer) {
 
 # ---------------------------------------------------------------- Otimizar
 Passo 'Guardando como o Windows esta agora'
+EsperarVez
 $antes = PlanoAtivo
 if (-not $antes) { Parar 'o Windows nao respondeu qual plano de energia esta ligado (powercfg /getactivescheme)' }
 if (-not (Test-Path $PastaBackup)) { New-Item -ItemType Directory -Path $PastaBackup | Out-Null }
@@ -210,21 +237,24 @@ if (Test-Path $Estado) {
 
 Passo 'Ligando o plano Alto desempenho'
 $alvo = $null
-if (PlanoExiste $PlanoAlto) {
+if ((powercfg /getactivescheme | Out-String) -match '\(Palco\b') {
+    $alvo = $antes   # plano de palco, mais forte que o Alto desempenho
+} elseif (PlanoExiste $PlanoAlto) {
     $alvo = $PlanoAlto
+} elseif (PlanoExiste $PlanoKV) {
+    $alvo = $PlanoKV
 } elseif ($mexidoAntes -and (PlanoExiste $mexidoAntes)) {
-    # a copia criada na rodada anterior: usa ela de novo, sem criar outra
     $alvo = $mexidoAntes
 } else {
     # em muitos notebooks o plano vem escondido; o Windows deixa criar uma copia
     try {
-        $saida = (powercfg /duplicatescheme $PlanoAlto) | Out-String
-        if ($saida -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') { $alvo = $Matches[1].ToLower() }
+        powercfg /duplicatescheme $PlanoAlto $PlanoKV | Out-Null
+        if (PlanoExiste $PlanoKV) { powercfg /changename $PlanoKV 'KV Stage' 'Alto desempenho, criado pelo Otimizar-Windows.ps1' | Out-Null; $alvo = $PlanoKV }
     } catch { $alvo = $null }
 }
 if ($alvo) {
     powercfg /setactive $alvo | Out-Null
-    if ((PlanoAtivo) -eq $alvo) { Ok 'Alto desempenho ligado' } else { Aviso 'o Windows nao trocou o plano'; $alvo = $antes }
+    if ((PlanoAtivo) -eq $alvo) { Ok $(if ($alvo -eq $antes) { 'ja estava ligado' } else { 'Alto desempenho ligado' }) } else { Aviso 'o Windows nao trocou o plano'; $alvo = $antes }
 } else {
     Aviso 'este PC nao tem o plano Alto desempenho. Em Configuracoes > Sistema > Energia, ponha o Modo de energia em "Melhor desempenho", com o carregador ligado.'
     $alvo = $antes
@@ -283,6 +313,8 @@ if (-not $proc -and -not $SemAbrir) {
         Aviso "nao achei o KV Stage.exe dentro de $KV. Abra ele e rode este comando de novo, ou use -Exe com o caminho."
     }
 }
+# de quem e a otimizacao: do KV Stage aberto agora, ou sua (0), ate o -Desfazer
+Set-Content $Estado (@(Get-Content $Estado | Where-Object { $_ -notmatch '^dono=' }) + "dono=$(if ($proc) { $proc.Id } else { 0 })") -Encoding ASCII
 if ($proc) {
     try {
         $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::High

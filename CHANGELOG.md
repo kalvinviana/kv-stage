@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (23/12/2026, PR #132): o otimizador não perde mais o plano de energia
+- Achados no PC, no primeiro uso da 0.37.0. Abrir, otimizar, pausar a tarefa e voltar ao fechar funcionaram.
+- **Plano de energia esquecido:** otimizar de novo logo depois de fechar o KV Stage podia apagar a anotação do plano original. Agora um espera o outro, e só desfaz quem otimizou por último.
+- **Planos repetidos:** nos notebooks em que o Windows esconde o "Alto desempenho", cada rodada podia criar outro plano. Agora existe um só, chamado "KV Stage".
+- **Plano de palco:** se já estiver ligado um plano "Palco - ...", o otimizador fica nele em vez de trocar pelo Alto desempenho.
+- **Teste:** os três casos entraram no `tools/qa/testar-otimizar.ps1`.
+- **Medido no PC (0.37.0 build 349):** 11 OK, 1 ATENÇÃO (calor), 0 FALHOU; cenário mais pesado com 32,2% do bloco. Com o KV Stage aberto e sem tocar, 80 °C de média em 3 minutos e 0,8% de CPU.
+- Só mudam scripts do PC: não precisa de `.exe` nem de nó novos.
+
 ## 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto
 - Pedido do Kalvin ("Os dois"): os dois itens que sobraram do roteiro 0.34.0, o SFZ mais completo e o `docs/plano-mestre-status.md` atualizado.
 - **SFZ (e Decent Sampler) no piano de amostras**, além de tecla, força, loop, soltura e pedal:

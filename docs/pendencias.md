@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 23/12/2026 às 12:50 (versão 0.38.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 23/12/2026 às 13:27 (versão 0.38.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**60 pendentes.**
+**59 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (51)
+## No PC: tocar, ouvir e atualizar (50)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -22,7 +22,6 @@ Planilha: Atualizada em 23/12/2026 às 12:50 (versão 0.38.0). A aba 'O que falt
 | 133 | Trocar de piano várias vezes com notas soando: o som não pode mais sumir | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12, relato do Kalvin ("importei tudo que esta pasta nord e ficou mudo"). Duas trocas de piano com uma nota soando davam 3 erros seguidos e o motor se calava até reabrir o programa. Repetido na nuvem com 5 pianos da pasta dele. |
 | 134 | Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12: os 936 programas importados e os A01 a A03 não estavam no disco. O HISE gravava com atraso e fora da pasta. O que foi gravado antes pelo .exe se perdeu e precisa ser feito de novo. |
 | 135 | Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa | Alta | Testar no PC | 7 Performance e integração | PR #126 · 0.36.3 | 22/12, relato do Kalvin ("não puxa os presets e não programa o kv"). O caminho do piano da camada A voltava como zero ao abrir o programa. Os bancos N abrem do catálogo, sem importar de novo. |
-| 136 | Abrir o KV Stage no PC: ele tem que abrir no SETTINGS, otimizar o Windows, mostrar o que pesa e, ao fechar, voltar tudo como estava | Alta | Testar no PC | 7 Performance e integração | PR #128 · 0.37.0 | 23/12, pedidos do Kalvin. Precisa exportar o .exe (o comando único faz isso). Testado num Windows do GitHub com um KV Stage de mentira; falta ver no PC. |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
 | 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. |

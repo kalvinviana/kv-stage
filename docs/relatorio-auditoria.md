@@ -14,10 +14,10 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Hoje |  |
 |---|---|
 | Versão | 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto |
-| Último teste no PC | 23/12/2026, 0.36.3 build 342, build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados: Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C |
+| Último teste no PC | 23/12/2026, 0.37.0 build 349, build/Atualizar-Tudo.ps1 (13:20) e abertura com o OTIMIZAR: Comando único até o fim em 35 min. Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO (calor), 0 FALHOU. Média de 93 °C, 2,1 a 2,9 GHz. Mais pesado: 32,2%. TUDO + synth A-D na MÁXIMA: bloco 480 com 32,0%, bloco 128 com 32,2% e bloco 64 com 33,3%. O KV abriu no SETTINGS, otimizou e voltou tudo ao fechar; aberto sem tocar, 80 °C de média e 0,8% de CPU |
 | Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 33 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 60, 13 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 12:50 (versão 0.38.0) |
+| Tarefas pendentes | 59, 12 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 23/12/2026 às 13:27 (versão 0.38.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 23/12/2026 | #132 | — | — | o otimizador não perde mais o plano de energia |
 | 0.38.0 | 23/12/2026 | #130 | — | — | SFZ mais completo e plano mestre revisto |
 | 0.37.0 | 23/12/2026 | #128 | — | — | abre nas configurações e deixa o PC pronto para tocar |
 | sem versão | 22/12/2026 | #122 | — | — | manutenção, quarta rodada |
@@ -196,6 +197,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Data | Versão | Teste | Resultado | Situação |
 |---|---|---|---|---|
+| 23/12/2026 | 0.37.0 build 349 | build/Atualizar-Tudo.ps1 (13:20) e abertura com o OTIMIZAR | Comando único até o fim em 35 min. Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO (calor), 0 FALHOU. Média de 93 °C, 2,1 a 2,9 GHz. Mais pesado: 32,2%. TUDO + synth A-D na MÁXIMA: bloco 480 com 32,0%, bloco 128 com 32,2% e bloco 64 com 33,3%. O KV abriu no SETTINGS, otimizou e voltou tudo ao fechar; aberto sem tocar, 80 °C de média e 0,8% de CPU | Ok; calor |
 | 23/12/2026 | 0.36.3 build 342 | build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados | Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C | Ok; calor |
 | 23/12/2026 | 0.36.3 build 342 | build/Atualizar-Tudo.ps1 (8:57) | Comando único até o fim em 21 min; programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 3 ATENÇÃO, 0 FALHOU. PC a 94 °C e processador de 3,0 para 2,0 GHz. TUDO + synth A-D na MÁXIMA: bloco 480 com 31,0%, bloco 128 com 42,7% (a 2,0 GHz), bloco 64 com 38,5% e 96 kHz com 62,5%. Telas vistas na janela do .exe: EDITAR do SYNTH, maximizar e restaurar certos | Ok; calor |
 | 22/12/2026 | 0.36.0 build 317 | build/Atualizar-Tudo.ps1 (21:29), navegador fechado | Comando único até o fim em 15 min: nó KVStage23, KVStage.exe das 21:28, programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 0 ATENÇÃO, 0 FALHOU. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,2%, bloco 128 com 29,2%, bloco 64 com 31,5% e 96 kHz com 56,7% | Ok |
@@ -483,8 +485,7 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 10. Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC, tarefa 133)
 11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
 12. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
-13. Abrir o KV Stage no PC: ele tem que abrir no SETTINGS, otimizar o Windows, mostrar o que pesa e, ao fechar, voltar tudo como estava (Testar no PC, tarefa 136)
-14. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+13. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
