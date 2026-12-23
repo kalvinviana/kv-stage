@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (23/12/2026, PR #133): manutenção, quinta rodada
+- Rodada automática depois de 9 PRs juntados (#123 a #131). O motor, o som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta o mesmo que na 0.36.0, com o REALISMO desligado e no Cheio.
+- **Sobras:** nenhum arquivo repetido, gerado ou sem uso.
+- **Documentos:** o README dizia 894 parâmetros e são 1435. `docs/arquitetura-audio.md` explica o que o motor faz depois de um erro e na troca de piano (0.36.2), e `docs/limites-conhecidos.md` traz o que falta no SFZ (0.38.0).
+
 ## 0.38.2 (23/12/2026, PR #131): revisão de todas as telas e botões
 - Pedido do Kalvin (23/12): "revisar todas telas pra achar defeitos e botões". As 129 telas e estados do teste foram abertas no KVStage compilado para Linux, e os botões e knobs de cada tipo de tela foram clicados com o mouse de verdade.
 - **Listas das telas pretas (STAGE):** clicar no meio de uma frase abria uma busca com "undefined" e "nada encontrado", em vez da lista de bancos, pianos, sons e motores. O teclado também não buscava. O HISE lia uma variável da raiz com o mesmo nome (`k`) no lugar da tecla. Agora a lista abre no item atual, e digitar busca.
