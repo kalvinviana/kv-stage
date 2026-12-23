@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 22:52 (versão 0.36.2). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 23:17 (versão 0.36.2). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**60 pendentes.**
+**59 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (51)
+## No PC: tocar, ouvir e atualizar (50)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -19,7 +19,6 @@ Planilha: Atualizada em 22/12/2026 às 22:52 (versão 0.36.2). A aba 'O que falt
 | 85 | Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) | Alta | Testar no PC | 4 Motores de síntese | PR #79 · 0.23-0.26 | 21/12: o ANALOG é o motor padrão; mudou um pouco o som de quem usa ele. |
 | 115 | Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos | Alta | Aguardando você | 4 Motores de síntese | PR #99 · 0.32.0 | Pedido do Kalvin de 22/12: mais realismo e corpo, estéreo e mono. Página com antes e agora de 33 músicas. No PC: SETTINGS, REALISMO (Desligado, Médio, Cheio); recompilar o nó do HISE e exportar o .exe. Medir a CPU com o kv-bench (KV_REALISMO=1). Detalhes em docs/realismo.md. 22/12: ouviu a 1ª versão: melhorou, falta realismo, e havia ruído ou saturação em algumas faixas (corrigido: a mixagem saturava). As 33 demos soaram "toque de celular": feitas 11 músicas em banda (tools/banda), na mesma página; falta ele ouvir. 22/12, 3ª parte: comparado com as bibliotecas Nord do Kalvin; corrigidos a força e o timbre dos pianos (soavam abafados) e a nota segura que emudecia no synth; o Clavinet toca gravação. A página compara o modelo do KV com a gravação da Nord. |
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
-| 130 | Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere | Alta | Testar no PC | 7 Performance e integração | PR #120 e #121 | 22/12, pedido do Kalvin ("um comando só faz tudo"). Compila o nó e o KVStage.exe pelo HISE sem abrir a janela; -SoVer só mostra o que falta. Testado num Windows do GitHub com um HISE de mentira; falta provar com o HISE de verdade. Também leva ao PC as imagens do painel, que o atualizador não copiava. 22/12, primeira rodada no PC: atualizou para a 0.36.0 e compilou o nó (KVStage22); parou no .exe com "Missing parameter: OutputBoost", porque o projeto salvo não tinha os parâmetros novos. O PR #121 completa o projeto sozinho. |
 | 132 | Ver no PC as telas corrigidas: botões inteiros no EDITAR, maximizar e restaurar, e botões de texto legíveis | Alta | Testar no PC | 7 Performance e integração | PR #124 · 0.36.1 | 22/12, duas capturas do Kalvin com o .exe da 0.36.0. O EDITAR mostrava só o quarto de cima dos botões giratórios; maximizada, a tela ficava no canto; restaurada, saía cortada. Conferido na nuvem com o KVStage compilado para Linux. O build/Atualizar-Tudo.ps1 gera o .exe novo; não precisa recompilar o nó. |
 | 133 | Trocar de piano várias vezes com notas soando: o som não pode mais sumir | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12, relato do Kalvin ("importei tudo que esta pasta nord e ficou mudo"). Duas trocas de piano com uma nota soando davam 3 erros seguidos e o motor se calava até reabrir o programa. Repetido na nuvem com 5 pianos da pasta dele. |
 | 134 | Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12: os 936 programas importados e os A01 a A03 não estavam no disco. O HISE gravava com atraso e fora da pasta. O que foi gravado antes pelo .exe se perdeu e precisa ser feito de novo. |

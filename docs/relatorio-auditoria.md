@@ -14,10 +14,10 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Hoje |  |
 |---|---|
 | Versão | 0.36.2 (22/12/2026, PR #125): o som não some mais ao trocar de piano, e os programas importados são gravados |
-| Último teste no PC | 22/12/2026, 0.35.0 build 303, build/Testar-KV.ps1 (19:47), navegador fechado: Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,7%, mas bloco 128 com 43,2%, bloco 64 com 50,7% e 96 kHz com 96,9%, mais que dez minutos antes. Com os testes rodando, na mesma noite: 93-94 °C e processador de uns 3,9 para 2,5 a 3,0 GHz |
-| Itens da auditoria em aberto | 30 (2 de 11 achados, 18 de 32 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 60, 13 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 22:52 (versão 0.36.2) |
+| Último teste no PC | 22/12/2026, 0.36.0 build 317, build/Atualizar-Tudo.ps1 (21:29), navegador fechado: Comando único até o fim em 15 min: nó KVStage23, KVStage.exe das 21:28, programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 0 ATENÇÃO, 0 FALHOU. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,2%, bloco 128 com 29,2%, bloco 64 com 31,5% e 96 kHz com 56,7% |
+| Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 32 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 59, 12 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 23:17 (versão 0.36.2) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 51%** (31 de 61 itens fechados).
+**Auditoria concluída: 52%** (32 de 61 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 14 | 32 | 44% |
+| Correções | 15 | 32 | 47% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **31** | **61** | **51%** |
+| **Total** | **32** | **61** | **52%** |
 
-Esperando só o teste no PC: 12 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.26, 6.27, 6.28, 6.29, P1, P2). Com eles aprovados, o total vai a 70%.
+Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.27, 6.28, 6.29, P1, P2). Com eles aprovados, o total vai a 70%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -108,6 +108,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | 0.36.2 | 22/12/2026 | #125 | — | — | o som não some mais ao trocar de piano, e os programas importados são gravados |
+| sem versão | 22/12/2026 | #123 | — | — | o comando único não acusa mais pendência falsa |
 | 0.36.1 | 22/12/2026 | #124 | — | — | falhas de desenho das telas |
 | sem versão | 22/12/2026 | #119 | — | — | teste do PC mais preciso, com calor e ventoinha |
 | sem versão | 22/12/2026 | #121 | — | — | o comando único completa o projeto do HISE |
@@ -191,6 +192,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Data | Versão | Teste | Resultado | Situação |
 |---|---|---|---|---|
+| 22/12/2026 | 0.36.0 build 317 | build/Atualizar-Tudo.ps1 (21:29), navegador fechado | Comando único até o fim em 15 min: nó KVStage23, KVStage.exe das 21:28, programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 0 ATENÇÃO, 0 FALHOU. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,2%, bloco 128 com 29,2%, bloco 64 com 31,5% e 96 kHz com 56,7% | Ok |
 | 22/12/2026 | 0.35.0 build 303 | build/Testar-KV.ps1 (19:47), navegador fechado | Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,7%, mas bloco 128 com 43,2%, bloco 64 com 50,7% e 96 kHz com 96,9%, mais que dez minutos antes. Com os testes rodando, na mesma noite: 93-94 °C e processador de uns 3,9 para 2,5 a 3,0 GHz | Calor provável; o teste novo anota (tarefa 131) |
 | 22/12/2026 | 0.34.2 build 300 | build/Testar-KV.ps1 (19:37), navegador fechado | Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA, bloco 480: 31,1% (58,8% na 0.29.0); bloco 128: 31,8% (50,9%); 96 kHz: 62,5% (101,2%) | Ok |
 | 22/12/2026 | 0.34.2 build 300 | build/Testar-KV.ps1 (19:10), Chrome aberto | 8 OK, 3 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA, bloco 480: 40,9% (58,8% na 0.29.0); bloco 128: 39,5% (50,9%). O KV Stage ainda não foi aberto com este motor: o diag.txt é do build 202 | Ok; falta gerar o .exe novo e tocar |
@@ -403,7 +405,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.22 | Botões, listas e visores do STAGE, EDITAR, SETTINGS e BOUTIQUE: duplo clique, LEDs, valores velhos no STAGE e espaçamento | PR #113 | **Testar no PC** (tarefa 126) | 0.34.1 | 22/12: achados pelo teste que clica em tudo; o som não muda |
 | 6.23 | Bend, roda e pedal presos ao abrir um programa que não os aceita | PR #115 | **Feito** | 0.34.2 | 22/12: achado pelo kv-golden sujeira. O gesto de soltar era ignorado; agora o motor solta sozinho quando o programa deixa de aceitar. |
 | 6.24 | Botões do painel: borda do fader cortada, sombra de um quadro vazando no seguinte, sombra girando com o knob | PR #116 | **Testar no PC** (tarefa 127) | 0.35.0 | 22/12: achados pelo Kalvin no fader do SYN D; tools/qa/sombras.py confere todas as tiras em todo PR |
-| 6.26 | Atualizador: imagens do painel não chegavam ao PC, e scripts novos entravam com a dll velha enquanto o GitHub gerava a nova | PR #120 | **Testar no PC** (tarefa 130) | sem versão | 22/12: as 12 tiras de imagem da 0.35.0 estavam faltando em C:\KV\KVStage\Images; agora o atualizador copia as imagens e espera a dll da versão certa |
+| 6.26 | Atualizador: imagens do painel não chegavam ao PC, e scripts novos entravam com a dll velha enquanto o GitHub gerava a nova | PR #120 | **Feito** | sem versão | 22/12: as 12 tiras de imagem da 0.35.0 estavam faltando em C:\KV\KVStage\Images; agora o atualizador copia as imagens e espera a dll da versão certa |
 | 6.27 | Telas: botões do EDITAR cortados, janela que não acompanhava o maximizar e o restaurar, e botões de texto apagados | PR #124 | **Testar no PC** (tarefa 132) | 0.36.1 | 22/12: achados pelo Kalvin em duas capturas. O simulador escondia o corte; agora o testar-telas.js acusa. |
 | 6.28 | Motor mudo até reabrir depois de duas trocas de piano com notas soando | PR #125 | **Testar no PC** (tarefa 133) | 0.36.2 | 22/12: a nota antiga era lida no piano novo, que tem menos gravações. Agora ela some antes de o piano novo entrar, e um motor calado tenta de novo a cada segundo |
 | 6.29 | IMPORTAR TUDO, STORE e SAVE PROG diziam que gravaram, mas o arquivo não ia para a pasta de programas | PR #125 | **Testar no PC** (tarefa 134) | 0.36.2 | 22/12: agora grava na hora, no arquivo certo, confere no disco e avisa se falhou; tools/qa/testar-programas.js em todo PR |
@@ -471,11 +473,10 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
 9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-10. Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere (Testar no PC, tarefa 130)
-11. Ver no PC as telas corrigidas: botões inteiros no EDITAR, maximizar e restaurar, e botões de texto legíveis (Testar no PC, tarefa 132)
-12. Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC, tarefa 133)
-13. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
-14. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+10. Ver no PC as telas corrigidas: botões inteiros no EDITAR, maximizar e restaurar, e botões de texto legíveis (Testar no PC, tarefa 132)
+11. Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC, tarefa 133)
+12. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
+13. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

@@ -11,6 +11,11 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Teste:** `tools/qa/testar-programas.js` importa, grava e abre programas em todo PR. Com o catálogo real do Kalvin, os 936 foram gravados, cada um com as suas seções.
 - O som só é diferente nas trocas em que antes dava erro. Nenhum parâmetro novo. **Precisa da `kv_nord.dll` nova e de exportar o `.exe`; o nó continua o mesmo.**
 
+## Sem versão nova (22/12/2026, PR #123): o comando único não acusa mais pendência falsa
+- O `build/Atualizar-Tudo.ps1` foi até o fim no PC pela primeira vez (21:29): nó e `KVStage.exe` da 0.36.0, 10 OK e 0 falhou em 15 minutos. Mas terminou em amarelo, porque o GitHub publicou outro motor enquanto ele trabalhava.
+- Agora a conferência do fim compara com o que entrou naquela rodada. O que saiu depois aparece só como aviso e entra na próxima.
+- O motor, o som, os parâmetros e as telas não mudam.
+
 ## 0.36.1 (22/12/2026, PR #124): falhas de desenho das telas
 - Achadas pelo Kalvin no primeiro `.exe` da 0.36.0, em duas capturas de tela.
 - **Botões cortados no EDITAR:** nas 9 páginas aparecia só o quarto de cima de cada botão giratório. O HISE desenha a imagem no tamanho fixo dela, sem olhar o espaço do botão: 74 pontos num espaço de 46 a 64. Agora a imagem acompanha o tamanho.
