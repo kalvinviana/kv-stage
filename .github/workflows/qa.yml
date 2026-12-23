@@ -36,6 +36,8 @@ jobs:
         run: node tools/qa/testar-botoes.js
       - name: Luzes do STAGE e visores da BOUTIQUE ao vivo
         run: node tools/qa/testar-aovivo.js
+      - name: Abertura no SETTINGS, com o OTIMIZAR O PC
+        run: node tools/qa/testar-abertura.js
       - name: IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa
         run: node tools/qa/testar-programas.js
       - name: Nenhuma sombra ou brilho dos botões cortado
@@ -70,7 +72,7 @@ jobs:
       - name: Testar-KV.ps1 com calor e ventoinha, com programas de mentira
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\qa\testar-sensores.ps1
-      - name: Otimizar-Windows.ps1, com atalho e tarefas pausadas enquanto o KV Stage está aberto
+      - name: Otimizar-Windows.ps1 e Analisar-PC.ps1, com tarefas e KV Stage de mentira
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\qa\testar-otimizar.ps1
   motor:

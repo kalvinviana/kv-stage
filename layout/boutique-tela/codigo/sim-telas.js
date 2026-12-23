@@ -128,7 +128,9 @@ const Content = {
   getScreenBounds: () => [0, 0, cfg.monitor[0], cfg.monitor[1]],
 };
 // disco de mentira: o que está em cfg.arquivos e o que o script gravar
-const disco = Object.assign({}, cfg.arquivos), limpo = (p) => String(p).replace(/\\/g, '/');
+// (o KV abre no SETTINGS; aqui ele abre no STAGE, a não ser que o teste diga outra coisa no abertura.json)
+const discoInicial = () => Object.assign({ 'C:/KV/KVStage/kvnord/abertura.json': '{"tela":0,"otimizar":0}' }, cfg.arquivos);
+const disco = discoInicial(), limpo = (p) => String(p).replace(/\\/g, '/');
 const semNada = { get: (o, k) => k in o ? o[k] : () => undefined };
 const arquivo = (p = '') => new Proxy({
   isFile: () => limpo(p) in disco, isDirectory: () => Object.keys(disco).some((k) => k.startsWith(limpo(p) + '/')),
@@ -187,7 +189,7 @@ const novoModo = () => Object.keys(atributos).map(Number).filter((i) => i > 100)
 const amb = {
   Content, G, comp, include() {},
   Colours: { white: 0xFFFFFFFF, black: 0xFF000000, withAlpha: (c, a) => (((Math.round(a * 255) & 255) << 24) | (c & 0xFFFFFF)) >>> 0, mix: (a) => a },
-  Engine: new Proxy({ getCpuUsage: () => 18, doubleToString: (v, d) => Number(v).toFixed(d), createTimerObject: cronometro, getUptime: () => agora / 1000, saveUserPreset: gravarPreset, loadUserPreset: abrirPreset, getVersion: () => VERSAO, isPlugin: () => false, getStringWidth: (t, n, s, sp) => { ctx.font = cssFont(n, s); return ctx.measureText(t).width; } }, { get: (o, k) => k in o ? o[k] : () => undefined }),
+  Engine: new Proxy({ getCpuUsage: () => 18, doubleToString: (v, d) => Number(v).toFixed(d), createTimerObject: cronometro, createBackgroundTask: () => ({ runProcess(p, a) { chamados.push(`programa: ${p} ${a.join(' ')}`); } }), getUptime: () => agora / 1000, saveUserPreset: gravarPreset, loadUserPreset: abrirPreset, getVersion: () => VERSAO, isPlugin: () => false, getStringWidth: (t, n, s, sp) => { ctx.font = cssFont(n, s); return ctx.measureText(t).width; } }, { get: (o, k) => k in o ? o[k] : () => undefined }),
   Settings: new Proxy({ getZoomLevel: () => zoom, setZoomLevel(z) { zoom = z; }, getAvailableDeviceTypes: () => [], getAvailableDeviceNames: () => [], getAvailableBufferSizes: () => [], getAvailableSampleRates: () => [], getCurrentAudioDevice: () => 'UR22', getCurrentAudioDeviceType: () => 'ASIO', getCurrentSampleRate: () => 48000 }, { get: (o, k) => k in o ? o[k] : () => undefined }),
   FileSystem: new Proxy({
     UserPresets: 'PRESETS', UserHome: 'CASA', AppData: 'APPDATA', fromAbsolutePath: arquivo, getFolder: arquivo,
@@ -233,7 +235,7 @@ const novoApp = () => (fabrica = fabrica || new Function(...Object.keys(amb), co
 function recomecar() {
   lista.length = 0; for (const k of Object.keys(porId)) delete porId[k];
   for (const k of Object.keys(disco)) delete disco[k];
-  Object.assign(disco, cfg.arquivos); timers.clear(); agora = 0; zoom = 1; ui = [1540, 1236]; chamados.length = 0;
+  Object.assign(disco, discoInicial()); timers.clear(); agora = 0; zoom = 1; ui = [1540, 1236]; chamados.length = 0;
   return novoApp();
 }
 // ordem de pintura (e, ao contrário, a de quem recebe o clique)

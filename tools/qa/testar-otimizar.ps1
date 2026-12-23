@@ -1,17 +1,17 @@
-﻿# Testa o build\Otimizar-Windows.ps1 num Windows de verdade: o atalho, e a pausa das tarefas agendadas enquanto o
-# KV Stage esta aberto. Usa uma tarefa e um KVStage.exe de mentira numa pasta temporaria.
+﻿# Testa o build\Otimizar-Windows.ps1 num Windows de verdade: a pausa das tarefas agendadas enquanto o KV Stage
+# esta aberto, a volta quando ele fecha, e a lista do build\Analisar-PC.ps1. Usa uma tarefa e um KVStage.exe de mentira numa pasta temporaria.
 # Uso: powershell -ExecutionPolicy Bypass -File tools\qa\testar-otimizar.ps1
 $ErrorActionPreference = 'Stop'
 $script = (Get-Item (Join-Path $PSScriptRoot '..\..\build\Otimizar-Windows.ps1')).FullName
 $raiz = Join-Path ([IO.Path]::GetTempPath()) ('kv otim ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $app = Join-Path $raiz 'KVStage\Binaries'
-New-Item -ItemType Directory -Force $app, "$raiz\backup" | Out-Null
+New-Item -ItemType Directory -Force $app, "$raiz\backup", "$raiz\KVStage\kvnord" | Out-Null
 $exe = Join-Path $app 'KVStage.exe'
 Add-Type -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'class P { [System.STAThread] static void Main() { System.Windows.Forms.Application.Run(new System.Windows.Forms.Form()); } }'
 $tarefa = 'kv-teste-' + (Split-Path $raiz -Leaf).Split(' ')[2]
 $desligada = "$tarefa-desligada"
 $acao = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0'
-$hora = New-ScheduledTaskTrigger -Once -At (Get-Date).AddDays(30)
+$hora = New-ScheduledTaskTrigger -Once -At (Get-Date).AddDays(30) -RepetitionInterval (New-TimeSpan -Minutes 1)
 foreach ($n in $tarefa, $desligada) { Register-ScheduledTask -TaskName $n -Action $acao -Trigger $hora | Out-Null }
 Disable-ScheduledTask -TaskName $desligada | Out-Null
 $falhas = 0
@@ -24,25 +24,44 @@ function Estado($n) { "$((Get-ScheduledTask -TaskName $n).State)" }
 function Espera($cond) { $fim = (Get-Date).AddSeconds(30); while (-not (& $cond) -and (Get-Date) -lt $fim) { Start-Sleep -Milliseconds 500 }; [bool](& $cond) }
 function Fechar { Get-Process KVStage -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force }
 $runOnce = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
-function Marca { (Get-ItemProperty $runOnce -ErrorAction SilentlyContinue).KVStageReligarTarefas }
+function Marca { (Get-ItemProperty $runOnce -ErrorAction SilentlyContinue).KVStageVoltarWindows }
 $pausadas = "$raiz\backup\tarefas-pausadas.txt"
-$atalho = Join-Path ([Environment]::GetFolderPath('Desktop')) 'KV Stage.lnk'
-$tinhaAtalho = Test-Path $atalho
-if ($tinhaAtalho) { Write-Host 'ja ha um atalho KV Stage na area de trabalho: rode este teste em outro PC' -ForegroundColor Yellow; exit 1 }
+function Plano { (powercfg /getactivescheme) | Out-String }
+$analise = "$raiz\KVStage\kvnord\pc-analise.json"
+function Analisar {
+    $ErrorActionPreference = 'Continue'
+    Remove-Item $analise -Force -ErrorAction SilentlyContinue
+    $script:tela = (& powershell -NoProfile -ExecutionPolicy Bypass -File ($script -replace 'Otimizar-Windows', 'Analisar-PC') -Raiz $raiz -Segundos 2 @args 2>&1 | Out-String)
+    Write-Host $tela
+    if (Test-Path $analise) { Get-Content $analise -Raw | ConvertFrom-Json }
+}
 try {
-    Rodar -Instalar -Pausar "$tarefa,$desligada,nao-existe-$tarefa"
-    Confere 'atalho criado' (Test-Path $atalho)
-    $a = (New-Object -ComObject WScript.Shell).CreateShortcut($atalho)
-    Confere 'atalho roda o otimizador' ($a.Arguments -match 'Otimizar-Windows\.ps1' -and $a.IconLocation -like '*KVStage.exe,0')
+    Rodar -Pausar "$tarefa,$desligada,nao-existe-$tarefa"
     Confere 'lista so com as tarefas que existem' (((Get-Content "$raiz\pausar-ao-tocar.txt") -join ',') -eq "$tarefa,$desligada")
-    Confere 'instalar nao abre o KV Stage nem pausa' (-not (Get-Process KVStage -ErrorAction SilentlyContinue) -and (Estado $tarefa) -eq 'Ready')
+    Confere 'guardar a lista nao abre o KV Stage nem pausa' (-not (Get-Process KVStage -ErrorAction SilentlyContinue) -and (Estado $tarefa) -eq 'Ready')
+
+    $r = Analisar
+    Confere 'analise sem otimizar: 8 linhas, sem mudar nada' ($r -and @($r.itens).Count -eq 8 -and $r.otimizado -eq 0 -and (Plano) -eq $planoAntes -and (Estado $tarefa) -eq 'Ready')
+    Confere 'toda linha tem nome, texto e peso' (@($r.itens | Where-Object { $_.n -and $_.v -and $_.p -in 0, 1, 2 }).Count -eq 8)
+    Confere 'mostra a tarefa que roda toda hora' ("$(($r.itens | Where-Object { $_.n -eq 'TAREFAS AUTOMATICAS' }).v)" -like "*$tarefa*")
+    Confere 'mediu o processador' ("$(($r.itens | Where-Object { $_.n -eq 'ANTIVIRUS' }).v)" -like 'usa *')
+
+    # como o KV Stage faz: ele ja aberto, a analise otimiza e nao abre outro
+    Start-Process $exe
+    $r = Analisar -Otimizar
+    Confere 'analise com otimizar: plano e tarefas' ($r.otimizado -eq 1 -and ($r.itens | Where-Object { $_.n -eq 'ENERGIA' }).p -eq 0 -and (Estado $tarefa) -eq 'Disabled')
+    Confere 'KV Stage aberto com prioridade alta' ("$(@(Get-Process KVStage)[0].PriorityClass)" -eq 'High' -and @(Get-Process KVStage).Count -eq 1)
+    Fechar
+    Confere 'fechou: tarefa e plano voltam sozinhos' (Espera { (Estado $tarefa) -eq 'Ready' -and (Plano) -eq $planoAntes })
+    Espera { -not (Marca) } | Out-Null
 
     Rodar
     Confere 'abriu o KV Stage' (@(Get-Process KVStage -ErrorAction SilentlyContinue).Count -eq 1)
     Confere 'tarefa pausada com ele aberto' ((Estado $tarefa) -eq 'Disabled')
-    Confere 'marcada para voltar no proximo inicio do Windows' ("$(Marca)" -match '-Religar')
+    Confere 'marcada para voltar no proximo inicio do Windows' ("$(Marca)" -match '-Desfazer')
     Rodar
-    Confere 'rodar de novo nao abre outro' (@(Get-Process KVStage -ErrorAction SilentlyContinue).Count -eq 1)
+    $vigias = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*-Vigiar*' -and $_.CommandLine -like "*$raiz*" })
+    Confere 'rodar de novo nao abre outro KV Stage nem outro vigia' (@(Get-Process KVStage -ErrorAction SilentlyContinue).Count -eq 1 -and $vigias.Count -eq 1)
     Fechar
     Confere 'fechou: a tarefa volta sozinha' (Espera { (Estado $tarefa) -eq 'Ready' })
     Confere 'a que ja estava desligada continua desligada' ((Estado $desligada) -eq 'Disabled')
@@ -56,18 +75,17 @@ try {
     Confere 'sem o vigia, continua pausada e anotada' ((Estado $tarefa) -eq 'Disabled' -and (Test-Path $pausadas))
     $c = Marca
     cmd /c $c
-    Confere 'o comando do proximo inicio religa' (Espera { (Estado $tarefa) -eq 'Ready' })
+    Confere 'o comando do proximo inicio religa e volta o plano' (Espera { (Estado $tarefa) -eq 'Ready' -and (Plano) -eq $planoAntes })
 
     Rodar
     Rodar -Desfazer
     Confere 'desfazer religa' ((Estado $tarefa) -eq 'Ready')
-    Confere 'desfazer volta o plano de energia' (((powercfg /getactivescheme) | Out-String) -eq $planoAntes)
+    Confere 'desfazer volta o plano de energia' ((Plano) -eq $planoAntes)
 } finally {
     Fechar
     if ($falhas) { Write-Host $tela }
     foreach ($n in $tarefa, $desligada) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
-    Remove-Item $atalho -Force -ErrorAction SilentlyContinue
-    Remove-ItemProperty $runOnce KVStageReligarTarefas -ErrorAction SilentlyContinue
+    Remove-ItemProperty $runOnce KVStageVoltarWindows -ErrorAction SilentlyContinue
 }
 Start-Sleep -Seconds 4
 Remove-Item -Recurse -Force $raiz -ErrorAction SilentlyContinue

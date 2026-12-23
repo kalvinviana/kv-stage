@@ -4070,8 +4070,12 @@ inline function audioEstado()
 	if (!audioAberto()) return "sem audio aberto";
 	return Settings.getCurrentAudioDeviceType() + ": " + Settings.getCurrentAudioDevice();
 }
-const var SettingsPanel = Content.addPanel("SettingsPanel", 220, 170);
-SettingsPanel.setPosition(220, 170, 1100, 760);
+// OTIMIZAR O PC (0.37.0): o que o build/Analisar-PC.ps1 achou. "fase": 0 parado, 1 olhando, 2 otimizando
+const var PCO = {fase: 0, espera: 0, resumo: "", hora: "", itens: []};
+const var PCO_COR = [0xFF4CC46A, 0xFFFFC040, 0xFFFF5A4A];
+const var PCO_PESO = ["LEVE", "ATENCAO", "PESADO"];
+const var SettingsPanel = Content.addPanel("SettingsPanel", 220, 100);
+SettingsPanel.setPosition(220, 100, 1100, 1036);
 SettingsPanel.set("saveInPreset", false);
 SettingsPanel.set("allowCallbacks", "Clicks Only");
 SettingsPanel.set("visible", false);
@@ -4153,7 +4157,37 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.setFont("Arial", 12);
 	g.drawMultiLineText("O mic e a entrada do dispositivo acima (ASIO: entradas 1-2 da interface; Windows Audio: o mic padrao de gravacao do Windows).", [30, 546], 440, "left", 1);
 	g.drawMultiLineText("Vale para todos os programas. Se o som apertar com tudo ligado, use um valor menor.", [240, 698], 190, "left", 1);
-	g.drawMultiLineText("Corpo, estereo e variacao entre as notas em todos os motores. Usa mais CPU.", [662, 698], 220, "left", 1);
+	g.drawMultiLineText("Corpo, estereo e variacao entre as notas em todos os motores. Usa mais CPU.", [662, 698], 400, "left", 1);
+	// otimizar o PC: uma linha para cada coisa que pode atrapalhar o som, com o peso dela
+	g.setColour(0x40FFFFFF);
+	g.drawLine(20, 1080, 752, 752, 1);
+	g.setFont("Arial Bold", 17);
+	g.setColour(0xFFFF6A5A);
+	g.drawAlignedText("OTIMIZAR O PC", [30, 762, 200, 24], "left");
+	g.setFont("Arial", 14);
+	g.setColour(PCO.fase > 0 ? 0xFFFFC040 : 0xFFFFFFFF);
+	g.drawFittedText(PCO.fase == 2 ? "otimizando e vendo o que pesa..." : (PCO.fase == 1 ? "vendo o que pesa..." : PCO.resumo), [240, 762, 640, 24], "left", 1, 0.8);
+	g.setColour(0xFFB0B0B0);
+	if (PCO.hora != "") g.drawAlignedText("visto as " + PCO.hora, [890, 762, 180, 24], "right");
+	for (i = 0; i < Math.min(PCO.itens.length, 8); i++)
+	{
+		var pi = PCO.itens[i];
+		var pp = Math.range(Math.round(pi.p), 0, 2);
+		var px = 30 + Math.floor(i / 4) * 530;
+		var py = 794 + (i % 4) * 32;
+		g.setColour(0xFF222222);
+		g.fillRoundedRectangle([px, py, 510, 28], 4);
+		g.setColour(PCO_COR[pp]);
+		g.fillRoundedRectangle([px, py, 5, 28], 2);
+		g.setFont("Arial Bold", 11);
+		g.drawAlignedText(PCO_PESO[pp], [px + 14, py, 62, 28], "left");
+		g.setColour(0xFFFFFFFF);
+		g.setFont("Arial Bold", 12);
+		g.drawFittedText(pi.n, [px + 78, py, 142, 28], "left", 1, 0.8);
+		g.setColour(0xFFD0D0D0);
+		g.setFont("Arial", 13);
+		g.drawFittedText(pi.v, [px + 224, py, 280, 28], "left", 2, 0.75);
+	}
 });
 
 // relê a lista de pianos e as gravações dos pianos elétricos
@@ -5607,7 +5641,7 @@ const var SET_ACCEPT = [
 	setButton("SetExpr", "PEDAL EXPRESSAO", 810, 626, 240, true)
 ];
 const var SET_ACCEPT_P = ["AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
-const var SetClose = setButton("SetClose", "FECHAR", 900, 700, 180, false);
+const var SetClose = setButton("SetClose", "FECHAR", 810, 984, 240, false);
 // microfone do VOCODER: que entrada e quanto ganho
 inline function setCombo(id, items, x, y, w)
 {
@@ -5768,6 +5802,94 @@ inline function onSettingsBtn(component, value)
 	if (SettingsPanel.get("visible")) SettingsPanel.set("visible", false);
 	else settingsShow();
 }
+// ---------- OTIMIZAR O PC (0.37.0) ----------
+// O build/Analisar-PC.ps1 roda escondido, vê o que pesa no PC e grava pc-analise.json; com -Otimizar ele
+// antes deixa o Windows pronto para tocar (plano de energia, USB, prioridade, tarefas em pausa), e tudo
+// volta sozinho quando o KV fecha. O que fazer ao abrir fica em abertura.json; sem ele, vale os dois.
+const var PCO_SCRIPT = FileSystem.fromAbsolutePath(KV_ROOT + "/kv-stage/build/Analisar-PC.ps1");
+const var PCO_ARQ = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/pc-analise.json");
+const var ABRE_ARQ = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/abertura.json");
+const var ABRE = {tela: 1, otimizar: 1};
+const var PCO_ESPERA = 180; // batidas de 0,5 s até desistir
+inline function abreLer()
+{
+	if (!ABRE_ARQ.isFile()) return;
+	local o = ABRE_ARQ.loadAsObject();
+	if (!isDefined(o)) return;
+	if (isDefined(o.tela)) ABRE.tela = o.tela;
+	if (isDefined(o.otimizar)) ABRE.otimizar = o.otimizar;
+}
+abreLer();
+const var PcoTask = Engine.createBackgroundTask("KVAnalisarPC");
+const var PcoTimer = Engine.createTimerObject();
+// a resposta vem pelo arquivo; o que o programa escreve na tela não interessa
+const var PCO_SAIDA = function(tarefa, acabou, texto) {};
+inline function pcoFim(resumo)
+{
+	PCO.fase = 0;
+	PCO.resumo = resumo;
+	SettingsPanel.repaint();
+}
+inline function pcoRodar(otimiza)
+{
+	if (PCO.fase > 0) return;
+	if (!PCO_SCRIPT.isFile())
+	{
+		pcoFim("falta a pasta kv-stage em " + KV_ROOT + ": rode o comando de atualizar");
+		return;
+	}
+	if (PCO_ARQ.isFile()) PCO_ARQ.deleteFileOrDirectory();
+	PCO.fase = otimiza ? 2 : 1;
+	PCO.espera = PCO_ESPERA;
+	local args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", PCO_SCRIPT.toString(0), "-Raiz", KV_ROOT];
+	if (otimiza) args.push("-Otimizar");
+	PcoTask.runProcess("powershell.exe", args, PCO_SAIDA);
+	PcoTimer.startTimer(500);
+	SettingsPanel.repaint();
+}
+PcoTimer.setTimerCallback(function()
+{
+	PCO.espera -= 1;
+	if (PCO_ARQ.isFile())
+	{
+		this.stopTimer();
+		var o = PCO_ARQ.loadAsObject();
+		if (isDefined(o) && isDefined(o.itens))
+		{
+			PCO.itens = o.itens;
+			PCO.hora = o.hora;
+			pcoFim(o.resumo);
+		}
+		else pcoFim("nao consegui ler a analise: aperte VER DE NOVO");
+	}
+	else if (PCO.espera <= 0)
+	{
+		this.stopTimer();
+		pcoFim("o Windows nao respondeu: aperte VER DE NOVO");
+	}
+});
+const var SetPcoOtim = setButton("SetPcoOtim", "OTIMIZAR AGORA", 30, 936, 240, false);
+const var SetPcoVer = setButton("SetPcoVer", "VER DE NOVO", 290, 936, 240, false);
+const var SetPcoAuto = setButton("SetPcoAuto", "OTIMIZAR AO ABRIR", 550, 936, 240, true);
+const var SetPcoTela = setButton("SetPcoTela", "ABRIR NESTA TELA", 810, 936, 240, true);
+SetPcoAuto.setValue(ABRE.otimizar);
+SetPcoTela.setValue(ABRE.tela);
+inline function onPcoRodar(component, value)
+{
+	if (value < 0.5) return;
+	pcoRodar(component == SetPcoOtim);
+}
+SetPcoOtim.setControlCallback(onPcoRodar);
+SetPcoVer.setControlCallback(onPcoRodar);
+inline function onPcoAbre(component, value)
+{
+	ABRE.otimizar = SetPcoAuto.getValue();
+	ABRE.tela = SetPcoTela.getValue();
+	ABRE_ARQ.writeObject(ABRE);
+}
+SetPcoAuto.setControlCallback(onPcoAbre);
+SetPcoTela.setControlCallback(onPcoAbre);
+
 Content.getComponent("Btn_SETTINGS_1").set("isMomentary", true);
 Content.getComponent("Btn_SETTINGS_1").setControlCallback(onSettingsBtn);
 
@@ -6081,3 +6203,10 @@ KV_BULK.on = false;
 KVState.setValue(kvValues);
 mkStart();
 MkTimer.startTimer(250);
+// o KV abre nas configurações (placa, MIDI) e já deixa o PC pronto; os dois se desligam no SETTINGS
+if (!Engine.isPlugin())
+{
+	if (ABRE.tela > 0.5) settingsShow();
+	if (ABRE.otimizar > 0.5) pcoRodar(true);
+	else if (ABRE.tela > 0.5) pcoRodar(false);
+}

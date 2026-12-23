@@ -23,7 +23,7 @@ const programa = (n, i) => ({ nome: n, cat: 'Pop', origem: 'backup.ns4b', pianos
 const ARQUIVOS = {
   [NV + 'irs.txt']: linhas(60, (i) => `Sala ${i}`), [NV + 'wavetables.txt']: linhas(6, (i) => `Tabela ${i}`), [NV + 'fm-nomes.txt']: linhas(40, (i) => `VOZ DX ${i}`),
   [NV + 'irs-gabinete.txt']: linhas(6, (i) => `${i < 4 ? 'Rhodes' : 'Guitarra'}|Falante ${i}`), [NV + 'irs-leslie.txt']: linhas(4, (i) => `Leslie 122|Caixa ${i}`), [NV + 'irs-corpo.txt']: linhas(4, (i) => `Piano|Corpo ${i}`),
-  [NV + 'versao-motor.txt']: 'motor 0.0.0 abc1234 teste', [NV + 'piano-a.txt']: '', [NV + 'settings.json']: '{}',
+  'C:/KV/kv-stage/build/Analisar-PC.ps1': '', [NV + 'versao-motor.txt']: 'motor 0.0.0 abc1234 teste', [NV + 'piano-a.txt']: '', [NV + 'settings.json']: '{}',
   [NV + 'synth-sons.json']: JSON.stringify({ lista: [{ nome: 'Meu synth 1', v: { Cutoff: 800 } }] }), [NV + 'orgao-sons.json']: JSON.stringify({ lista: [{ nome: 'Meu orgao 1', v: { Drawbar4: 5 } }] }),
   [NV + 'nord-programas.json']: JSON.stringify({ lista: Array.from({ length: 13 }, (_, i) => ({ nome: `Nord ${i + 1}`, origem: 'x' })) }),
   [NV + 'catalogo.json']: JSON.stringify({ token: 'x', pasta: 'C:/NORD', pianos: [piano('Royal Grand', 'Grand'), piano('White Grand', 'Grand'), piano('Black Upright', 'Upright'), piano('Bright Tack', 'Upright'), piano('EP1 Deep Timbre', 'Electric')], amostras: [{ nome: 'Strings', cat: 'Strings', path: 'C:/NORD/Strings.nsmp' }, { nome: 'Choir', cat: 'Choir', path: 'C:/NORD/Choir.nsmp' }], programas: [programa('Balada', 1), programa('Funk', 2), programa('Pad', 3)], pacotes: ['backup.ns4b'], erros: [] }),

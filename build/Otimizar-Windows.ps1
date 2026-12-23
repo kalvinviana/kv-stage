@@ -1,32 +1,31 @@
 ﻿<#
-KV Stage - deixa o Windows pronto para tocar sem chiado, e desfaz depois.
+KV Stage - deixa o Windows pronto para tocar sem chiado, e desfaz sozinho quando o KV Stage fecha.
 
-Como rodar (PowerShell; nao precisa ser administrador):
+O KV Stage chama este script sozinho ao abrir (SETTINGS > OTIMIZAR AO ABRIR) e no botao OTIMIZAR AGORA, pelo
+build\Analisar-PC.ps1. A mao (PowerShell; nao precisa ser administrador):
   Antes de tocar:  powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1
-  Depois de tocar: powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer
-
-Uma vez so, para abrir ja otimizado com dois cliques (cria o atalho "KV Stage" na area de trabalho):
-  powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Instalar
+  Desfazer ja:     powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer
 
 Opcoes:
   -Desfazer     volta o plano de energia e a economia do USB como estavam antes, e religa as tarefas pausadas
-  -Instalar     cria o atalho e sai, sem abrir o KV Stage
-  -Pausar nome  com -Instalar: tarefa agendada do Windows para pausar enquanto o KV Stage estiver aberto
-                (pode repetir com virgula). A lista fica em C:\KV\pausar-ao-tocar.txt, um nome por linha
-  -Religar      so religa as tarefas pausadas (o proprio script usa)
   -SemAbrir     nao abre o KV Stage (so ajusta o Windows e a prioridade, se ele ja estiver aberto)
   -Exe <arq>    caminho do KV Stage.exe, se ele nao estiver dentro de C:\KV\KVStage
   -Raiz D:\KV   outra pasta do KV (padrao: KV_ROOT ou C:\KV)
+Uma vez so (guardam a escolha e saem, sem otimizar nem abrir nada):
+  -Pausar nome        tarefa agendada do Windows para pausar enquanto o KV Stage estiver aberto (pode repetir com
+                      virgula). A lista fica em C:\KV\pausar-ao-tocar.txt, um nome por linha
+  -Antivirus ignorar  o antivirus do Windows deixa de olhar a pasta do KV, e continua ligado para todo o resto.
+                      So este pede administrador. "-Antivirus normal" volta a olhar a pasta
 
 O que faz:
   1. Guarda o plano de energia atual e a economia de energia do USB em C:\KV\backup\otimizar-estado.txt.
   2. Liga o plano "Alto desempenho" do Windows (o processador nao reduz a velocidade no meio do som).
   3. Desliga a "suspensao seletiva do USB" nesse plano (a UR22 nao e desligada para economizar energia).
   4. Avisa se o navegador, o Windows Update ou a bateria podem atrapalhar.
-  5. Pausa as tarefas agendadas de C:\KV\pausar-ao-tocar.txt (se houver) e religa quando o KV Stage fechar. Se o
-     PC desligar no meio, elas voltam na proxima vez que voce entrar no Windows.
-  6. Abre o KV Stage (ou acha o que ja esta aberto) e poe ele com prioridade ALTA.
--Desfazer volta 1 a 3 como estavam e religa as tarefas. A prioridade some sozinha quando o KV Stage fecha.
+  5. Abre o KV Stage (ou acha o que ja esta aberto) e poe ele com prioridade ALTA.
+  6. Pausa as tarefas agendadas de C:\KV\pausar-ao-tocar.txt, se houver.
+Com o KV Stage aberto, tudo volta como estava quando ele fecha. Se o PC desligar no meio, volta na proxima vez que
+voce entrar no Windows. Sem o KV Stage aberto (-SemAbrir), fica assim ate o -Desfazer.
 Nada e apagado e nenhum programa e fechado.
 #>
 param(
@@ -34,10 +33,9 @@ param(
     [switch]$Desfazer,
     [switch]$SemAbrir,
     [string]$Exe = '',
-    [switch]$Instalar,
     [string[]]$Pausar = @(),
-    [switch]$Religar,
-    [int]$Vigiar = 0            # uso interno: espera este processo fechar e religa as tarefas
+    [ValidateSet('', 'ignorar', 'normal')][string]$Antivirus = '',
+    [int]$Vigiar = 0            # uso interno: espera este processo fechar e desfaz
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,15 +62,21 @@ function Parar($texto) {
 # ---------------------------------------------------------------- Tarefas agendadas pausadas enquanto toca
 $ListaPausar = Join-Path $Raiz 'pausar-ao-tocar.txt'
 $Pausadas = Join-Path $PastaBackup 'tarefas-pausadas.txt'
-$ChaveReligar = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
-$NomeReligar = 'KVStageReligarTarefas'
+$ChaveVoltar = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
+$NomeVoltar = 'KVStageVoltarWindows'
 $PowerShellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
 function LinhasDe($arquivo) {
     if (Test-Path $arquivo) { Get-Content $arquivo -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^#' } }
 }
 function KVAberto { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'KV*Stage*' }) }
-function ComandoReligar { '"{0}" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{1}" -Religar -Raiz "{2}"' -f $PowerShellExe, $PSCommandPath, $Raiz }
+# para o proximo inicio do Windows, se o PC desligar com o KV Stage aberto
+function ComandoVoltar { '"{0}" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{1}" -Desfazer -Raiz "{2}"' -f $PowerShellExe, $PSCommandPath, $Raiz }
+
+function VoltarNoInicio {
+    if (-not (Test-Path $ChaveVoltar)) { New-Item $ChaveVoltar -Force | Out-Null }
+    Set-ItemProperty $ChaveVoltar $NomeVoltar (ComandoVoltar)
+}
 
 # Pausa as tarefas da lista. Anota antes de pausar, para nenhuma ficar parada para sempre.
 function PausarTarefas {
@@ -82,8 +86,6 @@ function PausarTarefas {
         if ($t[0].State -eq 'Disabled') { continue }   # ja pausada por nos, ou desligada por voce: nao mexe
         if (@(LinhasDe $Pausadas) -notcontains $nome) { Add-Content $Pausadas $nome -Encoding UTF8 }
         try {
-            if (-not (Test-Path $ChaveReligar)) { New-Item $ChaveReligar -Force | Out-Null }
-            Set-ItemProperty $ChaveReligar $NomeReligar (ComandoReligar)
             $t[0] | Disable-ScheduledTask -ErrorAction Stop | Out-Null
             Ok "tarefa '$nome' pausada; volta sozinha quando o KV Stage fechar"
         } catch { Aviso "nao consegui pausar a tarefa '$nome': $($_.Exception.Message)" }
@@ -99,10 +101,7 @@ function ReligarTarefas {
         catch { $faltou += $nome; Aviso "nao consegui religar a tarefa '$nome': $($_.Exception.Message). Ligue no Agendador de Tarefas do Windows" }
     }
     if ($faltou.Count) { Set-Content $Pausadas $faltou -Encoding UTF8 }
-    else {
-        Remove-Item $Pausadas -Force -ErrorAction SilentlyContinue
-        Remove-ItemProperty $ChaveReligar $NomeReligar -ErrorAction SilentlyContinue
-    }
+    else { Remove-Item $Pausadas -Force -ErrorAction SilentlyContinue }
 }
 
 function PlanoAtivo {
@@ -140,46 +139,40 @@ if ($Vigiar) {
     # escondido, atras do KV Stage: espera ele fechar (e se foi so fechar e abrir de novo, continua esperando)
     Wait-Process -Id $Vigiar -ErrorAction SilentlyContinue
     do { Start-Sleep -Seconds 3 } while (@(KVAberto).Count)
-    ReligarTarefas
-    exit 0
+    $Desfazer = $true
 }
-if ($Religar) { ReligarTarefas; exit 0 }
 
-if ($Instalar) {
-    if ($Pausar.Count) {
-        Passo 'Tarefas para pausar enquanto o KV Stage estiver aberto'
-        # -File entrega "a,b" como um texto so
-        foreach ($nome in @($Pausar | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
-            if (-not (Get-ScheduledTask -TaskName $nome -ErrorAction SilentlyContinue)) { Aviso "nao existe a tarefa '$nome' neste PC; nao entrou na lista"; continue }
-            if (@(LinhasDe $ListaPausar) -notcontains $nome) { Add-Content $ListaPausar $nome -Encoding UTF8 }
-            Ok $nome
-        }
+# ---------------------------------------------------------------- Escolhas de uma vez so
+if ($Pausar.Count) {
+    Passo 'Tarefas para pausar enquanto o KV Stage estiver aberto'
+    # -File entrega "a,b" como um texto so
+    foreach ($nome in @($Pausar | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+        if (-not (Get-ScheduledTask -TaskName $nome -ErrorAction SilentlyContinue)) { Aviso "nao existe a tarefa '$nome' neste PC; nao entrou na lista"; continue }
+        if (@(LinhasDe $ListaPausar) -notcontains $nome) { Add-Content $ListaPausar $nome -Encoding UTF8 }
+        Ok $nome
     }
-    Passo 'Criando o atalho na area de trabalho'
-    $exeAtalho = if ($Exe) { $Exe } else { AcharExe }
-    if (-not $exeAtalho) { Parar "nao achei o KV Stage.exe dentro de $KV" }
-    $shell = New-Object -ComObject WScript.Shell
-    $arq = Join-Path ([Environment]::GetFolderPath('Desktop')) 'KV Stage.lnk'
-    if (Test-Path $arq) {
-        # so troca um atalho que ja abria o KV Stage
-        $velho = $shell.CreateShortcut($arq)
-        if ("$($velho.TargetPath) $($velho.Arguments)" -notmatch 'KV.?Stage[^\\]*\.exe|Otimizar-Windows\.ps1') { $arq = $arq -replace 'KV Stage\.lnk$', 'KV Stage otimizado.lnk' }
-    }
-    $a = $shell.CreateShortcut($arq)
-    $a.TargetPath = $PowerShellExe
-    $a.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Raiz "{1}"' -f $PSCommandPath, $Raiz
-    $a.WorkingDirectory = Split-Path $exeAtalho
-    $a.IconLocation = "$exeAtalho,0"
-    $a.Description = 'Otimiza o Windows e abre o KV Stage'
-    $a.Save()
-    Ok "$arq (abra o KV Stage sempre por ele)"
-    exit 0
 }
+if ($Antivirus) {
+    Passo $(if ($Antivirus -eq 'ignorar') { "Antivirus do Windows: ignorar so a pasta $Raiz" } else { "Antivirus do Windows: voltar a olhar a pasta $Raiz" })
+    Write-Host '   O Windows vai perguntar se pode: responda Sim.'
+    $pasta = $Raiz.TrimEnd('\') -replace "'", "''"
+    # quem nao e administrador nao enxerga a lista: a janela com permissao muda, confere e responde pelo codigo de saida
+    $faz = if ($Antivirus -eq 'ignorar') { "Add-MpPreference -ExclusionPath '$pasta' -ErrorAction Stop; if (@((Get-MpPreference).ExclusionPath) -notcontains '$pasta') { exit 1 }" }
+           else { "Remove-MpPreference -ExclusionPath '$pasta' -ErrorAction Stop; if (@((Get-MpPreference).ExclusionPath) -contains '$pasta') { exit 1 }" }
+    $codigo = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("try { $faz; exit 0 } catch { exit 1 }"))
+    try {
+        $adm = Start-Process $PowerShellExe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList "-NoProfile -EncodedCommand $codigo"
+        if ($adm.ExitCode -eq 0) { Ok 'feito e conferido' } else { Aviso 'o Windows nao aceitou (outro antivirus, ou uma regra deste PC). Nada mudou.' }
+    } catch { Aviso 'sem a permissao de administrador, nada mudou' }
+}
+if ($Pausar.Count -or $Antivirus) { exit 0 }
 
 # ---------------------------------------------------------------- Desfazer
 if ($Desfazer) {
     Passo 'Voltando o Windows como estava antes do otimizador'
-    if (Test-Path $Pausadas) { ReligarTarefas; if (-not (Test-Path $Estado)) { exit 0 } }
+    if (Test-Path $Pausadas) { ReligarTarefas }
+    # o que nao religou tenta de novo no proximo inicio do Windows
+    if (Test-Path $Pausadas) { VoltarNoInicio } else { Remove-ItemProperty $ChaveVoltar $NomeVoltar -ErrorAction SilentlyContinue }
     if (-not (Test-Path $Estado)) { Parar "nao achei $Estado (o otimizador nao foi rodado, ou ja foi desfeito)" }
     $e = @{}
     Get-Content $Estado | ForEach-Object { if ($_ -match '^(\w+)=(.*)$') { $e[$Matches[1]] = $Matches[2].Trim() } }
@@ -300,14 +293,20 @@ if ($proc) {
     if (@(LinhasDe $ListaPausar).Count) {
         Passo 'Pausando as tarefas automaticas enquanto o KV Stage estiver aberto'
         PausarTarefas
-        if (Test-Path $Pausadas) {
-            Start-Process $PowerShellExe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Vigiar {1} -Raiz "{2}"' -f $PSCommandPath, $proc.Id, $Raiz)
-        }
+    }
+    # quem desfaz tudo quando o KV Stage fechar (um so, mesmo rodando de novo)
+    try { VoltarNoInicio } catch { Aviso "nao consegui marcar a volta no proximo inicio do Windows: $($_.Exception.Message)" }
+    $vigia = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*-Vigiar $($proc.Id) *" })
+    if (-not $vigia.Count) {
+        Start-Process $PowerShellExe -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Vigiar {1} -Raiz "{2}"' -f $PSCommandPath, $proc.Id, $Raiz)
     }
 } elseif ($SemAbrir) {
     Aviso 'o KV Stage nao esta aberto, entao a prioridade nao foi mudada'
 }
 
 Write-Host ''
-Write-Host 'Pronto para tocar. Depois, para voltar o Windows como estava:' -ForegroundColor Green
-Write-Host '  powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer'
+if ($proc) { Write-Host 'Pronto para tocar. Quando o KV Stage fechar, o Windows volta sozinho como estava.' -ForegroundColor Green }
+else {
+    Write-Host 'Pronto para tocar. Depois, para voltar o Windows como estava:' -ForegroundColor Green
+    Write-Host '  powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer'
+}
