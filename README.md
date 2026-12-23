@@ -64,6 +64,7 @@ Pronto:
 - [x] SOBREAMOSTRAGEM (desligada, econômica e máxima), que troca tocando sem estalo
 - [x] Um comando só para atualizar, compilar, testar e conferir o PC (`build/Atualizar-Tudo.ps1`)
 - [x] Botões inteiros no EDITAR, tela que acompanha o maximizar e botões de texto legíveis (0.36.1, conferido no PC em 23/12)
+- [x] Abrir direto nas configurações, com o PC já otimizado e a lista do que pesa (0.37.0, conferido no PC em 23/12)
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
@@ -71,7 +72,6 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] Listas das telas pretas abrindo com os itens (e a busca pelo teclado), botões do SETTINGS bem visíveis e as luzes sem passar por cima do EDITAR (0.38.2)
 - [ ] BOUTIQUE com cada fileira de blocos no seu lugar, sem uma tapar a outra (0.38.1)
 - [ ] Abrir um SFZ ou Decent Sampler com round robin e ouvir as gravações se revezando, a subida e a soltura do arquivo (0.38.0)
-- [ ] Abrir direto nas configurações, com o PC já otimizado e a lista do que pesa (0.37.0)
 - [ ] Trocar de programa e de timbre no painel e ouvir o piano, as amostras e os ajustes certos, sem importar a pasta de novo (0.36.3)
 - [ ] Trocar de piano tocando sem o som sumir, e IMPORTAR TUDO, STORE e SAVE PROG gravando de verdade (0.36.2)
 - [ ] MONO e GRAVE MONO no master, para PA ou mesa de um cabo só (0.36.0); precisa recompilar o nó
@@ -100,7 +100,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-63 tarefas pendentes (54 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 34 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+62 tarefas pendentes (53 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 34 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -116,7 +116,6 @@ Prioridade alta:
 - Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
-- Abrir o KV Stage no PC: ele tem que abrir no SETTINGS, otimizar o Windows, mostrar o que pesa e, ao fechar, voltar tudo como estava (Testar no PC)
 - Ver no PC a BOUTIQUE: cada fileira de blocos no seu lugar em todas as abas (Testar no PC)
 - Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC)
 
@@ -385,7 +384,7 @@ linha do processador.
 ## Antes de tocar
 
 Desde a 0.37.0 basta abrir o KV Stage. Ele abre no SETTINGS, com a placa de áudio e o MIDI à mão, e já deixa o
-Windows pronto: plano de energia "Alto desempenho", USB sem economia (a UR22 não é desligada), prioridade alta e
+Windows pronto: plano de energia "Alto desempenho" (ou o seu plano "Palco - ...", se já estiver ligado), USB sem economia (a UR22 não é desligada), prioridade alta e
 tarefas automáticas em pausa. O bloco OTIMIZAR O PC mostra o que está pesando e o que não está. Quando o KV Stage
 fecha, tudo volta como estava. OTIMIZAR AO ABRIR e ABRIR NESTA TELA, no mesmo bloco, desligam cada parte.
 

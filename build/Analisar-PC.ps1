@@ -63,7 +63,7 @@ function Soma($nomes) { $s = 0.0; foreach ($n in $nomes) { if ($usa.ContainsKey(
 $plano = (powercfg /getactivescheme) | Out-String
 $estado = Join-Path $Raiz 'backup\otimizar-estado.txt'
 $nosso = if (Test-Path $estado) { (Get-Content $estado | Where-Object { $_ -match '^plano_mexido=(.+)$' } | Select-Object -First 1) -replace '^plano_mexido=', '' }
-if ($plano -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' -or ($nosso -and $plano -match [regex]::Escape($nosso))) { Item 'ENERGIA' 'alto desempenho ligado' 0 }
+if ($plano -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c|\((Palco|KV Stage)\b' -or ($nosso -and $plano -match [regex]::Escape($nosso))) { Item 'ENERGIA' 'alto desempenho ligado' 0 }
 else { Item 'ENERGIA' 'economia de energia ligada: aperte OTIMIZAR' 1 }
 
 $bateria = $null

@@ -84,6 +84,41 @@ try {
     Confere 'desfazer religa' ((Estado $tarefa) -eq 'Ready')
     Confere 'desfazer volta o plano de energia' ((Plano) -eq $planoAntes)
 
+    # otimizar de novo logo depois de fechar: o vigia do KV que fechou nao pode levar o plano novo nem o original
+    Rodar
+    Fechar
+    Rodar -SemAbrir
+    Start-Sleep -Seconds 12
+    Confere 'fechar e otimizar em seguida: o plano fica' ((Plano) -ne $planoAntes -and (Estado $tarefa) -eq 'Ready' -and -not (Marca))
+    Rodar -Desfazer
+    Confere 'e o desfazer ainda sabe o plano original' ((Plano) -eq $planoAntes)
+
+    # ja num plano de palco: fica nele
+    $palco = [Guid]::NewGuid().ToString()
+    powercfg /duplicatescheme 381b4222-f694-41f0-9685-ff5bb260df2e $palco | Out-Null
+    powercfg /changename $palco 'Palco - teste' | Out-Null
+    powercfg /setactive $palco | Out-Null
+    Rodar -SemAbrir
+    Confere 'plano de palco ligado continua' ((Plano) -match $palco)
+    Rodar -Desfazer
+    Confere 'e continua depois de desfazer' ((Plano) -match $palco)
+    powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e | Out-Null
+    powercfg /delete $palco | Out-Null
+
+    # Windows sem o plano Alto desempenho, como em muitos notebooks (so no GitHub: aqui ele apaga o plano)
+    if ($env:GITHUB_ACTIONS) {
+        powercfg /delete 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c | Out-Null
+        $planos = @(powercfg /list | Where-Object { $_ -match '[0-9a-f]{8}-' }).Count
+        1..2 | ForEach-Object { Rodar -SemAbrir; $p = Plano; $t = $tela; Rodar -Desfazer }
+        $tela = $t
+        Write-Host "  plano criado: $p"
+        Write-Host $tela
+        powercfg /list | Out-Host
+        Confere 'sem o Alto desempenho: cria um plano KV Stage' ($p -match '\(KV Stage\)')
+        Confere 'e so um, mesmo rodando duas vezes' (@(powercfg /list | Where-Object { $_ -match '[0-9a-f]{8}-' }).Count -eq $planos + 1)
+        powercfg /restoredefaultschemes | Out-Null
+    }
+
     # antivirus: so onde o Defender deixa mexer na lista
     $temDefender = $false
     try { Add-MpPreference -ExclusionPath "$raiz-teste" -ErrorAction Stop; $temDefender = @((Get-MpPreference).ExclusionPath) -contains "$raiz-teste"; Remove-MpPreference -ExclusionPath "$raiz-teste" -ErrorAction Stop } catch { }
