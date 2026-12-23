@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.36.2 (22/12/2026, PR #125): o som não some mais ao trocar de piano, e os programas importados são gravados
+- Relato do Kalvin: "importei tudo que esta pasta nord e ficou mudo". Eram dois defeitos.
+- **Motor mudo:** trocar de piano duas vezes com uma nota ainda soando fazia a nota antiga ser lida no piano novo. Se ele tivesse menos gravações, o motor dava 3 erros seguidos e se calava até o programa ser reaberto. Agora a nota antiga some em uns 30 ms e só então o piano novo entra. Vale também para a camada B.
+- **Motor que se recupera:** se um erro repetido acontecer de novo, por qualquer motivo, o motor corta as notas e tenta voltar a cada segundo, em vez de ficar mudo. O `diag.txt` passa a dizer qual foi o erro.
+- **Tecla sem gravação:** uma tecla que no arquivo só tem o som de soltar fica muda, sem erro.
+- **Programas que não eram gravados:** o IMPORTAR TUDO, o STORE e o SAVE PROG diziam que gravaram, mas no `.exe` o arquivo não ia para a pasta de programas. Agora cada um é gravado na hora, no lugar certo, e a tela avisa se não gravou. **Os programas gravados antes pelo `.exe` se perderam: é preciso importar a pasta de novo.**
+- **Teste:** `tools/qa/testar-programas.js` importa, grava e abre programas em todo PR. Com o catálogo real do Kalvin, os 936 foram gravados, cada um com as suas seções.
+- O som só é diferente nas trocas em que antes dava erro. Nenhum parâmetro novo. **Precisa da `kv_nord.dll` nova e de exportar o `.exe`; o nó continua o mesmo.**
+
 ## Sem versão nova (22/12/2026, PR #119): teste do PC mais preciso, com calor e ventoinha
 - Pedidos do Kalvin: dados mais concretos no teste, e medir o calor e a velocidade da ventoinha.
 - **Calor e velocidade:** o `build/Testar-KV.ps1` anota a temperatura a cada 2 segundos e a velocidade real do processador em cada cenário. Avisa quando o PC esquenta a ponto de ficar mais lento e separa o que subiu pelo calor do que subiu pelo programa.
