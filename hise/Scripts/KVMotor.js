@@ -2086,10 +2086,26 @@ const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2,
 reg editPage = "";
 reg editBack = "piano";   // de onde o MASTER foi aberto (VOLTAR)
 
+// Botões só de texto (EDITAR, rodapé do EDITAR, SETTINGS). Sem desenho próprio o HISE usa o padrão dele:
+// letra branca quase transparente e uma bolinha, que somem no vermelho do painel.
+const var BOTAO_LAF = Content.createLocalLookAndFeel();
+BOTAO_LAF.registerFunction("drawToggleButton", function(g, obj)
+{
+	var w = obj.area[2];
+	var h = obj.area[3];
+	var forte = obj.enabled ? 1.0 : 0.4;
+	// ligado (chaves do SETTINGS) fica verde, como as luzes do painel
+	g.setColour(Colours.withAlpha(obj.down ? 0xFF6A1015 : (obj.value ? 0xFF1F7A33 : (obj.over ? 0xFF303030 : 0xFF141414)), forte));
+	g.fillRoundedRectangle([0, 0, w, h], 4);
+	g.setFont("Arial Bold", 12);
+	g.setColour(Colours.withAlpha(0xFFFFFFFF, forte));
+	g.drawFittedText(obj.text, [4, 0, w - 8, h], "centred", 1, 0.7);
+});
 // botão EDITAR ao lado do nome de cada seção
 inline function makeEditButton(id, x, y)
 {
 	local b = Content.addButton(id, x, y);
+	b.setLocalLookAndFeel(BOTAO_LAF);
 	b.setPosition(x, y, 74, 24);
 	b.set("text", "EDITAR");
 	b.set("saveInPreset", false);
@@ -2304,15 +2320,24 @@ EditPanel.setPaintRoutine(function(g)
 const var EK_SIZE = 46; // ajustes finos (antes 56)
 const var EK_COL = 72;  // largura de cada coluna de knob, com o nome embaixo em até 2 linhas
 const var AK_SIZE = 34; // AMP / MICROFONE (antes 40)
+// O HISE desenha a tira do botão no tamanho scaleFactor vezes a largura dela, sem olhar o tamanho do
+// componente: com 0.5 fixo, um botão menor que o do painel aparecia cortado (só o quarto de cima).
+// tira = largura da imagem em pontos. O 0.25 evita que o arredondamento do HISE tire um ponto.
+const var TIRA56 = 148; // knob56.png
+const var TIRA40 = 116; // knob40.png
+inline function knobTamanho(k, x, y, s, tira)
+{
+	k.setPosition(x, y, s, s);
+	k.set("scaleFactor", (s + 0.25) / tira);
+}
 const var EDIT_KNOBS = [];
 for (i = 0; i < 48; i++)
 {
 	var ek = Content.addKnob("EditKnob" + i, 0, 0);
 	ek.set("parentComponent", "EditPanel");
-	ek.setPosition(0, 0, EK_SIZE, EK_SIZE);
 	ek.set("filmstripImage", "{PROJECT_FOLDER}kv/knob56.png");
 	ek.set("numStrips", 101);
-	ek.set("scaleFactor", 0.5);
+	knobTamanho(ek, 0, 0, EK_SIZE, TIRA56);
 	ek.set("showTextBox", false);
 	ek.set("showValuePopup", "Above");
 	ek.set("saveInPreset", false);
@@ -2324,10 +2349,9 @@ for (i = 0; i < AMP_FIELDS.length; i++)
 {
 	var ak = Content.addKnob("AmpKnob" + i, 0, 0);
 	ak.set("parentComponent", "EditPanel");
-	ak.setPosition(0, 0, AK_SIZE, AK_SIZE);
 	ak.set("filmstripImage", "{PROJECT_FOLDER}kv/knob40.png");
 	ak.set("numStrips", 101);
-	ak.set("scaleFactor", 0.5);
+	knobTamanho(ak, 0, 0, AK_SIZE, TIRA40);
 	ak.set("showTextBox", false);
 	ak.set("showValuePopup", "Above");
 	ak.set("saveInPreset", false);
@@ -2432,6 +2456,7 @@ D6Mute.setControlCallback(onD6Mute);
 inline function makeEditButtonIn(id, text, x, y, w, h)
 {
 	local b = Content.addButton(id, 0, 0);
+	b.setLocalLookAndFeel(BOTAO_LAF);
 	b.set("parentComponent", "EditPanel");
 	b.setPosition(x, y, w, h);
 	b.set("text", text);
@@ -3086,7 +3111,7 @@ inline function synLayout()
 			k.set("defaultValue", r[2]);
 			k.set("stepSize", isDefined(it.s) ? it.s : ((r[1] - r[0]) > 20 ? 1 : 0.01));
 			k.set("middlePosition", isDefined(it.m) ? it.m : (r[0] + r[1]) / 2);
-			k.setPosition(e[2] + (e[4] - EK_SIZE) / 2, e[3], EK_SIZE, EK_SIZE);
+			knobTamanho(k, e[2] + (e[4] - EK_SIZE) / 2, e[3], EK_SIZE, TIRA56);
 			k.setValue(kvGet(it.p));
 			k.set("visible", true);
 			labels.push([e[2] + 3, e[3] + EK_SIZE + 3, e[4] - 6, e[1], 14]);
@@ -3480,10 +3505,9 @@ for (i = 0; i < 12; i++)
 // MISTURA do corpo
 const var IrBodyMix = Content.addKnob("IrBodyMix", 0, 0);
 IrBodyMix.set("parentComponent", "EditPanel");
-IrBodyMix.setPosition(0, 0, 40, 40);
 IrBodyMix.set("filmstripImage", "{PROJECT_FOLDER}kv/knob40.png");
 IrBodyMix.set("numStrips", 101);
-IrBodyMix.set("scaleFactor", 0.5);
+knobTamanho(IrBodyMix, 0, 0, 40, TIRA40);
 IrBodyMix.set("showTextBox", false);
 IrBodyMix.set("showValuePopup", "Above");
 IrBodyMix.set("saveInPreset", false);
@@ -3807,7 +3831,7 @@ inline function editLayout(page)
 				k.set("max", r[1]);
 				k.set("defaultValue", r[2]);
 				k.set("stepSize", e.length > 2 ? e[2] : ((r[1] - r[0]) > 20 ? 1 : 0.01));
-				k.setPosition(cx + (cw - ks) / 2, cy + 2, ks, ks);
+				knobTamanho(k, cx + (cw - ks) / 2, cy + 2, ks, TIRA56);
 				k.setValue(kvGet(e[0]));
 				k.set("visible", true);
 				labels.push([cx + 3, cy + ks + 5, cw - 6, e[1], 26]);
@@ -5489,6 +5513,7 @@ SetMidi.setContentData({"Type": "MidiSources", "FontSize": 15,
 inline function setButton(id, text, x, y, w, toggle)
 {
 	local b = Content.addButton(id, 0, 0);
+	b.setLocalLookAndFeel(BOTAO_LAF);
 	b.set("parentComponent", "SettingsPanel");
 	b.setPosition(x, y, w, 32);
 	b.set("text", text);
