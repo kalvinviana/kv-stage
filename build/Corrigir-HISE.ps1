@@ -1,7 +1,8 @@
 ﻿<#
-KV Stage - corrige no codigo do HISE do PC dois defeitos que aparecem no KVStage.exe:
+KV Stage - corrige no codigo do HISE do PC tres defeitos que aparecem no KVStage.exe:
   1. O X da janela nao fechava o programa quando o audio estava parado.
   2. Com o driver de audio ocupado, o programa abria mudo e preso num aviso ("could not be opened").
+  3. Ao maximizar, a tela ficava no canto; ao restaurar, saia cortada.
 
 Como rodar (o Atualizar-KV.ps1 ja roda este script sozinho):
   powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Corrigir-HISE.ps1
@@ -17,7 +18,10 @@ O driver ocupado: se o driver guardado (o ASIO da UR22) nao abrir, o programa ab
 primeiro na UR22, depois na saida padrao do Windows e nas outras. O aviso que prendia a abertura saiu:
 quem avisa e o proprio KV Stage, na tela.
 
-Muda tres arquivos em hise410\hi_core. Nao precisa compilar o HISE de novo: o codigo dele entra no
+A janela: o HISE so mudava a janela pelo zoom, nunca o zoom pela janela. Agora, quando o Windows muda o
+tamanho dela (maximizar, restaurar), a tela cresce ou encolhe ate caber e fica no centro.
+
+Muda cinco arquivos em hise410\hi_core e hise410\hi_frontend. Nao precisa compilar o HISE de novo: o codigo dele entra no
 KVStage.exe quando voce exporta. O original de cada um fica guardado ao lado, com .original no nome.
 Sai com 0 se os arquivos estao certos (corrigidos agora ou antes) e com 1 se algum nao deu.
 #>
@@ -125,6 +129,84 @@ $correcoes = @(
             // do programa ate o OK. O script do KV Stage avisa na tela e troca de driver sozinho.
             if (rebuildDevices)
                 soundCardSelector->clear(dontSendNotification);
+'@
+    },
+    @{
+        Nome    = 'tela do tamanho da janela'
+        Arquivo = 'hise410/hi_frontend/frontend/FrontEndProcessor.h'
+        Marca   = 'KV Stage: tela do tamanho da janela'
+        Antes   = @'
+			if(editor != nullptr)
+				editor->setBounds(0, 0, editor->getWidth(), editor->getHeight());
+		}
+'@
+        Depois  = @'
+			if (editor == nullptr)
+				return;
+
+			// KV Stage: tela do tamanho da janela (build/Corrigir-HISE.ps1). Quando quem mudou a
+			// janela foi o Windows (maximizar, restaurar), o zoom da tela acompanha.
+			// O primeiro tamanho e o da abertura, que ja vem do zoom guardado.
+			if (!kvAberta)
+				kvAberta = true;
+			else if (!kvMudando
+				&& (std::abs(getWidth() - editor->getWidth()) > 2 || std::abs(getHeight() - editor->getHeight()) > 2))
+				kvAjustar();
+
+			editor->setBounds((getWidth() - editor->getWidth()) / 2, (getHeight() - editor->getHeight()) / 2,
+				editor->getWidth(), editor->getHeight());
+		}
+
+		// maior zoom em que a interface inteira cabe na janela de agora
+		void kvAjustar()
+		{
+			auto* tela = editor->getChildComponent(0);
+			auto* ajustes = dynamic_cast<GlobalSettingManager*>(editor->getAudioProcessor());
+			auto* ouvinte = dynamic_cast<GlobalSettingManager::ScaleFactorListener*>(editor.get());
+
+			if (tela == nullptr || ajustes == nullptr || ouvinte == nullptr || getWidth() < 200 || getHeight() < 200
+				|| tela->getWidth() < 1 || tela->getHeight() < 1)
+				return;
+
+			const double zoom = jlimit(0.25, 2.0, jmin(getWidth() / (double)tela->getWidth(), getHeight() / (double)tela->getHeight()));
+			const ScopedValueSetter<bool> svs(kvMudando, true);
+			ajustes->setGlobalScaleFactor(zoom, dontSendNotification);
+			ouvinte->scaleFactorChanged((float)zoom);
+		}
+
+		bool kvAberta = false;  // a janela ja abriu com o tamanho dela
+		bool kvMudando = false; // a mudanca de tamanho veio do zoom, nao da janela
+'@
+    },
+    @{
+        Nome    = 'zoom com a janela maximizada'
+        Arquivo = 'hise410/hi_frontend/frontend/FrontendProcessorEditor.cpp'
+        Marca   = 'KV Stage: zoom com a janela maximizada'
+        Antes   = @'
+            tl->setSize((int)((float)originalSizeX * scaleFactor), (int)((float)originalSizeY * scaleFactor));
+			setSize((int)((float)originalSizeX * scaleFactor), (int)((float)originalSizeY * scaleFactor));
+			resized();
+'@
+        Depois  = @'
+			// KV Stage: zoom com a janela maximizada (build/Corrigir-HISE.ps1). Maximizada, a janela
+			// fica como esta e a tela se ajusta a ela. Fora disso a janela acompanha o zoom.
+			setSize((int)((float)originalSizeX * scaleFactor), (int)((float)originalSizeY * scaleFactor));
+			resized();
+
+			if (!tl->kvMudando)
+			{
+				auto* janela = tl->findParentComponentOfClass<ResizableWindow>();
+
+				if (janela != nullptr && janela->isFullScreen())
+					tl->kvAjustar();
+				else
+				{
+					const ScopedValueSetter<bool> svs(tl->kvMudando, true);
+					tl->setSize(getWidth(), getHeight());
+				}
+
+				tl->resized();
+			}
 '@
     }
 )

@@ -1,5 +1,5 @@
 // Abre todas as telas do KV Stage no simulador (layout/boutique-tela/codigo/sim-telas.js), fora do HISE.
-// Falha se um script der erro ao abrir a tela, ou se aparecerem textos colados no STAGE ou na BOUTIQUE.
+// Falha se um script der erro ao abrir a tela, se um botão aparecer cortado (imagem maior que o espaço dele), ou se aparecerem textos colados no STAGE ou na BOUTIQUE.
 // No EDITAR os textos colados não contam: o simulador vê também os do painel que está por baixo.
 // uso: node tools/qa/testar-telas.js [pasta das imagens]
 const fs = require('fs');
@@ -30,6 +30,8 @@ const abrir = ([tela, janela, vals, bq]) => new Promise((ok) => {
   const cfg = JSON.stringify({ tela, janela: JANELAS[janela], vals, bq, juntos: true });
   execFile(process.execPath, [SIM, SCR, path.join(SAIDA, nome + '.png'), cfg], { env }, (erro, out, err) => {
     if (erro) return ok(`${nome}: o script deu erro ao abrir\n${err.split('\n').filter((l) => /Error|^\s+at /.test(l)).slice(0, 4).join('\n')}`);
+    const b = /botões cortados: (\d+)/.exec(out);
+    if (!b || Number(b[1])) return ok(`${nome}: ${b ? b[1] : '?'} botões cortados\n${out.split('\n').slice(1, 6).join('\n').trimEnd()}`);
     const n = /textos juntos: (\d+)/.exec(out);
     if (!n) return ok(`${nome}: o simulador não disse se há textos colados`);
     ok(!tela.startsWith('edit') && Number(n[1]) ? `${nome}: ${n[1]} textos colados\n${out.split('\n').slice(1).join('\n').trimEnd()}` : '');
