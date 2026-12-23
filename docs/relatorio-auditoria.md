@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.37.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar |
+| Versão | 0.38.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar |
 | Último teste no PC | 23/12/2026, 0.36.3 build 342, build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados: Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C |
 | Itens da auditoria em aberto | 30 (2 de 11 achados, 18 de 34 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 60, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 12:40 (versão 0.37.1) |
+| Tarefas pendentes | 61, 14 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 23/12/2026 às 13:22 (versão 0.38.1) |
 
 <!-- situacao:fim -->
 
@@ -107,7 +107,8 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.37.1 | 23/12/2026 | #129 | — | — | BOUTIQUE com as fileiras no lugar |
+| 0.38.1 | 23/12/2026 | #129 | — | — | BOUTIQUE com as fileiras no lugar |
+| 0.38.0 | 23/12/2026 | #130 | — | — | SFZ mais completo e plano mestre revisto |
 | 0.37.0 | 23/12/2026 | #128 | — | — | abre nas configurações e deixa o PC pronto para tocar |
 | sem versão | 22/12/2026 | #122 | — | — | manutenção, quarta rodada |
 | 0.36.3 | 22/12/2026 | #126 | — | — | trocar de programa troca também o piano |
@@ -416,7 +417,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.28 | Motor mudo até reabrir depois de duas trocas de piano com notas soando | PR #125 | **Testar no PC** (tarefa 133) | 0.36.2 | 22/12: a nota antiga era lida no piano novo, que tem menos gravações. Agora ela some antes de o piano novo entrar, e um motor calado tenta de novo a cada segundo |
 | 6.29 | IMPORTAR TUDO, STORE e SAVE PROG diziam que gravaram, mas o arquivo não ia para a pasta de programas | PR #125 | **Testar no PC** (tarefa 134) | 0.36.2 | 22/12: agora grava na hora, no arquivo certo, confere no disco e avisa se falhou; tools/qa/testar-programas.js em todo PR |
 | 6.30 | Ao abrir um programa, o piano da camada A não trocava e a tela mostrava o nome errado | PR #126 | **Testar no PC** (tarefa 135) | 0.36.3 | 22/12: o HISE devolve texto solto como zero; agora o caminho vai no objeto do KVNames. Conferido com o catálogo real em tools/qa/testar-programas.js |
-| 6.31 | BOUTIQUE: fileiras de blocos desenhadas na mesma altura, uma tapando a outra | PR #129 | **Testar no PC** (tarefa 137) | 0.37.1 | 23/12: visto numa foto do PC. O simulador não via; agora o analisar-scripts.js acusa em todo PR. |
+| 6.31 | BOUTIQUE: fileiras de blocos desenhadas na mesma altura, uma tapando a outra | PR #129 | **Testar no PC** (tarefa 137) | 0.38.1 | 23/12: visto numa foto do PC. O simulador não via; agora o analisar-scripts.js acusa em todo PR. |
 
 <!-- correcoes:fim -->
 

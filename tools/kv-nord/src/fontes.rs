@@ -236,6 +236,12 @@ pub fn dspreset_regions(xml: &str) -> Vec<Region> {
                 if a.get("trigger").is_some_and(|t| t.eq_ignore_ascii_case("release")) {
                     r.insert("trigger".into(), "release".into());
                 }
+                // round robin, envelope, pan e começo da amostra, com os nomes do SFZ
+                for (k, sk) in [("seqposition", "seq_position"), ("seqlength", "seq_length"), ("attack", "ampeg_attack"), ("release", "ampeg_release"), ("pan", "pan"), ("start", "offset")] {
+                    if let Some(v) = num(k) {
+                        r.insert(sk.into(), v.to_string());
+                    }
+                }
                 out.push(r);
             }
             _ => {}
