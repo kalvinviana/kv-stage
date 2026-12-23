@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.37.2 (23/12/2026, PR #131): revisão de todas as telas e botões
+## 0.38.2 (23/12/2026, PR #131): revisão de todas as telas e botões
 - Pedido do Kalvin (23/12): "revisar todas telas pra achar defeitos e botões". As 129 telas e estados do teste foram abertas no KVStage compilado para Linux, e os botões e knobs de cada tipo de tela foram clicados com o mouse de verdade.
 - **Listas das telas pretas (STAGE):** clicar no meio de uma frase abria uma busca com "undefined" e "nada encontrado", em vez da lista de bancos, pianos, sons e motores. O teclado também não buscava. O HISE lia uma variável da raiz com o mesmo nome (`k`) no lugar da tecla. Agora a lista abre no item atual, e digitar busca.
 - **Camadas SYN B, SYN C e ORGAN B ao abrir o programa:** vinham com valores trocados (CORTE em 0 Hz, LFO em 0 Hz, modelo do órgão vazio), herdados do estado antigo guardado dentro do projeto. Camada com valor fora da faixa volta inteira para o som de fábrica. Programas gravados certos não mudam.
@@ -14,12 +14,26 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Teste:** o `tools/qa/analisar-scripts.js` acusa as armadilhas que causaram isso e que o `.exe` esconde: nome igual ao de uma variável da raiz, `inline function` chamada no meio dos próprios argumentos e alinhamento que o HISE não conhece. O simulador arredonda como o HISE, e o `testar-aovivo.js` confere as luzes com o EDITAR aberto.
 - O motor e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
 
-## 0.37.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar
+## 0.38.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar
 - **Defeito:** no `.exe`, as páginas da BOUTIQUE com mais de uma fileira de blocos desenhavam todas na mesma altura. Na aba PIANO, CORPO, IMAGEM e CALOR tapavam SECAO, TOQUE E ACUSTICA e SOLTURA, que não dava para ver nem usar.
 - **Causa:** a função que desenha as fileiras mudava o próprio parâmetro (`y += h + 10`). No HISE, parâmetro de `inline function` é só leitura: dentro do HISE isso dá erro, e no `.exe` a conta é ignorada sem aviso. Agora a altura fica numa variável local. O arrastar dos knobs da BOUTIQUE tinha o mesmo uso e foi corrigido junto.
 - **Teste:** `tools/qa/analisar-scripts.js` acusa qualquer `inline function` que mude um parâmetro. O simulador não via o defeito, porque o JavaScript comum aceita essa conta.
 - **Conferido** com o KVStage compilado para Linux: a falha aparece com os scripts da 0.37.0 e some com estes, nas 7 abas da BOUTIQUE.
 - O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
+
+## 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto
+- Pedido do Kalvin ("Os dois"): os dois itens que sobraram do roteiro 0.34.0, o SFZ mais completo e o `docs/plano-mestre-status.md` atualizado.
+- **SFZ (e Decent Sampler) no piano de amostras**, além de tecla, força, loop, soltura e pedal:
+  - **round robin:** `seq_length` / `seq_position` (as gravações da mesma camada se revezam a cada vez que a tecla toca) e `lorand` / `hirand` (sorteio). Vale também para o som de soltar a tecla. Sem esses opcodes, continua uma gravação por camada;
+  - **envelope:** `ampeg_attack` (subida do volume) e `ampeg_release` (soltura do arquivo no lugar da de piano; o RELEASE do EDITAR continua valendo por cima);
+  - `pan`, `offset` (começa adiante na amostra), `loop_mode=one_shot` (toca até o fim mesmo soltando a tecla) e `pitch_keytrack` (0 = a mesma altura em todas as teclas);
+  - `key=` numa região agora vale por `lokey`, `hikey` e `pitch_keycenter` também quando o grupo tem outra faixa;
+  - no Decent Sampler: `seqPosition`, `seqLength`, `attack`, `release`, `pan` e `start`.
+- Ficaram de fora: filtro por região (`fil_type`, `cutoff`), `group` / `off_by` (uma amostra cortando a outra, para baterias), curvas de força do arquivo e leitura do disco aos poucos (tudo continua carregado na memória).
+- **Os sons de antes não mudam:** as 1881 assinaturas do `kv-golden hashes` são as mesmas, bit a bit (o banco de teste não usa os opcodes novos). Os parâmetros não mudam (1435), então **não precisa recompilar o nó do HISE**; basta o `Atualizar-KV.ps1` trazer a `kv_nord.dll` nova.
+- Testes novos: `sfz_round_robin_envelope_pan` (as três gravações na ordem e de volta à primeira, o sorteio, a subida, a soltura longa, o `one_shot`, o pan, o `pitch_keytrack` e o `offset`) e `decent_sampler_round_robin_e_envelope`.
+- **Plano mestre:** `docs/plano-mestre-status.md` revisto contra a 0.37.0 e esta versão: o que entrou de cada item entre a 0.13.0 e a 0.37.0, os números de hoje e o que ainda espera o Kalvin (ouvir a Fase 1 no PC, medir o SIMD, escolher o que sai do cinza na BOUTIQUE).
+- Falta abrir um SFZ com round robin no PC e ouvir.
 
 ## 0.37.0 (23/12/2026, PR #128): abre nas configurações e deixa o PC pronto para tocar
 - Pedidos do Kalvin (23/12): "um comando quando abrir o kv-stage otimiza tudo" e "já abre a página de configurações [...] e o programa analisa o que está sendo pesado ou não".
