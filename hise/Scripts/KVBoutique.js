@@ -235,11 +235,12 @@ inline function bqFrac(p, u, v)
 	if (u == "tm" && r[1] > 1) return Math.log(1 + Math.max(0, v) * 20) / Math.log(1 + r[1] * 20);
 	return (v - r[0]) / (r[1] - r[0]);
 }
-inline function bqFromFrac(p, u, f)
+// (parâmetro de inline function não muda no HISE: o valor novo vai numa variável local)
+inline function bqFromFrac(p, u, frac)
 {
 	local r = bqRange(p);
 	local v = 0.0;
-	f = Math.range(f, 0.0, 1.0);
+	local f = Math.range(frac, 0.0, 1.0);
 	if (u == "hz" && r[0] > 0) v = r[0] * Math.pow(r[1] / r[0], f);
 	else if (u == "tm" && r[1] > 1) v = (Math.exp(f * Math.log(1 + r[1] * 20)) - 1) / 20;
 	else v = r[0] + (r[1] - r[0]) * f;
@@ -1334,9 +1335,10 @@ inline function bqPlan(bl, x0, x1, avail, vzMin, vzMax)
 	BQG.oy = Math.floor((BQG.ch - BQ_CH) / 2);
 	return {rows: rows, x0: x0, mw: mw};
 }
-// desenha o plano a partir de y e devolve onde acabou
-inline function bqPlanDraw(g, plan, y)
+// desenha o plano a partir de y0 e devolve onde acabou
+inline function bqPlanDraw(g, plan, y0)
 {
+	local y = y0;
 	for (r in plan.rows)
 	{
 		local x = plan.x0;
