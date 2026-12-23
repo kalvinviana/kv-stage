@@ -70,7 +70,8 @@ New-Item -ItemType Directory -Force "$origem\tools\kv-nord" | Out-Null
 Set-Content "$origem\tools\kv-nord\versao.txt" '1'
 Set-Content -Encoding ASCII "$origem\build\Testar-KV.ps1" 'param([string]$Raiz, [switch]$Rapido, [switch]$Limpar, [switch]$SemPerguntar)
 Add-Content $env:KV_TESTE_CHAMADAS "TESTAR rapido=$Rapido limpar=$Limpar semperguntar=$SemPerguntar"
-Set-Content "$Raiz\testes\relatorio.txt" "RESUMO: 9 OK, 0 ATENCAO, 0 FALHOU"'
+Set-Content "$Raiz\testes\relatorio.txt" "RESUMO: 9 OK, 0 ATENCAO, 0 FALHOU"
+if ($env:KV_TESTE_SAIU) { git -C $env:KV_TESTE_SAIU commit -q --allow-empty -m "saiu no meio"; Set-Content -Encoding ASCII "$env:KV_TESTE_SAIU\..\builds\kv-nord\versao.txt" "KV Stage 9.9.9  build 99 (abcdef0)" }'
 Set-Content -Encoding ASCII "$origem\build\Otimizar-Windows.ps1" 'param([string]$Raiz, [string]$Exe)
 Add-Content $env:KV_TESTE_CHAMADAS "OTIMIZAR"'
 Git init -q -b main $origem
@@ -187,6 +188,18 @@ try {
     Rodar -SemPerguntar -SemTestar -NaoAbrir -Refazer
     Confere 'sai com 1' ($codigo -eq 1)
     Confere 'diz o motivo' (($saida -join "`n") -match 'fechou sozinho')
+    Mostrar
+
+    Write-Host '10. O GitHub publica outra versao durante os testes: avisa, sem acusar pendencia'
+    $env:KV_TESTE_FALHA = ''
+    $env:KV_TESTE_SAIU = $origem
+    Rodar -SemPerguntar -NaoAbrir
+    $env:KV_TESTE_SAIU = ''
+    Confere 'sai com 0' ($codigo -eq 0)
+    $r = Get-Content "$raiz\testes\atualizar-tudo.txt" -Raw
+    Confere 'resumo sem pendencia e com os dois avisos' ($r -notmatch 'PENDENTE' -and $r -match 'build 99' -and $r -match '1 mudanca')
+    Rodar -SoVer
+    Confere 'o -SoVer seguinte mostra o que falta' ($codigo -eq 1 -and ($saida -join "`n") -match 'PENDENTE  Repositorio')
     Mostrar
 } finally {
     Stop-Process -Id $servidor.Id -Force -ErrorAction SilentlyContinue
