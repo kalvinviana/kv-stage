@@ -66,6 +66,10 @@ module.exports = async ({ cfg, porId, chamados, recomecar, abrirTela, passar, G 
   }
   cfg.bq = {}; app = abre('boutique:2', {}); pintaPagina(); passar(200);
   ok(visiveis().length == 4, 'SOM: onda, filtro, envelopes e espectro');
+  // troca de tela inteira (0.38.4): o visor da página anterior sai no mesmo desenho, sem esperar o relógio
+  app.eval('BQ.tab = 0'); pintaPagina();
+  ok(visiveis().every((i) => { const d = app.eval('VIVO.vis')[i - 1], v = app.eval('VIVO_P')[i - 1].data.d; return d && d.tipo == v.tipo && d.x == v.x; }), 'trocar de aba: nenhum visor da aba anterior fica por cima');
+  app.eval('BQ.tab = 2'); pintaPagina(); passar(200);
   app.eval('BQ.pop = "voz"'); pintaPagina(); passar(100);
   ok(visiveis().length == 0, 'com uma janela aberta por cima os visores saem da frente');
   app.eval('BQ.pop = ""; BQ.palco = true'); pintaPagina(); passar(100);

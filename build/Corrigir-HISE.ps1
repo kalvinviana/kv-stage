@@ -1,8 +1,9 @@
 ﻿<#
-KV Stage - corrige no codigo do HISE do PC tres defeitos que aparecem no KVStage.exe:
+KV Stage - corrige no codigo do HISE do PC quatro defeitos que aparecem no KVStage.exe:
   1. O X da janela nao fechava o programa quando o audio estava parado.
   2. Com o driver de audio ocupado, o programa abria mudo e preso num aviso ("could not be opened").
   3. Ao maximizar, a tela ficava no canto; ao restaurar, saia cortada.
+  4. Ao trocar de tela, pedacos da tela anterior ficavam um instante e depois saiam.
 
 Como rodar (o Atualizar-KV.ps1 ja roda este script sozinho):
   powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Corrigir-HISE.ps1
@@ -21,7 +22,10 @@ quem avisa e o proprio KV Stage, na tela.
 A janela: o HISE so mudava a janela pelo zoom, nunca o zoom pela janela. Agora, quando o Windows muda o
 tamanho dela (maximizar, restaurar), a tela cresce ou encolhe ate caber e fica no centro.
 
-Muda cinco arquivos em hise410\hi_core e hise410\hi_frontend. Nao precisa compilar o HISE de novo: o codigo dele entra no
+A troca de tela: as pecas mudavam numa batida do relogio e o desenho de cada painel chegava em outra. Agora
+tudo espera a linha dos scripts terminar (no maximo 0,15 s) e aparece de uma vez.
+
+Muda onze arquivos em hise410\hi_core, hise410\hi_frontend e hise410\hi_scripting. Nao precisa compilar o HISE de novo: o codigo dele entra no
 KVStage.exe quando voce exporta. O original de cada um fica guardado ao lado, com .original no nome.
 Sai com 0 se os arquivos estao certos (corrigidos agora ou antes) e com 1 se algum nao deu.
 #>
@@ -207,6 +211,395 @@ $correcoes = @(
 
 				tl->resized();
 			}
+'@
+    },
+    @{
+        Nome    = 'troca de tela: espera'
+        Arquivo = 'hise410/hi_core/hi_core/UtilityClasses.cpp'
+        Marca   = 'KV Stage: troca de tela inteira'
+        Antes   = @'
+UpdateDispatcher::UpdateDispatcher(MainController* mc_) :
+	mc(mc_),
+	pendingListeners(8192)
+{
+	startTimer(30);
+}
+
+UpdateDispatcher::~UpdateDispatcher()
+{
+	pendingListeners.clear();
+
+	stopTimer();
+}
+
+void UpdateDispatcher::suspendUpdates(bool shouldSuspendUpdates)
+{
+	if (shouldSuspendUpdates)
+		stopTimer();
+	else
+		startTimer(30);
+}
+
+UpdateDispatcher::Listener::~Listener()
+{
+	masterReference.clear();
+}
+
+void UpdateDispatcher::Listener::cancelPendingUpdate()
+{
+	if (!pending)
+		return;
+
+	cancelled.store(true);
+}
+
+void UpdateDispatcher::triggerAsyncUpdateForListener(Listener* l)
+{
+	pendingListeners.push(WeakReference<Listener>(l));
+}
+
+void UpdateDispatcher::timerCallback()
+{
+	auto& tmp_mc = mc;
+
+	auto f = [tmp_mc](WeakReference<Listener>& l)
+	{
+		if (l != nullptr)
+		{
+			l->pending = false;
+
+			if (l->cancelled)
+				return MultithreadedQueueHelpers::OK;
+
+			l->handleAsyncUpdate();
+		}
+
+		if (tmp_mc->shouldAbortMessageThreadOperation())
+			return MultithreadedQueueHelpers::AbortClearing;
+
+		return MultithreadedQueueHelpers::OK;
+	};
+
+	pendingListeners.clear(f);
+}
+
+AsyncValueTreePropertyListener::AsyncValueTreePropertyListener(ValueTree state_, UpdateDispatcher* dispatcher_):
+	state(state_),
+	dispatcher(dispatcher_),
+	asyncHandler(*this)
+{
+	pendingPropertyChanges.ensureStorageAllocated(1024);
+	state.addListener(this);
+}
+
+void AsyncValueTreePropertyListener::valueTreePropertyChanged(ValueTree& v, const Identifier& id)
+{
+	pendingPropertyChanges.addIfNotAlreadyThere(PropertyChange(v, id));
+'@
+        Depois  = @'
+// KV Stage: troca de tela inteira (build/Corrigir-HISE.ps1). Quem troca de tela muda muitas pecas, e o desenho de
+// cada painel vem depois, da linha dos scripts. Quando ela termina (kvTelaPronta), tudo aparece junto.
+static CriticalSection kvTrava;
+static Array<UpdateDispatcher*> kvTelas;
+
+void kvTelaPronta()
+{
+	const ScopedLock sl(kvTrava);
+
+	for (auto* tela : kvTelas)
+		tela->kvAvisar();
+}
+
+UpdateDispatcher::UpdateDispatcher(MainController* mc_) :
+	mc(mc_),
+	pendingListeners(8192)
+{
+	startTimer(30);
+
+	const ScopedLock sl(kvTrava);
+	kvTelas.add(this);
+}
+
+UpdateDispatcher::~UpdateDispatcher()
+{
+	{
+		const ScopedLock sl(kvTrava);
+		kvTelas.removeAllInstancesOf(this);
+	}
+
+	cancelPendingUpdate();
+
+	pendingListeners.clear();
+
+	stopTimer();
+}
+
+void UpdateDispatcher::suspendUpdates(bool shouldSuspendUpdates)
+{
+	if (shouldSuspendUpdates)
+		stopTimer();
+	else
+		startTimer(30);
+}
+
+UpdateDispatcher::Listener::~Listener()
+{
+	masterReference.clear();
+}
+
+void UpdateDispatcher::Listener::cancelPendingUpdate()
+{
+	if (!pending)
+		return;
+
+	cancelled.store(true);
+}
+
+void UpdateDispatcher::triggerAsyncUpdateForListener(Listener* l)
+{
+	pendingListeners.push(WeakReference<Listener>(l));
+}
+
+void UpdateDispatcher::timerCallback()
+{
+	// Enquanto os scripts trabalham, segura a troca (no maximo 5 batidas, 0,15 s) e mostra de uma vez so.
+	if (kvTroca && ++kvEspera <= 5)
+		return;
+
+	kvTroca = false;
+	kvEspera = 0;
+
+	auto& tmp_mc = mc;
+
+	auto f = [tmp_mc](WeakReference<Listener>& l)
+	{
+		if (l != nullptr)
+		{
+			l->pending = false;
+
+			if (l->cancelled)
+				return MultithreadedQueueHelpers::OK;
+
+			l->handleAsyncUpdate();
+		}
+
+		if (tmp_mc->shouldAbortMessageThreadOperation())
+			return MultithreadedQueueHelpers::AbortClearing;
+
+		return MultithreadedQueueHelpers::OK;
+	};
+
+	pendingListeners.clear(f);
+}
+
+AsyncValueTreePropertyListener::AsyncValueTreePropertyListener(ValueTree state_, UpdateDispatcher* dispatcher_):
+	state(state_),
+	dispatcher(dispatcher_),
+	asyncHandler(*this)
+{
+	pendingPropertyChanges.ensureStorageAllocated(1024);
+	state.addListener(this);
+}
+
+void AsyncValueTreePropertyListener::valueTreePropertyChanged(ValueTree& v, const Identifier& id)
+{
+	pendingPropertyChanges.addIfNotAlreadyThere(PropertyChange(v, id));
+
+	static const Identifier kvPecas[] = { "visible", "x", "y", "width", "height" };
+
+	for (const auto& peca : kvPecas)
+		if (id == peca && dispatcher != nullptr)
+			dispatcher->kvTroca = true;
+'@
+    },
+    @{
+        Nome    = 'troca de tela: relogio'
+        Arquivo = 'hise410/hi_core/hi_core/UtilityClasses.h'
+        Marca   = 'KV Stage: troca de tela inteira'
+        Antes   = @'
+class UpdateDispatcher : private Timer
+{
+public:
+
+	UpdateDispatcher(MainController* mc_);;
+
+	~UpdateDispatcher();
+'@
+        Depois  = @'
+class UpdateDispatcher : private Timer,
+						 private AsyncUpdater
+{
+public:
+
+	// KV Stage: troca de tela inteira (build/Corrigir-HISE.ps1)
+	std::atomic<bool> kvTroca { false }; // alguma peca apareceu, sumiu ou mudou de lugar
+	int kvEspera = 0;                    // batidas do relogio que ja esperou
+
+	// os scripts terminaram a troca, com o desenho dos paineis: ja pode aparecer
+	void kvAvisar()
+	{
+		kvTroca = false;
+
+		if (!pendingListeners.isEmpty())
+			AsyncUpdater::triggerAsyncUpdate();
+	}
+
+	void handleAsyncUpdate() override
+	{
+		if (isTimerRunning())
+			timerCallback();
+	}
+
+	UpdateDispatcher(MainController* mc_);;
+
+	~UpdateDispatcher();
+'@
+    },
+    @{
+        Nome    = 'troca de tela: desenho guardado'
+        Arquivo = 'hise410/hi_core/hi_core/MiscComponents.h'
+        Marca   = 'KV Stage: troca de tela inteira'
+        Antes   = @'
+		void flush(uint64_t perfettoTrackId);
+'@
+        Depois  = @'
+		void flush(uint64_t perfettoTrackId);
+
+		// KV Stage: troca de tela inteira (build/Corrigir-HISE.ps1). O desenho novo de um painel fica
+		// guardado e so aparece junto com as pecas dele.
+		void kvGuardar()
+		{
+			SpinLock::ScopedLockType sl(lock);
+			kvProntas.swapWith(currentActions);
+			currentActions.clear();
+			layerStack.clear();
+			kvTem = true;
+		}
+
+		void kvMostrar()
+		{
+			{
+				SpinLock::ScopedLockType sl(lock);
+
+				if (!kvTem)
+					return;
+
+				nextActions.swapWith(kvProntas);
+				kvProntas.clear();
+				kvTem = false;
+			}
+
+			handleAsyncUpdate();
+		}
+
+		ReferenceCountedArray<ActionBase> kvProntas;
+		bool kvTem = false;
+'@
+    },
+    @{
+        Nome    = 'troca de tela: painel'
+        Arquivo = 'hise410/hi_scripting/scripting/api/ScriptingApiContent.h'
+        Marca   = 'KV Stage: troca de tela inteira'
+        Antes   = @'
+		ReferenceCountedObjectPtr<ScriptingObjects::GraphicsObject> graphics;
+
+		var paintRoutine;
+'@
+        Depois  = @'
+		ReferenceCountedObjectPtr<ScriptingObjects::GraphicsObject> graphics;
+
+		// KV Stage: troca de tela inteira (build/Corrigir-HISE.ps1)
+		struct KvPintura : public UpdateDispatcher::Listener
+		{
+			KvPintura(ScriptPanel& p);
+			void handleAsyncUpdate() override;
+			ScriptPanel& painel;
+		};
+
+		KvPintura kvPintura { *this };
+
+		var paintRoutine;
+'@
+    },
+    @{
+        Nome    = 'troca de tela: pintura'
+        Arquivo = 'hise410/hi_scripting/scripting/api/ScriptingApiContent.cpp'
+        Marca   = 'KV Stage: troca de tela inteira'
+        Antes   = @'
+	graphics->getDrawHandler().flush(lastId);
+
+	return true;
+}
+'@
+        Depois  = @'
+	// KV Stage: troca de tela inteira (build/Corrigir-HISE.ps1): o desenho aparece no mesmo
+	// momento em que as pecas da tela mudam.
+	graphics->getDrawHandler().kvGuardar();
+	kvPintura.triggerAsyncUpdate();
+
+	return true;
+}
+
+ScriptingApi::Content::ScriptPanel::KvPintura::KvPintura(ScriptPanel& p) :
+	Listener(p.getScriptProcessor()->getScriptingContent()->getUpdateDispatcher()),
+	painel(p)
+{}
+
+void ScriptingApi::Content::ScriptPanel::KvPintura::handleAsyncUpdate()
+{
+	painel.graphics->getDrawHandler().kvMostrar();
+}
+'@
+    },
+    @{
+        Nome    = 'troca de tela: fim da linha dos scripts'
+        Arquivo = 'hise410/hi_scripting/scripting/ScriptProcessor.cpp'
+        Marca   = 'KV Stage: troca de tela inteira'
+        Antes   = @'
+void JavascriptThreadPool::run()
+{
+	while (!threadShouldExit())
+	{
+		{
+			PerfettoHelpers::setCurrentThreadName("Scripting Thread");
+			
+			TRACE_SCRIPTING("script thread execution");
+
+			Array<WeakReference<JavascriptProcessor>> compiledProcessors;
+			compiledProcessors.ensureStorageAllocated(16);
+
+			auto r = executeQueue(Task::LowPriorityCallbackExecution, compiledProcessors);
+			
+			if (!r.wasOk() && r.getErrorMessage() != "Engine is dangling")
+			{
+				debugError(getMainController()->getMainSynthChain(), r.getErrorMessage());
+			}
+		}
+'@
+        Depois  = @'
+void kvTelaPronta(); // fica em UtilityClasses.cpp
+
+void JavascriptThreadPool::run()
+{
+	while (!threadShouldExit())
+	{
+		{
+			PerfettoHelpers::setCurrentThreadName("Scripting Thread");
+			
+			TRACE_SCRIPTING("script thread execution");
+
+			Array<WeakReference<JavascriptProcessor>> compiledProcessors;
+			compiledProcessors.ensureStorageAllocated(16);
+
+			auto r = executeQueue(Task::LowPriorityCallbackExecution, compiledProcessors);
+			
+			if (!r.wasOk() && r.getErrorMessage() != "Engine is dangling")
+			{
+				debugError(getMainController()->getMainSynthChain(), r.getErrorMessage());
+			}
+		}
+
+		kvTelaPronta(); // KV Stage: troca de tela inteira (build/Corrigir-HISE.ps1)
 '@
     }
 )
