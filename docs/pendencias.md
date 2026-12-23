@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 23/12/2026 às 13:22 (versão 0.38.1). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 23/12/2026 às 13:22 (versão 0.38.2). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**61 pendentes.**
+**62 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (52)
+## No PC: tocar, ouvir e atualizar (53)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -24,6 +24,7 @@ Planilha: Atualizada em 23/12/2026 às 13:22 (versão 0.38.1). A aba 'O que falt
 | 135 | Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa | Alta | Testar no PC | 7 Performance e integração | PR #126 · 0.36.3 | 22/12, relato do Kalvin ("não puxa os presets e não programa o kv"). O caminho do piano da camada A voltava como zero ao abrir o programa. Os bancos N abrem do catálogo, sem importar de novo. |
 | 136 | Abrir o KV Stage no PC: ele tem que abrir no SETTINGS, otimizar o Windows, mostrar o que pesa e, ao fechar, voltar tudo como estava | Alta | Testar no PC | 7 Performance e integração | PR #128 · 0.37.0 | 23/12, pedidos do Kalvin. Precisa exportar o .exe (o comando único faz isso). Testado num Windows do GitHub com um KV Stage de mentira; falta ver no PC. |
 | 137 | Ver no PC a BOUTIQUE: cada fileira de blocos no seu lugar em todas as abas | Alta | Testar no PC | 7 Performance e integração | PR #129 · 0.38.1 | 23/12, foto do KV 0.36.3 no PC. Na aba PIANO, a última fileira tapava as outras. O HISE ignora no .exe a mudança de um parâmetro de inline function. Conferido na nuvem com o KVStage compilado para Linux. Precisa exportar o .exe (o comando único faz isso); o nó não muda. |
+| 139 | Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir | Alta | Testar no PC | 7 Performance e integração | PR #131 · 0.38.2 | 23/12, pedido do Kalvin ("Revisar todas telas pra achar defeitos e botões"). Conferido na nuvem com o KVStage compilado para Linux, com clique de verdade. Precisa exportar o .exe (o comando único faz isso); o nó não muda. |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
 | 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. |

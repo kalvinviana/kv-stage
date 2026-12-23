@@ -2,6 +2,18 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.38.2 (23/12/2026, PR #131): revisão de todas as telas e botões
+- Pedido do Kalvin (23/12): "revisar todas telas pra achar defeitos e botões". As 129 telas e estados do teste foram abertas no KVStage compilado para Linux, e os botões e knobs de cada tipo de tela foram clicados com o mouse de verdade.
+- **Listas das telas pretas (STAGE):** clicar no meio de uma frase abria uma busca com "undefined" e "nada encontrado", em vez da lista de bancos, pianos, sons e motores. O teclado também não buscava. O HISE lia uma variável da raiz com o mesmo nome (`k`) no lugar da tecla. Agora a lista abre no item atual, e digitar busca.
+- **Camadas SYN B, SYN C e ORGAN B ao abrir o programa:** vinham com valores trocados (CORTE em 0 Hz, LFO em 0 Hz, modelo do órgão vazio), herdados do estado antigo guardado dentro do projeto. Camada com valor fora da faixa volta inteira para o som de fábrica. Programas gravados certos não mudam.
+- **EDITAR do CP-70 e do CP-80:** IR DO CORPO caía em cima de AMP / MICROFONE.
+- **EDITAR aberto:** as luzes dos faders do STAGE apareciam por cima da página.
+- **SETTINGS:** os botões eram quase da cor do fundo; agora são cinza, com contorno. O aviso de pasta NORD não encontrada cabe inteiro, em duas linhas.
+- **Números com casas demais** (como "RATE 33.8544%") no resumo dos efeitos do EDITAR: arredondados.
+- **BOUTIQUE:** o botão EUCLIDES do arpejo mostra a conta certa, e três textos que deviam ficar à esquerda ou à direita saíam centralizados.
+- **Teste:** o `tools/qa/analisar-scripts.js` acusa as armadilhas que causaram isso e que o `.exe` esconde: nome igual ao de uma variável da raiz, `inline function` chamada no meio dos próprios argumentos e alinhamento que o HISE não conhece. O simulador arredonda como o HISE, e o `testar-aovivo.js` confere as luzes com o EDITAR aberto.
+- O motor e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
+
 ## 0.38.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar
 - **Defeito:** no `.exe`, as páginas da BOUTIQUE com mais de uma fileira de blocos desenhavam todas na mesma altura. Na aba PIANO, CORPO, IMAGEM e CALOR tapavam SECAO, TOQUE E ACUSTICA e SOLTURA, que não dava para ver nem usar.
 - **Causa:** a função que desenha as fileiras mudava o próprio parâmetro (`y += h + 10`). No HISE, parâmetro de `inline function` é só leitura: dentro do HISE isso dá erro, e no `.exe` a conta é ignorada sem aviso. Agora a altura fica numa variável local. O arrastar dos knobs da BOUTIQUE tinha o mesmo uso e foi corrigido junto.
