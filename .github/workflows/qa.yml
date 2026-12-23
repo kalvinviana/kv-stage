@@ -70,6 +70,9 @@ jobs:
       - name: Testar-KV.ps1 com calor e ventoinha, com programas de mentira
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\qa\testar-sensores.ps1
+      - name: Otimizar-Windows.ps1, com atalho e tarefas pausadas enquanto o KV Stage está aberto
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\qa\testar-otimizar.ps1
   motor:
     name: Dependências, arquivos gerados e CPU
     runs-on: ubuntu-latest
