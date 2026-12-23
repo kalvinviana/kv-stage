@@ -2,6 +2,11 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #123): o comando único não acusa mais pendência falsa
+- O `build/Atualizar-Tudo.ps1` foi até o fim no PC pela primeira vez (21:29): nó e `KVStage.exe` da 0.36.0, 10 OK e 0 falhou em 15 minutos. Mas terminou em amarelo, porque o GitHub publicou outro motor enquanto ele trabalhava.
+- Agora a conferência do fim compara com o que entrou naquela rodada. O que saiu depois aparece só como aviso e entra na próxima.
+- O motor, o som, os parâmetros e as telas não mudam.
+
 ## Sem versão nova (22/12/2026, PR #119): teste do PC mais preciso, com calor e ventoinha
 - Pedidos do Kalvin: dados mais concretos no teste, e medir o calor e a velocidade da ventoinha.
 - **Calor e velocidade:** o `build/Testar-KV.ps1` anota a temperatura a cada 2 segundos e a velocidade real do processador em cada cenário. Avisa quando o PC esquenta a ponto de ficar mais lento e separa o que subiu pelo calor do que subiu pelo programa.
