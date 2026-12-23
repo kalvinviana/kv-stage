@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 23/12/2026 às 11:47 (versão 0.37.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 23/12/2026 às 12:43 (versão 0.38.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**59 pendentes.**
+**60 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (50)
+## No PC: tocar, ouvir e atualizar (51)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -45,6 +45,7 @@ Planilha: Atualizada em 23/12/2026 às 11:47 (versão 0.37.0). A aba 'O que falt
 | 93 | Ver no exe novo as telas da 0.29.0: textos, rodapé do EDITAR do synth e o canto de arrastar da BOUTIQUE | Média | Testar no PC | 7 Performance e integração | PR #87 · 0.29.0 | 22/12: precisa atualizar os scripts e exportar o exe (não precisa recompilar o nó). |
 | 126 | Testar todos os botões de todas as telas (STAGE e BOUTIQUE), conferir o espaçamento e corrigir | Média | Testar no PC | 7 Performance e integração | PR #113 · 0.34.1 | 22/12, pedido do Kalvin. 8.535 ações em 129 telas no simulador, 0 defeitos depois das correções; o teste roda em todo PR. Precisa exportar o .exe e conferir no HISE de verdade: duplo clique nas listas e nos knobs, LEDs, SETTINGS e EDITAR. |
 | 127 | Luzes dos faders e visores da BOUTIQUE animados com o som, e sombras dos botões corrigidas | Média | Testar no PC | 7 Performance e integração | PR #116 · 0.35.0 | 22/12, pedido do Kalvin (esboço aprovado). STAGE: coluna verde por fader com barrinha laranja de memória. BOUTIQUE: onda, filtro, envelopes, LFO, espectro e níveis ao vivo. Só a tela aberta anima. Precisa recompilar o nó do HISE e exportar o .exe; olhar se a animação corre lisa e se a CPU da tela não pesa. |
+| 138 | Abrir um SFZ ou Decent Sampler com round robin no piano de amostras e ouvir: as gravações se revezam, a subida e a soltura seguem o arquivo | Média | Testar no PC | 7 Performance e integração | PR #130 · 0.38.0 | 23/12, pedido do Kalvin ("Os dois", o que sobrou do roteiro 0.34.0). Lê seq_length, seq_position, lorand, hirand, ampeg_attack, ampeg_release, pan, offset, one_shot e pitch_keytrack (e os do Decent Sampler). Os 1881 sons antigos iguais. Não precisa recompilar o nó. |
 | 51 | Latência do arpejador e do LFO (guia 0.6.3): documentar e ouvir com buffer 128 | Baixa | Testar no PC | 3 Desempenho | — | Guia de síntese 15/12. Conferido no código: arpejador e LFO andam amostra a amostra dentro do motor. A única latência é a do buffer de áudio (a nota MIDI entra no começo do bloco). Não precisa de pré-disparo, a não ser que se perceba no palco. |
 | 24 | Ouvir os filtros ZDF antes de trocar a escada atual | Baixa | Testar no PC | 4 Motores de síntese | — | ZDF soa diferente da escada (-13,5 dB). Não trocar sem ouvir. |
 | 117 | Comparar os motores do KV com VSTs externos, no PC | Baixa | A fazer | 4 Motores de síntese | — | Pedido do Kalvin de 22/12: "mais pra frente". Mesma frase MIDI e mesmo volume no KV e no VST, gravar os dois e comparar timbre, ataque, cauda, estéreo e soma em mono. Falta escolher os VSTs; sugeridos: Diva (synths), Keyscape (pianos elétricos) e B-3X (órgão). As gravações dos VSTs não entram no git. |
