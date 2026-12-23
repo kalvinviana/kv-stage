@@ -5,7 +5,6 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 ## Sem versão nova (22/12/2026, PR #122): manutenção, quarta rodada
 - Rodada automática depois de 12 PRs juntados (#102, #105, #111 e #113 a #121). O motor, o som, os parâmetros e as telas não mudam.
 - **Sobras:** saiu a pasta `telas/` da raiz, com 54 imagens (18 MB) que o teste das telas grava. Ela entrou por engano no PR #116. O teste refaz as imagens quando roda, e o Git passa a ignorar a pasta.
-- **Código sem uso:** uma variável vazia da BOUTIQUE. As 54 telas desenhadas antes e depois são iguais.
 - **CPU:** o cenário mais pesado gasta o mesmo que na 0.32.3, com o REALISMO desligado e no Cheio.
 - **Documentos:** `docs/arquitetura-audio.md` mostra onde entram o MONO e o GRAVE MONO.
 
