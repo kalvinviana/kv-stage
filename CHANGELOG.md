@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (23/12/2026, PR #133): manutenção, quinta rodada
+- Rodada automática depois de 9 PRs juntados (#123 a #131). O motor, o som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta o mesmo que na 0.36.0, com o REALISMO desligado e no Cheio.
+- **Sobras:** nenhum arquivo repetido, gerado ou sem uso.
+- **Documentos:** o README dizia 894 parâmetros e são 1435. `docs/arquitetura-audio.md` explica o que o motor faz depois de um erro e na troca de piano (0.36.2), e `docs/limites-conhecidos.md` traz o que falta no SFZ (0.38.0).
+
 ## 0.38.3 (23/12/2026, PR #134): PROGRAM 1 no primeiro clique e tela principal certa
 - A troca de programas foi conferida na janela do `KVStage.exe` 0.37.0 no PC: 9 programas dos bancos N trocaram piano, timbres, órgão, efeitos e nome, e H09 e H10, gravados com o STORE, reabriram com o piano certo. Três defeitos de tela apareceram no teste:
 - **PROGRAM 1:** o botão nascia apertado, e o primeiro clique nele depois de abrir o KV Stage não fazia nada.

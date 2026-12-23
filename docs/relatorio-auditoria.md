@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 23/12/2026, 0.37.0 build 349, Janela do KVStage.exe, com clique de verdade (13:41): Troca de programa certa em 9 programas dos bancos N (piano, timbres, órgão, efeitos e nome); STORE em H09 e H10 gravou e reabriu com o piano certo. Luzes dos faders e espectro da BOUTIQUE se mexem com notas do teclado da tela. O som não foi ouvido. Três defeitos de tela, corrigidos na 0.38.3 |
 | Itens da auditoria em aberto | 34 (2 de 11 achados, 22 de 38 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 63, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 13:48 (versão 0.38.3) |
+| Planilha | Atualizada em 23/12/2026 às 14:22 (versão 0.38.3) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 23/12/2026 | #133 | — | — | manutenção, quinta rodada |
 | 0.38.3 | 23/12/2026 | #134 | — | — | PROGRAM 1 no primeiro clique e tela principal certa |
 | 0.38.2 | 23/12/2026 | #131 | — | — | revisão de todas as telas e botões |
 | 0.38.1 | 23/12/2026 | #129 | — | — | BOUTIQUE com as fileiras no lugar |

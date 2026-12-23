@@ -14,6 +14,8 @@ O que se sabe que não está perfeito, medido, e o que fazer. Atualizar quando u
 | WURLITZER sem gravação Nord, com o REALISMO desligado | modelo quase sem harmônicos | 2 a 6 kHz abaixo de -58 dB | ligar o REALISMO, ou carregar a gravação Nord |
 | CPU com MÁXIMA e todas as camadas | alguns blocos passam de 100% no PC | 6 em 138 s (0.18.0) | ECONÔMICA no show |
 | Programas do Electro 6, Piano 4/5, Grand 2, Wave 2 | formato não decifrado | só pelos pacotes (`meta.xml`) | precisa de exemplos desses arquivos |
+| SFZ e Decent Sampler | sem filtro por região (`fil_type`, `cutoff`), sem `group` / `off_by` (uma amostra cortando a outra, para baterias) e sem as curvas de força do arquivo | o resto do que ele lê está no CHANGELOG da 0.38.0 | fazer se um arquivo que você usa precisar |
+| Amostras do piano | ficam inteiras na memória, sem leitura do disco aos poucos | | usar arquivos que caibam na memória do PC |
 | Polifonia | quando falta voz, uma é roubada (cai em 3 ms) | `KvSynth::steals` | subir a POLIFONIA se `steals_held` subir tocando normal |
 | Formatação do código | `cargo fmt` mudaria ~790 trechos | | um PR só de formatação quando não houver outro ramo aberto |
 

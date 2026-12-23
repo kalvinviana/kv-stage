@@ -19,6 +19,13 @@
 
 Sem alocar memória, sem travas que possam esperar, sem disco: o que precisa disso (IRs, amostras, wavetables) é preparado em outras threads e entregue pronto (`docs/threads-e-alocacoes.md`). O teste `sem_alocacao` confere no CI.
 
+## Se algo dá errado no meio do som (0.36.2)
+
+- **Erro no motor:** o bloco sai em silêncio, as notas são soltas e o HISE continua. Com 3 erros seguidos o motor se
+  cala por 1 segundo e tenta de novo sozinho (`render_guarded`, em `lib.rs`).
+- **Troca de piano:** o piano novo entra numa segunda vaga, e as notas que soam terminam no antigo. Se a vaga ainda
+  tem notas (duas trocas seguidas), elas somem em uns 30 ms e só então o piano novo entra (`poll`, em `piano.rs`).
+
 ## Como se confere
 
 `docs/testes-audio.md` (testes), `docs/algoritmos.md` (motores), `docs/compatibilidade-presets.md` (presets), `docs/benchmark-pc-alvo.md` (CPU no PC), `docs/limites-conhecidos.md`.
