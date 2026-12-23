@@ -5,11 +5,30 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 ## Sem versão nova (23/12/2026, PR #132): o otimizador não perde mais o plano de energia
 - Achados no PC, no primeiro uso da 0.37.0. Abrir, otimizar, pausar a tarefa e voltar ao fechar funcionaram.
 - **Plano de energia esquecido:** otimizar de novo logo depois de fechar o KV Stage podia apagar a anotação do plano original. Agora um espera o outro, e só desfaz quem otimizou por último.
-- **Planos repetidos:** nos notebooks em que o Windows esconde o "Alto desempenho", cada rodada podia criar outro plano. Agora existe um só, chamado "KV Stage".
+- **Planos repetidos:** nos notebooks em que o Windows esconde o "Alto desempenho", cada rodada podia criar outro plano. Agora existe um só, chamado "KV Stage". Os que já foram criados continuam lá.
 - **Plano de palco:** se já estiver ligado um plano "Palco - ...", o otimizador fica nele em vez de trocar pelo Alto desempenho.
 - **Teste:** os três casos entraram no `tools/qa/testar-otimizar.ps1`.
 - **Medido no PC (0.37.0 build 349):** 11 OK, 1 ATENÇÃO (calor), 0 FALHOU; cenário mais pesado com 32,2% do bloco. Com o KV Stage aberto e sem tocar, 80 °C de média em 3 minutos e 0,8% de CPU.
 - Só mudam scripts do PC: não precisa de `.exe` nem de nó novos.
+
+## 0.38.2 (23/12/2026, PR #131): revisão de todas as telas e botões
+- Pedido do Kalvin (23/12): "revisar todas telas pra achar defeitos e botões". As 129 telas e estados do teste foram abertas no KVStage compilado para Linux, e os botões e knobs de cada tipo de tela foram clicados com o mouse de verdade.
+- **Listas das telas pretas (STAGE):** clicar no meio de uma frase abria uma busca com "undefined" e "nada encontrado", em vez da lista de bancos, pianos, sons e motores. O teclado também não buscava. O HISE lia uma variável da raiz com o mesmo nome (`k`) no lugar da tecla. Agora a lista abre no item atual, e digitar busca.
+- **Camadas SYN B, SYN C e ORGAN B ao abrir o programa:** vinham com valores trocados (CORTE em 0 Hz, LFO em 0 Hz, modelo do órgão vazio), herdados do estado antigo guardado dentro do projeto. Camada com valor fora da faixa volta inteira para o som de fábrica. Programas gravados certos não mudam.
+- **EDITAR do CP-70 e do CP-80:** IR DO CORPO caía em cima de AMP / MICROFONE.
+- **EDITAR aberto:** as luzes dos faders do STAGE apareciam por cima da página.
+- **SETTINGS:** os botões eram quase da cor do fundo; agora são cinza, com contorno. O aviso de pasta NORD não encontrada cabe inteiro, em duas linhas.
+- **Números com casas demais** (como "RATE 33.8544%") no resumo dos efeitos do EDITAR: arredondados.
+- **BOUTIQUE:** o botão EUCLIDES do arpejo mostra a conta certa, e três textos que deviam ficar à esquerda ou à direita saíam centralizados.
+- **Teste:** o `tools/qa/analisar-scripts.js` acusa as armadilhas que causaram isso e que o `.exe` esconde: nome igual ao de uma variável da raiz, `inline function` chamada no meio dos próprios argumentos e alinhamento que o HISE não conhece. O simulador arredonda como o HISE, e o `testar-aovivo.js` confere as luzes com o EDITAR aberto.
+- O motor e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
+
+## 0.38.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar
+- **Defeito:** no `.exe`, as páginas da BOUTIQUE com mais de uma fileira de blocos desenhavam todas na mesma altura. Na aba PIANO, CORPO, IMAGEM e CALOR tapavam SECAO, TOQUE E ACUSTICA e SOLTURA, que não dava para ver nem usar.
+- **Causa:** a função que desenha as fileiras mudava o próprio parâmetro (`y += h + 10`). No HISE, parâmetro de `inline function` é só leitura: dentro do HISE isso dá erro, e no `.exe` a conta é ignorada sem aviso. Agora a altura fica numa variável local. O arrastar dos knobs da BOUTIQUE tinha o mesmo uso e foi corrigido junto.
+- **Teste:** `tools/qa/analisar-scripts.js` acusa qualquer `inline function` que mude um parâmetro. O simulador não via o defeito, porque o JavaScript comum aceita essa conta.
+- **Conferido** com o KVStage compilado para Linux: a falha aparece com os scripts da 0.37.0 e some com estes, nas 7 abas da BOUTIQUE.
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
 
 ## 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto
 - Pedido do Kalvin ("Os dois"): os dois itens que sobraram do roteiro 0.34.0, o SFZ mais completo e o `docs/plano-mestre-status.md` atualizado.
