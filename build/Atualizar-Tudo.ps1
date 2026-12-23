@@ -27,7 +27,7 @@ O que faz, em ordem (o que ja esta em dia ele pula):
      ele completa o projeto do HISE com eles.
   6. Abre o KVStage.exe por alguns segundos e confere se ele carregou o motor novo.
   7. Otimiza o Windows e testa som e CPU: Testar-KV.ps1 -Limpar.
-  8. Confere tudo de novo, mostra o resumo e deixa o KV Stage aberto com prioridade alta.
+  8. Confere tudo de novo (o que o GitHub publicou durante a rodada so avisa), mostra o resumo e deixa o KV Stage aberto com prioridade alta.
 
 Se algo falhar ele para, diz o que fazer, e ao rodar de novo continua de onde parou. O resumo fica
 em C:\KV\testes\atualizar-tudo.txt e os registros da compilacao em C:\KV\testes\compilar-*.txt.
@@ -117,6 +117,11 @@ function VersaoInstalada {
     return ''
 }
 
+# O GitHub pode publicar outra versao enquanto este comando trabalha. Depois de atualizar, a conferencia
+# do fim compara com a versao que entrou nesta rodada; o que saiu depois so vira um aviso.
+$MotorDaRodada = ''
+$CommitDaRodada = ''
+
 # Cada peca: Nome, Ok, Texto. O -SoVer, os passos e o resumo do fim usam esta mesma conta.
 function EstadoRepo {
     $e = @{ Nome = 'Repositorio'; Ok = $false; Texto = '' }
@@ -125,6 +130,10 @@ function EstadoRepo {
     if ($LASTEXITCODE -ne 0) { $e.Texto = 'nao consegui falar com o GitHub (sem internet?)'; return $e }
     $faltam = "$(git -C $Repo rev-list --count HEAD..origin/main 2>$null)".Trim()
     if ($faltam -eq '0') { $e.Ok = $true; $e.Texto = 'igual ao main do GitHub (' + (git -C $Repo log -1 --format=%h) + ')' }
+    elseif ($CommitDaRodada -and "$(git -C $Repo rev-parse HEAD 2>$null)".Trim() -eq $CommitDaRodada) {
+        $e.Ok = $true
+        $e.Texto = 'em ' + (git -C $Repo log -1 --format=%h) + "; $faltam mudanca(s) do GitHub sairam durante a rodada e entram na proxima"
+    }
     else { $e.Texto = "$faltam mudanca(s) do GitHub ainda nao baixada(s)" }
     return $e
 }
@@ -134,8 +143,10 @@ function EstadoMotor {
     $aqui = VersaoInstalada
     $la = VersaoPublicada
     $falta = @()
+    $saiu = ''
     if (-not (Test-Path (Join-Path $KV 'kv_nord.dll'))) { $falta += 'falta a kv_nord.dll' }
     if (-not $la) { $falta += 'nao consegui ver a versao publicada no GitHub' }
+    elseif ($aqui -ne $la -and $MotorDaRodada -and $aqui -eq $MotorDaRodada) { $saiu = "; no GitHub saiu $la durante a rodada, entra na proxima" }
     elseif ($aqui -ne $la) { $falta += "instalado: $(if ($aqui) { $aqui } else { 'nada' }); no GitHub: $la" }
     $h = Join-Path $Repo 'hise'
     if (-not (PastaIgual (Join-Path $h 'Scripts') (Join-Path $KV 'Scripts'))) { $falta += 'ha scripts diferentes dos do repositorio' }
@@ -145,7 +156,7 @@ function EstadoMotor {
         if ((Test-Path $a) -and (-not (Test-Path $b) -or (Hash $a) -ne (Hash $b))) { $falta += "$rel antigo" }
     }
     $e.Ok = ($falta.Count -eq 0)
-    $e.Texto = if ($e.Ok) { $aqui } else { $falta -join '; ' }
+    $e.Texto = if ($e.Ok) { "$aqui$saiu" } else { $falta -join '; ' }
     return $e
 }
 
@@ -314,6 +325,8 @@ if ($motor.Ok -and -not $Refazer) {
     $motor = EstadoMotor
     if (-not $motor.Ok) { Parar "atualizei, mas a conferencia nao bateu: $($motor.Texto)" }
 }
+$MotorDaRodada = VersaoInstalada
+$CommitDaRodada = "$(git -C $Repo rev-parse HEAD)".Trim()
 
 # ---------------------------------------------------------------- 4 e 5. No e KVStage.exe
 # Espera um programa que este comando abriu, mostrando o tempo. No limite, fecha so esse programa.
