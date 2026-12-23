@@ -3064,7 +3064,8 @@ inline function bqClose()
 {
 	// o Stage volta com o tamanho que tinha
 	bqTamanho(KV_UI_W, KV_UI_H);
-	Settings.setZoomLevel(BQG.zs);
+	// (se ela abriu maximizada e a janela voltou ao normal, sem passar do que cabe na tela)
+	Settings.setZoomLevel(Math.min(BQG.zs, KV_ZOOM_FIT));
 	BqPanel.stopTimer();
 	BqPanel.set("visible", false);
 	BqFind.set("visible", false);

@@ -27,7 +27,7 @@ O que faz:
   5. Copia o project_info.xml (a versao) e o codigo do no (kv_engine.h e kv_piano.h), com backup.
   6. Poe a coluna SYN D antes do EDITAR e do SETTINGS na lista de pecas do projeto do HISE
      (XmlPresetBackups\KVStageUIData\KVStageDesktop.xml), para ela ficar atras dos menus.
-  7. Corrige no codigo do HISE o X da janela e a abertura com o driver de audio ocupado
+  7. Corrige no codigo do HISE o X da janela, a abertura com o driver de audio ocupado e o maximizar
      (build\Corrigir-HISE.ps1); vale no proximo export.
   8. Baixa as ferramentas de teste para C:\KV\ferramentas.
   9. Mostra a versao baixada e avisa se o no do HISE precisa ser recompilado.
@@ -319,7 +319,7 @@ if (-not $SemScripts) {
 }
 
 # 4c. X da janela e driver ocupado: correcoes no codigo do HISE que entram no KVStage.exe (nao precisa compilar o HISE)
-Passo 'Conferindo as correcoes no codigo do HISE (X da janela e driver ocupado)'
+Passo 'Conferindo as correcoes no codigo do HISE (X da janela, driver ocupado e maximizar)'
 $corrigir = Join-Path $PSScriptRoot 'Corrigir-HISE.ps1'
 if (-not (Test-Path $corrigir)) {
     Aviso "nao achei $corrigir"

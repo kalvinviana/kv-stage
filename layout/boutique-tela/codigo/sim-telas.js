@@ -114,7 +114,7 @@ function comp(id, tipo, x, y) {
     setValue(v) { this.v = v; }, getValue() { return this.v; },
     setZLevel(z) { this.z = z; }, setPaintRoutine(f) { this.paint = f; }, setMouseCallback(f) { this.mouse = f; }, setTimerCallback(f) { this.timer = f; }, setControlCallback(f) { this.cb = f; },
     startTimer(ms) { ligaTimer(px, () => c.timer, ms); }, stopTimer() { desligaTimer(px); }, isTimerRunning() { return timers.has(px); },
-    setKeyPressCallback(f) { this.tecla = f; }, repaint() {}, grabFocus() {}, loseFocus() {}, addItem(t) { this.props.items = (this.props.items || '') + '\n' + t; }, changed() {}, sendRepaintMessage() {},
+    setLocalLookAndFeel(l) { this.laf = l; }, setKeyPressCallback(f) { this.tecla = f; }, repaint() {}, grabFocus() {}, loseFocus() {}, addItem(t) { this.props.items = (this.props.items || '') + '\n' + t; }, changed() {}, sendRepaintMessage() {},
   };
   const px = new Proxy(c, { get: (o, k) => k in o ? o[k] : (typeof k == 'string' && /^(set|get|is|load|register|add|show|fade|start|stop|update|link|attach|create)/.test(k) ? () => undefined : undefined) });
   porId[id] = px; lista.push(px);
@@ -123,6 +123,7 @@ function comp(id, tipo, x, y) {
 const mk = (t) => (id, x, y) => comp(id, t, x, y);
 const Content = {
   addPanel: mk('panel'), addLabel: mk('label'), addButton: mk('button'), addKnob: mk('knob'), addImage: mk('image'), addComboBox: mk('combo'), addFloatingTile: mk('tile'),
+  createLocalLookAndFeel: () => ({ registerFunction(n, f) { this[n] = f; } }),
   createPath: () => new Path(), getComponent: (id) => comp(id, 'panel'), makeFrontInterface(w, h) { ui = [w, h]; }, setWidth(w) { ui[0] = w; }, setHeight(h) { ui[1] = h; },
   getScreenBounds: () => [0, 0, cfg.monitor[0], cfg.monitor[1]],
 };
@@ -240,6 +241,14 @@ async function main() {
   ctx = canvas.getContext('2d'); ctx.scale(zoom, zoom); ctx.fillStyle = '#111'; ctx.fillRect(0, 0, ui[0], ui[1]);
   const imgs = {};
   const img = async (n) => { n = path.basename(String(n || '')); if (!n) return null; if (!(n in imgs)) imgs[n] = fs.existsSync(path.join(IMG, n)) ? await loadImage(path.join(IMG, n)) : null; return imgs[n]; };
+  // tira de imagem como no HISE 4.1.0 (FilmstripLookAndFeel): largura da imagem x scaleFactor, sem olhar o
+  // tamanho do componente. Se der diferente dele, o botão sai cortado ou sobra espaço.
+  const cortados = [];
+  const tira = (c, i, quadro, fh) => {
+    const p = c.props, e = p.scaleFactor === undefined ? 1 : p.scaleFactor, w = Math.trunc(i.width * e), h = Math.trunc(fh * e);
+    if (Math.abs(w - p.width) > 1 || Math.abs(h - p.height) > 1) cortados.push(`${c.id}: desenho ${w}x${h} num espaço de ${p.width}x${p.height}`);
+    ctx.drawImage(i, 0, quadro * fh, i.width, fh, 0, 0, w, h);
+  };
   async function desenha(c) {
     const p = c.props;
     if (!p.visible || p.visible === 0) return;
@@ -249,11 +258,12 @@ async function main() {
     else if (c.tipo == 'image') { const i = await img(p.fileName); if (i) ctx.drawImage(i, 0, 0, p.width, p.height); }
     else if (c.tipo == 'knob' && p.filmstripImage) {
       const i = await img(p.filmstripImage), n = p.numStrips || 1;
-      if (i) { const f = Math.round(Math.range((Number(c.v) - p.min) / ((p.max - p.min) || 1), 0, 1) * (n - 1)), fh = i.height / n; ctx.drawImage(i, 0, f * fh, i.width, fh, 0, 0, p.width, p.height); }
+      if (i) { const f = Math.round(Math.range((Number(c.v) - p.min) / ((p.max - p.min) || 1), 0, 1) * (n - 1)), fh = i.height / n; tira(c, i, f, fh); }
     } else if (c.tipo == 'button') {
       const i = p.filmstripImage ? await img(p.filmstripImage) : null;
-      if (i) ctx.drawImage(i, 0, Number(c.v) > 0.5 ? i.height / 2 : 0, i.width, i.height / 2, 0, 0, p.width, p.height);
-      else { G.setColour(0xFF141414); G.fillRoundedRectangle([0, 0, p.width, p.height], 4); G.setFont('Arial Bold', 12); G.setColour(0xFFFFFFFF); G.drawFittedText(p.text, [4, 0, p.width - 8, p.height], 'centred', 1, 0.7); }
+      if (i) tira(c, i, Number(c.v) > 0.5 ? 1 : 0, i.height / 2);
+      else if (c.laf && c.laf.drawToggleButton) c.laf.drawToggleButton(G, { area: [0, 0, p.width, p.height], enabled: p.enabled !== false, text: p.text, over: false, down: false, value: Number(c.v) > 0.5 });
+      else { G.setColour(0x40000000); G.fillRect([0, 0, p.width, p.height - 2]); G.fillEllipse([p.height / 2 - 7, p.height / 2 - 7, 14, 14]); G.setFont('Arial', 13); G.setColour(0x66FFFFFF); G.drawAlignedText(p.text, [30, 6, p.width - 36, p.height - 12], 'left'); } // padrão do HISE
     } else if (c.tipo == 'combo') { G.setColour(0xFF2A2A2A); G.fillRoundedRectangle([0, 0, p.width, p.height], 4); G.setFont('Arial', 14); G.setColour(p.enabled === false ? 0x60FFFFFF : 0xFFFFFFFF); G.drawFittedText(String(p.items || '').split('\n')[Math.round(Number(c.v)) - 1] || '', [8, 0, p.width - 30, p.height], 'left', 1, 0.7);
     } else if (c.tipo == 'label') { G.setFont((p.fontName || 'Arial') + (p.fontStyle == 'Bold' ? ' Bold' : ''), p.fontSize); G.setColour(p.textColour || 0xFFFFFFFF); G.drawAlignedText(p.text, [4, 0, p.width - 8, p.height], p.alignment || 'centred'); }
     ctx.restore();
@@ -272,6 +282,6 @@ async function main() {
     if (b.x0 - a.x1 < 6 && b.x0 - a.x1 > -200) juntos.push(`${a.t} | ${b.t} (${(b.x0 - a.x1).toFixed(0)})`);
   }
   fs.writeFileSync(OUT, canvas.toBuffer('image/png'));
-  console.log(path.basename(OUT), `interface ${ui[0]}x${ui[1]} zoom ${zoom.toFixed(3)} textos juntos: ${juntos.length}` + (cfg.juntos ? '\n  ' + juntos.join('\n  ') : ''));
+  console.log(path.basename(OUT), `interface ${ui[0]}x${ui[1]} zoom ${zoom.toFixed(3)} botões cortados: ${cortados.length} textos juntos: ${juntos.length}` + (cortados.length ? '\n  ' + cortados.join('\n  ') : '') + (cfg.juntos ? '\n  ' + juntos.join('\n  ') : ''));
 }
 main();
