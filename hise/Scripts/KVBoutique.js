@@ -2865,7 +2865,7 @@ inline function bqPianoSync()
 	pianoIndex = j;
 	PNO_PEND.a = false;
 	if (m == 0) loadPianoPath(PIANOS[j].path);
-	else KVPianoPath.setValue("");
+	else pianoPathSet("");
 	NAMES.pnoA = PIANOS[j].nome;
 	saveNames();
 	HOOK.pianoLayer();

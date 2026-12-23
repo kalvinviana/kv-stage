@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.36.2 (22/12/2026, PR #125): o som não some mais ao trocar de piano, e os programas importados são gravados |
+| Versão | 0.36.3 (22/12/2026, PR #126): trocar de programa troca também o piano |
 | Último teste no PC | 22/12/2026, 0.35.0 build 303, build/Testar-KV.ps1 (19:47), navegador fechado: Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,7%, mas bloco 128 com 43,2%, bloco 64 com 50,7% e 96 kHz com 96,9%, mais que dez minutos antes. Com os testes rodando, na mesma noite: 93-94 °C e processador de uns 3,9 para 2,5 a 3,0 GHz |
-| Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 31 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 59, 12 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 22:41 (versão 0.36.2) |
+| Itens da auditoria em aberto | 30 (2 de 11 achados, 18 de 32 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 60, 13 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 22:44 (versão 0.36.3) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 52%** (31 de 60 itens fechados).
+**Auditoria concluída: 51%** (31 de 61 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 14 | 31 | 45% |
+| Correções | 14 | 32 | 44% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **31** | **60** | **52%** |
+| **Total** | **31** | **61** | **51%** |
 
-Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.26, 6.28, 6.29, P1, P2). Com eles aprovados, o total vai a 70%.
+Esperando só o teste no PC: 12 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.26, 6.28, 6.29, 6.30, P1, P2). Com eles aprovados, o total vai a 70%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.36.3 | 22/12/2026 | #126 | — | — | trocar de programa troca também o piano |
 | 0.36.2 | 22/12/2026 | #125 | — | — | o som não some mais ao trocar de piano, e os programas importados são gravados |
 | sem versão | 22/12/2026 | #119 | — | — | teste do PC mais preciso, com calor e ventoinha |
 | sem versão | 22/12/2026 | #121 | — | — | o comando único completa o projeto do HISE |
@@ -405,6 +406,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.26 | Atualizador: imagens do painel não chegavam ao PC, e scripts novos entravam com a dll velha enquanto o GitHub gerava a nova | PR #120 | **Testar no PC** (tarefa 130) | sem versão | 22/12: as 12 tiras de imagem da 0.35.0 estavam faltando em C:\KV\KVStage\Images; agora o atualizador copia as imagens e espera a dll da versão certa |
 | 6.28 | Motor mudo até reabrir depois de duas trocas de piano com notas soando | PR #125 | **Testar no PC** (tarefa 133) | 0.36.2 | 22/12: a nota antiga era lida no piano novo, que tem menos gravações. Agora ela some antes de o piano novo entrar, e um motor calado tenta de novo a cada segundo |
 | 6.29 | IMPORTAR TUDO, STORE e SAVE PROG diziam que gravaram, mas o arquivo não ia para a pasta de programas | PR #125 | **Testar no PC** (tarefa 134) | 0.36.2 | 22/12: agora grava na hora, no arquivo certo, confere no disco e avisa se falhou; tools/qa/testar-programas.js em todo PR |
+| 6.30 | Ao abrir um programa, o piano da camada A não trocava e a tela mostrava o nome errado | PR #126 | **Testar no PC** (tarefa 135) | 0.36.3 | 22/12: o HISE devolve texto solto como zero; agora o caminho vai no objeto do KVNames. Conferido com o catálogo real em tools/qa/testar-programas.js |
 
 <!-- correcoes:fim -->
 
@@ -472,7 +474,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 10. Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere (Testar no PC, tarefa 130)
 11. Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC, tarefa 133)
 12. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
-13. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+13. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
+14. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

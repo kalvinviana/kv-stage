@@ -2,6 +2,16 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.36.3 (22/12/2026, PR #126): trocar de programa troca também o piano
+- Relato do Kalvin: "o painel principal não puxa os presets e não programa o KV de forma automática na troca do preset ou timbres". Os presets não apareciam porque nunca tinham sido gravados no disco (corrigido na 0.36.2). Ao abrir um programa havia mais este defeito.
+- **O piano do programa se perdia:** o caminho do piano da camada A ia num campo de texto, e o HISE devolve esse tipo de campo como zero. O motor continuava com o piano anterior e a tela mostrava o nome errado. Agora o caminho vai junto com os nomes das camadas e volta certo.
+- **Programas da lista sem arquivo:** um programa Nord que aparece nos bancos N, mas ficou sem arquivo na importação antiga, abre direto do catálogo da pasta. **Não é preciso importar de novo para tocar os bancos N.**
+- **Troca mais rápida:** piano e amostras que já estão abertos não são lidos de novo do disco.
+- **Camadas do programa anterior:** a camada B do piano fica desligada quando o piano dela não está na pasta. Programas de pacotes que só trazem a lista de timbres ligam só a camada A, sem herdar as camadas do anterior.
+- **Piano fora da pasta NORD:** a tela mostra o nome dele e "fora da pasta NORD".
+- **Teste:** o `tools/qa/testar-programas.js` abre os programas e confere piano, amostras e nome na tela. O simulador passou a devolver os valores como o HISE. Com o catálogo do Kalvin, 134 dos 936 programas foram conferidos (um a cada sete): antes 97 abriam com o piano errado, agora nenhum.
+- O motor e os parâmetros não mudam. **Precisa exportar o `.exe`.**
+
 ## 0.36.2 (22/12/2026, PR #125): o som não some mais ao trocar de piano, e os programas importados são gravados
 - Relato do Kalvin: "importei tudo que esta pasta nord e ficou mudo". Eram dois defeitos.
 - **Motor mudo:** trocar de piano duas vezes com uma nota ainda soando fazia a nota antiga ser lida no piano novo. Se ele tivesse menos gravações, o motor dava 3 erros seguidos e se calava até o programa ser reaberto. Agora a nota antiga some em uns 30 ms e só então o piano novo entra. Vale também para a camada B.
