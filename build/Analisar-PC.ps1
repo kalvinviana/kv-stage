@@ -41,13 +41,15 @@ $usa = @{}
 $mediu = $false
 function Foto { $h = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $h["$($_.IDProcess) $($_.Name)"] = $_ }; $h }
 try {
+    # este script e o vigia do Otimizar-Windows nao contam como peso
+    $nossos = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'Otimizar-Windows\.ps1|Analisar-PC\.ps1' } | ForEach-Object { $_.ProcessId })
     $a = Foto
     Start-Sleep -Seconds $Segundos
     $b = Foto
     foreach ($k in $b.Keys) {
         $x = $b[$k]; $y = $a[$k]
-        # 0 = parado e total; este script e quem le os contadores por ele nao contam
-        if (-not $y -or $x.IDProcess -eq 0 -or $x.IDProcess -eq $PID -or $x.Name -like 'WmiPrvSE*') { continue }
+        # 0 = parado e total; quem le os contadores para nos tambem nao conta
+        if (-not $y -or $x.IDProcess -eq 0 -or $nossos -contains $x.IDProcess -or $x.Name -like 'WmiPrvSE*') { continue }
         $tempo = [double]$x.Timestamp_Sys100NS - [double]$y.Timestamp_Sys100NS
         if ($tempo -le 0) { continue }
         $nome = $x.Name -replace '#\d+$', ''

@@ -11,7 +11,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - `build/Otimizar-Windows.ps1`: `-Pausar nome` guarda a tarefa agendada que fica em pausa enquanto o KV Stage está aberto; `-Antivirus ignorar` faz o antivírus do Windows deixar de olhar só a pasta do KV (pede administrador uma vez; `-Antivirus normal` desfaz). Aberto pelo script, o KV Stage também desfaz tudo ao fechar: antes o plano de energia ficava ligado até o `-Desfazer`.
 - `build/Analisar-PC.ps1` (novo): a mesma lista no PowerShell, sem mudar nada.
 - **Testes:** `tools/qa/testar-abertura.js` (tela) e `tools/qa/testar-otimizar.ps1` (num Windows de verdade), em todo PR.
-- **Medido no PC em 23/12 (9:46), com o navegador e o KV Stage fechados:** 11 OK, 1 ATENÇÃO, 0 FALHOU; o cenário mais pesado usa 31,4% do bloco. O calor de 90 a 94 °C vem do próprio teste.
+- **Medido no PC em 23/12 (9:46), com o navegador e o KV Stage fechados:** 11 OK, 1 ATENÇÃO, 0 FALHOU; o cenário mais pesado usa 31,4% do bloco. O calor de 90 a 94 °C vem do próprio teste. Com o PC sem uso, uma tarefa automática que roda a cada minuto levava o processador a 94 °C; com ela em pausa, o pico de cada minuto sumiu (média de 63 para 57 °C, 3 minutos de cada jeito, uma rodada).
 - O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
 
 ## Sem versão nova (22/12/2026, PR #122): manutenção, quarta rodada

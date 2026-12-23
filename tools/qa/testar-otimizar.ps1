@@ -15,6 +15,8 @@ $hora = New-ScheduledTaskTrigger -Once -At (Get-Date).AddDays(30) -RepetitionInt
 foreach ($n in $tarefa, $desligada) { Register-ScheduledTask -TaskName $n -Action $acao -Trigger $hora | Out-Null }
 Disable-ScheduledTask -TaskName $desligada | Out-Null
 $falhas = 0
+$planoDoPC = if ((powercfg /getactivescheme | Out-String) -match '([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})') { $Matches[1] }
+powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e | Out-Null   # Equilibrado, para a troca de plano aparecer
 $planoAntes = (powercfg /getactivescheme) | Out-String
 function Confere($texto, $ok) {
     if ($ok) { Write-Host "  ok      $texto" -ForegroundColor Green } else { Write-Host "  FALHOU  $texto" -ForegroundColor Red; $script:falhas++ }
@@ -41,7 +43,7 @@ try {
     Confere 'guardar a lista nao abre o KV Stage nem pausa' (-not (Get-Process KVStage -ErrorAction SilentlyContinue) -and (Estado $tarefa) -eq 'Ready')
 
     $r = Analisar
-    Confere 'analise sem otimizar: 8 linhas, sem mudar nada' ($r -and @($r.itens).Count -eq 8 -and $r.otimizado -eq 0 -and (Plano) -eq $planoAntes -and (Estado $tarefa) -eq 'Ready')
+    Confere 'analise sem otimizar: 8 linhas, sem mudar nada' ($r -and @($r.itens).Count -eq 8 -and $r.otimizado -eq 0 -and ($r.itens | Where-Object { $_.n -eq 'ENERGIA' }).p -eq 1 -and (Plano) -eq $planoAntes -and (Estado $tarefa) -eq 'Ready')
     Confere 'toda linha tem nome, texto e peso' (@($r.itens | Where-Object { $_.n -and $_.v -and $_.p -in 0, 1, 2 }).Count -eq 8)
     Confere 'mostra a tarefa que roda toda hora' ("$(($r.itens | Where-Object { $_.n -eq 'TAREFAS AUTOMATICAS' }).v)" -like "*$tarefa*")
     Confere 'mediu o processador' ("$(($r.itens | Where-Object { $_.n -eq 'ANTIVIRUS' }).v)" -like 'usa *')
@@ -49,7 +51,7 @@ try {
     # como o KV Stage faz: ele ja aberto, a analise otimiza e nao abre outro
     Start-Process $exe
     $r = Analisar -Otimizar
-    Confere 'analise com otimizar: plano e tarefas' ($r.otimizado -eq 1 -and ($r.itens | Where-Object { $_.n -eq 'ENERGIA' }).p -eq 0 -and (Estado $tarefa) -eq 'Disabled')
+    Confere 'analise com otimizar: plano e tarefas' ($r.otimizado -eq 1 -and (Plano) -ne $planoAntes -and ($r.itens | Where-Object { $_.n -eq 'ENERGIA' }).p -eq 0 -and (Estado $tarefa) -eq 'Disabled')
     Confere 'KV Stage aberto com prioridade alta' ("$(@(Get-Process KVStage)[0].PriorityClass)" -eq 'High' -and @(Get-Process KVStage).Count -eq 1)
     Fechar
     Confere 'fechou: tarefa e plano voltam sozinhos' (Espera { (Estado $tarefa) -eq 'Ready' -and (Plano) -eq $planoAntes })
@@ -81,8 +83,19 @@ try {
     Rodar -Desfazer
     Confere 'desfazer religa' ((Estado $tarefa) -eq 'Ready')
     Confere 'desfazer volta o plano de energia' ((Plano) -eq $planoAntes)
+
+    # antivirus: so onde o Defender deixa mexer na lista
+    $temDefender = $false
+    try { Add-MpPreference -ExclusionPath "$raiz-teste" -ErrorAction Stop; $temDefender = @((Get-MpPreference).ExclusionPath) -contains "$raiz-teste"; Remove-MpPreference -ExclusionPath "$raiz-teste" -ErrorAction Stop } catch { }
+    if ($temDefender) {
+        Rodar -Antivirus ignorar
+        Confere 'antivirus ignora a pasta do KV' (@((Get-MpPreference).ExclusionPath) -contains $raiz)
+        Rodar -Antivirus normal
+        Confere 'antivirus volta a olhar a pasta' (@((Get-MpPreference).ExclusionPath) -notcontains $raiz)
+    } else { Write-Host '  pulado  antivirus: este Windows nao deixa mexer no Defender' -ForegroundColor Yellow }
 } finally {
     Fechar
+    if ($planoDoPC) { powercfg /setactive $planoDoPC | Out-Null }
     if ($falhas) { Write-Host $tela }
     foreach ($n in $tarefa, $desligada) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
     Remove-ItemProperty $runOnce KVStageVoltarWindows -ErrorAction SilentlyContinue
