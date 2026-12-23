@@ -11,6 +11,12 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medido no PC (0.37.0 build 349):** 11 OK, 1 ATENÇÃO (calor), 0 FALHOU; cenário mais pesado com 32,2% do bloco. Com o KV Stage aberto e sem tocar, 80 °C de média em 3 minutos e 0,8% de CPU.
 - Só mudam scripts do PC: não precisa de `.exe` nem de nó novos.
 
+## Sem versão nova (23/12/2026, PR #133): manutenção, quinta rodada
+- Rodada automática depois de 9 PRs juntados (#123 a #131). O motor, o som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta o mesmo que na 0.36.0, com o REALISMO desligado e no Cheio.
+- **Sobras:** nenhum arquivo repetido, gerado ou sem uso.
+- **Documentos:** o README dizia 894 parâmetros e são 1435. `docs/arquitetura-audio.md` explica o que o motor faz depois de um erro e na troca de piano (0.36.2), e `docs/limites-conhecidos.md` traz o que falta no SFZ (0.38.0).
+
 ## 0.38.3 (23/12/2026, PR #134): PROGRAM 1 no primeiro clique e tela principal certa
 - A troca de programas foi conferida na janela do `KVStage.exe` 0.37.0 no PC: 9 programas dos bancos N trocaram piano, timbres, órgão, efeitos e nome, e H09 e H10, gravados com o STORE, reabriram com o piano certo. Três defeitos de tela apareceram no teste:
 - **PROGRAM 1:** o botão nascia apertado, e o primeiro clique nele depois de abrir o KV Stage não fazia nada.

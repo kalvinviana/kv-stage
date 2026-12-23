@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 23/12/2026, 0.37.0 build 349, build/Atualizar-Tudo.ps1 (13:20) e abertura com o OTIMIZAR: Comando único até o fim em 35 min. Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO (calor), 0 FALHOU. Média de 93 °C, 2,1 a 2,9 GHz. Mais pesado: 32,2%. TUDO + synth A-D na MÁXIMA: bloco 480 com 32,0%, bloco 128 com 32,2% e bloco 64 com 33,3%. O KV abriu no SETTINGS, otimizou e voltou tudo ao fechar; aberto sem tocar, 80 °C de média e 0,8% de CPU |
 | Itens da auditoria em aberto | 34 (2 de 11 achados, 22 de 38 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 62, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 14:22 (versão 0.38.3) |
+| Planilha | Atualizada em 23/12/2026 às 14:30 (versão 0.38.3) |
 
 <!-- situacao:fim -->
 
@@ -108,6 +108,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | sem versão | 23/12/2026 | #132 | — | — | o otimizador não perde mais o plano de energia |
+| sem versão | 23/12/2026 | #133 | — | — | manutenção, quinta rodada |
 | 0.38.3 | 23/12/2026 | #134 | — | — | PROGRAM 1 no primeiro clique e tela principal certa |
 | 0.38.2 | 23/12/2026 | #131 | — | — | revisão de todas as telas e botões |
 | 0.38.1 | 23/12/2026 | #129 | — | — | BOUTIQUE com as fileiras no lugar |
