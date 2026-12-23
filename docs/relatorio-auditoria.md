@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.38.3 (23/12/2026, PR #133): luzes sem passar por cima da BOUTIQUE |
+| Versão | 0.38.3 (23/12/2026, PR #135): luzes sem passar por cima da BOUTIQUE |
 | Último teste no PC | 23/12/2026, 0.36.3 build 342, build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados: Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C |
 | Itens da auditoria em aberto | 34 (2 de 11 achados, 22 de 38 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 62, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 13:46 (versão 0.38.3) |
+| Planilha | Atualizada em 23/12/2026 às 13:49 (versão 0.38.3) |
 
 <!-- situacao:fim -->
 
@@ -107,7 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.38.3 | 23/12/2026 | #133 | — | — | luzes sem passar por cima da BOUTIQUE |
+| 0.38.3 | 23/12/2026 | #135 | — | — | luzes sem passar por cima da BOUTIQUE |
 | 0.38.2 | 23/12/2026 | #131 | — | — | revisão de todas as telas e botões |
 | 0.38.1 | 23/12/2026 | #129 | — | — | BOUTIQUE com as fileiras no lugar |
 | 0.38.0 | 23/12/2026 | #130 | — | — | SFZ mais completo e plano mestre revisto |
@@ -423,7 +423,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.32 | Listas das telas pretas abriam numa busca vazia ("undefined"), sem mostrar bancos, pianos, sons e motores | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: um "reg k" da raiz tapava a tecla recebida. O simulador não via; agora o analisar-scripts.js acusa em todo PR. |
 | 6.33 | SYN B, SYN C e ORGAN B com valores fora da faixa ao abrir o programa | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: estado antigo guardado no projeto, de antes da ordem atual dos parâmetros. A camada com valor impossível volta ao som de fábrica. |
 | 6.34 | Desenho: luzes por cima do EDITAR, IR DO CORPO sobre AMP / MICROFONE no CP-70/CP-80, botões do SETTINGS quase invisíveis, textos cortados ou fora do lugar | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: achados na revisão das 129 telas e estados com o programa de verdade. |
-| 6.35 | Luzes dos faders do STAGE por cima da BOUTIQUE | PR #133 | **Testar no PC** (tarefa 127) | 0.38.3 | 23/12: visto numa foto do KV 0.37.0 no PC e repetido no KVStage compilado para Linux. As oito luzes somem com a BOUTIQUE aberta. |
+| 6.35 | Luzes dos faders do STAGE por cima da BOUTIQUE | PR #135 | **Testar no PC** (tarefa 127) | 0.38.3 | 23/12: visto numa foto do KV 0.37.0 no PC e repetido no KVStage compilado para Linux. As oito luzes somem com a BOUTIQUE aberta. |
 
 <!-- correcoes:fim -->
 

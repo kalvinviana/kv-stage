@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.38.3 (23/12/2026, PR #133): luzes sem passar por cima da BOUTIQUE
+## 0.38.3 (23/12/2026, PR #135): luzes sem passar por cima da BOUTIQUE
 - **BOUTIQUE aberta com nota tocando:** as luzes dos faders do STAGE ficavam paradas por cima da página (na lista de motores). Visto numa foto do KV no PC. Agora as oito somem com a BOUTIQUE aberta e voltam ao fechar; com o EDITAR aberto somem só as do PIANO e do SYNTH, como na 0.38.2.
 - **Teste:** o `tools/qa/testar-aovivo.js` confere as luzes com a BOUTIQUE aberta, no MODO PALCO e ao fechar. Conferido também no KVStage compilado para Linux, com nota segurada pelo arpejo.
 - O motor e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
