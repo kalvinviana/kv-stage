@@ -16,6 +16,8 @@ Uma vez so (guardam a escolha e saem, sem otimizar nem abrir nada):
                       virgula). A lista fica em C:\KV\pausar-ao-tocar.txt, um nome por linha
   -Antivirus ignorar  o antivirus do Windows deixa de olhar a pasta do KV, e continua ligado para todo o resto.
                       So este pede administrador. "-Antivirus normal" volta a olhar a pasta
+  -Limite 2400        velocidade maxima do processador com o KV Stage aberto, em MHz (0 = sem limite). Fica em
+                      C:\KV\limite-processador.txt. Sem escolher, um notebook com processador lento de fabrica usa 2400
 
 O que faz:
   1. Guarda o plano de energia atual e a economia de energia do USB em C:\KV\backup\otimizar-estado.txt.
@@ -23,9 +25,10 @@ O que faz:
      esconde esse plano, cria uma copia so, chamada "KV Stage", e usa sempre a mesma. Se ja estiver ligado um plano
      de palco ("Palco - ..."), fica nele.
   3. Desliga a "suspensao seletiva do USB" nesse plano (a UR22 nao e desligada para economizar energia).
-  4. Avisa se o navegador, o Windows Update ou a bateria podem atrapalhar.
-  5. Abre o KV Stage (ou acha o que ja esta aberto) e poe ele com prioridade ALTA.
-  6. Pausa as tarefas agendadas de C:\KV\pausar-ao-tocar.txt, se houver.
+  4. Em notebook, limita a velocidade do processador (ver -Limite): sem isso ele esquenta e cai sozinho.
+  5. Avisa se o navegador, o Windows Update ou a bateria podem atrapalhar.
+  6. Abre o KV Stage (ou acha o que ja esta aberto) e poe ele com prioridade ALTA.
+  7. Pausa as tarefas agendadas de C:\KV\pausar-ao-tocar.txt, se houver.
 Com o KV Stage aberto, tudo volta como estava quando ele fecha. Se o PC desligar no meio, volta na proxima vez que
 voce entrar no Windows. Sem o KV Stage aberto (-SemAbrir), fica assim ate o -Desfazer.
 Nada e apagado e nenhum programa e fechado.
@@ -37,6 +40,7 @@ param(
     [string]$Exe = '',
     [string[]]$Pausar = @(),
     [ValidateSet('', 'ignorar', 'normal')][string]$Antivirus = '',
+    [int]$Limite = -1,          # velocidade maxima do processador com o KV Stage aberto, em MHz (0 = sem limite)
     [int]$Vigiar = 0            # uso interno: espera este processo fechar e desfaz
 )
 
@@ -51,6 +55,9 @@ $PlanoAlto = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'      # Alto desempenho
 $PlanoKV = '4b565374-6167-4500-8000-4b5653746167'         # a copia nossa, quando o Alto desempenho vem escondido
 $UsbGrupo = '2a737441-1930-4402-8d77-b2bebba308a3'       # Configuracoes de USB
 $UsbSuspensao = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'   # Suspensao seletiva do USB
+
+$ProcGrupo = '54533251-82be-4824-96c1-47b60b740d00'      # Gerenciamento de energia do processador
+$ProcMHz = '75b0ae3f-bce0-45a7-8c89-c9611c25e100'        # Frequencia maxima do processador (MHz, 0 = sem limite)
 
 function Passo($texto) { Write-Host ''; Write-Host "== $texto" -ForegroundColor Cyan }
 function Ok($texto) { Write-Host "   OK: $texto" -ForegroundColor Green }
@@ -148,6 +155,30 @@ function GravarUsb($plano, $tomada, $bateria) {
     powercfg /setdcvalueindex $plano $UsbGrupo $UsbSuspensao $bateria | Out-Null
 }
 
+# Limite de velocidade do processador num plano: @(tomada, bateria), em MHz. O Windows esconde esta opcao: por isso /qh.
+function LerMHz($plano) {
+    $saida = (powercfg /qh $plano $ProcGrupo $ProcMHz) | Out-String
+    $valores = @([regex]::Matches($saida, ':\s*0x([0-9a-fA-F]{8})\s*$', 'Multiline') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
+    if ($valores.Count -ge 2) { return @($valores[$valores.Count - 2], $valores[$valores.Count - 1]) }
+    return $null
+}
+function GravarMHz($plano, $tomada, $bateria) {
+    powercfg /setacvalueindex $plano $ProcGrupo $ProcMHz $tomada | Out-Null
+    powercfg /setdcvalueindex $plano $ProcGrupo $ProcMHz $bateria | Out-Null
+}
+# Sem limite, o notebook dispara, chega a 94 C e perde velocidade sozinho. Medido no PC do KV (i7-8550U) com o
+# build\Medir-Calor.ps1: em 2400 MHz, 13 a 16 C a menos tocando, com o mesmo uso do processador.
+$ArqLimite = Join-Path $Raiz 'limite-processador.txt'
+function LimiteEscolhido {
+    foreach ($l in @(LinhasDe $ArqLimite)) { if ($l -match '^\d+$') { return [int]$l } }
+    # sem escolha: so em notebook, e so se o processador de fabrica for mais lento que o limite
+    try {
+        $base = (Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1).MaxClockSpeed
+        if (@(Get-CimInstance Win32_Battery -ErrorAction Stop).Count -and $base -gt 0 -and $base -lt 2400) { return 2400 }
+    } catch { }
+    return 0
+}
+
 if ($Vigiar) {
     # escondido, atras do KV Stage: espera ele fechar (e se foi so fechar e abrir de novo, continua esperando)
     Wait-Process -Id $Vigiar -ErrorAction SilentlyContinue
@@ -190,7 +221,13 @@ if ($Antivirus) {
         if ($adm.ExitCode -eq 0) { Ok 'feito e conferido' } else { Aviso 'o Windows nao aceitou (outro antivirus, ou uma regra deste PC). Nada mudou.' }
     } catch { Aviso 'sem a permissao de administrador, nada mudou' }
 }
-if ($Pausar.Count -or $Antivirus) { exit 0 }
+if ($Limite -ge 0) {
+    Passo 'Velocidade maxima do processador enquanto o KV Stage estiver aberto'
+    if ($Limite -gt 0 -and $Limite -lt 1500) { Parar 'abaixo de 1500 MHz o som pode chiar; escolha um valor maior, ou 0 para nao limitar' }
+    Set-Content $ArqLimite $Limite -Encoding ASCII
+    Ok $(if ($Limite) { "$Limite MHz, a partir da proxima vez que o KV Stage abrir" } else { 'sem limite' })
+}
+if ($Pausar.Count -or $Antivirus -or $Limite -ge 0) { exit 0 }
 
 # ---------------------------------------------------------------- Desfazer
 if ($Desfazer) {
@@ -206,6 +243,10 @@ if ($Desfazer) {
     if ($e['plano_mexido'] -and -not [string]::IsNullOrEmpty($e['usb_tomada']) -and -not [string]::IsNullOrEmpty($e['usb_bateria'])) {
         try { GravarUsb $e['plano_mexido'] ([int]$e['usb_tomada']) ([int]$e['usb_bateria']); Ok 'suspensao seletiva do USB como estava' }
         catch { Aviso "nao consegui voltar a economia do USB: $($_.Exception.Message)" }
+    }
+    if ($e['plano_mexido'] -and -not [string]::IsNullOrEmpty($e['mhz_tomada']) -and -not [string]::IsNullOrEmpty($e['mhz_bateria'])) {
+        try { GravarMHz $e['plano_mexido'] ([int]$e['mhz_tomada']) ([int]$e['mhz_bateria']); Ok 'velocidade do processador como estava' }
+        catch { Aviso "nao consegui voltar a velocidade do processador: $($_.Exception.Message)" }
     }
     if ($e['plano_antes'] -and (PlanoExiste $e['plano_antes'])) {
         powercfg /setactive $e['plano_antes'] | Out-Null
@@ -289,6 +330,24 @@ try {
     else { Aviso 'nao consegui conferir a economia do USB (o Windows pode esconder essa opcao neste PC)' }
 } catch {
     Aviso "nao consegui mudar a economia do USB: $($_.Exception.Message)"
+}
+
+$limiteMHz = LimiteEscolhido
+if ($limiteMHz) {
+    Passo "Limitando o processador a $limiteMHz MHz, para o PC nao esquentar e perder velocidade"
+    try {
+        $mhzAntes = LerMHz $alvo
+        if (-not $mhzAntes) { Aviso 'este Windows nao mostra o limite de velocidade; nada mudou' }
+        else {
+            # anota antes de mudar; se ja estava anotado, vale o mais antigo, que e o original
+            if (-not (Get-Content $Estado | Where-Object { $_ -match '^mhz_tomada=' })) { Add-Content $Estado "mhz_tomada=$($mhzAntes[0])", "mhz_bateria=$($mhzAntes[1])" -Encoding ASCII }
+            # um limite menor, escolhido por voce no Windows, continua valendo
+            $novo = @($mhzAntes | ForEach-Object { if ($_ -gt 0 -and $_ -lt $limiteMHz) { $_ } else { $limiteMHz } })
+            GravarMHz $alvo $novo[0] $novo[1]
+            powercfg /setactive $alvo | Out-Null
+            if ((LerMHz $alvo)[0] -eq $novo[0]) { Ok "ate $($novo[0]) MHz; volta sozinho quando o KV Stage fechar" } else { Aviso 'o Windows nao aceitou o limite de velocidade' }
+        }
+    } catch { Aviso "nao consegui limitar o processador: $($_.Exception.Message)" }
 }
 
 Passo 'Conferindo o que pode atrapalhar o som'
