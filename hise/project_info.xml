@@ -2,7 +2,7 @@
 
 <ProjectSettings>
   <Name value="KVStage"/>
-  <Version value="0.36.0"/>
+  <Version value="0.36.2"/>
   <Description value=""/>
   <BundleIdentifier value="com.kalvinviana.kvstage"/>
   <PluginCode value="Kvst"/>

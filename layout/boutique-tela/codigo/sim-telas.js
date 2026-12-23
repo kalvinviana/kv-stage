@@ -20,7 +20,7 @@ GlobalFonts.registerFromPath(F + 'dejavu/DejaVuSansMono-Bold.ttf', 'KvMonoBold')
 
 const [, , SCR, OUT, CFG] = process.argv;
 const VERSAO = (/<Version value="([^"]+)/.exec(fs.readFileSync(path.join(__dirname, '../../../hise/project_info.xml'), 'utf8')) || [])[1] || '0';
-const cfg = Object.assign({ tela: 'stage', janela: [1540, 1236], monitor: [2576, 1488], vals: {}, bq: {}, js: '', arquivos: {}, roteiro: '' }, JSON.parse(CFG || '{}'));
+const cfg = Object.assign({ tela: 'stage', janela: [1540, 1236], monitor: [2576, 1488], vals: {}, bq: {}, js: '', arquivos: {}, roteiro: '' }, JSON.parse(CFG && CFG[0] == '@' ? fs.readFileSync(CFG.slice(1), 'utf8') : CFG || '{}'));
 const IMG = path.join(SCR, '..', 'Images', 'kv');
 let ui = [1540, 1236], zoom = 1;
 let ctx = createCanvas(8, 8).getContext('2d');
@@ -150,8 +150,19 @@ const cronometro = () => { const t = { setTimerCallback(f) { t.cb = f; }, startT
 // preset do HISE: os componentes com saveInPreset, gravados e devolvidos com o callback
 const copia = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const chamados = []; // o que o script pediu ao HISE (parâmetros do motor, janelas de escolher arquivo...)
-function gravarPreset(nome) { const o = {}; for (const c of lista) if (c.props.saveInPreset !== false) o[c.id] = copia(c.v); disco['PRESETS/' + nome + '.preset'] = JSON.stringify(o); }
-function abrirPreset(f) { const o = f.loadAsObject(); for (const c of lista) if (o[c.id] !== undefined) { c.v = copia(o[c.id]); if (c.cb) c.cb.call(c, c, c.v); } }
+// como no HISE 4.1.0: com um arquivo grava na hora; com um nome, 300 ms depois e ao lado do último programa
+// aberto ou gravado (sem nenhum, o arquivo se perde). Gravar por cima abre uma janela de confirmação.
+let ultimoPreset = '';
+function gravaEm(alvo) {
+  if (alvo in disco) chamados.push('janela: gravar por cima?');
+  const o = {}; for (const c of lista) if (c.props.saveInPreset !== false) o[c.id] = copia(c.v);
+  disco[alvo] = JSON.stringify(o); ultimoPreset = alvo;
+}
+function gravarPreset(f) {
+  if (typeof f !== 'string') return cfg.discoCheio ? undefined : gravaEm(f.toString(0));
+  const t = cronometro(); t.setTimerCallback(() => { t.stopTimer(); if (ultimoPreset) gravaEm(path.dirname(ultimoPreset) + '/' + f + '.preset'); }); t.startTimer(300);
+}
+function abrirPreset(f) { ultimoPreset = f.toString(0); const o = f.loadAsObject(); for (const c of lista) if (o[c.id] !== undefined) { c.v = copia(o[c.id]); if (c.cb) c.cb.call(c, c, c.v); } }
 // o quadro que o motor manda para a tela (tools/kv-nord/src/visores.rs). cfg.vivo = {nivel: [8], secao: [4], corte, env: [estágio, valor], fenv, lfo: [fase, valor], hz}
 const atributos = {};
 let nQuadro = 0;

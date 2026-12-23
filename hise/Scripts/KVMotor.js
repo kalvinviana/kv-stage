@@ -27,7 +27,7 @@ inline function kvSendNow(cmd)
 	KV.setAttribute(0, KV_CMD.n);
 }
 // durante IMPORTAR TUDO os programas só são montados e gravados: nada é aberto no motor
-const var NORD_IMPORT = {on: false, i: 0};
+const var NORD_IMPORT = {on: false, i: 0, falhas: 0};
 inline function kvSend(cmd)
 {
 	if (NORD_IMPORT.on) return;
@@ -4296,12 +4296,26 @@ inline function progCancel(msg)
 	PST.name = "";
 	showProgram(msg);
 }
+// Grava o estado atual no arquivo f, na hora, e diz se o arquivo ficou mesmo no disco.
+// Com um nome em vez do arquivo, o HISE espera 300 ms e grava ao lado do último programa aberto: sem
+// nenhum aberto o arquivo se perdia, e no IMPORTAR TUDO já era o som de outro programa. O arquivo
+// antigo sai antes, senão o HISE abre uma janela perguntando (a tela do KV já perguntou).
+inline function presetGrava(f)
+{
+	if (f.isFile()) f.deleteFileOrDirectory();
+	Engine.saveUserPreset(f);
+	return f.isFile();
+}
 inline function progSave(b, n, name)
 {
 	local k = progName(b, n);
 	// o programa leva a versão deste KV Stage (NAMES.ver)
 	saveNames();
-	Engine.saveUserPreset(k);
+	if (!presetGrava(progFile(b, n)))
+	{
+		progCancel("NAO GRAVOU em " + k + ": confira o disco");
+		return;
+	}
 	PROG_NAMES.o[k] = name != "" ? name : progAutoName();
 	PROG_NAMES_FILE.writeObject({nomes: PROG_NAMES.o});
 	bank = b;
@@ -5653,12 +5667,13 @@ ImportTimer.setTimerCallback(function()
 		bank = 8;
 		program = 0;
 		if (progFile(8, 0).isFile()) Engine.loadUserPreset(progFile(8, 0));
-		showProgram(fmtNum(lista.length, 0) + " programas Nord importados (bancos N1-N" + fmtNum(bankCount() - 8, 0) + ")");
+		if (NORD_IMPORT.falhas > 0) showProgram(fmtNum(NORD_IMPORT.falhas, 0) + " de " + fmtNum(lista.length, 0) + " programas NAO foram gravados: confira o disco");
+		else showProgram(fmtNum(lista.length, 0) + " programas Nord importados (bancos N1-N" + fmtNum(bankCount() - 8, 0) + ")");
 		SettingsPanel.repaint();
 		return;
 	}
 	applyNordProgram(CAT.programas[ni], false);
-	Engine.saveUserPreset(nordProgNum(ni));
+	if (!presetGrava(progFile(8 + Math.floor(ni / 10), ni % 10))) NORD_IMPORT.falhas += 1;
 	NORD_IMPORT.i = ni + 1;
 	kvTela("Screen_1_L6", "Importando " + fmtNum(ni + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
 });
@@ -5667,6 +5682,7 @@ inline function onProgAll(component, value)
 	if (value < 0.5 || CAT.programas.length == 0 || NORD_IMPORT.on) return;
 	NORD_IMPORT.on = true;
 	NORD_IMPORT.i = 0;
+	NORD_IMPORT.falhas = 0;
 	SettingsPanel.set("visible", false);
 	ImportTimer.startTimer(60);
 }
