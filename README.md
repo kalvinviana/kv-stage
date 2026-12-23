@@ -63,12 +63,12 @@ Pronto:
 - [x] Som com o ASIO da UR22, proteção de pico no master e motor dividido entre os núcleos do processador
 - [x] SOBREAMOSTRAGEM (desligada, econômica e máxima), que troca tocando sem estalo
 - [x] Um comando só para atualizar, compilar, testar e conferir o PC (`build/Atualizar-Tudo.ps1`)
+- [x] Botões inteiros no EDITAR, tela que acompanha o maximizar e botões de texto legíveis (0.36.1, conferido no PC em 23/12)
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
 - [ ] Trocar de programa e de timbre no painel e ouvir o piano, as amostras e os ajustes certos, sem importar a pasta de novo (0.36.3)
 - [ ] Trocar de piano tocando sem o som sumir, e IMPORTAR TUDO, STORE e SAVE PROG gravando de verdade (0.36.2)
-- [ ] Botões inteiros no EDITAR, tela que acompanha o maximizar e botões de texto legíveis (0.36.1)
 - [ ] MONO e GRAVE MONO no master, para PA ou mesa de um cabo só (0.36.0); precisa recompilar o nó
 - [ ] Recursos de arpejo do Nord e dos VSTs: 32 passos, vagas, suingue, deslize, escala, gravar tocando (0.34.0); precisa recompilar o nó
 - [ ] Editor de arpejo em passos, que também lê o arpejo dos programas do Stage 4 (0.33.0); precisa recompilar o nó
@@ -95,7 +95,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-60 tarefas pendentes (51 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 30 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+59 tarefas pendentes (50 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -108,7 +108,6 @@ Prioridade alta:
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
-- Ver no PC as telas corrigidas: botões inteiros no EDITAR, maximizar e restaurar, e botões de texto legíveis (Testar no PC)
 - Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
