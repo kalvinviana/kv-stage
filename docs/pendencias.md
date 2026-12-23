@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 23/12/2026 às 14:30 (versão 0.38.3). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 23/12/2026 às 19:19 (versão 0.38.3). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**62 pendentes.**
+**61 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (53)
+## No PC: tocar, ouvir e atualizar (52)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -19,7 +19,6 @@ Planilha: Atualizada em 23/12/2026 às 14:30 (versão 0.38.3). A aba 'O que falt
 | 85 | Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) | Alta | Testar no PC | 4 Motores de síntese | PR #79 · 0.23-0.26 | 21/12: o ANALOG é o motor padrão; mudou um pouco o som de quem usa ele. |
 | 115 | Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos | Alta | Aguardando você | 4 Motores de síntese | PR #99 · 0.32.0 | Pedido do Kalvin de 22/12: mais realismo e corpo, estéreo e mono. Página com antes e agora de 33 músicas. No PC: SETTINGS, REALISMO (Desligado, Médio, Cheio); recompilar o nó do HISE e exportar o .exe. Medir a CPU com o kv-bench (KV_REALISMO=1). Detalhes em docs/realismo.md. 22/12: ouviu a 1ª versão: melhorou, falta realismo, e havia ruído ou saturação em algumas faixas (corrigido: a mixagem saturava). As 33 demos soaram "toque de celular": feitas 11 músicas em banda (tools/banda), na mesma página; falta ele ouvir. 22/12, 3ª parte: comparado com as bibliotecas Nord do Kalvin; corrigidos a força e o timbre dos pianos (soavam abafados) e a nota segura que emudecia no synth; o Clavinet toca gravação. A página compara o modelo do KV com a gravação da Nord. |
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
-| 133 | Trocar de piano várias vezes com notas soando: o som não pode mais sumir | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12, relato do Kalvin ("importei tudo que esta pasta nord e ficou mudo"). Duas trocas de piano com uma nota soando davam 3 erros seguidos e o motor se calava até reabrir o programa. Repetido na nuvem com 5 pianos da pasta dele. |
 | 134 | Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12: os 936 programas importados e os A01 a A03 não estavam no disco. O HISE gravava com atraso e fora da pasta. O que foi gravado antes pelo .exe se perdeu e precisa ser feito de novo. 23/12: no PC (0.37.0) os bancos N abrem do catálogo, e o STORE gravou H09 e H10 na pasta certa. Falta importar tudo de novo. |
 | 135 | Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa | Alta | Testar no PC | 7 Performance e integração | PR #126 · 0.36.3 | 22/12, relato do Kalvin ("não puxa os presets e não programa o kv"). O caminho do piano da camada A voltava como zero ao abrir o programa. Os bancos N abrem do catálogo, sem importar de novo. 23/12: conferido na janela do KVStage.exe 0.37.0 no PC. 9 programas dos bancos N trocaram piano, timbres, órgão, efeitos e nome; H09 e H10 gravados e reabertos com o piano certo. Falta o Kalvin ouvir. |
 | 137 | Ver no PC a BOUTIQUE: cada fileira de blocos no seu lugar em todas as abas | Alta | Testar no PC | 7 Performance e integração | PR #129 · 0.38.1 | 23/12, foto do KV 0.36.3 no PC. Na aba PIANO, a última fileira tapava as outras. O HISE ignora no .exe a mudança de um parâmetro de inline function. Conferido na nuvem com o KVStage compilado para Linux. Precisa exportar o .exe (o comando único faz isso); o nó não muda. |

@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (23/12/2026, PR #136): som mudo ao trocar de piano conferido
+- A tarefa 133 (correção da 0.36.2, PR #125) está feita. O motor, o som, os parâmetros e as telas não mudam.
+- **Na nuvem:** com o KVStage completo e a 0.37.1, 24 trocas de piano pela tela com notas presas, sem erro do motor e sem o som parar. O STORE gravou A03 e A04, e os dois voltaram com o piano certo depois de fechar e abrir.
+- **No PC:** cerca de 300 trocas de programa com nota soando, direto no motor, sem queda nem erro.
+- A tarefa 134 continua aberta: falta importar de novo a pasta NORD.
+
 ## Sem versão nova (23/12/2026, PR #132): o otimizador não perde mais o plano de energia
 - Achados no PC, no primeiro uso da 0.37.0. Abrir, otimizar, pausar a tarefa e voltar ao fechar funcionaram.
 - **Plano de energia esquecido:** otimizar de novo logo depois de fechar o KV Stage podia apagar a anotação do plano original. Agora um espera o outro, e só desfaz quem otimizou por último.
