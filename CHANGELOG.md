@@ -2,6 +2,11 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #121): o comando único completa o projeto do HISE
+- Na primeira rodada no PC o `build/Atualizar-Tudo.ps1` atualizou e compilou o nó, mas o HISE recusou gerar o `.exe`: "Missing parameter: OutputBoost". O projeto salvo no PC não tinha os parâmetros novos do motor. À mão, isso se resolve salvando, fechando e abrindo o HISE.
+- Agora o comando põe no projeto os parâmetros que faltam, com o valor padrão do motor, sem mudar os que já existem, e guarda o projeto de antes no backup. O teste imita essa recusa do HISE.
+- O motor, o som, os parâmetros e as telas não mudam.
+
 ## Sem versão nova (22/12/2026, PR #118): alertas de segurança do GitHub
 - Pedido do Kalvin: analisar os alertas do code scanning. Eram 8, todos alarme falso; o motivo de cada um está em `docs/qa.md`.
 - Sete vinham do nome `salt` no sorteio que dá a cada tecla dos pianos elétricos e do CP-70/CP-80 a sua pequena diferença. O nome mudou, a conta é a mesma.

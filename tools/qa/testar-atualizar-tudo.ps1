@@ -38,6 +38,10 @@ class P { static int Main(string[] a) {
   var nomes = new StringBuilder();
   foreach (Match m in Regex.Matches(File.ReadAllText(Path.Combine(kv, "DspNetworks\\ThirdParty\\kv_engine.h")), "data p\\(\"(\\w+)\"")) nomes.Append(m.Groups[1].Value + "\0");
   File.WriteAllText(Path.Combine(pasta, "nomes.bin"), "\0" + nomes, Encoding.ASCII);
+  if (!no) {   // como o HISE de verdade: nao exporta se o projeto salvo nao tem algum parametro
+    string xml = File.ReadAllText(Path.Combine(kv, "XmlPresetBackups\\KVStage.xml"));
+    foreach (string s in nomes.ToString().Split('\0')) if (s != "" && !xml.Contains(" " + s + "=\"")) { Console.WriteLine("ERROR: Missing parameter: " + s); return 1; }
+  }
   string bat = "@echo off\r\ncd /d \"" + pasta + "\"\r\n";
   if (falha == (no ? "no" : "exe")) bat += "echo arquivo.cpp(10): error C2065: erro de mentira\r\nexit 1\r\n";
   if (no) { int n = 1; string d = Path.Combine(pasta, "dll\\Dynamic Library"); while (File.Exists(Path.Combine(d, "KVStage" + (n == 1 ? "" : n.ToString()) + ".dll"))) n++;
@@ -79,7 +83,9 @@ $cheio = 'x' * 2000
 foreach ($f in 'kv_nord.dll', 'avx2\kv_nord.dll', 'avx2\kv-golden.exe', 'avx2\kv-bench.exe', 'golden-ref.txt', 'kv-engine-teste.exe', 'kv-bench.exe', 'kv-golden.exe', 'kv-aliasing.exe', 'kv-nord-info.exe', 'kv-nord-teste.exe') { Set-Content "$builds\kv-nord\$f" $cheio }
 Publicar (Commit 'primeira')
 Git clone -q $origem (Join-Path $raiz 'kv-stage')
-Copy-Item (Join-Path $fonte 'hise\XmlPresetBackups\KVStage.xml') "$KV\XmlPresetBackups"
+# projeto salvo por uma versao antiga: so tem dois parametros, um deles com valor mudado
+Set-Content -Encoding ASCII "$KV\XmlPresetBackups\KVStage.xml" '<?xml version="1.0"?><Processor Type="SynthChain" ID="KVStage"><Processor Type="Hardcoded Master FX" ID="HardcodedMasterFX1"
+  Network="kv_engine" CarregarPiano="7.0" MasterGain="0.69"><EditorStates/></Processor></Processor>'
 Set-Content "$KV\Images\kv\bg.png" 'imagem antiga'
 
 $porta = 8000 + (Get-Random -Maximum 900)
@@ -110,6 +116,10 @@ try {
     Confere 'sai com 0' ($codigo -eq 0)
     Confere 'ordem: projeto, no, exe, testes, otimizar' (($c -join '|') -match '^HISE set_project_folder.*\|HISE compile_networks -c:Release\|HISE export_ci XmlPresetBackups/KVStage.xml -t:standalone -a:x64\|TESTAR rapido=True limpar=True semperguntar=True\|OTIMIZAR$')
     Confere 'KVStage.exe gerado' (Test-Path $exe)
+    $x = [xml](Get-Content "$KV\XmlPresetBackups\KVStage.xml" -Raw)
+    $fx = $x.Processor.Processor
+    Confere 'projeto completado sem mudar o que ja tinha' ($fx.MasterGain -eq '0.69' -and $fx.PianoOn -eq '1.0' -and $fx.Attributes.Count -gt 1000)
+    Confere 'projeto antigo no backup' (@(Get-ChildItem -Recurse "$raiz\backup" -Filter KVStage.xml).Count -eq 1)
     Confere 'imagem do painel trocada' ((Get-Item "$KV\Images\kv\bg.png").Length -gt 1000)
     Confere 'imagem antiga no backup' (@(Get-ChildItem -Recurse "$raiz\backup" -Filter bg.png).Count -eq 1)
     Confere 'o programa que abriu para conferir foi fechado' (@(Get-Process KVStage -ErrorAction SilentlyContinue).Count -eq 0)
@@ -141,7 +151,7 @@ try {
     Add-Content "$origem\tools\kv-nord\versao.txt" '2'
     Add-Content "$origem\hise\Scripts\KVMotor.js" '// so com a dll nova'
     $h = "$origem\hise\DspNetworks\ThirdParty\kv_engine.h"
-    Add-Content $h "`r`n// parameter::data p(`"ParametroDeTeste`", {});"
+    Add-Content $h "`r`n// parameter::data p(`"ParametroDeTeste`", { 0.0, 1.0, 0.0 }); p.setDefaultValue(0.5);"
     $sha = Commit 'motor'
     Git -C (Join-Path $raiz 'kv-stage') pull -q --ff-only origin main
     $ErrorActionPreference = 'Continue'
@@ -166,6 +176,7 @@ try {
     Rodar -SemPerguntar -SemTestar -NaoAbrir
     Confere 'sai com 0' ($codigo -eq 0)
     Confere 'compila o no e o .exe' ((@(Chamadas) -join '|') -match '^HISE compile_networks[^|]*\|HISE export_ci[^|]*$')
+    Confere 'parametro novo no projeto, com o valor padrao' ((Get-Content "$KV\XmlPresetBackups\KVStage.xml" -Raw) -match ' ParametroDeTeste="0.5"')
     Confere 'no novo com numero novo' (Test-Path "$KV\DspNetworks\Binaries\dll\Dynamic Library\KVStage2.dll")
     Mostrar
 
