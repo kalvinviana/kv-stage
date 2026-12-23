@@ -8,6 +8,15 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **CPU:** o cenário mais pesado gasta o mesmo que na 0.32.3, com o REALISMO desligado e no Cheio.
 - **Documentos:** `docs/arquitetura-audio.md` mostra onde entram o MONO e o GRAVE MONO.
 
+## 0.36.1 (22/12/2026, PR #124): falhas de desenho das telas
+- Achadas pelo Kalvin no primeiro `.exe` da 0.36.0, em duas capturas de tela.
+- **Botões cortados no EDITAR:** nas 9 páginas aparecia só o quarto de cima de cada botão giratório. O HISE desenha a imagem no tamanho fixo dela, sem olhar o espaço do botão: 74 pontos num espaço de 46 a 64. Agora a imagem acompanha o tamanho.
+- **Maximizar e restaurar:** maximizada, a tela ficava no canto esquerdo com o resto preto; ao restaurar, ela saía cortada. Agora a tela cresce até caber na janela, fica no centro e volta inteira. O painel do STAGE tem proporção fixa, então sobra uma faixa preta de cada lado na tela larga. A correção é no código do HISE (`build/Corrigir-HISE.ps1`) e entra no `.exe` ao exportar.
+- **Botões de texto apagados:** EDITAR, o rodapé do EDITAR e os botões do SETTINGS usavam o desenho padrão do HISE, com a letra quase transparente. Agora são pretos com letra branca, e as chaves do SETTINGS ficam verdes quando ligadas.
+- **Testes:** o simulador desenhava a imagem já no tamanho certo e por isso escondia o erro. Agora imita o HISE, e o `testar-telas.js` falha se um botão sair cortado. Novo `tools/qa/testar-corrigir-hise.ps1`: confere que as correções entram no HISE 4.1.0 e se desfazem.
+- Conferido na nuvem com o KVStage de verdade compilado para Linux; falta ver no Windows.
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`;** o nó do HISE não precisa ser recompilado.
+
 ## Sem versão nova (22/12/2026, PR #119): teste do PC mais preciso, com calor e ventoinha
 - Pedidos do Kalvin: dados mais concretos no teste, e medir o calor e a velocidade da ventoinha.
 - **Calor e velocidade:** o `build/Testar-KV.ps1` anota a temperatura a cada 2 segundos e a velocidade real do processador em cada cenário. Avisa quando o PC esquenta a ponto de ficar mais lento e separa o que subiu pelo calor do que subiu pelo programa.

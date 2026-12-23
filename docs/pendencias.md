@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 21:51 (versão 0.36.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 22:52 (versão 0.36.1). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**57 pendentes.**
+**58 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (48)
+## No PC: tocar, ouvir e atualizar (49)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -20,6 +20,7 @@ Planilha: Atualizada em 22/12/2026 às 21:51 (versão 0.36.0). A aba 'O que falt
 | 115 | Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos | Alta | Aguardando você | 4 Motores de síntese | PR #99 · 0.32.0 | Pedido do Kalvin de 22/12: mais realismo e corpo, estéreo e mono. Página com antes e agora de 33 músicas. No PC: SETTINGS, REALISMO (Desligado, Médio, Cheio); recompilar o nó do HISE e exportar o .exe. Medir a CPU com o kv-bench (KV_REALISMO=1). Detalhes em docs/realismo.md. 22/12: ouviu a 1ª versão: melhorou, falta realismo, e havia ruído ou saturação em algumas faixas (corrigido: a mixagem saturava). As 33 demos soaram "toque de celular": feitas 11 músicas em banda (tools/banda), na mesma página; falta ele ouvir. 22/12, 3ª parte: comparado com as bibliotecas Nord do Kalvin; corrigidos a força e o timbre dos pianos (soavam abafados) e a nota segura que emudecia no synth; o Clavinet toca gravação. A página compara o modelo do KV com a gravação da Nord. |
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
 | 130 | Rodar no PC o comando único (build/Atualizar-Tudo.ps1): atualiza, compila o nó, gera o .exe, testa e confere | Alta | Testar no PC | 7 Performance e integração | PR #120 e #121 | 22/12, pedido do Kalvin ("um comando só faz tudo"). Compila o nó e o KVStage.exe pelo HISE sem abrir a janela; -SoVer só mostra o que falta. Testado num Windows do GitHub com um HISE de mentira; falta provar com o HISE de verdade. Também leva ao PC as imagens do painel, que o atualizador não copiava. 22/12, primeira rodada no PC: atualizou para a 0.36.0 e compilou o nó (KVStage22); parou no .exe com "Missing parameter: OutputBoost", porque o projeto salvo não tinha os parâmetros novos. O PR #121 completa o projeto sozinho. |
+| 132 | Ver no PC as telas corrigidas: botões inteiros no EDITAR, maximizar e restaurar, e botões de texto legíveis | Alta | Testar no PC | 7 Performance e integração | PR #124 · 0.36.1 | 22/12, duas capturas do Kalvin com o .exe da 0.36.0. O EDITAR mostrava só o quarto de cima dos botões giratórios; maximizada, a tela ficava no canto; restaurada, saía cortada. Conferido na nuvem com o KVStage compilado para Linux. O build/Atualizar-Tudo.ps1 gera o .exe novo; não precisa recompilar o nó. |
 | 131 | Rodar no PC o teste novo, com calor, velocidade do processador e ventoinha (build/Testar-KV.ps1) | Média | Testar no PC | 3 Desempenho | PR #119 | 22/12, pedidos do Kalvin. O Atualizar-Tudo.ps1 já traz e roda o teste novo. A ventoinha só aparece com o HWiNFO64 ou o LibreHardwareMonitor aberto, se um deles mostrar a deste notebook. Falta ver no PC de verdade: no GitHub as temperaturas são de mentira. |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
