@@ -109,8 +109,11 @@ try {
     if ($env:GITHUB_ACTIONS) {
         powercfg /delete 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c | Out-Null
         $planos = @(powercfg /list | Where-Object { $_ -match '[0-9a-f]{8}-' }).Count
-        1..2 | ForEach-Object { Rodar -SemAbrir; $p = Plano; Rodar -Desfazer }
+        1..2 | ForEach-Object { Rodar -SemAbrir; $p = Plano; $t = $tela; Rodar -Desfazer }
+        $tela = $t
         Write-Host "  plano criado: $p"
+        Write-Host $tela
+        powercfg /list | Out-Host
         Confere 'sem o Alto desempenho: cria um plano KV Stage' ($p -match '\(KV Stage\)')
         Confere 'e so um, mesmo rodando duas vezes' (@(powercfg /list | Where-Object { $_ -match '[0-9a-f]{8}-' }).Count -eq $planos + 1)
         powercfg /restoredefaultschemes | Out-Null

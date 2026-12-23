@@ -248,8 +248,15 @@ if ((powercfg /getactivescheme | Out-String) -match '\(Palco\b') {
 } else {
     # em muitos notebooks o plano vem escondido; o Windows deixa criar uma copia
     try {
-        powercfg /duplicatescheme $PlanoAlto $PlanoKV | Out-Null
-        if (PlanoExiste $PlanoKV) { powercfg /changename $PlanoKV 'KV Stage' 'Alto desempenho, criado pelo Otimizar-Windows.ps1' | Out-Null; $alvo = $PlanoKV }
+        # sem o original nem escondido, a copia sai do plano ligado agora, com o processador sempre no maximo
+        foreach ($origem in $PlanoAlto, $antes) {
+            powercfg /duplicatescheme $origem $PlanoKV | Out-Null
+            if (-not (PlanoExiste $PlanoKV)) { continue }
+            powercfg /changename $PlanoKV 'KV Stage' 'Para tocar; criado pelo Otimizar-Windows.ps1' | Out-Null
+            if ($origem -eq $antes) { powercfg /setacvalueindex $PlanoKV SUB_PROCESSOR PROCTHROTTLEMIN 100 | Out-Null }
+            $alvo = $PlanoKV
+            break
+        }
     } catch { $alvo = $null }
 }
 if ($alvo) {
