@@ -45,6 +45,12 @@ module.exports = async ({ cfg, porId, chamados, recomecar, abrirTela, passar, G 
   ok(luzesVistas() == '78', 'EDITAR aberto: nenhuma luz por cima da página (' + luzesVistas() + ')');
   app.eval('onEditClose(EditClose, 1)'); passar(100);
   ok(luzesVistas() == '12345678', 'EDITAR fechado: as luzes voltam');
+  app = abre('boutique:2', { nivel: [1, 1, 1, 1, 1, 1, 1, 1] }); passar(200);
+  ok(luzesVistas() == '', 'BOUTIQUE aberta: nenhuma luz por cima dela (' + luzesVistas() + ')');
+  app.eval('BQ.palco = true'); passar(100);
+  ok(luzesVistas() == '', 'MODO PALCO: as luzes continuam fora');
+  app.eval('BQ.palco = false; bqClose()'); passar(100);
+  ok(luzesVistas().endsWith('78'), 'BOUTIQUE fechada: as luzes voltam (' + luzesVistas() + ')');
 
   // BOUTIQUE: cada aba pede o som certo, só ela anima, e sem som fica o desenho calculado
   const abas = [[0, {}, 20], [1, {}, 30], [2, {}, 10], [3, {}, 10], [4, {}, 14], [5, { fxChain: 0 }, 20], [5, { fxChain: 2 }, 10], [5, { fxChain: 5 }, 13], [5, { fxChain: 7 }, 30], [5, { fxChain: 8 }, 40], [6, { amSec: 0 }, 20], [6, { amSec: 1 }, 14], [6, { amSec: 2 }, 30], [6, { amSec: 3 }, 40]];

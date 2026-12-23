@@ -3294,7 +3294,7 @@ BqOpenBtn.setControlCallback(onBqOpenBtn);
 // 14 = synth inteiro; 20 = piano; 30 = órgão; 40 = saída; 0 = nada (MODO PALCO).
 const var VIVO_DT = 0.033;
 const var VIVO_RB = VIVO.novo ? Synth.getDisplayBufferSource("HardcodedMasterFX1").getDisplayBuffer(0) : 0;
-const var LUZ = {sob: false, fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
+const var LUZ = {sob: 0, fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
 const var LUZ_ON = [["PianoOn", "PianoLayerAOn"], ["PianoOn", "PianoLayerBOn"], ["SynthOn", "SynthLayerAOn"], ["SynthOn", "SynthLayerBOn"],
 	["SynthOn", "SynthLayerCOn"], ["SynthOn", "SynthLayerDOn"], ["OrganOn", "OrganLayerAOn"], ["OrganOn", "OrganLayerBOn"]];
 // barrinha laranja: segura meio segundo e cai 6,5 luzes por segundo; com a camada desligada, 3 (bem devagar)
@@ -3330,18 +3330,21 @@ for (i = 0; i < 8; i++)
 		}
 	});
 }
+// o EDITAR (1) fica por cima do PIANO e do SYNTH, e a BOUTIQUE (2) por cima de tudo: no .exe as luzes
+// apareciam na frente dessas páginas
+inline function luzesVista(m)
+{
+	local i = 0;
+	local sob = m != 1 ? 2 : (EditPanel.get("visible") ? 1 : 0);
+	if (sob == LUZ.sob) return;
+	LUZ.sob = sob;
+	for (i = 0; i < 8; i++) LUZES[i].set("visible", sob == 0 || (sob == 1 && i > 5));
+}
 inline function luzesPasso()
 {
 	local i = 0;
 	local f = 0.0;
 	local p = 0.0;
-	local sob = EditPanel.get("visible") == true;
-	// o EDITAR fica por cima do PIANO e do SYNTH: no .exe as luzes deles apareciam na frente da página
-	if (sob != LUZ.sob)
-	{
-		LUZ.sob = sob;
-		for (i = 0; i < 6; i++) LUZES[i].set("visible", !sob);
-	}
 	for (i = 0; i < 8; i++)
 	{
 		f = VIVO.ok ? 11 * vivoDb(VIVO_Q[2 + i]) : 0.0;
@@ -3499,6 +3502,7 @@ inline function vivoPasso()
 	local i = 0;
 	local d = 0;
 	local P = 0;
+	luzesVista(m);
 	if (m != VIVO.modo)
 	{
 		VIVO.modo = m;
