@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.36.3 (22/12/2026, PR #126): trocar de programa troca também o piano |
-| Último teste no PC | 23/12/2026, 0.36.3 build 342, build/Atualizar-Tudo.ps1 (8:57): Comando único até o fim em 21 min; programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 3 ATENÇÃO, 0 FALHOU. PC a 94 °C e processador de 3,0 para 2,0 GHz. TUDO + synth A-D na MÁXIMA: bloco 480 com 31,0%, bloco 128 com 42,7% (a 2,0 GHz), bloco 64 com 38,5% e 96 kHz com 62,5%. Telas vistas na janela do .exe: EDITAR do SYNTH, maximizar e restaurar certos |
+| Versão | 0.37.0 (23/12/2026, PR #128): abre nas configurações e deixa o PC pronto para tocar |
+| Último teste no PC | 23/12/2026, 0.36.3 build 342, build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados: Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C |
 | Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 33 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 59, 12 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 09:31 (versão 0.36.3) |
+| Tarefas pendentes | 59, 13 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 23/12/2026 às 11:47 (versão 0.37.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.37.0 | 23/12/2026 | #128 | — | — | abre nas configurações e deixa o PC pronto para tocar |
 | sem versão | 22/12/2026 | #122 | — | — | manutenção, quarta rodada |
 | 0.36.3 | 22/12/2026 | #126 | — | — | trocar de programa troca também o piano |
 | 0.36.2 | 22/12/2026 | #125 | — | — | o som não some mais ao trocar de piano, e os programas importados são gravados |
@@ -194,6 +195,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Data | Versão | Teste | Resultado | Situação |
 |---|---|---|---|---|
+| 23/12/2026 | 0.36.3 build 342 | build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados | Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C | Ok; calor |
 | 23/12/2026 | 0.36.3 build 342 | build/Atualizar-Tudo.ps1 (8:57) | Comando único até o fim em 21 min; programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 3 ATENÇÃO, 0 FALHOU. PC a 94 °C e processador de 3,0 para 2,0 GHz. TUDO + synth A-D na MÁXIMA: bloco 480 com 31,0%, bloco 128 com 42,7% (a 2,0 GHz), bloco 64 com 38,5% e 96 kHz com 62,5%. Telas vistas na janela do .exe: EDITAR do SYNTH, maximizar e restaurar certos | Ok; calor |
 | 22/12/2026 | 0.36.0 build 317 | build/Atualizar-Tudo.ps1 (21:29), navegador fechado | Comando único até o fim em 15 min: nó KVStage23, KVStage.exe das 21:28, programa abriu com o motor novo. Som igual em 1881 de 1881 cenários; 10 OK, 0 ATENÇÃO, 0 FALHOU. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,2%, bloco 128 com 29,2%, bloco 64 com 31,5% e 96 kHz com 56,7% | Ok |
 | 22/12/2026 | 0.35.0 build 303 | build/Testar-KV.ps1 (19:47), navegador fechado | Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,7%, mas bloco 128 com 43,2%, bloco 64 com 50,7% e 96 kHz com 96,9%, mais que dez minutos antes. Com os testes rodando, na mesma noite: 93-94 °C e processador de uns 3,9 para 2,5 a 3,0 GHz | Calor provável; o teste novo anota (tarefa 131) |
@@ -480,7 +482,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 10. Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC, tarefa 133)
 11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
 12. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
-13. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+13. Abrir o KV Stage no PC: ele tem que abrir no SETTINGS, otimizar o Windows, mostrar o que pesa e, ao fechar, voltar tudo como estava (Testar no PC, tarefa 136)
+14. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
@@ -508,4 +511,5 @@ O `git pull` vem antes porque o PowerShell lê o script inteiro ao começar: sem
 - [build/Atualizar-Tudo.ps1](../build/Atualizar-Tudo.ps1): um comando só para atualizar, compilar, testar e conferir.
 - [build/Atualizar-KV.ps1](../build/Atualizar-KV.ps1): atualizador do PC.
 - [build/Otimizar-Windows.ps1](../build/Otimizar-Windows.ps1): prepara o Windows para tocar (e `-Desfazer`).
+- [build/Analisar-PC.ps1](../build/Analisar-PC.ps1): o que pesa no PC, para o SETTINGS > OTIMIZAR O PC.
 - Ferramentas no ramo `builds`: `kv_nord.dll`, `kv-engine-teste.exe`, `kv-bench.exe`, `kv-golden.exe`, `kv-aliasing.exe`, `kv-nord-teste.exe`, `kv-nord-info.exe`, `kv-biblioteca.exe`.

@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.36.3** (22/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.37.0** (23/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -67,6 +67,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] Abrir direto nas configurações, com o PC já otimizado e a lista do que pesa (0.37.0)
 - [ ] Trocar de programa e de timbre no painel e ouvir o piano, as amostras e os ajustes certos, sem importar a pasta de novo (0.36.3)
 - [ ] Trocar de piano tocando sem o som sumir, e IMPORTAR TUDO, STORE e SAVE PROG gravando de verdade (0.36.2)
 - [ ] MONO e GRAVE MONO no master, para PA ou mesa de um cabo só (0.36.0); precisa recompilar o nó
@@ -111,6 +112,7 @@ Prioridade alta:
 - Trocar de piano várias vezes com notas soando: o som não pode mais sumir (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
+- Abrir o KV Stage no PC: ele tem que abrir no SETTINGS, otimizar o Windows, mostrar o que pesa e, ao fechar, voltar tudo como estava (Testar no PC)
 
 <!-- pendencias:fim -->
 
@@ -376,19 +378,20 @@ linha do processador.
 
 ## Antes de tocar
 
-Rode no PowerShell (não precisa ser administrador). Ele liga o plano de energia "Alto desempenho",
-desliga a economia de energia do USB (a UR22 não é desligada), avisa se o navegador, o Windows Update
-ou a bateria podem atrapalhar e abre o KV Stage com prioridade alta:
+Desde a 0.37.0 basta abrir o KV Stage. Ele abre no SETTINGS, com a placa de áudio e o MIDI à mão, e já deixa o
+Windows pronto: plano de energia "Alto desempenho", USB sem economia (a UR22 não é desligada), prioridade alta e
+tarefas automáticas em pausa. O bloco OTIMIZAR O PC mostra o que está pesando e o que não está. Quando o KV Stage
+fecha, tudo volta como estava. OTIMIZAR AO ABRIR e ABRIR NESTA TELA, no mesmo bloco, desligam cada parte.
+
+Uma vez só, se quiser, diga qual tarefa agendada do Windows pausar enquanto toca e faça o antivírus do Windows
+ignorar a pasta do KV (só isto pede administrador):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Pausar "nome da tarefa" -Antivirus ignorar
 ```
 
-Depois de tocar, para voltar o Windows como estava:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Desfazer
-```
+O `build/Otimizar-Windows.ps1` sem opções otimiza e abre o KV Stage; com `-Desfazer`, volta o Windows na hora. O
+`build/Analisar-PC.ps1` mostra a mesma lista no PowerShell.
 
 Se outro programa (o navegador, por exemplo) estiver usando a UR22, o ASIO pode não abrir. Desde a 0.32.3 o
 KV Stage já abre tocando pelo Windows Audio na UR22 (com um pouco mais de atraso) e mostra o aviso na tela. Se
@@ -453,7 +456,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
-| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), luzes e visores ao vivo (`testar-aovivo.js`), sombras cortadas (`sombras.py`), gravação e abertura dos programas (`testar-programas.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
+| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), luzes e visores ao vivo (`testar-aovivo.js`), abertura no SETTINGS com o OTIMIZAR O PC (`testar-abertura.js`), sombras cortadas (`sombras.py`), gravação e abertura dos programas (`testar-programas.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |

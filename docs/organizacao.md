@@ -23,7 +23,8 @@ PC**, pelo `build/Atualizar-Tudo.ps1` (que chama o `build/Atualizar-KV.ps1`).
 | `ferramentas` | Programas de teste e atalhos do Modo Show |
 | `Biblioteca` | Catálogo da biblioteca Nord e patches de DX7 |
 | `testes` | Relatórios do `Testar-KV.ps1` (o último é `relatorio.txt`; cada pasta guarda também `sensores.csv` e `simd.csv`) e `organizacao.txt` |
-| `backup` | O que o atualizador trocou, uma pasta por data. `otimizar-estado.txt` é usado pelo `Otimizar-Windows.ps1` |
+| `backup` | O que o atualizador trocou, uma pasta por data. `otimizar-estado.txt` e `tarefas-pausadas.txt` são do `Otimizar-Windows.ps1`: não apagar |
+| `pausar-ao-tocar.txt` (arquivo) | Tarefas agendadas do Windows que ficam em pausa com o KV Stage aberto, uma por linha |
 | `arquivo` | O que o `Organizar-PC.ps1` tirou do caminho, com a lista de onde estava cada item |
 | `.claude` | Configuração do Claude |
 

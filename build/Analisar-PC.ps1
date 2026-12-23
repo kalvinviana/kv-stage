@@ -36,6 +36,7 @@ if ($Otimizar) {
 
 # ---------------------------------------------------------------- quanto cada programa usa do processador
 # (o contador do Windows mostra ate os processos do sistema, sem administrador)
+try { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' } catch { }   # nao disputa com o som
 $usa = @{}
 $mediu = $false
 function Foto { $h = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $h["$($_.IDProcess) $($_.Name)"] = $_ }; $h }
