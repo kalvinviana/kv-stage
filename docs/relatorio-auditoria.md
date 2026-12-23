@@ -15,7 +15,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.38.4 (23/12/2026, PR #137): cada tela aparece inteira ao trocar |
 | Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
-| Itens da auditoria em aberto | 34 (2 de 11 achados, 22 de 39 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 39 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 63, 15 de prioridade alta ([lista completa](pendencias.md)) |
 | Planilha | Atualizada em 23/12/2026 às 20:22 (versão 0.38.4) |
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 50%** (34 de 68 itens fechados).
+**Auditoria concluída: 51%** (35 de 68 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 17 | 39 | 44% |
+| Correções | 18 | 39 | 46% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **34** | **68** | **50%** |
+| **Total** | **35** | **68** | **51%** |
 
-Esperando só o teste no PC: 16 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.28, 6.29, 6.30, 6.32, 6.33, 6.34, 6.35, 6.36, P1, P2). Com eles aprovados, o total vai a 74%.
+Esperando só o teste no PC: 15 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.28, 6.29, 6.30, 6.33, 6.34, 6.35, 6.36, P1, P2). Com eles aprovados, o total vai a 74%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -428,7 +428,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.29 | IMPORTAR TUDO, STORE e SAVE PROG diziam que gravaram, mas o arquivo não ia para a pasta de programas | PR #125 | **Testar no PC** (tarefa 134) | 0.36.2 | 22/12: agora grava na hora, no arquivo certo, confere no disco e avisa se falhou; tools/qa/testar-programas.js em todo PR |
 | 6.30 | Ao abrir um programa, o piano da camada A não trocava e a tela mostrava o nome errado | PR #126 | **Testar no PC** (tarefa 135) | 0.36.3 | 22/12: o HISE devolve texto solto como zero; agora o caminho vai no objeto do KVNames. Conferido com o catálogo real em tools/qa/testar-programas.js |
 | 6.31 | BOUTIQUE: fileiras de blocos desenhadas na mesma altura, uma tapando a outra | PR #129 | **Feito** | 0.38.1 | 23/12: visto numa foto do PC. O simulador não via; agora o analisar-scripts.js acusa em todo PR. Conferido no PC em 23/12 com a 0.38.3. |
-| 6.32 | Listas das telas pretas abriam numa busca vazia ("undefined"), sem mostrar bancos, pianos, sons e motores | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: um "reg k" da raiz tapava a tecla recebida. O simulador não via; agora o analisar-scripts.js acusa em todo PR. Conferido no PC em 23/12 com a 0.38.3. |
+| 6.32 | Listas das telas pretas abriam numa busca vazia ("undefined"), sem mostrar bancos, pianos, sons e motores | PR #131 | **Feito** | 0.38.2 | 23/12: um "reg k" da raiz tapava a tecla recebida. O simulador não via; agora o analisar-scripts.js acusa em todo PR. Conferido no PC em 23/12 com a 0.38.3. |
 | 6.33 | SYN B, SYN C e ORGAN B com valores fora da faixa ao abrir o programa | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: estado antigo guardado no projeto, de antes da ordem atual dos parâmetros. A camada com valor impossível volta ao som de fábrica. |
 | 6.34 | Desenho: luzes por cima do EDITAR, IR DO CORPO sobre AMP / MICROFONE no CP-70/CP-80, botões do SETTINGS quase invisíveis, textos cortados ou fora do lugar | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: achados na revisão das 129 telas e estados com o programa de verdade. |
 | 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Testar no PC** (tarefa 140) | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. |
