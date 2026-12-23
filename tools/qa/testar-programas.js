@@ -1,0 +1,106 @@
+// Gravar e abrir programas, fora do HISE: IMPORTAR TUDO, STORE e SAVE PROG. O simulador grava como o HISE
+// 4.1.0 (com um nome em vez do arquivo ele espera 300 ms e grava ao lado do último programa aberto).
+// uso: node tools/qa/testar-programas.js [catalogo.json de verdade]
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const SIM = path.join(__dirname, '../../layout/boutique-tela/codigo/sim-telas.js');
+const NV = 'C:/KV/KVStage/kvnord/';
+
+module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
+  let erros = 0, casos = 0;
+  const ok = (certo, nome) => { casos++; if (!certo) { erros++; console.log('  ERRO: ' + nome); } };
+  const arquivo = (p) => disco['PRESETS/' + p + '.preset'];
+  const janelas = () => chamados.filter((c) => c.startsWith('janela')).length;
+  // valor de um parâmetro dentro de um programa gravado
+  const valor = (app, p, nome) => arquivo(p) && JSON.parse(arquivo(p)).KVState[app.eval(`KVP["${nome}"] - KVP_OFFSET`)];
+  const importar = (app, n) => { app.eval('onProgAll(ProgAll, 1)'); passar(60 * (n + 5) + 1000); };
+
+  let app = recomecar();
+  passar(3000);
+  const progs = JSON.parse(disco[NV + 'catalogo.json']).programas, num = (i) => 'N' + String(i + 1).padStart(4, '0');
+  importar(app, progs.length);
+  ok(!app.eval('NORD_IMPORT.on'), 'a importação termina');
+  ok(progs.every((p, i) => arquivo(num(i))), 'todo programa importado vira um arquivo');
+  const troc = progs.filter((p, i) => p.ns4 && p.ns4.secoes && arquivo(num(i)) && ['PianoOn', 'SynthOn', 'OrganOn'].some((s, k) => valor(app, num(i), s) != p.ns4.secoes[k]));
+  ok(troc.length == 0, `cada arquivo tem o som do seu programa (${troc.length} trocados)`);
+  ok(app.eval('program') === 0 && app.eval('kvGet("PianoOn")') == progs[0].ns4.secoes[0], 'no fim abre o primeiro importado');
+  // de novo, por cima: sem janela do HISE no meio
+  importar(app, progs.length);
+  ok(janelas() == 0, 'importar de novo não abre janela de confirmação');
+
+  // ABRIR: cada programa põe no motor o piano e as amostras dele e mostra o nome certo na tela
+  const nomeP = (c) => c.split('/').pop();
+  const abre = (n) => { app.eval(`openProgram(${8 + Math.floor(n / 10)}, ${n % 10})`); passar(1500); };
+  const pianos = app.eval('PIANOS'), estado = () => app.eval('({a: ABERTO.pnoA, b: ABERTO.pnoB, smp: ABERTO.smp.slice(), l2: KV_TELA_RAW["Screen_2_L2"], m: kvGet("PianoModel"), pno: kvGet("PianoOn"), bOn: kvGet("PianoLayerBOn")})');
+  const confere = (de, passo) => {
+    const ruins = [];
+    for (let i = 0; i < progs.length; i += passo) {
+      const p = progs[i], pa = p.pianos[0] || '', pb = p.pianos[1] || '';
+      abre(i);
+      const e = estado(), tem = (x) => x && pianos.find((q) => q.path == x);
+      if (tem(pa) && (e.a != pa || e.m != 0 || !e.l2.includes(tem(pa).nome))) ruins.push(`${i} ${p.nome}: piano ${nomeP(pa)}, motor ${nomeP(e.a)}, tela ${e.l2}`);
+      const ns4 = p.ns4 && p.ns4.secoes;
+      if (tem(pb) && e.b != pb || (tem(pb) && ns4 ? e.bOn != p.ns4.pno[1] : e.bOn > 0)) ruins.push(`${i} ${p.nome}: piano B`);
+      if (ns4 && e.pno != p.ns4.secoes[0]) ruins.push(`${i} ${p.nome}: seção piano`);
+      for (let l = 0; l < 3; l++) if ((p.amostras[l] || '') != e.smp[l] && app.eval(`nordFindSample(${JSON.stringify(p.amostras[l] || '')})`) >= 0) ruins.push(`${i} ${p.nome}: amostra ${l}`);
+    }
+    ok(ruins.length == 0, `${de}: ${ruins.length} programas errados. ${ruins.slice(0, 4).join(' | ')}`);
+  };
+  const passo = Math.max(1, Math.floor(progs.length / 120));
+  confere('abrir programa gravado', passo);
+  // de volta para o mesmo programa: o piano que já está aberto não é lido de novo do disco
+  const comPiano = progs.findIndex((p) => pianos.some((q) => q.path && q.path == p.pianos[0]));
+  if (comPiano >= 0) {
+    abre(comPiano); disco[NV + 'piano-a.txt'] = 'marca'; abre(comPiano);
+    ok(disco[NV + 'piano-a.txt'] == 'marca', 'o piano já aberto não é pedido de novo');
+  }
+  // lista importada sem os arquivos (importação de antes da 0.36.2): o som sai do catálogo
+  for (const k of Object.keys(disco)) if (/PRESETS\/N\d+/.test(k)) delete disco[k];
+  confere('abrir programa sem arquivo', passo);
+
+  // STORE num KV que nunca abriu programa, e gravar por cima
+  app = recomecar();
+  passar(3000);
+  app.eval('kvSet("PianoOn", 1); KVState.setValue(kvValues); progSave(0, 1, "Teste")');
+  ok(arquivo('A02') && valor(app, 'A02', 'PianoOn') == 1, 'STORE grava na hora, mesmo sem programa aberto');
+  app.eval('kvSet("PianoOn", 0); KVState.setValue(kvValues); progSave(0, 1, "")');
+  ok(valor(app, 'A02', 'PianoOn') == 0 && janelas() == 0, 'gravar por cima troca o programa sem janela');
+
+  // o piano escolhido volta com o programa, e o modelado também
+  if (pianos.length > 8) {
+    app.eval('selectLayer("Piano", 0); pianoIndex = 6; pianoStep(1)'); passar(1500);
+    const quer = app.eval('PIANOS[7].path');
+    app.eval('progSave(0, 3, "Amostra"); pianoIndex = 0; pianoStep(-1); pianoStep(1)'); passar(1500);
+    app.eval('progSave(0, 4, "Modelo"); pianoIndex = 7; pianoStep(1)'); passar(1500);
+    app.eval('openProgram(0, 3)'); passar(1500);
+    ok(estado().a == quer && estado().m == 0 && estado().l2.includes(app.eval('PIANOS[7].nome')), 'STORE guarda o piano de amostras e o LOAD devolve');
+    app.eval('openProgram(0, 4)'); passar(1500);
+    ok(estado().m == 1, 'STORE guarda o piano modelado e o LOAD devolve');
+  }
+
+  // disco que não grava: a tela avisa e o programa não aparece como gravado
+  cfg.discoCheio = true;
+  app = recomecar();
+  passar(3000);
+  app.eval('progSave(0, 2, "Perdido")');
+  ok(app.eval('KV_TELA_RAW["Screen_1_L6"]').includes('NAO GRAVOU') && app.eval('PROG_NAMES.o["A03"]') === undefined, 'a tela avisa quando não gravou');
+  importar(app, progs.length);
+  ok(app.eval('KV_TELA_RAW["Screen_1_L6"]').includes('NAO foram gravados'), 'a importação avisa quando não gravou');
+
+  console.log(`${casos} conferências de programas (${progs.length} importados), ${erros} problema(s)`);
+  if (erros) process.exitCode = 1;
+};
+if (require.main === module) {
+  const programa = (i) => ({
+    nome: `Prog ${i}`, cat: 'Pop', origem: 'backup.ns4b', pianos: [i % 4 ? `C:/NORD/P${i % 4}.npno` : '', i % 3 == 1 ? 'C:/NORD/P4.npno' : ''], amostras: [i % 2 ? `C:/NORD/S${i % 5}.nsmp` : '', '', ''], faltando: [], pianoCat: 'Grand',
+    ns4: { secoes: [i % 2 ? 0 : 1, i % 3 ? 1 : 0, i % 5 ? 0 : 1], pno: [1, i % 3 ? 1 : 0], syn: [1, 0, 0], niveis: [1, 1, 1, 1, 1, 1, 1], fx: {}, synv: [{}, {}, {}], org: [0, 1].map(() => ({ on: 0, model: 0, db: [8, 8, 8, 0, 0, 0, 0, 0, 0], vib: 0, perc: [0, 0, 0, 0] })) },
+  });
+  const cat = process.argv[2] ? fs.readFileSync(process.argv[2], 'utf8') : JSON.stringify({ token: 'x', pasta: 'C:/NORD', pianos: [1, 2, 3, 4].map((i) => ({ nome: `Piano ${i}`, cat: 'Grand', path: `C:/NORD/P${i}.npno` })), amostras: [0, 1, 2, 3, 4].map((i) => ({ nome: `Cordas ${i}`, cat: 'Strings', path: `C:/NORD/S${i}.nsmp` })), programas: Array.from({ length: 37 }, (_, i) => programa(i)), pacotes: [], erros: [] });
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'kv-prog-'));
+  // o catálogo de verdade não cabe na linha de comando: vai por um arquivo
+  const cfg = path.join(dir, 'cfg.json');
+  fs.writeFileSync(cfg, JSON.stringify({ roteiro: __filename, arquivos: { [NV + 'catalogo.json']: cat } }));
+  try { execFileSync('node', [SIM, path.join(__dirname, '../../hise/Scripts'), '/dev/null', '@' + cfg], { stdio: 'inherit', env: { ...process.env, NODE_PATH: path.join(__dirname, 'node_modules') } }); } catch (e) { process.exitCode = 1; }
+  fs.rmSync(dir, { recursive: true });
+}

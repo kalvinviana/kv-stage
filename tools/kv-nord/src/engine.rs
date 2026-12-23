@@ -1747,6 +1747,8 @@ pub struct KvEngine {
     bpm: f32,
     /// erros seguidos no áudio (ver `kve_render`): no limite o motor se cala
     pub render_faults: u32,
+    /// amostras que faltam para o motor calado tentar de novo (ver `render_guarded`)
+    pub render_espera: u32,
     /// luzes do STAGE e visores da BOUTIQUE
     pub visores: crate::visores::Visores,
     /// testes: força um erro no render
@@ -1854,6 +1856,7 @@ impl KvEngine {
             synth_pedal_held: [false; 128],
             bpm: 120.0,
             render_faults: 0,
+            render_espera: 0,
             visores: crate::visores::Visores::new(sample_rate),
             #[cfg(test)]
             test_panic: false,
@@ -3106,6 +3109,17 @@ impl KvEngine {
     }
 
     /// PANIC: solta todas as notas de todas as seções e camadas.
+    /// Depois de um erro no meio do bloco: solta tudo e corta na hora as notas dos pianos, para a
+    /// nota que causou o erro não repetir o erro no bloco seguinte.
+    pub fn depois_do_erro(&mut self) {
+        self.panic();
+        self.piano.corta_tudo();
+        self.piano_b.corta_tudo();
+        for p in self.syn_smp.iter_mut() {
+            p.corta_tudo();
+        }
+    }
+
     pub fn panic(&mut self) {
         for s in 0..3 {
             self.all_notes_off(s);
@@ -3709,7 +3723,7 @@ impl KvEngine {
             self.pool.run(nj, &jobs, run_job)
         };
         if !ok {
-            panic!("erro num núcleo extra do motor");
+            panic!("erro num trabalho do bloco: {}", self.pool.erro());
         }
         // ---- synth: volume nas camadas, silêncio, atraso, AMP/efeitos ----
         {

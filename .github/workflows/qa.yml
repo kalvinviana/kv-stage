@@ -36,6 +36,8 @@ jobs:
         run: node tools/qa/testar-botoes.js
       - name: Luzes do STAGE e visores da BOUTIQUE ao vivo
         run: node tools/qa/testar-aovivo.js
+      - name: IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa
+        run: node tools/qa/testar-programas.js
       - name: Nenhuma sombra ou brilho dos botões cortado
         run: pip install --quiet --break-system-packages numpy pillow && python3 tools/qa/sombras.py
       - uses: actions/upload-artifact@v6

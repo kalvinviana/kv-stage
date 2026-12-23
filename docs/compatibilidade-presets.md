@@ -7,6 +7,9 @@ O que garante isso, e o que fazer ao mexer na tabela de parâmetros.
 
 - O HISE grava os valores dos parâmetros do motor **pela posição na tabela** (`engine.rs`), mais o
   painel `KVNames` (o que cada camada toca e, desde a 0.18.8, a versão que gravou: campo `ver`).
+- Um painel do HISE só devolve do programa números, listas e objetos: **texto solto volta como 0**. Por
+  isso todo caminho ou nome vai dentro do objeto do `KVNames` (desde a 0.36.3 também o do piano da camada A,
+  `pnoAPath`).
 - Programa sem `ver` = gravado antes da 0.18.8; abre como sempre.
 - Programa de versão mais nova que a instalada: abre, e a tela de programas avisa para atualizar
   (`presetVerAviso` no `KVMotor.js`).

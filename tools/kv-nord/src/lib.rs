@@ -615,14 +615,22 @@ pub unsafe extern "C" fn kve_visores(e: *mut engine::KvEngine, frames: u32, out:
     })
 }
 
-/// Erros seguidos no áudio até o motor se calar (até o HISE criar outro).
+/// Erros seguidos no áudio até o motor se calar por um tempo.
 pub const MAX_RENDER_FAULTS: u32 = 3;
+/// Quanto o motor calado espera até tentar de novo, em segundos. Antes ele ficava mudo até o
+/// programa ser fechado e aberto.
+pub const ESPERA_DEPOIS_DO_ERRO: f32 = 1.0;
 
 /// Áudio protegido: se o motor der erro no meio do bloco, o bloco sai em silêncio (nada de lixo
-/// pela metade), as notas são soltas e o HISE continua; com erros seguidos o motor se cala.
+/// pela metade), as notas são soltas e o HISE continua; com erros seguidos o motor se cala
+/// por `ESPERA_DEPOIS_DO_ERRO` e tenta de novo.
 unsafe fn render_guarded(e: *mut engine::KvEngine, left: *mut f32, right: *mut f32, frames: u32, onde: &'static str, f: fn(&mut engine::KvEngine, &mut [f32], &mut [f32])) {
     let Some(e) = e.as_mut() else { return };
-    if left.is_null() || right.is_null() || e.render_faults >= MAX_RENDER_FAULTS {
+    if left.is_null() || right.is_null() {
+        return;
+    }
+    if e.render_faults >= MAX_RENDER_FAULTS && e.render_espera > 0 {
+        e.render_espera = e.render_espera.saturating_sub(frames);
         return;
     }
     let l = std::slice::from_raw_parts_mut(left, frames as usize);
@@ -642,8 +650,11 @@ unsafe fn render_guarded(e: *mut engine::KvEngine, left: *mut f32, right: *mut f
     }
     l.fill(0.0);
     r.fill(0.0);
-    e.render_faults += 1;
-    guard::run("panic", (), || e.panic());
+    e.render_faults = e.render_faults.saturating_add(1);
+    if e.render_faults >= MAX_RENDER_FAULTS {
+        e.render_espera = (e.sample_rate() * ESPERA_DEPOIS_DO_ERRO) as u32;
+    }
+    guard::run("panic", (), || e.depois_do_erro());
 }
 
 /// FTZ e DAZ do processador: números minúsculos (denormais, abaixo de ~1e-38) viram zero em vez
@@ -707,16 +718,16 @@ pub mod ftz {
 pub mod guard {
     use std::panic::{catch_unwind, AssertUnwindSafe};
 
+    /// O texto de um pânico.
+    pub fn texto(p: &(dyn std::any::Any + Send)) -> String {
+        p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_else(|| "?".into())
+    }
+
     pub fn run<R>(onde: &'static str, falhou: R, f: impl FnOnce() -> R) -> R {
         match catch_unwind(AssertUnwindSafe(f)) {
             Ok(v) => v,
             Err(p) => {
-                let msg = p
-                    .downcast_ref::<&str>()
-                    .map(|s| s.to_string())
-                    .or_else(|| p.downcast_ref::<String>().cloned())
-                    .unwrap_or_else(|| "?".into());
-                crate::engine::diag::fault(onde, &msg);
+                crate::engine::diag::fault(onde, &texto(&*p));
                 falhou
             }
         }
@@ -798,7 +809,7 @@ mod tests {
     }
 
     #[test]
-    fn render_survives_engine_panic_and_mutes_after_repeats() {
+    fn render_survives_engine_panic_and_comes_back() {
         unsafe {
             let e = kve_new(48_000.0);
             // se o motor não abriu, o teste para aqui em vez de usar um ponteiro nulo
@@ -823,6 +834,17 @@ mod tests {
             l.fill(0.25);
             kve_render_input(e, l.as_mut_ptr(), r.as_mut_ptr(), 256);
             assert!(l.iter().all(|x| *x == 0.25));
+            // passado o tempo de espera, tenta de novo; ainda com erro, cala outra vez
+            for _ in 0..200 {
+                kve_render(e, l.as_mut_ptr(), r.as_mut_ptr(), 256);
+            }
+            assert!(motor().render_faults > MAX_RENDER_FAULTS);
+            // sem o erro, volta a tocar sozinho
+            motor().test_panic = false;
+            for _ in 0..200 {
+                kve_render(e, l.as_mut_ptr(), r.as_mut_ptr(), 256);
+            }
+            assert_eq!(motor().render_faults, 0);
             kve_free(e);
         }
     }

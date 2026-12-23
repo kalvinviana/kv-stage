@@ -883,6 +883,8 @@ pub struct KvPiano {
     pedal_down: bool,
     jobs: SyncSender<Job>,
     ready: Receiver<Arc<Bank>>,
+    /// piano novo já aberto, esperando as notas da vaga dele acabarem
+    chegou: Option<Arc<Bank>>,
     status: Arc<AtomicI32>,
     // ajustes do painel
     /// 0 LIGHT, 1 MEDIUM, 2 HEAVY
@@ -1086,6 +1088,7 @@ impl KvPiano {
             pedal_down: false,
             jobs,
             ready,
+            chegou: None,
             status,
             touch: 1,
             timbre: 1,
@@ -1164,18 +1167,42 @@ impl KvPiano {
     }
 
     fn poll(&mut self) {
-        if let Ok(bank) = self.ready.try_recv() {
-            let next = 1 - self.current;
-            // a vaga recebe o piano novo; vozes que ainda usavam o piano dela somem depressa
-            for v in self.voices.iter_mut().filter(|v| v.active && v.slot == next) {
-                v.releasing = true;
-                v.rel_mul = v.rel_mul.min(0.995);
-            }
+        if self.chegou.is_none() {
+            self.chegou = self.ready.try_recv().ok();
+        }
+        if self.chegou.is_none() {
+            return;
+        }
+        let next = 1 - self.current;
+        // a vaga ainda pode ter vozes do piano que estava nela (duas trocas com a nota soando). Elas
+        // somem depressa (~30 ms) e só então o piano novo entra: lidas no piano novo, elas pediam
+        // amostras que ele não tem e derrubavam o motor
+        let mut soando = false;
+        for v in self.voices.iter_mut().filter(|v| v.active && v.slot == next) {
+            v.held = false;
+            v.sustained = false;
+            v.releasing = true;
+            v.rel_mul = v.rel_mul.min(0.995);
+            soando = true;
+        }
+        if soando {
+            return;
+        }
+        if let Some(bank) = self.chegou.take() {
             if let Some(old) = self.banks[next].replace(bank) {
-                // libera fora do áudio (só quando não há mais vozes dele; ver `cleanup`)
+                // libera fora do áudio
                 let _ = self.jobs.try_send(Job::Drop(old));
             }
             self.current = next;
+        }
+    }
+
+    /// Para todas as notas na hora, sem cauda: só depois de um erro do motor, em que o bloco já
+    /// saiu em silêncio e uma nota com defeito daria o mesmo erro no bloco seguinte.
+    pub fn corta_tudo(&mut self) {
+        self.keys_held = [false; 128];
+        for v in self.voices.iter_mut() {
+            v.active = false;
         }
     }
 
@@ -1327,6 +1354,9 @@ impl KvPiano {
         let Some(bank) = self.banks[self.current].clone() else { return };
         let km = &bank.keys[note as usize & 127];
         let Some(root) = km.root else { return };
+        if km.normal.is_empty() {
+            return; // o arquivo tem a tecla, mas só com o som de soltar
+        }
         // a mesma tecla tocada de novo: a nota anterior é abafada depressa
         for v in self.voices.iter_mut().filter(|v| v.active && v.key == note && !v.is_release) {
             v.releasing = true;
@@ -1814,6 +1844,52 @@ mod tests {
         let mut p = KvPiano::new(48_000.0);
         p.banks[0] = Some(Arc::new(fake_bank()));
         p
+    }
+
+    /// Banco com uma camada só: menos amostras que o `fake_bank`.
+    fn banco_pequeno() -> Bank {
+        let mut b = fake_bank();
+        b.strokes.truncate(1);
+        for k in b.keys.iter_mut().filter(|k| k.root.is_some()) {
+            k.normal = vec![0];
+        }
+        b
+    }
+
+    #[test]
+    fn trocar_de_piano_duas_vezes_com_nota_soando_nao_da_erro() {
+        let mut p = with_bank();
+        // força baixa: toca a amostra 2, que o piano pequeno não tem
+        p.note_on(60, 1);
+        render(&mut p, 512);
+        assert!(p.voices.iter().any(|v| v.active && v.stroke == 2));
+        let (tx, rx) = sync_channel(2);
+        p.ready = rx;
+        // a nota continua segura enquanto dois pianos novos ficam prontos
+        tx.send(Arc::new(banco_pequeno())).unwrap();
+        render(&mut p, 512);
+        tx.send(Arc::new(banco_pequeno())).unwrap();
+        for _ in 0..20 {
+            render(&mut p, 512);
+        }
+        // o segundo piano entrou, e a nota velha sumiu sem estalo
+        assert!(p.voices.iter().all(|v| !v.active));
+        p.note_on(60, 100);
+        assert!(rms(&render(&mut p, 4096)) > 1e-4, "o piano novo toca");
+    }
+
+    #[test]
+    fn tecla_sem_amostra_fica_muda_sem_erro() {
+        let mut b = fake_bank();
+        b.keys[64] = KeyMap { root: Some(60), ..KeyMap::default() };
+        let mut p = KvPiano::new(48_000.0);
+        p.banks[0] = Some(Arc::new(b));
+        for real in [0.0, 1.0] {
+            p.realismo = real;
+            p.note_on(64, 100);
+            p.note_off(64);
+        }
+        assert!(p.voices.iter().all(|v| !v.active));
     }
 
     fn render(p: &mut KvPiano, n: usize) -> Vec<f32> {

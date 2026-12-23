@@ -78,6 +78,8 @@ struct Shared {
     slot: AtomicU64,
     done: AtomicUsize,
     failed: AtomicBool,
+    /// texto do último erro de um trabalho (vai para o diag.txt)
+    erro: std::sync::Mutex<String>,
     stop: AtomicBool,
     ctx: AtomicPtr<()>,
     func: AtomicUsize,
@@ -127,7 +129,10 @@ impl Shared {
         }
         let conta = if worker { &crate::engine::diag::JOBS_EXTRA } else { &crate::engine::diag::JOBS_AUDIO };
         conta.fetch_add(1, Ordering::Relaxed);
-        if r.is_err() {
+        if let Err(p) = r {
+            if let Ok(mut m) = self.erro.try_lock() {
+                *m = crate::guard::texto(&*p);
+            }
             self.failed.store(true, Ordering::Relaxed);
         }
         self.done.fetch_add(1, Ordering::Release);
@@ -145,6 +150,7 @@ impl Pool {
             slot: AtomicU64::new(0),
             done: AtomicUsize::new(0),
             failed: AtomicBool::new(false),
+            erro: std::sync::Mutex::new(String::new()),
             stop: AtomicBool::new(false),
             ctx: AtomicPtr::new(std::ptr::null_mut()),
             func: AtomicUsize::new(0),
@@ -164,6 +170,11 @@ impl Pool {
         crate::engine::diag::NUCLEOS_EXTRAS.store(threads.len() as u32, Ordering::Relaxed);
         crate::engine::diag::NUCLEOS_PRESOS.store(presos.min(threads.len()) as u32, Ordering::Relaxed);
         Self { shared, threads }
+    }
+
+    /// O que disse o último trabalho que deu erro.
+    pub fn erro(&self) -> String {
+        self.shared.erro.lock().map(|m| m.clone()).unwrap_or_default()
     }
 
     /// Núcleos extras em uso.

@@ -2,7 +2,7 @@
 // KV Stage – ligação do painel com o motor (módulo kv_engine = HardcodedMasterFX1).
 //
 // - Todos os valores do som ficam no vetor `kvValues` (o mesmo índice do motor) e são salvos
-//   no preset pelo painel invisível "KVState". O piano escolhido fica em "KVPianoPath".
+//   no preset pelo painel invisível "KVState". Os nomes, o piano de cada camada e as amostras ficam em "KVNames".
 // - Visores: clique = próxima opção, botão direito = anterior, arrastar = valores contínuos,
 //   duplo clique = valor padrão.
 // - Coluna de efeitos: edita a cadeia da seção em foco (MASTER, PIANO, SYNTH, ORGAN).
@@ -27,7 +27,7 @@ inline function kvSendNow(cmd)
 	KV.setAttribute(0, KV_CMD.n);
 }
 // durante IMPORTAR TUDO os programas só são montados e gravados: nada é aberto no motor
-const var NORD_IMPORT = {on: false, i: 0};
+const var NORD_IMPORT = {on: false, i: 0, falhas: 0};
 inline function kvSend(cmd)
 {
 	if (NORD_IMPORT.on) return;
@@ -142,10 +142,8 @@ const var KVState = Content.addPanel("KVState", 0, 0);
 KVState.setPosition(0, 0, 1, 1);
 KVState.set("visible", false);
 KVState.set("saveInPreset", true);
-const var KVPianoPath = Content.addPanel("KVPianoPath", 0, 0);
-KVPianoPath.setPosition(0, 0, 1, 1);
-KVPianoPath.set("visible", false);
-KVPianoPath.set("saveInPreset", true);
+// (um painel só guarda no preset números, listas e objetos: um texto solto volta como 0. Por isso o
+// caminho do piano da camada A vai dentro do objeto do KVNames, em NAMES.pnoAPath)
 
 // ---------- CAMADAS: o painel do synth e do órgão edita a camada escolhida no SELECT ----------
 // (os parâmetros da camada A são os principais; B e C têm o prefixo SynB / SynC / OrgB)
@@ -918,7 +916,7 @@ const var NORD_SMP = [];
 // o que cada camada está tocando (vai junto no preset, no painel KVNames);
 // synSmp = amostra Nord de cada camada do synth ("" = motor do synth)
 // ver = versão do KV Stage que gravou o programa (desde a 0.18.8; os programas de antes não têm)
-const var NAMES = {pnoA: "", pnoB: "", pnoBPath: "", pnoBIdx: -1, syn: ["Synth Init", "Synth Init", "Synth Init", "Synth Init"], org: ["Organ Init", "Organ Init"],
+const var NAMES = {pnoA: "", pnoAPath: "", pnoB: "", pnoBPath: "", pnoBIdx: -1, syn: ["Synth Init", "Synth Init", "Synth Init", "Synth Init"], org: ["Organ Init", "Organ Init"],
 	synIdx: [0, 0, 0, 0], orgIdx: [0, 0], synSmp: ["", "", "", ""], ver: Engine.getVersion(), arpv: []};
 // as 12 vagas de desenho do arpejo de cada camada do synth ([] = vaga vazia), gravadas com o programa
 inline function arpVagasVazias()
@@ -964,6 +962,13 @@ KVNames.setPosition(0, 0, 1, 1);
 KVNames.set("visible", false);
 KVNames.set("saveInPreset", true);
 inline function saveNames() { KVNames.setValue(NAMES); }
+const var ABERTO = {pnoA: "", pnoB: "", smp: ["", "", "", ""]};
+// arquivo do piano da camada A que vai com o programa ("" = piano modelado ou nenhum)
+inline function pianoPathSet(path)
+{
+	NAMES.pnoAPath = path;
+	saveNames();
+}
 inline function soundList(t) { return t == "syn" ? SYN_FACTORY : ORG_FACTORY; }
 inline function soundCount(t) { return soundList(t).length + SOUND_USER[t].length + (t == "syn" ? NORD_SMP.length : 0); }
 inline function soundAt(t, i)
@@ -989,6 +994,7 @@ inline function synSample(l, path)
 {
 	if (NAMES.synSmp[l] == path) return;
 	NAMES.synSmp[l] = path;
+	if (!NORD_IMPORT.on) ABERTO.smp[l] = path;
 	kvSend("SL" + (l + 1) + "|" + path);
 }
 
@@ -1472,12 +1478,18 @@ inline function showPiano(name, cat)
 
 // o último piano da camada A fica em kvnord\piano-a.txt (piano.txt guarda só o último pedido,
 // que pode ser de outra coisa) e abre de novo quando o KV Stage abre
+// (ABERTO = o último arquivo pedido ao motor em cada lugar: ao trocar de programa, o que já está
+// aberto não é lido de novo do disco)
 const var PIANO_A_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/piano-a.txt");
 inline function loadPianoPath(path)
 {
-	if (!NORD_IMPORT.on) PIANO_A_FILE.writeString(path);
+	if (!NORD_IMPORT.on)
+	{
+		PIANO_A_FILE.writeString(path);
+		ABERTO.pnoA = path;
+	}
 	kvSend(path);
-	KVPianoPath.setValue(path);
+	pianoPathSet(path);
 }
 // abre as gravações, uma de cada vez (o motor lê o pedido em piano.txt)
 reg epLoadStep = 0;
@@ -1561,6 +1573,7 @@ inline function loadPianoB(path)
 {
 	NAMES.pnoBPath = path;
 	saveNames();
+	if (!NORD_IMPORT.on) ABERTO.pnoB = path;
 	kvSend("PB|" + path);
 }
 const var PianoTimer = Engine.createTimerObject();
@@ -1614,22 +1627,29 @@ HOOK.pianoLayer = function()
 		kvTela("Screen_2_L2", "<  " + PIANOS[pianoIndex].nome + "  >");
 		kvTela("Screen_2_L3", "Camada A   " + fmtNum(pianoIndex + 1, 0) + " / " + fmtNum(PIANOS.length, 0));
 	}
+	else if (NAMES.pnoA != "")
+	{
+		// o programa pede um piano que não está na lista da pasta NORD
+		kvTela("Screen_2_L1", "<  Camada A  >");
+		kvTela("Screen_2_L2", "<  " + NAMES.pnoA + "  >");
+		kvTela("Screen_2_L3", "fora da pasta NORD");
+	}
 };
 // acha na lista os pianos que estão valendo (depois de abrir um programa ou de ler a pasta de novo)
 inline function pianoResync()
 {
 	local m = Math.round(kvGet("PianoModel"));
-	local cur = KVPianoPath.getValue();
+	local cur = NAMES.pnoAPath;
 	local j = 0;
 	PNO_PEND.a = false;
 	PNO_PEND.b = false;
 	if (m > 0) pianoIndex = m <= MODELS.length ? m - 1 : -1;
-	else if (isDefined(cur) && typeof(cur) == "string" && cur != "")
+	else if (cur != "")
 	{
 		pianoIndex = -1;
 		for (j = 0; j < PIANOS.length; j++) if (PIANOS[j].model == 0 && PIANOS[j].path == cur) pianoIndex = j;
 	}
-	if (pianoIndex >= 0 && (m > 0 || (isDefined(cur) && cur != ""))) NAMES.pnoA = PIANOS[pianoIndex].nome;
+	if (pianoIndex >= 0 && (m > 0 || cur != "")) NAMES.pnoA = PIANOS[pianoIndex].nome;
 	if (NAMES.pnoBPath != "")
 	{
 		NAMES.pnoBIdx = -1;
@@ -1863,16 +1883,20 @@ inline function onNames(component, value)
 	NAMES.ver = Engine.getVersion();
 	// programas de antes da 0.34.0 não têm vagas de arpejo
 	if (!isDefined(value.arpv)) NAMES.arpv = arpVagasVazias();
+	// programas de antes da 0.36.3 perdiam o piano da camada A
+	if (!isDefined(value.pnoAPath)) NAMES.pnoAPath = "";
 	// presets de antes da camada D: 3 camadas
 	while (NAMES.syn.length < 4) NAMES.syn.push("Synth Init");
 	while (NAMES.synIdx.length < 4) NAMES.synIdx.push(0);
 	local l = 0;
 	for (l = 0; l < 4; l++)
 	{
-		NAMES.synSmp[l] = "-";
+		NAMES.synSmp[l] = ABERTO.smp[l];
 		synSample(l, l < smp.length ? smp[l] : "");
 	}
-	if (NAMES.pnoBPath != "") loadPianoB(NAMES.pnoBPath);
+	if (NAMES.pnoAPath != "" && NAMES.pnoAPath != ABERTO.pnoA) loadPianoPath(NAMES.pnoAPath);
+	if (NAMES.pnoBPath != "" && NAMES.pnoBPath != ABERTO.pnoB) loadPianoB(NAMES.pnoBPath);
+	saveNames();
 	pianoResync();
 	HOOK.pianoLayer();
 	mkStart();
@@ -1881,20 +1905,6 @@ inline function onNames(component, value)
 	if (presetVerAviso() != "" && isDefined(HOOK.progMsg)) HOOK.progMsg(presetVerAviso());
 }
 KVNames.setControlCallback(onNames);
-
-inline function onPianoPath(component, value)
-{
-	if (isDefined(value) && value != "" && typeof(value) == "string")
-	{
-		loadPianoPath(value);
-		// o nome vai para a tela; se o som é de um piano modelado, a gravação fica só guardada
-		if (kvGet("PianoModel") < 0.5) NAMES.pnoA = value.substring(value.lastIndexOf("/") + 1, value.length).replace(".npno", "");
-		pianoResync();
-		HOOK.pianoLayer();
-		updateScreens();
-	}
-}
-KVPianoPath.setControlCallback(onPianoPath);
 
 const var FmNamesTimer = Engine.createTimerObject();
 FmNamesTimer.setTimerCallback(function()
@@ -4320,12 +4330,26 @@ inline function progCancel(msg)
 	PST.name = "";
 	showProgram(msg);
 }
+// Grava o estado atual no arquivo f, na hora, e diz se o arquivo ficou mesmo no disco.
+// Com um nome em vez do arquivo, o HISE espera 300 ms e grava ao lado do último programa aberto: sem
+// nenhum aberto o arquivo se perdia, e no IMPORTAR TUDO já era o som de outro programa. O arquivo
+// antigo sai antes, senão o HISE abre uma janela perguntando (a tela do KV já perguntou).
+inline function presetGrava(f)
+{
+	if (f.isFile()) f.deleteFileOrDirectory();
+	Engine.saveUserPreset(f);
+	return f.isFile();
+}
 inline function progSave(b, n, name)
 {
 	local k = progName(b, n);
 	// o programa leva a versão deste KV Stage (NAMES.ver)
 	saveNames();
-	Engine.saveUserPreset(k);
+	if (!presetGrava(progFile(b, n)))
+	{
+		progCancel("NAO GRAVOU em " + k + ": confira o disco");
+		return;
+	}
 	PROG_NAMES.o[k] = name != "" ? name : progAutoName();
 	PROG_NAMES_FILE.writeObject({nomes: PROG_NAMES.o});
 	bank = b;
@@ -4340,6 +4364,24 @@ inline function progConfirm()
 	if (PST.mode == "save" && program >= 0 && bank < 8) { progSave(bank, program, ""); return true; }
 	return false;
 }
+// programa Nord que está na lista mas não tem o arquivo gravado: monta o som direto do catálogo
+inline function nordProgAoVivo(b, n)
+{
+	local i = (b - 8) * 10 + n;
+	local j = 0;
+	if (b < 8 || i >= NORD_PROGS.length) return false;
+	// a ordem do catálogo é a da importação; se a pasta mudou depois, procura pelo nome e origem
+	local q = NORD_PROGS[i];
+	if (i >= CAT.programas.length || CAT.programas[i].nome != q.nome || CAT.programas[i].origem != q.origem)
+	{
+		i = -1;
+		for (j = 0; j < CAT.programas.length; j++)
+			if (CAT.programas[j].nome == q.nome && CAT.programas[j].origem == q.origem) { i = j; break; }
+	}
+	if (i < 0) return false;
+	HOOK.nordProg(CAT.programas[i]);
+	return true;
+}
 inline function progOpen(n)
 {
 	program = n;
@@ -4350,6 +4392,7 @@ inline function progOpen(n)
 		Engine.loadUserPreset(f);
 		showProgram(presetVerAviso());
 	}
+	else if (nordProgAoVivo(bank, n)) showProgram("");
 	else showProgram("vazio: use STORE para gravar aqui");
 }
 inline function onProgram(component, value)
@@ -5261,8 +5304,12 @@ showDisp("Disp_50");
 loadFmBanks();
 loadIrNames();
 // piano padrão: o último piano da camada A (kvnord\\piano-a.txt) abre já na inicialização;
-// se o preset tiver outro, o KVPianoPath troca depois (sem corte)
-if (PIANO_A_FILE.isFile() && PIANO_A_FILE.loadAsString().trim() != "") kvSend(PIANO_A_FILE.loadAsString().trim());
+// se o programa aberto tiver outro, o onNames troca depois (sem corte)
+if (PIANO_A_FILE.isFile() && PIANO_A_FILE.loadAsString().trim() != "")
+{
+	ABERTO.pnoA = PIANO_A_FILE.loadAsString().trim();
+	kvSend(ABERTO.pnoA);
+}
 else KV.setAttribute(0, Math.randInt(1, 999)); // versões antigas: o último pedido de piano.txt
 // e lê a pasta NORD de novo (pega timbres novos; o catálogo anterior já está nos painéis)
 nordScan();
@@ -5350,22 +5397,29 @@ inline function applyNordProgram(p, arm)
 		PNO_PEND.b = false;
 		kvSet("PianoModel", PIANOS[i].model);
 		if (PIANOS[i].model == 0) loadPianoPath(PIANOS[i].path);
-		else KVPianoPath.setValue("");
+		else pianoPathSet("");
 		showPiano(PIANOS[i].nome, PIANOS[i].cat);
 	}
-	else KVPianoPath.setValue(""); // o programa gravado não leva o piano do programa anterior
+	else pianoPathSet(""); // o programa gravado não leva o piano do programa anterior
 	// piano B
 	local ib = p.pianos.length > 1 && p.pianos[1] != "" ? nordFindPiano(p.pianos[1]) : -1;
 	if (ib >= 0) { NAMES.pnoBIdx = ib; NAMES.pnoB = PIANOS[ib].nome; loadPianoB(PIANOS[ib].path); }
 	else { NAMES.pnoBIdx = -1; NAMES.pnoB = ""; NAMES.pnoBPath = ""; }
-	if (has) for (l = 0; l < 2; l++) { setBtn(LAYERS["Piano"][l].on, p.ns4.pno[l]); layerOn("Piano", l, p.ns4.pno[l]); }
+	// (camada B sem o piano dela na pasta fica desligada: tocaria o piano B do programa anterior)
+	// pacote sem as camadas (só a lista de timbres): só a A liga, sem herdar as do programa anterior
+	for (l = 0; l < 2; l++)
+	{
+		local pOn = l == 1 && ib < 0 ? 0 : (has ? p.ns4.pno[l] : 1 - l);
+		setBtn(LAYERS["Piano"][l].on, pOn);
+		layerOn("Piano", l, pOn);
+	}
 	// synth: amostra Nord na camada (ou o motor do synth)
 	local nf = SYN_FACTORY.length + SOUND_USER.syn.length;
 	for (l = 0; l < 3; l++)
 	{
 		local a = l < p.amostras.length ? p.amostras[l] : "";
 		local k2 = a != "" ? nordFindSample(a) : -1;
-		local layerOnNow = has ? p.ns4.syn[l] : (l == 0 && k2 >= 0 ? 1 : -1);
+		local layerOnNow = has ? p.ns4.syn[l] : 1 - Math.min(l, 1);
 		LAYER.syn = l;
 		if (k2 >= 0)
 		{
@@ -5381,7 +5435,8 @@ inline function applyNordProgram(p, arm)
 		}
 		else if (has && isDefined(p.ns4.synv)) applySynthValues(l, p.ns4.synv[l], p.nome + " " + LAYER_ABC[l]);
 		else if (layerOnNow > 0) applySound("syn", 0);
-		if (layerOnNow >= 0) { setBtn(LAYERS["Synth"][l].on, layerOnNow); layerOn("Synth", l, layerOnNow); }
+		setBtn(LAYERS["Synth"][l].on, layerOnNow);
+		layerOn("Synth", l, layerOnNow);
 	}
 	// os programas Nord têm 3 camadas de synth: a D fica desligada
 	kvSet("SynthLayerDOn", 0);
@@ -5439,6 +5494,9 @@ inline function applyNordProgram(p, arm)
 	// grava num programa do KV: escolha o número (como o STORE), com o nome do programa Nord
 	storeStart(p.nome);
 }
+
+// (nordProgAoVivo fica antes, com os programas)
+HOOK.nordProg = function(p) { applyNordProgram(p, false); };
 
 // ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
 // (tudo aqui funciona; as escolhas ficam em kvnord\settings.json e voltam ao abrir)
@@ -5678,12 +5736,13 @@ ImportTimer.setTimerCallback(function()
 		bank = 8;
 		program = 0;
 		if (progFile(8, 0).isFile()) Engine.loadUserPreset(progFile(8, 0));
-		showProgram(fmtNum(lista.length, 0) + " programas Nord importados (bancos N1-N" + fmtNum(bankCount() - 8, 0) + ")");
+		if (NORD_IMPORT.falhas > 0) showProgram(fmtNum(NORD_IMPORT.falhas, 0) + " de " + fmtNum(lista.length, 0) + " programas NAO foram gravados: confira o disco");
+		else showProgram(fmtNum(lista.length, 0) + " programas Nord importados (bancos N1-N" + fmtNum(bankCount() - 8, 0) + ")");
 		SettingsPanel.repaint();
 		return;
 	}
 	applyNordProgram(CAT.programas[ni], false);
-	Engine.saveUserPreset(nordProgNum(ni));
+	if (!presetGrava(progFile(8 + Math.floor(ni / 10), ni % 10))) NORD_IMPORT.falhas += 1;
 	NORD_IMPORT.i = ni + 1;
 	kvTela("Screen_1_L6", "Importando " + fmtNum(ni + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
 });
@@ -5692,6 +5751,7 @@ inline function onProgAll(component, value)
 	if (value < 0.5 || CAT.programas.length == 0 || NORD_IMPORT.on) return;
 	NORD_IMPORT.on = true;
 	NORD_IMPORT.i = 0;
+	NORD_IMPORT.falhas = 0;
 	SettingsPanel.set("visible", false);
 	ImportTimer.startTimer(60);
 }

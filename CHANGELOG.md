@@ -8,6 +8,25 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **CPU:** o cenário mais pesado gasta o mesmo que na 0.32.3, com o REALISMO desligado e no Cheio.
 - **Documentos:** `docs/arquitetura-audio.md` mostra onde entram o MONO e o GRAVE MONO.
 
+## 0.36.3 (22/12/2026, PR #126): trocar de programa troca também o piano
+- Relato do Kalvin: "o painel principal não puxa os presets e não programa o KV de forma automática na troca do preset ou timbres". Os presets não apareciam porque nunca tinham sido gravados no disco (corrigido na 0.36.2). Ao abrir um programa havia mais este defeito.
+- **O piano do programa se perdia:** o caminho do piano da camada A ia num campo de texto, e o HISE devolve esse tipo de campo como zero. O motor continuava com o piano anterior e a tela mostrava o nome errado. Agora o caminho vai junto com os nomes das camadas e volta certo.
+- **Programas da lista sem arquivo:** um programa Nord que aparece nos bancos N, mas ficou sem arquivo na importação antiga, abre direto do catálogo da pasta. **Não é preciso importar de novo para tocar os bancos N.**
+- **Troca mais rápida:** piano e amostras que já estão abertos não são lidos de novo do disco.
+- **Camadas do programa anterior:** a camada B do piano fica desligada quando o piano dela não está na pasta. Programas de pacotes que só trazem a lista de timbres ligam só a camada A, sem herdar as camadas do anterior.
+- **Piano fora da pasta NORD:** a tela mostra o nome dele e "fora da pasta NORD".
+- **Teste:** o `tools/qa/testar-programas.js` abre os programas e confere piano, amostras e nome na tela. O simulador passou a devolver os valores como o HISE. Com o catálogo do Kalvin, 134 dos 936 programas foram conferidos (um a cada sete): antes 97 abriam com o piano errado, agora nenhum.
+- O motor e os parâmetros não mudam. **Precisa exportar o `.exe`.**
+
+## 0.36.2 (22/12/2026, PR #125): o som não some mais ao trocar de piano, e os programas importados são gravados
+- Relato do Kalvin: "importei tudo que esta pasta nord e ficou mudo". Eram dois defeitos.
+- **Motor mudo:** trocar de piano duas vezes com uma nota ainda soando fazia a nota antiga ser lida no piano novo. Se ele tivesse menos gravações, o motor dava 3 erros seguidos e se calava até o programa ser reaberto. Agora a nota antiga some em uns 30 ms e só então o piano novo entra. Vale também para a camada B.
+- **Motor que se recupera:** se um erro repetido acontecer de novo, por qualquer motivo, o motor corta as notas e tenta voltar a cada segundo, em vez de ficar mudo. O `diag.txt` passa a dizer qual foi o erro.
+- **Tecla sem gravação:** uma tecla que no arquivo só tem o som de soltar fica muda, sem erro.
+- **Programas que não eram gravados:** o IMPORTAR TUDO, o STORE e o SAVE PROG diziam que gravaram, mas no `.exe` o arquivo não ia para a pasta de programas. Agora cada um é gravado na hora, no lugar certo, e a tela avisa se não gravou. **Os programas gravados antes pelo `.exe` se perderam: é preciso importar a pasta de novo.**
+- **Teste:** `tools/qa/testar-programas.js` importa, grava e abre programas em todo PR. Com o catálogo real do Kalvin, os 936 foram gravados, cada um com as suas seções.
+- O som só é diferente nas trocas em que antes dava erro. Nenhum parâmetro novo. **Precisa da `kv_nord.dll` nova e de exportar o `.exe`; o nó continua o mesmo.**
+
 ## Sem versão nova (22/12/2026, PR #123): o comando único não acusa mais pendência falsa
 - O `build/Atualizar-Tudo.ps1` foi até o fim no PC pela primeira vez (21:29): nó e `KVStage.exe` da 0.36.0, 10 OK e 0 falhou em 15 minutos. Mas terminou em amarelo, porque o GitHub publicou outro motor enquanto ele trabalhava.
 - Agora a conferência do fim compara com o que entrou naquela rodada. O que saiu depois aparece só como aviso e entra na próxima.
