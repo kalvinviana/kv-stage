@@ -120,7 +120,8 @@ cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -Executi
 Ele pergunta tudo no começo e depois trabalha sozinho: atualiza o motor, os scripts, as imagens e as ferramentas,
 compila o nó, gera o `KVStage.exe`, abre o programa para ver se o motor carrega, otimiza o Windows, testa som e CPU,
 confere tudo e deixa o KV Stage aberto. O que já está em dia ele pula. Se algo falha, ele para e diz o que fazer; rode
-o mesmo comando para continuar de onde parou. O resumo fica em `C:\KV\testes\atualizar-tudo.txt`.
+o mesmo comando para continuar de onde parou. Se o motor ganhou parâmetros, ele também completa o projeto do HISE, que
+senão recusa gerar o `.exe` ("Missing parameter"). O resumo fica em `C:\KV\testes\atualizar-tudo.txt`.
 
 Para só ver se ficou algo pendente, sem mudar nada, ponha `-SoVer` no fim:
 

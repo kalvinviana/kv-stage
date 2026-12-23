@@ -23,7 +23,8 @@ O que faz, em ordem (o que ja esta em dia ele pula):
      terminar de gerar a kv_nord.dll e guarda o que troca em C:\KV\backup.
   4. Compila o no do motor com o HISE (o mesmo que Export > Compile DSP networks as dll).
   5. Gera o KVStage.exe com o HISE (o mesmo que Export > Export as Standalone Application). O
-     KVStage.exe de antes fica em C:\KV\backup\<data-hora>.
+     KVStage.exe de antes fica em C:\KV\backup\<data-hora>. Se o motor ganhou parametros, antes
+     ele completa o projeto do HISE com eles.
   6. Abre o KVStage.exe por alguns segundos e confere se ele carregou o motor novo.
   7. Otimiza o Windows e testa som e CPU: Testar-KV.ps1 -Limpar.
   8. Confere tudo de novo, mostra o resumo e deixa o KV Stage aberto com prioridade alta.
@@ -379,6 +380,30 @@ function ProjetoDoHISE {
     if (-not (Esperar $p 3 'trocando o projeto') -or $p.ExitCode -ne 0) { Parar "nao consegui por o HISE no projeto $quer. Abra ele nesse projeto, feche e rode de novo" }
 }
 
+# O HISE nao gera o .exe se o projeto salvo nao tem algum parametro do motor ("Missing parameter").
+# Isso acontece sempre que o motor ganha parametros. Pela tela dele resolve salvar, fechar e abrir;
+# aqui os que faltam entram no projeto com o valor padrao do motor, o mesmo que o HISE usaria.
+function CompletarProjeto {
+    $codigo = [IO.File]::ReadAllText((Join-Path $KV 'DspNetworks\ThirdParty\kv_engine.h'))
+    $texto = [IO.File]::ReadAllText($Projeto)
+    $m = [regex]::Match($texto, '<Processor\b[^>]*\bNetwork="kv_engine"[^>]*>')
+    if (-not $m.Success) { return }
+    $tem = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($a in [regex]::Matches($m.Value, '([A-Za-z_]\w*)="')) { [void]$tem.Add($a.Groups[1].Value) }
+    $novos = New-Object System.Text.StringBuilder
+    $quantos = 0
+    foreach ($p in [regex]::Matches($codigo, 'parameter::data p\("(\w+)"[^\r\n]*?setDefaultValue\(([-0-9.]+)\)')) {
+        if ($tem.Add($p.Groups[1].Value)) { [void]$novos.Append(" $($p.Groups[1].Value)=`"$($p.Groups[2].Value)`""); $quantos++ }
+    }
+    if (-not $quantos) { return }
+    $guardar = Join-Path (Join-Path $Raiz 'backup') (Get-Date -Format 'yyyyMMdd-HHmm')
+    New-Item -ItemType Directory -Force $guardar | Out-Null
+    Copy-Item -Force $Projeto $guardar
+    $fim = $m.Index + $m.Length - $(if ($m.Value.EndsWith('/>')) { 2 } else { 1 })
+    [IO.File]::WriteAllText($Projeto, $texto.Insert($fim, $novos.ToString()), (New-Object System.Text.UTF8Encoding($false)))
+    Info "$quantos parametro(s) novo(s) do motor postos no projeto do HISE (o projeto de antes esta em $guardar)"
+}
+
 $no = EstadoNo
 $refazNo = $Refazer -or -not $no.Ok
 $refazExe = $refazNo -or -not (EstadoExe).Ok
@@ -406,6 +431,7 @@ else {
         Copy-Item -Force $Exe $guardar
         Info "o KVStage.exe de antes esta em $guardar"
     }
+    CompletarProjeto
     $menu = 'Export > Export as Standalone Application'
     $tExe = Get-Date
     CompilarComHISE 'exe' @('export_ci', 'XmlPresetBackups/KVStage.xml', '-t:standalone', '-a:x64') (Join-Path $KV 'Binaries') 45 $menu
