@@ -43,8 +43,8 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
 - **Manutenção a cada 5 PRs:** uma rodada automática procura sobras, código sem uso, perda de CPU e documentos
   velhos, sem mudar o som, e abre um PR ([`docs/manutencao.md`](docs/manutencao.md)).
-  Na última (22/12/2026, 0.32.3) o cenário mais pesado gastou 46% menos CPU que na 0.29.0 com o REALISMO desligado,
-  e 39% menos com ele no Cheio.
+  Na última (22/12/2026, 0.36.0) a CPU do cenário mais pesado ficou igual à da 0.32.3: 46% menos que na 0.29.0 com o
+  REALISMO desligado, e 39% menos com ele no Cheio.
 - **QA:** o que cobre testes, revisão, análise estática, regressão e CI/CD, e o que barra um PR, está em
   [`docs/qa.md`](docs/qa.md). Os alertas de segurança do GitHub (CodeQL) também são explicados lá.
 - **Compilação automática:** o GitHub Actions "Ferramentas KV (Windows)" testa cada PR e, a cada mudança

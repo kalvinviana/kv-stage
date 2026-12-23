@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #122): manutenção, quarta rodada
+- Rodada automática depois de 12 PRs juntados (#102, #105, #111 e #113 a #121). O motor, o som, os parâmetros e as telas não mudam.
+- **Sobras:** saiu a pasta `telas/` da raiz, com 54 imagens (18 MB) que o teste das telas grava. Ela entrou por engano no PR #116. O teste refaz as imagens quando roda, e o Git passa a ignorar a pasta.
+- **Código sem uso:** uma variável vazia da BOUTIQUE. As 54 telas desenhadas antes e depois são iguais.
+- **CPU:** o cenário mais pesado gasta o mesmo que na 0.32.3, com o REALISMO desligado e no Cheio.
+- **Documentos:** `docs/arquitetura-audio.md` mostra onde entram o MONO e o GRAVE MONO.
+
 ## Sem versão nova (22/12/2026, PR #119): teste do PC mais preciso, com calor e ventoinha
 - Pedidos do Kalvin: dados mais concretos no teste, e medir o calor e a velocidade da ventoinha.
 - **Calor e velocidade:** o `build/Testar-KV.ps1` anota a temperatura a cada 2 segundos e a velocidade real do processador em cada cenário. Avisa quando o PC esquenta a ponto de ficar mais lento e separa o que subiu pelo calor do que subiu pelo programa.

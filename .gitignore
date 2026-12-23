@@ -22,3 +22,6 @@ __pycache__/
 
 # Dependências do tools/qa (npm ci)
 node_modules/
+
+# Imagens do tools/qa/testar-telas.js
+/telas/

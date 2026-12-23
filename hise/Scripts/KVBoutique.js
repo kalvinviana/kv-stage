@@ -1144,7 +1144,6 @@ const var BQI_VOZ = [["VoiceMode", "MODO DE VOZ", "L:voice"], ["Unison", "UNISON
 const var BQI_OSC2 = [["Osc2Level", "OSC 2 NIVEL", "pct"], ["Osc2Waveform", "OSC 2 FORMA", "L:osc2"], ["Osc2Pitch", "OSC 2 SEMITONS", "semi"],
 	["Osc2Detune", "OSC 2 FINO", "cent"], ["SubLevel", "SUB OSC", "pct"], ["NoiseLevel", "RUIDO", "pct"]];
 const var BQI_RING = [["RingDepth", "ANEL", "pct"], ["RingSpeed", "VELOCIDADE", "hz"], ["RingEnv", "ENV NO ANEL", "pctb"]];
-const var BQI_ROUTE = [];
 
 // roteamento dos filtros (o motor ainda tem um filtro só): desenho cinza
 inline function bqRouting(g, x, y, w, h)
