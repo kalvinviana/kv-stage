@@ -6,7 +6,7 @@ Medir-Calor.ps1 - compara o calor do notebook com ajustes de energia diferentes,
 
 O plano de energia de voce nao e editado: os ajustes entram numa copia, apagada no fim.
 #>
-param([switch]$Voltar, [string]$Raiz = 'C:\KV', [int]$SegParado = 90, [int]$SegTocando = 150)
+param([switch]$Voltar, [string]$Raiz = 'C:\KV', [int]$SegParado = 90, [int]$SegTocando = 150, [string]$Casos = '')   # -Casos '1|3' mede so esses
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $Pasta = Join-Path $Raiz 'testes\calor'
@@ -15,7 +15,7 @@ $Copia = '4b565374-6167-4500-8000-63616c6f7200'
 $Exe = Join-Path $Raiz 'KVStage\Binaries\Compiled\App\KVStage.exe'
 $EstadoOtim = Join-Path $Raiz 'backup\otimizar-estado.txt'
 $Proc = '54533251-82be-4824-96c1-47b60b740d00'
-$MinP = '893dee8e-8bef-41e0-89c6-b55d0929964c'       # estado minimo do processador (%)
+$MinP = '893dee8e-2bef-41e0-89c6-b55d0929964c'       # estado minimo do processador (%)
 $MaxP = 'bc5038f7-23e0-4960-96da-33abaf5935ec'       # estado maximo (%)
 $MaxMHz = '75b0ae3f-bce0-45a7-8c89-c9611c25e100'     # frequencia maxima (MHz, 0 = sem limite)
 $Refr = '94d3a615-a899-4ac5-ae2b-e4d8f634367f'       # refrigeracao (0 passiva, 1 ativa)
@@ -59,12 +59,13 @@ Diz ('hoje: ' + (($hoje.Keys | ForEach-Object { "$_=$($hoje[$_])" }) -join '  ')
 
 # cada um muda so o que esta escrito; o resto fica como hoje
 if ($null -eq $hoje.mhz) { $hoje.mhz = 0 }
-$casos = @(@{ n = '1 como hoje' })
-if ($hoje.refr -ne 1) { $casos += @{ n = '2 refrigeracao ativa'; refr = 1 } }
-$casos += @{ n = '3 descansa parado'; min = 5; refr = 1 }
-$casos += @{ n = '4 limite 2,4 GHz'; min = 5; mhz = 2400; refr = 1 }
-$casos += @{ n = '5 limite 2,0 GHz'; min = 5; mhz = 2000; refr = 1 }
-$casos += @{ n = '6 como hoje, de novo' }
+$lista = @(@{ n = '1 como hoje' })
+if ($hoje.refr -ne 1) { $lista += @{ n = '2 refrigeracao ativa'; refr = 1 } }
+$lista += @{ n = '3 descansa parado'; min = 5; refr = 1 }
+$lista += @{ n = '4 limite 2,4 GHz'; min = 5; mhz = 2400; refr = 1 }
+$lista += @{ n = '5 limite 2,0 GHz'; min = 5; mhz = 2000; refr = 1 }
+$lista += @{ n = '6 como hoje, de novo' }
+if ($Casos) { $lista = @($lista | Where-Object { $_.n -match "^($Casos) " }) }
 
 function Velocidade { try { (Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'").PercentProcessorPerformance } catch { $null } }
 function Media($l) { $l = @($l | Where-Object { $null -ne $_ }); if ($l.Count) { [Math]::Round(($l | Measure-Object -Average).Average, 1) } }
@@ -84,10 +85,11 @@ try {
     Start-Sleep -Seconds 60
     if ($kv.HasExited) { throw 'o KV Stage fechou sozinho' }
     if ((PlanoAtivo) -ne $Copia) { throw 'o plano de teste nao ficou ligado depois de abrir o KV Stage' }
-    foreach ($c in $casos) {
+    foreach ($c in $lista) {
         $v = @{}; foreach ($k in $hoje.Keys) { $v[$k] = if ($c.ContainsKey($k)) { $c[$k] } else { $hoje[$k] } }
         Gravar $MinP $v.min; Gravar $MaxP $v.max; Gravar $MaxMHz $v.mhz; Gravar $Refr $v.refr; Gravar $Epp $v.epp; Gravar $Turbo $v.turbo
         powercfg /setactive $Copia | Out-Null
+        if ($null -ne $v.min -and (Ler $Copia $MinP) -ne $v.min) { throw "o ajuste do minimo nao entrou no caso $($c.n)" }
         $lido = "min=$(Ler $Copia $MinP) max=$(Ler $Copia $MaxP) mhz=$(Ler $Copia $MaxMHz) refr=$(Ler $Copia $Refr)"
         # KV Stage aberto, sem tocar
         $t = @(); $f = @(); $t0 = Get-Date
