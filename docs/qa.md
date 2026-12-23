@@ -23,7 +23,8 @@ preciso. Só o Kalvin muda ou desliga a trava, na mesma tela.
 
 O nó e o `KVStage.exe` só podem ser gerados no PC, onde está o HISE. O `build/Atualizar-Tudo.ps1` faz isso sem abrir o HISE,
 junto com a atualização, os testes e a conferência; quem roda o comando é o Kalvin. O próprio comando é testado em todo PR
-num Windows do GitHub (`tools/qa/testar-atualizar-tudo.ps1`, trabalho "Comando único do PC (Windows)"), com um HISE de mentira.
+num Windows do GitHub (`tools/qa/testar-atualizar-tudo.ps1`, trabalho "Comando único do PC (Windows)"), com um HISE de mentira. No mesmo trabalho,
+o `tools/qa/testar-sensores.ps1` roda o `Testar-KV.ps1` inteiro com programas e temperaturas de mentira.
 
 ## O que o CI passou a barrar
 

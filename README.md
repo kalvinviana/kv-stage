@@ -92,7 +92,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-58 tarefas pendentes (49 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+57 tarefas pendentes (48 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 27 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -196,7 +196,7 @@ powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Organizar-PC.ps1
 
 ## Testar o PC
 
-Depois de atualizar, feche o navegador e o HISE e rode no PowerShell. Leva uns 6 minutos
+Depois de atualizar, feche o navegador e o HISE e rode no PowerShell. Leva uns 9 minutos
 (`-Rapido` leva menos):
 
 ```powershell
@@ -219,6 +219,16 @@ ATENCAO ou FALHOU, com o que fazer, e tudo fica em `C:\KV\testes\relatorio.txt`
 (`notepad C:\KV\testes\relatorio.txt` abre). Ele também avisa se o Windows Update está
 trabalhando ou se o notebook está na bateria. Sem `-Limpar`, ele não muda nada no KV Stage nem no Windows.
 
+**Calor, velocidade e ventoinha.** O teste anota a temperatura a cada 2 segundos e a velocidade real do processador em cada
+cenário. No fim, avisa se o PC esquentou a ponto de ficar mais lento, e separa o que subiu pelo calor do que subiu pelo programa.
+A temperatura vem do Windows, sem instalar nada. A ventoinha o Windows não mostra neste notebook: ela só aparece com o
+[HWiNFO64](https://www.hwinfo.com/) aberto (Sensors > Configure > HWiNFO Gadget > Report value in Gadget na linha da ventoinha) ou com o
+LibreHardwareMonitor, e só se eles conseguirem ler a do seu modelo. Para ver ao vivo, sem teste:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Sensores-KV.ps1
+```
+
 ### SIMD (vozes juntas)
 
 **O que é.** SIMD é o processador fazer a mesma conta em vários números de uma vez: 4 em qualquer PC de 64 bits
@@ -227,7 +237,7 @@ o motor calcula 4 ou 8 juntas. Nos efeitos não há notas para juntar, mas algun
 canais, as bandas do VOCODER, as linhas do REVERB.
 
 **Situação.** Ligado no motor desde a 0.30.0, sem nada para configurar: ele vê o processador e escolhe 4 ou 8. O
-`diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). Falta medir no PC de palco.
+`diag.txt` diz qual está em uso (`simd: 8 vozes do synth por vez`). No PC de palco (22/12, com o Chrome aberto), 12 notas gastam de 29% a 79% menos conforme o motor, e o caso "tudo ligado" caiu de 78% para 33% de um núcleo na DESLIGADA e de 146% para 52% na MÁXIMA.
 
 **O som.** Igual, bit a bit, ao de uma nota por vez: as 1766 assinaturas do `kv-golden hashes` não mudaram, e os 2058
 casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem iguais. A revisão de 22/12 achou
@@ -238,7 +248,7 @@ O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com nota
 da tabela abaixo. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
 usam.
 
-**Como medir no PC** (uns 2 a 4 minutos, depois do `Atualizar-KV.ps1` e com o navegador fechado):
+**Como medir no PC** (uns 5 minutos, depois do `Atualizar-KV.ps1` e com o navegador fechado):
 
 ```powershell
 C:\KV\ferramentas\avx2\kv-bench.exe simd
@@ -246,13 +256,28 @@ C:\KV\ferramentas\avx2\kv-bench.exe simd
 
 | Comando | O que faz |
 |---|---|
-| `kv-bench simd` | compara tempo e som com 1, 4 e 8 por vez |
+| `kv-bench simd` | compara tempo e som com 1, 4 e 8 por vez; mostra a margem de cada linha e a velocidade do processador |
 | `kv-bench simd motores` (ou `vozes`, `tudo`, `efeitos`) | só uma parte |
 | `kv-golden simd` | confere o som bit a bit em todos os cenários |
 | `kv-golden trocas 200` | sorteia 200 histórias com tudo mudando enquanto as notas soam; se uma falha, mostra só o que causa o erro |
 | `kv-golden sujeira 150` | abre cada programa depois de outro e confere se soa como num motor novo |
 | `KV_SIMD=0` | variável de ambiente que desliga o SIMD, no KV Stage e nas ferramentas (4 e 8 escolhem quantas por vez) |
 | `KV_SIMD_RAPIDO=1` | seno e exponencial por aproximação: ajuda o FM-X, mas muda o som em até -120 dBFS nos motores. Desligado |
+
+**Resultado no PC de palco (22/12/2026, 0.34.2, com o Chrome aberto).** Em % de um núcleo, com 12 notas. O navegador aberto
+aumenta os números, então vale a proporção:
+
+| Cenário | 1 por vez | 4 por vez | 8 por vez |
+|---|---|---|---|
+| só o synth A-D e os efeitos, desligada | 69,25 | 30,75 (-56%) | 24,96 (-64%) |
+| piano, órgão, synth A-D e efeitos, desligada | 78,01 | 37,37 (-52%) | 32,95 (-58%) |
+| só o synth A-D e os efeitos, econômica | 83,05 | 38,33 (-54%) | 31,18 (-62%) |
+| piano, órgão, synth A-D e efeitos, econômica | 99,20 | 44,89 (-55%) | 38,87 (-61%) |
+| só o synth A-D e os efeitos, máxima | 136,39 | 51,13 (-63%) | 41,54 (-70%) |
+| piano, órgão, synth A-D e efeitos, máxima | 145,77 | 58,13 (-60%) | 51,54 (-65%) |
+
+O motor que menos ganha é o BANCO DE FILTROS (29% a 46% menos). As tabelas completas do PC estão em
+[`docs/simd-vozes.md`](docs/simd-vozes.md).
 
 **Resultado na nuvem (22/12/2026).** Em % de um núcleo, com 12 notas, a 48 kHz. Os números variam entre
 rodadas e o processador é outro, então vale a proporção.
@@ -326,7 +351,7 @@ Cada efeito (o custo é o mesmo nos 3 modos da SOBREAMOSTRAGEM):
 
 Estes ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremolo, MOD1 AutoPan, MOD1 RingMod, MOD1 Pump, MOD1 Suitcase, MOD2 Chorus, MOD2 Flanger, MOD2 Spin, MOD2 Detune, COMP + DELAY.
 
-**O que falta.** Medir no PC (tarefa 95) e ouvir se nada mudou tocando. Mais detalhes, como o ganho por quantidade de
+**O que falta.** Ouvir se nada mudou tocando. Mais detalhes, como o ganho por quantidade de
 notas e os arquivos do código, em [`docs/simd-vozes.md`](docs/simd-vozes.md).
 
 ### Núcleos do processador
@@ -433,7 +458,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), fazer tudo de uma vez (`Atualizar-Tudo.ps1`), só atualizar os arquivos (`Atualizar-KV.ps1`), corrigir no HISE o X da janela e a abertura com o driver ocupado (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), fazer tudo de uma vez (`Atualizar-Tudo.ps1`), só atualizar os arquivos (`Atualizar-KV.ps1`), corrigir no HISE o X da janela e a abertura com o driver ocupado (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), ver a temperatura e a ventoinha ao vivo (`Sensores-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4, de 15/12 (PR #31) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua

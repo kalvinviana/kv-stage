@@ -62,6 +62,9 @@ jobs:
       - name: Atualizar-Tudo.ps1 do começo ao fim, com HISE e GitHub de mentira
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\qa\testar-atualizar-tudo.ps1
+      - name: Testar-KV.ps1 com calor e ventoinha, com programas de mentira
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\qa\testar-sensores.ps1
   motor:
     name: Dependências, arquivos gerados e CPU
     runs-on: ubuntu-latest

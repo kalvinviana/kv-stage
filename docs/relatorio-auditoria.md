@@ -14,10 +14,10 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Hoje |  |
 |---|---|
 | Versão | 0.36.0 (22/12/2026, PR #117): MONO e GRAVE MONO no master |
-| Último teste no PC | 21/12/2026, 0.28.0 build 196, build/Testar-KV.ps1 (21:23): 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) |
-| Itens da auditoria em aberto | 29 (2 de 11 achados, 16 de 29 correções, 4 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 58, 10 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 22/12/2026 às 20:50 (versão 0.36.0) |
+| Último teste no PC | 22/12/2026, 0.35.0 build 303, build/Testar-KV.ps1 (19:47), navegador fechado: Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,7%, mas bloco 128 com 43,2%, bloco 64 com 50,7% e 96 kHz com 96,9%, mais que dez minutos antes. Com os testes rodando, na mesma noite: 93-94 °C e processador de uns 3,9 para 2,5 a 3,0 GHz |
+| Itens da auditoria em aberto | 27 (2 de 11 achados, 15 de 29 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 57, 10 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 22/12/2026 às 21:09 (versão 0.36.0) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 50%** (29 de 58 itens fechados).
+**Auditoria concluída: 53%** (31 de 58 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 13 | 29 | 45% |
-| Problemas no PC | 2 | 6 | 33% |
+| Correções | 14 | 29 | 48% |
+| Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **29** | **58** | **50%** |
+| **Total** | **31** | **58** | **53%** |
 
-Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.18, 6.19, 6.22, 6.24, 6.26, P1, P2, P4). Com eles aprovados, o total vai a 69%.
+Esperando só o teste no PC: 9 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.26, P1, P2). Com eles aprovados, o total vai a 69%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -56,7 +56,7 @@ Desde a auditoria v2.0 (16/12/2026), o KV Stage saiu da versão 0.13.0 e recebeu
 
 No PC de palco, com a SOBREAMOSTRAGEM DESLIGADA e tudo ligado, o motor usou 26,6% de um núcleo e nenhum bloco atrasou (18/12). Na MAX com todas as camadas, os blocos acima de 100% caíram de 101 em 176 s (0.17.2) para 6 em 138 s (0.18.0). Os testes seguintes estão na seção 5.
 
-Na 0.30.0 o motor passou a calcular 4 ou 8 notas do synth juntas (SIMD), nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e também as contas repetidas dos efeitos. Na nuvem, com 12 notas, cada motor gasta de 48% a 76% menos, e o caso "tudo ligado" caiu de 61% para 23% de um núcleo na DESLIGADA e de 100% para 34% na MÁXIMA, com o som igual bit a bit. Falta medir no PC (tarefa 95). Detalhes no fim da seção 6, correção 6.18.
+Na 0.30.0 o motor passou a calcular 4 ou 8 notas do synth juntas (SIMD), nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e também as contas repetidas dos efeitos. Na nuvem, com 12 notas, cada motor gasta de 48% a 76% menos, e o caso "tudo ligado" caiu de 61% para 23% de um núcleo na DESLIGADA e de 100% para 34% na MÁXIMA, com o som igual bit a bit. No PC de palco (22/12, com o Chrome aberto), 12 notas gastam de 29% a 79% menos conforme o motor, e o caso "tudo ligado" caiu de 78% para 33% de um núcleo na DESLIGADA e de 146% para 52% na MÁXIMA. Detalhes no fim da seção 6, correção 6.18.
 
 O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa duração no PC, as correções que esperam medição ou material e as decisões do Kalvin.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 22/12/2026 | #119 | — | — | teste do PC mais preciso, com calor e ventoinha |
 | sem versão | 22/12/2026 | #121 | — | — | o comando único completa o projeto do HISE |
 | sem versão | 22/12/2026 | #118 | — | — | alertas de segurança do GitHub |
 | sem versão | 22/12/2026 | #120 | — | — | um comando só para atualizar, compilar, testar e conferir o PC |
@@ -188,6 +189,11 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Data | Versão | Teste | Resultado | Situação |
 |---|---|---|---|---|
+| 22/12/2026 | 0.35.0 build 303 | build/Testar-KV.ps1 (19:47), navegador fechado | Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA: bloco 480 com 29,7%, mas bloco 128 com 43,2%, bloco 64 com 50,7% e 96 kHz com 96,9%, mais que dez minutos antes. Com os testes rodando, na mesma noite: 93-94 °C e processador de uns 3,9 para 2,5 a 3,0 GHz | Calor provável; o teste novo anota (tarefa 131) |
+| 22/12/2026 | 0.34.2 build 300 | build/Testar-KV.ps1 (19:37), navegador fechado | Som igual em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA, bloco 480: 31,1% (58,8% na 0.29.0); bloco 128: 31,8% (50,9%); 96 kHz: 62,5% (101,2%) | Ok |
+| 22/12/2026 | 0.34.2 build 300 | build/Testar-KV.ps1 (19:10), Chrome aberto | 8 OK, 3 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1876 de 1876 cenários. TUDO + synth A-D na MÁXIMA, bloco 480: 40,9% (58,8% na 0.29.0); bloco 128: 39,5% (50,9%). O KV Stage ainda não foi aberto com este motor: o diag.txt é do build 202 | Ok; falta gerar o .exe novo e tocar |
+| 22/12/2026 | 0.34.2 build 300 | kv-bench simd, Chrome aberto | SIMD com 8 por vez: 29% a 79% menos CPU conforme o motor; tudo ligado na MÁXIMA, de 145,8% para 51,5% de um núcleo; som igual bit a bit | Ok (tarefa 95) |
+| 21/12/2026 | 0.29.0 build 202 | build/Testar-KV.ps1 -Limpar (23:44) | 8 OK, 3 ATENÇÃO, 0 FALHOU; som igual em 1766 de 1766 cenários. TUDO + synth A-D na MÁXIMA, bloco 480: 58,8%; bloco 128: 50,9% | Ok (tarefa 91) |
 | 21/12/2026 | 0.28.0 build 196 | build/Testar-KV.ps1 (21:23) | 9 OK, 2 ATENÇÃO, 0 FALHOU; som igual ao oficial em 1766 de 1766 cenários. Tocando: média 2,0%, pior bloco 18,3%, nenhum acima de 100%. TUDO + vocoder na MÁXIMA, bloco 480: 51,1%. TUDO + synth A-D na MÁXIMA, bloco 128: 65,2% (era 52,8%) | Ok; ver o bloco 128 (tarefa 91) |
 | 21/12/2026 | 0.28.0 build 196 | Atualizar o PC | Motor e scripts atualizados, nó do HISE compilado (20:57) e KVStage.exe gerado (21:18) | Ok |
 | 19/12/2026 | 0.18.3 build 143 | build/Testar-KV.ps1 -Limpar | 9 OK, 2 ATENÇÃO, 0 FALHOU. Núcleos soltos 61% contra 64% presos. Na MAX com o .exe novo, nenhum bloco acima de 100% (pior 85,8%), som limpo no ouvido do Kalvin | Ok |
@@ -320,7 +326,22 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 
 **Limites.** Arpejo e amostras Nord no synth seguem uma nota por vez, e o piano e o órgão não usam. O ganho aparece a partir de duas notas.
 
-**O que falta.** Medir no PC com `C:\KV\ferramentas\avx2\kv-bench.exe simd` (tarefa 95). A decisão 8.12 está tomada.
+**Medida no PC de palco (22/12, 0.34.2 build 300, tarefa 95).** Feita com o Chrome aberto, que aumenta os números; vale a proporção. O ganho da nuvem se confirma: com 8 por vez, de 29% a 79% menos por motor, som igual bit a bit.
+
+| Cenário | 1 por vez | 4 por vez | 8 por vez |
+|---|---|---|---|
+| só o synth A-D e os efeitos, desligada | 69,25 | 30,75 (-56%) | 24,96 (-64%) |
+| piano, órgão, synth A-D e efeitos, desligada | 78,01 | 37,37 (-52%) | 32,95 (-58%) |
+| só o synth A-D e os efeitos, econômica | 83,05 | 38,33 (-54%) | 31,18 (-62%) |
+| piano, órgão, synth A-D e efeitos, econômica | 99,20 | 44,89 (-55%) | 38,87 (-61%) |
+| só o synth A-D e os efeitos, máxima | 136,39 | 51,13 (-63%) | 41,54 (-70%) |
+| piano, órgão, synth A-D e efeitos, máxima | 145,77 | 58,13 (-60%) | 51,54 (-65%) |
+
+No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou em 31,1% com o navegador fechado, contra 58,8% na 0.29.0 nas mesmas condições (bloco 128: 31,8% contra 50,9%). O BANCO DE FILTROS é o que menos ganha (29% a 46% menos, contra 58% a 60% na nuvem). Todas as tabelas do PC estão em [`simd-vozes.md`](simd-vozes.md).
+
+**Medida refeita e calor (tarefa 131, PR #119).** O `kv-bench simd` ganhou uma medida que se repete melhor (na nuvem, o ganho muda no máximo 1 ponto entre rodadas, contra 5,2 antes) e diz a margem de cada linha. O `Testar-KV.ps1` anota temperatura, velocidade do processador e, se um programa de sensores mostrar, a ventoinha. No PC de palco, com os testes rodando, a temperatura chegou a 93-94 °C e o processador caiu de uns 3,9 para 2,5 a 3,0 GHz.
+
+**O que falta.** Ver por que o BANCO DE FILTROS ganha menos no Windows, e decidir o modo rápido, que muda o som e precisa ser ouvido. A decisão 8.12 está tomada.
 
 ---
 
@@ -373,7 +394,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
 | 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Feito** | — | PR #90: os scripts ficam só em hise/Scripts/; o protótipo dos macros foi para layout/macros-v4/. O PC já usava hise/Scripts (conferido em 21/12) |
 | 6.17 | Modos novos de síntese | Etapa 5 e decisão 8.5 | **Testar no PC** (tarefas 58, 61, 62, 63, 64) | 0.20.0 e 0.21.0 | FORMANTES, BANCO DE FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE no synth |
-| 6.18 | SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC (tarefa 95) | **Testar no PC** (tarefa 95) | 0.30.0 | PR #91 (simulação) e #96 (no motor): 21 motores e efeitos, nos 3 modos; na nuvem 48% a 76% menos por motor, som igual bit a bit. Números no fim da seção 6 |
+| 6.18 | SIMD: várias notas do synth e contas dos efeitos calculadas juntas | Medida no PC feita (tarefa 95) | **Feito** | 0.30.0 | PR #91 (simulação) e #96 (no motor): 21 motores e efeitos, nos 3 modos; 48% a 76% menos por motor na nuvem e 29% a 79% no PC de palco (22/12, Chrome aberto), som igual bit a bit. Números no fim da seção 6 |
 | 6.19 | Volume baixo com os faders no máximo | Decisão 8.11 | **Testar no PC** (tarefa 106) | 0.31.0 | PR #97: VOLUME DA SAIDA no SETTINGS (0 a +12 dB, nasce em +6). O padrão do motor é 0 e as assinaturas antigas são as mesmas |
 | 6.20 | Comparar os motores com VSTs externos, no PC | Ouvir o REALISMO (tarefa 115) e escolher os VSTs | **A fazer** (tarefa 117) | — | Pedido do Kalvin de 22/12, para mais adiante. Continua a comparação com as bibliotecas Nord (docs/realismo.md) |
 | 6.21 | Revisão do SIMD: ENSEMBLE depois do SPIN, REALISMO com notas roubadas, FÍSICO agudo e FORMANTES para BANCO DE FILTROS | PR #102 | **Feito** | 0.32.4 | 22/12: achados na revisão do código e nas trocas sorteadas do kv-golden; o resto do som é igual bit a bit |
@@ -393,7 +414,7 @@ Ficaram como são, porque há pouca conta para juntar: REVERB Spring, MOD1 Tremo
 | P1 | O X não fecha o programa (4.2) | **Testar no PC** (tarefa 90) | — | O HISE só fechava dentro da rotina de áudio. O build/Corrigir-HISE.ps1 (o atualizador roda ele) põe um limite de 0,7 s. Falta exportar o .exe e conferir |
 | P2 | ASIO ocupado pelo navegador | **Testar no PC** (tarefa 87) | 0.32.3 | A troca da 0.18.2 não acontecia na abertura. Na 0.32.3 o programa já abre tocando pelo Windows Audio (UR22, saída padrão ou outra), sem o aviso que prendia a tela, e troca sozinho se o áudio parar; SETTINGS > TENTAR ASIO volta. Falta conferir no PC |
 | P3 | Navegador pesando durante o show | **Contorno** | 0.18.0 | Tirar tempo do processador faz blocos atrasarem na MAX. No palco: navegador fechado, carregador ligado e build/Otimizar-Windows.ps1 (-Desfazer volta tudo) |
-| P4 | Bloco 128 mais pesado na 0.28.0 (52,8% para 65,2%) | **Testar no PC** (tarefa 91) | — | TUDO + synth A-D na MÁXIMA, no Testar-KV.ps1 de 21/12; o bloco 64 não subiu |
+| P4 | Bloco 128 mais pesado na 0.28.0 (52,8% para 65,2%) | **Feito** | — | TUDO + synth A-D na MÁXIMA, no Testar-KV.ps1 de 21/12; o bloco 64 não subiu |
 | P5 | Texto do SETTINGS que confunde | **Feito** | 0.19.1 | O aviso diz se o velho é o programa (gerar o .exe) ou o motor (rodar o Atualizar-KV.ps1) |
 | P6 | Núcleos extras repetindo um trabalho | **Feito** | 0.19.1 | Um núcleo atrasado podia rodar uma parte do som duas vezes no mesmo bloco, ou depois do bloco. No PC desde 21/12; vale notar se algum estalo ocasional sumiu |
 

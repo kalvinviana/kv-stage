@@ -21,6 +21,7 @@ pub mod oversample;
 pub mod cenarios;
 pub mod trocas;
 pub mod efeitos_sim;
+pub mod medida;
 pub mod nordlib;
 #[cfg(test)]
 mod fuzz_leitores;

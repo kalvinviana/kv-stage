@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (22/12/2026, PR #119): teste do PC mais preciso, com calor e ventoinha
+- Pedidos do Kalvin: dados mais concretos no teste, e medir o calor e a velocidade da ventoinha.
+- **Calor e velocidade:** o `build/Testar-KV.ps1` anota a temperatura a cada 2 segundos e a velocidade real do processador em cada cenário. Avisa quando o PC esquenta a ponto de ficar mais lento e separa o que subiu pelo calor do que subiu pelo programa.
+- **Ventoinha:** o Windows não mostra a deste notebook. O teste lê a do HWiNFO64 ou do LibreHardwareMonitor, se um deles estiver aberto e mostrar.
+- **`kv-bench simd` refeito:** mede em voltas alternadas, descarta interrupções, repete até firmar e diz a margem de cada linha. Repetido 3 vezes na nuvem, o ganho mudou no máximo 1 ponto (antes, 5,2). O `Testar-KV.ps1` roda a parte "tudo ligado" e guarda `simd.txt` e `simd.csv`.
+- **SIMD medido no PC de palco:** 12 notas gastam de 29% a 79% menos conforme o motor. Com o navegador fechado, tudo ligado na MÁXIMA caiu de 58,8% (0.29.0) para 31,1% (0.34.2). Tabelas em `docs/simd-vozes.md`.
+- **Testes:** `tools/qa/testar-sensores.ps1` roda o `Testar-KV.ps1` inteiro no Windows do GitHub, com programas e temperaturas de mentira, em todo PR.
+- O motor, o som, os parâmetros e as telas não mudam.
+
 ## Sem versão nova (22/12/2026, PR #121): o comando único completa o projeto do HISE
 - Na primeira rodada no PC o `build/Atualizar-Tudo.ps1` atualizou e compilou o nó, mas o HISE recusou gerar o `.exe`: "Missing parameter: OutputBoost". O projeto salvo no PC não tinha os parâmetros novos do motor. À mão, isso se resolve salvando, fechando e abrindo o HISE.
 - Agora o comando põe no projeto os parâmetros que faltam, com o valor padrão do motor, sem mudar os que já existem, e guarda o projeto de antes no backup. O teste imita essa recusa do HISE.

@@ -112,6 +112,16 @@ jobs:
         env:
           KV_GOLDEN_OS: "0"
         run: ./target/release/kv-golden.exe simd
+      # informativo: a medida roda no Windows de verdade (velocidade do processador, uso dos outros programas e a tabela)
+      - name: Medida do SIMD no Windows (kv-bench simd, dois motores)
+        working-directory: tools/kv-nord
+        shell: bash
+        env:
+          KV_BENCH_CSV: target/simd.csv
+        run: |
+          ./target-avx2/release/kv-bench.exe simd motores "ANALOG, d"
+          ./target-avx2/release/kv-bench.exe simd motores "BANCO FILTROS"
+          cat target/simd.csv
       - name: Nenhum cenário mudo, com NaN ou passando de 0 dBFS (kv-golden verificar)
         working-directory: tools/kv-nord
         shell: bash
