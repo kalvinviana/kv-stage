@@ -1,7 +1,9 @@
 # Plano mestre: o que já existe e o que dá para fazer
 
-Conferência do "Documento mestre de arquitetura", de 15/12/2026, contra o código do principal em 15/12/2026 (commit 4ce0f19, versão 0.12.0; revisto depois do pacote V4, PRs #31 e #32), item por
-item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`.
+Conferência do "Documento mestre de arquitetura", de 15/12/2026, contra o código, item por item. A primeira conferência
+foi na 0.12.0 (commit 4ce0f19, 15/12/2026). **Revisto em 23/12/2026 contra o principal na 0.37.0 (commit de7d943) e a
+0.38.0 (SFZ mais completo)**: as marcas "FEITO 0.x" dizem em que versão cada item entrou, e o CHANGELOG tem o
+detalhe. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`.
 
 ## Como ler
 
@@ -23,11 +25,15 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
   precisa ser limpo. Para uso pessoal, nada disso é necessário.
 - Da Fase 0, o que dava para fazer daqui sem mudar o som foi feito na 0.13.0: tier em cada
   parâmetro, teste que impede preset antigo de quebrar, caminhos `C:\KV` restantes pela `KV_ROOT`,
-  README novo e este quadro.
-- Quase todo o refino de som (Fase 1) dá para escrever daqui, mas **muda o som**: cada item precisa
-  do seu sim e de você ouvir no PC.
-- Tudo o que é tela nova (modo STAGE / BOUTIQUE, macros no painel, Mod Matrix, setlist) precisa do
-  HISE no PC para testar.
+  README novo e este quadro. Falta só o `KVCore.js` (0.5) e a licença (0.8).
+- **O refino de som da Fase 1 está quase todo feito** (0.22.0 a 0.32.0): WAVETABLE, FM 4 op, PHASE DIST,
+  ENSEMBLE, DCO e ANALOG, a compensação de atraso entre seções (0.17.1), e o REALISMO com estéreo, corpo e
+  unison em todos os motores (0.32.0). O que falta é **você ouvir no PC** essas versões.
+- **A tela BOUTIQUE existe** (0.27.0), com DESFAZER / REFAZER, A / B, COPIAR / COLAR e BUSCAR. A matriz de
+  modulação, o LFO 2, os envelopes extras e o MIDI learn aparecem em cinza ("em desenvolvimento"). MPE,
+  Scala e setlist ainda não existem.
+- **Motor de hoje:** 21 motores no synth, 1435 parâmetros, várias notas calculadas juntas (SIMD, 0.30.0),
+  MONO e GRAVE MONO no master (0.36.0) e o SFZ com round robin, envelope e pan (0.38.0).
 
 ## Números do documento conferidos
 
@@ -47,6 +53,17 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 | Granular ~30 grãos/s, 50–150 ms fixos | é isso mesmo | certo |
 | Unison só no Analog, motores não-Analog mono | é isso mesmo | certo |
 
+### Os mesmos números em 23/12/2026
+
+| | 15/12 (0.12.0) | 23/12 (0.38.0) |
+|---|---|---|
+| motores do synth | 16 | 21 (`OscMode` 0–20: + FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO na 0.20.0, RESSÍNTESE na 0.21.0) |
+| parâmetros | 801 | 1435 |
+| `KVMotor.js` | 5257 linhas | 6083, mais `KVBoutique.js` com 3530 |
+| `synth.rs` / `synth_engines.rs` | 2112 / 1322 | 4001 / 2252 |
+| kv-golden | 159 cenários | 1881 assinaturas, comparadas no GitHub a cada build (o som só muda com "O som muda" no CHANGELOG) |
+| tabelas congeladas | `compat/nomes-0.12.0.txt` | uma por versão que mudou a tabela, até `compat/tabela-0.36.0.txt` |
+
 ## A. Documento mestre
 
 ### Seções 1 a 4: arquitetura e tiers
@@ -59,8 +76,8 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 | Tabela de parâmetros única | FEITO | `engine.rs`; `params.json`, `kv_engine.h` e `KVParams.js` são gerados dela |
 | Metadado "tier" em cada parâmetro | FEITO 0.13.0 | `src/param_meta.rs`; sai também no `params.json` |
 | Marcar os tiers | FEITO 0.13.0 (primeira marcação) | macros = os 6 destinos do MORPH por camada do synth (OSC CTRL, corte, ressonância, envelope do filtro, LFO, volume); painel = `stage_visible`; EDITAR = `advanced_only`; vagas reservadas = `hidden`. Conta: 24 macros, 415 de palco, 344 avançados, 18 escondidos. Para mudar um, é uma linha em `OVERRIDES` |
-| Exemplo FM4 do documento (Algoritmo, Feedback, Key-scale, ratio por operador) | DAQUI + OUVIR | o FM 4 op não tem esses parâmetros separados hoje (só OSC CTRL e o algoritmo do FM-X); criar os parâmetros muda o motor |
-| Formato de preset versionado e migrável | FEITO 0.13.0 (parte do motor) / PC (parte do script) | a tabela só cresce no fim; o teste `nomes_antigos_no_mesmo_lugar` falha se um parâmetro antigo mudar de lugar (tabela congelada em `compat/nomes-0.12.0.txt`). Gravar um número de versão dentro do preset é no `KVMotor.js` e precisa ser testado no HISE |
+| Exemplo FM4 do documento (Algoritmo, Feedback, Key-scale, ratio por operador) | FEITO 0.23.0 (motor) / FEITO 0.27.0 (tela) | nível, razão e envelope por operador e `Fm4Feedback`; página FM 4 OP da BOUTIQUE. Key-scale por operador não entrou |
+| Formato de preset versionado e migrável | FEITO 0.13.0 (parte do motor) / PC (parte do script) | a tabela só cresce no fim; o teste `nomes_antigos_no_mesmo_lugar` falha se um parâmetro antigo mudar de lugar (tabela congelada em `compat/nomes-0.12.0.txt`). A versão gravada dentro de cada programa entrou na 0.18.8 (`NAMES.ver`), com aviso ao abrir um programa de versão mais nova |
 | Regra de ouro: modos diferem só no que mostram | FEITO | o tier é só informação; nada nele muda o som |
 
 ### Seção 5: leitura dos arquivos Nord
@@ -78,39 +95,39 @@ item. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.md`
 
 ### Seção 6: refino de som
 
-Todos os itens abaixo dão para escrever daqui, mas mudam o som. Cada um precisa do seu sim e de
-você ouvir no PC antes de juntar (o kv-golden vai acusar a diferença de propósito).
+Todos os itens abaixo mudam o som. A maior parte já foi feita daqui; o que falta em todos é você ouvir
+no PC.
 
 | Item | Situação | Observação |
 |---|---|---|
-| Phase Dist: anti-alias, ressonante estável, envelope no DCW | DAQUI + OUVIR | a sobreamostragem (0.12.0) já reduz o serrilhado quando ligada |
-| Wavetable: interpolação cúbica | DAQUI + OUVIR | crossfade entre frames já existe |
-| FM4: nível por operador como macro, nomes DX, golden por algoritmo | DAQUI + OUVIR | o golden por algoritmo foi feito na 0.19.1 (FM-X e FM 4 op) |
-| Compensação de atraso entre seções com a sobreamostragem ligada | DAQUI + OUVIR | anotado como pendência no `P0-sobreamostragem.md`; com a sobreamostragem desligada (padrão) o som fica igual |
-| Velocity e key-scale por motor | DAQUI + OUVIR | |
-| Unison nos motores não-Analog | DAQUI + OUVIR | gasta mais CPU; medir no kv-bench |
-| Saída estéreo real (Granular, Ensemble, Vetor) | DAQUI + OUVIR | hoje esses motores saem mono |
-| Chorus/Ensemble BBD mais escuro | DAQUI + OUVIR | |
+| Phase Dist: anti-alias, ressonante estável, envelope no DCW | FEITO 0.24.0 | subida mínima de 4 amostras e ressonante abaixo de 0,4 da taxa; o envelope no DCW já existia (`EnvOscCtrl`) |
+| Wavetable: interpolação cúbica | FEITO 0.22.0 de outro jeito | o degrau de brilho vinha da troca de tabelas no glide e no vibrato, que agora é gradual; a cúbica foi testada e não mudou nada mensurável |
+| FM4: nível por operador como macro, nomes DX, golden por algoritmo | FEITO 0.23.0 (nível por operador) / FEITO 0.19.1 (golden) | ANTI-SERRILHADO opcional na 0.26.0; os nomes DX não entraram |
+| Compensação de atraso entre seções com a sobreamostragem ligada | FEITO 0.17.1 | `latcomp.rs`: seções e camadas alinhadas no tempo |
+| Velocity e key-scale por motor | FEITO em parte 0.32.0 | com o REALISMO, tocar forte abre o som nos synths; key-scale por motor não existe |
+| Unison nos motores não-Analog | FEITO 0.32.0 | o UNISON abre as duas cópias desafinadas de cada nota em todos os motores |
+| Saída estéreo real (Granular, Ensemble, Vetor) | FEITO 0.32.0 | cada nota tem uma cópia de cada lado, em todos os motores |
+| Chorus/Ensemble BBD mais escuro | FEITO 0.25.0 | filtro dos chips BBD no ENSEMBLE |
 | Reverb por IR de palco (room/hall/plate) de fábrica | DAQUI + OUVIR | o reverb já aceita IR de arquivo; IRs de fábrica gerados pelo motor, como os de gabinete |
 | Amp, calor, trafo, fita: ganho e folga | DAQUI + OUVIR | |
-| Órgão: clique, percussão, vibrato/chorus, Leslie, vazamento, drive | FEITO (todos existem) / DAQUI + OUVIR (refino) | |
-| Piano: camadas de força, solturas, pedal e ressonância | FEITO no motor / PC (amostras) | soltura gravada, ruído do pedal e ressonância das cordas existem; o refino depende das suas amostras |
-| Ganho geral, bloqueio de DC, saturação final sem clipping | DAQUI + OUVIR | |
-| Granular, Físico, Aditivo, PPG, Vetor, LA, iPD, DCO, FM2, Ring/AM, Ensemble (6.2) | DAQUI + OUVIR | um por PR, cada um com golden, kv-aliasing e kv-bench |
+| Órgão: clique, percussão, vibrato/chorus, Leslie, vazamento, drive | FEITO (todos existem) / FEITO 0.32.0 (refino) | órgãos de tubos medidos em gravações, Leslie, B3, Vox e Farfisa refeitos |
+| Piano: camadas de força, solturas, pedal e ressonância | FEITO no motor / PC (amostras) | soltura gravada, ruído do pedal e ressonância das cordas existem; força e timbre juntos na 0.32.0; SFZ com round robin, `ampeg_attack`/`ampeg_release`, `pan`, `offset`, `one_shot` e `pitch_keytrack` na 0.38.0 |
+| Ganho geral, bloqueio de DC, saturação final sem clipping | FEITO em parte | proteção de pico (0.14.0), VOLUME DA SAIDA (0.31.0) e mixagem do REALISMO testada sem distorção (0.32.0) |
+| Granular, Físico, Aditivo, PPG, Vetor, LA, iPD, DCO, FM2, Ring/AM, Ensemble (6.2) | FEITO em parte | DCO e ENSEMBLE na 0.25.0, cenários por forma de todos na 0.26.0, REALISMO em todos na 0.32.0; os refinos próprios de cada um (lista da seção 9) seguem abertos |
 
 ### Seções 7 e 8: o que é "pronto" para STAGE e BOUTIQUE
 
 | Item | Situação | Observação |
 |---|---|---|
 | Programa carrega em menos de 1 s, sem corte de cauda | PC | medir no seu PC |
-| Sem estalo, sem alocação no áudio | FEITO em boa parte / DAQUI (testes) | wavetables e granular já não geram na thread de áudio (0.12.0); dá para escrever um teste que conta alocações |
+| Sem estalo, sem alocação no áudio | FEITO | `tests/sem_alocacao.rs` conta as alocações da thread de áudio e roda no GitHub |
 | 6–8 macros por motor com unidades reais | FEITO (lista) / PC (painel) | os macros agora estão marcados; mostrar no painel é HISE |
 | MORPH 3x6 | FEITO no motor (roda, aftertouch, pedal x 6 destinos) / PC (painel central) | hoje fica na página MORPH / ARPEJO do EDITAR |
 | Programas, favoritos, busca | FEITO (0.6.0 e 0.12.0) | |
 | Setlist | PC | tela nova |
 | Perfil de CPU (sobreamostragem) por programa | FEITO em parte | `OversampleMode` é um parâmetro, então já vai junto no programa; conferir no PC |
 | Nenhum parâmetro escondido muda o som entre sessões | FEITO em parte | os ajustes do SETTINGS (MIDI, microfone) ficam fora do preset; o resto vai no preset |
-| BOUTIQUE: Mod Matrix, LFOs e envelopes múltiplos, 2 filtros, editor de wavetable, cadeia de efeitos editável, osciloscópio, Undo/Redo, A/B, MIDI learn, MPE, Scala, 100–200 presets | PC (telas) + DAQUI + OUVIR (motor) | nada disso existe hoje (conferido: nenhum Undo, MIDI learn, MPE ou Scala no código). É a parte maior do plano |
+| BOUTIQUE: Mod Matrix, LFOs e envelopes múltiplos, 2 filtros, editor de wavetable, cadeia de efeitos editável, osciloscópio, Undo/Redo, A/B, MIDI learn, MPE, Scala, 100–200 presets | FEITO em parte 0.27.0 | DESFAZER / REFAZER, A / B, COPIAR / COLAR e BUSCAR existem; visores ao vivo na 0.35.0. Matriz, LFO 2, envelopes extras, roteamento dos filtros e MIDI learn estão em cinza (o motor não faz). MPE, Scala e editor de wavetable não existem. Continua a parte maior do plano |
 | Botão PROMOVER A MACRO | PC | depende do tier (feito) e da tela |
 
 ### Seção 9: os 16 motores
@@ -151,7 +168,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 | Item | Situação |
 |---|---|
-| kv-golden sempre verde | FEITO (rodado nesta versão: 159/159) |
+| kv-golden sempre verde | FEITO (1881 assinaturas, comparadas no GitHub a cada build; SIMD e bloco de qualquer tamanho iguais bit a bit) |
 | Aliasing e CPU por motor | FEITO em parte (kv-aliasing, kv-bench) |
 | `guard::run` na fronteira com o HISE | FEITO (`lib.rs`) |
 | Fuzz | FEITO 0.19.1 (`src/fuzz_leitores.rs`; achou e corrigiu um pedido de 8,7 GB num `.npno` estragado) |
@@ -165,13 +182,13 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 |---|---|
 | 0.1 tier na tabela | FEITO 0.13.0 |
 | 0.2 marcar tiers | FEITO 0.13.0 (primeira marcação, para você revisar quando houver a tela) |
-| 0.3 kv-golden idêntico | FEITO (159/159) |
+| 0.3 kv-golden idêntico | FEITO (no GitHub a cada build) |
 | 0.4 preset versionado + teste de migração | FEITO 0.13.0 no motor; número de versão dentro do preset = PC |
 | 0.5 extrair só o KVCore.js | DAQUI + PC (testar) |
 | 0.6 reescrever a camada Nord | FEITO em 08/12 |
 | 0.7 README atualizado | FEITO 0.13.0 |
 | 0.8 decidir a licença | DECISÃO |
-| Fase 1 (som) | DAQUI + OUVIR, item por item |
+| Fase 1 (som) | FEITO em boa parte (0.22.0 a 0.32.0); falta ouvir no PC |
 | Fase 2 (palco) | PC, com partes de motor DAQUI |
 | Fase 3 e 4 (BOUTIQUE) | PC + DAQUI + OUVIR; o documento pede para não começar antes da Fase 2 |
 | Fase 5 (limpeza final) | mistura: dividir arquivos é DAQUI; renomear componentes é PC; licença é DECISÃO |
@@ -191,5 +208,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 1. **Histórico do Git**: limpar (ramo órfão ou repositório novo) só se for preciso para distribuir.
 2. **Licença** (Fase 0.8).
-3. **Mudanças de som** da Fase 1: escolha por onde começar. Sugestão do documento: Wavetable,
-   FM4, Phase Dist, Ensemble, DCO e a compensação de atraso entre seções.
+3. **Ouvir no PC** as mudanças de som da Fase 1 (0.22.0 a 0.32.0) e medir o SIMD no PC
+   (`C:\KV\ferramentas\avx2\kv-bench.exe simd`, ver `docs/simd-vozes.md`).
+4. **Próximo passo da BOUTIQUE**: escolher o que sai do cinza primeiro (matriz de modulação, LFO 2,
+   MIDI learn).

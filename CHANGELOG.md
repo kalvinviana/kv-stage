@@ -2,6 +2,20 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto
+- Pedido do Kalvin ("Os dois"): os dois itens que sobraram do roteiro 0.34.0, o SFZ mais completo e o `docs/plano-mestre-status.md` atualizado.
+- **SFZ (e Decent Sampler) no piano de amostras**, além de tecla, força, loop, soltura e pedal:
+  - **round robin:** `seq_length` / `seq_position` (as gravações da mesma camada se revezam a cada vez que a tecla toca) e `lorand` / `hirand` (sorteio). Vale também para o som de soltar a tecla. Sem esses opcodes, continua uma gravação por camada;
+  - **envelope:** `ampeg_attack` (subida do volume) e `ampeg_release` (soltura do arquivo no lugar da de piano; o RELEASE do EDITAR continua valendo por cima);
+  - `pan`, `offset` (começa adiante na amostra), `loop_mode=one_shot` (toca até o fim mesmo soltando a tecla) e `pitch_keytrack` (0 = a mesma altura em todas as teclas);
+  - `key=` numa região agora vale por `lokey`, `hikey` e `pitch_keycenter` também quando o grupo tem outra faixa;
+  - no Decent Sampler: `seqPosition`, `seqLength`, `attack`, `release`, `pan` e `start`.
+- Ficaram de fora: filtro por região (`fil_type`, `cutoff`), `group` / `off_by` (uma amostra cortando a outra, para baterias), curvas de força do arquivo e leitura do disco aos poucos (tudo continua carregado na memória).
+- **Os sons de antes não mudam:** as 1881 assinaturas do `kv-golden hashes` são as mesmas, bit a bit (o banco de teste não usa os opcodes novos). Os parâmetros não mudam (1435), então **não precisa recompilar o nó do HISE**; basta o `Atualizar-KV.ps1` trazer a `kv_nord.dll` nova.
+- Testes novos: `sfz_round_robin_envelope_pan` (as três gravações na ordem e de volta à primeira, o sorteio, a subida, a soltura longa, o `one_shot`, o pan, o `pitch_keytrack` e o `offset`) e `decent_sampler_round_robin_e_envelope`.
+- **Plano mestre:** `docs/plano-mestre-status.md` revisto contra a 0.37.0 e esta versão: o que entrou de cada item entre a 0.13.0 e a 0.37.0, os números de hoje e o que ainda espera o Kalvin (ouvir a Fase 1 no PC, medir o SIMD, escolher o que sai do cinza na BOUTIQUE).
+- Falta abrir um SFZ com round robin no PC e ouvir.
+
 ## 0.37.0 (23/12/2026, PR #128): abre nas configurações e deixa o PC pronto para tocar
 - Pedidos do Kalvin (23/12): "um comando quando abrir o kv-stage otimiza tudo" e "já abre a página de configurações [...] e o programa analisa o que está sendo pesado ou não".
 - **Abre no SETTINGS:** placa de áudio, MIDI e biblioteca ficam à mão antes de tocar. FECHAR vai para o STAGE. O botão ABRIR NESTA TELA desliga isso.

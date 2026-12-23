@@ -95,6 +95,42 @@ struct Stroke {
     /// nota de origem própria (SFZ); `None` = a da tecla (Nord)
     root: Option<u8>,
     tune: f32,
+    /// opcodes do SFZ que mudam como a amostra toca (os arquivos Nord não têm)
+    sfz: SfzExtra,
+}
+
+/// O que um SFZ (ou Decent Sampler) pode pedir além de tecla, força e loop. O padrão é o
+/// comportamento de sempre, então os arquivos Nord e os SFZ antigos tocam igual.
+#[derive(Clone, Copy)]
+struct SfzExtra {
+    /// `offset`: começa a tocar deste quadro
+    offset: usize,
+    /// `ampeg_attack`: subida do volume, em segundos (0 = na hora)
+    attack: f32,
+    /// `ampeg_release`: soltura em segundos, no lugar da soltura de piano do KV
+    release: Option<f32>,
+    /// `pitch_keytrack`: cents por tecla (100 = normal, 0 = a mesma altura em todas)
+    keytrack: f32,
+    /// `loop_mode=one_shot`: toca até o fim, mesmo soltando a tecla
+    one_shot: bool,
+    /// `seq_position` (1..): a vez desta amostra no round robin; 0 = sem round robin
+    seq: u8,
+    /// `seq_length`: quantas amostras o round robin tem
+    seq_len: u8,
+    /// `lorand`/`hirand`: faixa do sorteio (0..1)
+    rand: (f32, f32),
+}
+
+impl Default for SfzExtra {
+    fn default() -> Self {
+        Self { offset: 0, attack: 0.0, release: None, keytrack: 100.0, one_shot: false, seq: 0, seq_len: 0, rand: (0.0, 1.0) }
+    }
+}
+
+impl SfzExtra {
+    fn alterna(&self) -> bool {
+        self.seq_len > 1 || self.rand != (0.0, 1.0)
+    }
 }
 
 #[derive(Default, Clone)]
@@ -105,6 +141,9 @@ struct KeyMap {
     normal: Vec<u16>,
     damper: Vec<u16>,
     release: Vec<u16>,
+    /// round robin: amostra escolhida -> todas as que se alternam com ela (SFZ `seq_length` ou
+    /// `lorand`/`hirand`); vazio na maioria dos arquivos
+    alt: Vec<(u16, Box<[u16]>)>,
 }
 
 pub struct Bank {
@@ -152,6 +191,7 @@ impl Bank {
                                 loop_x: 2.0 * f64::from(s.loop_decay.min(0).unsigned_abs()) / 16_777_216.0,
                                 root: None,
                                 tune: 0.0,
+                                sfz: SfzExtra::default(),
                             }
                         }));
                     }
@@ -189,6 +229,7 @@ impl Bank {
                 normal,
                 damper,
                 release: pick(KIND_RELEASE),
+                alt: Vec::new(),
             };
         }
         if keys.iter().all(|k| k.normal.is_empty()) {
@@ -221,6 +262,7 @@ impl Bank {
                 loop_x: 0.0,
                 root: Some(s.root),
                 tune: 0.0,
+                sfz: SfzExtra::default(),
             });
         }
         // zona -> amostra (pelo id); sem mapa, cada amostra cobre as teclas até a próxima
@@ -258,7 +300,7 @@ impl Bank {
                 continue;
             }
             let root = strokes[normal[0] as usize].root;
-            keys[note as usize] = KeyMap { root, cents: 0.0, normal, damper: Vec::new(), release: Vec::new() };
+            keys[note as usize] = KeyMap { root, cents: 0.0, normal, damper: Vec::new(), release: Vec::new(), alt: Vec::new() };
         }
         if keys.iter().all(|k| k.normal.is_empty()) {
             return Err("as amostras não cobrem nenhuma tecla".into());
@@ -472,6 +514,13 @@ fn parse_sfz(text: &str) -> Vec<SfzRegion> {
             _ => None,
         };
         if let Some(t) = target {
+            // `key` vale por lokey, hikey e pitch_keycenter juntos, no mesmo nível (uma região com
+            // key=64 dentro de um grupo com lokey=62 toca só na 64)
+            if key == "key" {
+                for k in ["lokey", "hikey", "pitch_keycenter"] {
+                    t.insert(k.into(), val.clone());
+                }
+            }
             t.insert(key, val);
         }
     }
@@ -512,6 +561,8 @@ impl Bank {
             gain: f32,
             lp: Option<(usize, usize)>,
             lp_on: Option<bool>,
+            pan: f32,
+            sfz: SfzExtra,
         }
         let mut list = Vec::new();
         for r in regions {
@@ -538,7 +589,20 @@ impl Bank {
                 let _ = hicc64;
                 KIND_NORMAL
             };
-            let lp_on = get("loop_mode").map(|m| matches!(m, "loop_continuous" | "loop_sustain"));
+            let modo = get("loop_mode").or(get("loopmode")).map(str::to_lowercase);
+            let lp_on = modo.as_deref().map(|m| matches!(m, "loop_continuous" | "loop_sustain"));
+            let segundos = |k: &str| get(k).and_then(|v| v.trim().parse::<f32>().ok()).filter(|t| t.is_finite()).map(|t| t.clamp(0.0, 100.0));
+            let seq_len = num("seq_length", 1.0).clamp(1.0, 100.0) as u8;
+            let sfz = SfzExtra {
+                offset: num("offset", 0.0).max(0.0) as usize,
+                attack: segundos("ampeg_attack").unwrap_or(0.0),
+                release: segundos("ampeg_release"),
+                keytrack: num("pitch_keytrack", 100.0).clamp(-1200.0, 1200.0),
+                one_shot: modo.as_deref() == Some("one_shot"),
+                seq: if seq_len > 1 { num("seq_position", 1.0).clamp(1.0, 100.0) as u8 } else { 0 },
+                seq_len,
+                rand: (num("lorand", 0.0).clamp(0.0, 1.0), num("hirand", 1.0).clamp(0.0, 1.0)),
+            };
             let lp = match (get("loop_start").and_then(|v| v.parse().ok()), get("loop_end").and_then(|v| v.parse().ok())) {
                 (Some(a), Some(b)) if b > a => Some((a, b)),
                 _ => None,
@@ -555,6 +619,8 @@ impl Bank {
                 gain: 10f32.powf(num("volume", 0.0) / 20.0) * num("amplitude", 100.0) / 100.0,
                 lp,
                 lp_on,
+                pan: num("pan", 0.0).clamp(-100.0, 100.0),
+                sfz,
             });
         }
         if list.is_empty() {
@@ -590,11 +656,18 @@ impl Bank {
             let rr = w.channels.get(1).unwrap_or(l);
             let mut pcm = vec![0i16; (frames + PAD) * 2];
             let g = 8192.0 * r.gain;
+            // `pan` (-100 esquerda .. 100 direita): potência constante, o centro fica como está
+            let (gl, gr) = if r.pan == 0.0 {
+                (g, g)
+            } else {
+                let a = (r.pan + 100.0) / 200.0 * std::f32::consts::FRAC_PI_2;
+                (g * std::f32::consts::SQRT_2 * a.cos(), g * std::f32::consts::SQRT_2 * a.sin())
+            };
             for i in 0..frames {
-                pcm[2 * i] = (l[i] * g).round().clamp(-32768.0, 32767.0) as i16;
-                pcm[2 * i + 1] = (rr[i] * g).round().clamp(-32768.0, 32767.0) as i16;
+                pcm[2 * i] = (l[i] * gl).round().clamp(-32768.0, 32767.0) as i16;
+                pcm[2 * i + 1] = (rr[i] * gr).round().clamp(-32768.0, 32767.0) as i16;
             }
-            let looping = if r.lp_on == Some(false) || r.kind == KIND_RELEASE {
+            let looping = if r.lp_on == Some(false) || r.kind == KIND_RELEASE || r.sfz.one_shot {
                 None
             } else {
                 r.lp.or(if r.lp_on == Some(true) || r.lp_on.is_none() { w.looping.map(|(a, b)| (a, b + 1)) } else { None })
@@ -609,6 +682,7 @@ impl Bank {
                 loop_x: 0.0,
                 root: Some(r.root),
                 tune: r.tune,
+                sfz: SfzExtra { offset: r.sfz.offset.min(frames.saturating_sub(16)), ..r.sfz },
             });
         }
         let mut keys = vec![KeyMap::default(); 128];
@@ -621,20 +695,32 @@ impl Bank {
                     .map(|(i, r)| (127 - r.hivel, i as u16))
                     .collect();
                 v.sort();
-                // uma amostra por camada de força (round robin e microfones extras ficam de fora)
+                // uma amostra por camada de força; as outras da mesma camada só entram como round
+                // robin (`seq_length`, `lorand`/`hirand`), e microfones extras ficam de fora
+                let mut alts: Vec<(u16, Box<[u16]>)> = Vec::new();
+                for grupo in v.chunk_by(|a, b| a.0 == b.0) {
+                    let mut g: Vec<u16> = grupo.iter().map(|x| x.1).filter(|&i| list[i as usize].sfz.alterna()).collect();
+                    if g.len() > 1 {
+                        g.sort_by_key(|&i| (list[i as usize].sfz.seq, list[i as usize].sfz.rand.0.to_bits(), i));
+                        alts.push((grupo[0].1, g.into_boxed_slice()));
+                    }
+                }
                 v.dedup_by_key(|x| x.0);
-                v.into_iter().map(|x| x.1).collect::<Vec<_>>()
+                (v.into_iter().map(|x| x.1).collect::<Vec<_>>(), alts)
             };
-            let mut normal = pick(KIND_NORMAL);
-            let damper = pick(KIND_DAMPER);
+            let (mut normal, mut alt) = pick(KIND_NORMAL);
+            let (damper, alt_d) = pick(KIND_DAMPER);
+            let (release, alt_r) = pick(KIND_RELEASE);
             if normal.is_empty() {
                 normal = damper.clone();
             }
             if normal.is_empty() {
                 continue;
             }
+            alt.extend(alt_d);
+            alt.extend(alt_r);
             let _ = list[normal[0] as usize].lovel;
-            keys[note as usize] = KeyMap { root: Some(list[normal[0] as usize].root), cents: 0.0, normal, damper, release: pick(KIND_RELEASE) };
+            keys[note as usize] = KeyMap { root: Some(list[normal[0] as usize].root), cents: 0.0, normal, damper, release, alt };
         }
         if keys.iter().all(|k| k.normal.is_empty()) {
             return Err("o SFZ não tem notas".into());
@@ -672,6 +758,9 @@ struct Voice {
     /// cauda encurtada pelo ajuste SUSTAIN (1 = natural)
     extra: f32,
     extra_mul: f32,
+    /// subida do volume do SFZ (`ampeg_attack`): 1 = já no volume cheio
+    atk: f32,
+    atk_inc: f32,
 }
 
 /// Uma nota do banco tocada como oscilador do synth (amostra Nord numa camada do synth): a voz do
@@ -702,7 +791,11 @@ impl Bank {
             Some(r) => (r, s.tune),
             None => (root, km.cents),
         };
-        let semis = f64::from(note) - f64::from(root) + f64::from(cents) / 100.0;
+        let semis = if s.sfz.keytrack == 100.0 {
+            f64::from(note) - f64::from(root) + f64::from(cents) / 100.0
+        } else {
+            (f64::from(note) - f64::from(root)) * f64::from(s.sfz.keytrack) / 100.0 + f64::from(cents) / 100.0
+        };
         let nominal = 440.0 * 2f64.powf((f64::from(note) - 69.0) / 12.0);
         SmpVoice { stroke, pos: [0.0; 4], base: f64::from(s.sr) / f64::from(out_sr) * 2f64.powf(semis / 12.0) / nominal, ok: true }
     }
@@ -928,6 +1021,9 @@ pub struct KvPiano {
     mudo: u32,
     /// REALISMO: acima de 0, as gravações SFZ seguem as faixas de força do arquivo
     pub realismo: f32,
+    /// round robin do SFZ: quantas vezes cada tecla já tocou, e o sorteio do `lorand`/`hirand`
+    rr_conta: [u8; 128],
+    rr_rng: u32,
 }
 
 // ---------------- ruído do pedal ----------------
@@ -1122,6 +1218,8 @@ impl KvPiano {
             res: make_resonators(sample_rate),
             mudo: u32::MAX,
             realismo: 0.0,
+            rr_conta: [0; 128],
+            rr_rng: 0x2545_f491,
         };
         p.set_timbre(1);
         p
@@ -1253,8 +1351,13 @@ impl KvPiano {
             Some(r) => (r, s.tune),
             None => (root, cents),
         };
-        let semis = f64::from(key) - f64::from(root) + f64::from(cents) / 100.0;
+        let semis = if s.sfz.keytrack == 100.0 {
+            f64::from(key) - f64::from(root) + f64::from(cents) / 100.0
+        } else {
+            (f64::from(key) - f64::from(root)) * f64::from(s.sfz.keytrack) / 100.0 + f64::from(cents) / 100.0
+        };
         let inc = f64::from(s.sr) / f64::from(self.sr) * 2f64.powf(semis / 12.0);
+        let (pos0, atk_inc) = (s.sfz.offset as f64, if s.sfz.attack > 0.0 { 1.0 / (s.sfz.attack * self.sr) } else { 0.0 });
         let loop_mul = (-s.loop_x * LOOP_UPDATES_PER_SECOND / f64::from(self.sr)).exp() as f32;
         // SUSTAIN: 1 natural; 0 = a nota some em ~0,6 s mesmo segurando
         let extra_mul = if self.sustain >= 0.999 || is_release {
@@ -1270,7 +1373,7 @@ impl KvPiano {
             slot: self.current,
             stroke,
             key,
-            pos: 0.0,
+            pos: pos0,
             inc,
             gain: amp,
             held: !is_release,
@@ -1286,6 +1389,8 @@ impl KvPiano {
             age: self.clock,
             extra: 1.0,
             extra_mul,
+            atk: if atk_inc > 0.0 { 0.0 } else { 1.0 },
+            atk_inc,
         };
     }
 
@@ -1377,16 +1482,55 @@ impl KvPiano {
         } else {
             Self::layers(list, &bank.strokes, loud)
         };
+        let mut conta = true;
         for (stroke, w) in camadas {
             if w > 0.02 {
+                let stroke = if km.alt.is_empty() { stroke } else { self.rodizio(&km.alt, &bank.strokes, stroke, note, std::mem::take(&mut conta)) };
                 self.start(stroke, note, km.cents, root, amp * w, loud, false);
             }
         }
     }
 
+    /// Soltura de uma voz: a do arquivo (`ampeg_release`, com o RELEASE do EDITAR por cima) ou a
+    /// de piano do KV; `None` = segue tocando (sem abafador, ou `one_shot`).
+    fn soltura(&self, v: &Voice) -> Option<f32> {
+        let sfz = self.banks[v.slot].as_ref().and_then(|b| b.strokes.get(v.stroke as usize)).map(|s| s.sfz);
+        match sfz {
+            Some(x) if x.one_shot => None,
+            Some(SfzExtra { release: Some(t), .. }) => Some((t * 3f32.powf((self.release - 0.5) * 2.0)).max(0.002)),
+            _ => self.release_seconds(v.key),
+        }
+    }
+
+    /// O round robin do SFZ: troca a amostra escolhida pela vez dela na tecla (`seq_position`)
+    /// ou pelo sorteio (`lorand`/`hirand`). Sem round robin no arquivo, devolve a mesma.
+    fn rodizio(&mut self, alt: &[(u16, Box<[u16]>)], strokes: &[Stroke], s: u16, key: u8, conta: bool) -> u16 {
+        let Some((_, g)) = alt.iter().find(|(p, _)| *p == s) else { return s };
+        let k = key as usize & 127;
+        let n = self.rr_conta[k];
+        if conta {
+            self.rr_conta[k] = n.wrapping_add(1);
+        }
+        let x = strokes[g[0] as usize].sfz;
+        if x.seq_len > 1 {
+            let vez = (n % x.seq_len) + 1;
+            return g.iter().copied().find(|&i| strokes[i as usize].sfz.seq == vez).unwrap_or(g[n as usize % g.len()]);
+        }
+        // xorshift: sem alocar e sem relógio, o mesmo a cada vez que o KV abre
+        let mut r = self.rr_rng;
+        r ^= r << 13;
+        r ^= r >> 17;
+        r ^= r << 5;
+        self.rr_rng = r;
+        let u = (r >> 8) as f32 / 16_777_216.0;
+        g.iter().copied().find(|&i| {
+            let (lo, hi) = strokes[i as usize].sfz.rand;
+            lo <= u && u < hi
+        }).unwrap_or(g[0])
+    }
+
     fn release_voice(&mut self, i: usize) {
-        let key = self.voices[i].key;
-        let rel = self.release_seconds(key);
+        let rel = self.soltura(&self.voices[i]);
         let v = &mut self.voices[i];
         v.held = false;
         v.sustained = false;
@@ -1412,6 +1556,7 @@ impl KvPiano {
         if level <= 0.001 {
             return;
         }
+        let s = if km.alt.is_empty() { s } else { self.rodizio(&km.alt, &bank.strokes, s, key, false) };
         self.start(s, key, km.cents, root, amp * w * level, loud, true);
     }
 
@@ -1456,7 +1601,7 @@ impl KvPiano {
                     for i in 0..self.voices.len() {
                         let v = self.voices[i];
                         if v.active && v.sustained {
-                            if let Some(t) = self.release_seconds(v.key) {
+                            if let Some(t) = self.soltura(&v) {
                                 let t = t * (1.0 + 25.0 * h * h * h);
                                 let vm = &mut self.voices[i];
                                 vm.releasing = true;
@@ -1593,7 +1738,11 @@ impl KvPiano {
                         }
                     }
                 }
-                let g = scale * v.rel_gain * v.loop_gain * v.extra;
+                let mut g = scale * v.rel_gain * v.loop_gain * v.extra;
+                if v.atk < 1.0 {
+                    g *= v.atk;
+                    v.atk = (v.atk + v.atk_inc).min(1.0);
+                }
                 v.extra *= v.extra_mul;
                 out_l[i] += l * g;
                 out_r[i] += r * g;
@@ -1832,11 +1981,11 @@ mod tests {
                 pcm[2 * k] = x as i16;
                 pcm[2 * k + 1] = x as i16;
             }
-            strokes.push(Stroke { att: *att, sr, frames, pcm: pcm.into(), looping: Some((20_000, 34_000)), loop_x: 1e-5, root: None, tune: 0.0 });
+            strokes.push(Stroke { att: *att, sr, frames, pcm: pcm.into(), looping: Some((20_000, 34_000)), loop_x: 1e-5, root: None, tune: 0.0, sfz: SfzExtra::default() });
         }
         let mut keys = vec![KeyMap::default(); 128];
-        keys[60] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![] };
-        keys[62] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![] };
+        keys[60] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![], alt: Vec::new() };
+        keys[62] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![], alt: Vec::new() };
         Bank { name: "teste".into(), strokes, keys, faixas: false }
     }
 
@@ -1959,7 +2108,7 @@ mod tests {
 
     #[test]
     fn com_realismo_o_timbre_acompanha_o_volume() {
-        let st = |att: u8| Stroke { att, sr: 35_000.0, frames: 8, pcm: vec![0; (8 + PAD) * 2].into_boxed_slice(), looping: None, loop_x: 0.0, root: None, tune: 0.0 };
+        let st = |att: u8| Stroke { att, sr: 35_000.0, frames: 8, pcm: vec![0; (8 + PAD) * 2].into_boxed_slice(), looping: None, loop_x: 0.0, root: None, tune: 0.0, sfz: SfzExtra::default() };
         let v = [st(0), st(20), st(48), st(90)];
         let l = [0u16, 1, 2, 3];
         // 0 dB, -7,5 dB, -18 dB e -34 dB: a gravação feita naquele volume
@@ -2151,6 +2300,86 @@ mod tests {
         p.note_on(60, 120);
         let loud = rms(&render(&mut p, 9600));
         assert!(loud > soft * 4.0, "{loud} {soft}");
+    }
+
+    /// Toca a nota e devolve a altura medida (e os dois canais).
+    fn toca(p: &mut KvPiano, note: u8, n: usize) -> (f32, Vec<f32>, Vec<f32>) {
+        p.controller(123, 0);
+        let (mut l, mut r) = (vec![0.0; 9600], vec![0.0; 9600]);
+        p.render_add(&mut l, &mut r);
+        p.note_on(note, 100);
+        let (mut l, mut r) = (vec![0.0; n], vec![0.0; n]);
+        p.render_add(&mut l, &mut r);
+        (freq(&l[2400..]), l, r)
+    }
+
+    #[test]
+    fn sfz_round_robin_envelope_pan() {
+        let dir = std::env::temp_dir().join(format!("kv_sfz_rr_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let sr = 48_000u32;
+        for (name, f) in [("a.wav", 220.0f32), ("b.wav", 330.0), ("c.wav", 440.0)] {
+            let x: Vec<f32> = (0..sr as usize).map(|i| (std::f32::consts::TAU * f * i as f32 / sr as f32).sin() * 0.5).collect();
+            crate::wav::write_pcm(&dir.join(name), sr, 24, &[&x, &x], Some((10_000, 40_000))).unwrap();
+        }
+        let sfz = "<global> loop_mode=loop_continuous pitch_keycenter=60\n\
+            <group> lokey=60 hikey=60 seq_length=3\n<region> sample=a.wav seq_position=1\n<region> sample=b.wav seq_position=2\n<region> sample=c.wav seq_position=3\n\
+            <group> lokey=62 hikey=62 pitch_keycenter=62\n<region> sample=a.wav lorand=0 hirand=0.5\n<region> sample=c.wav lorand=0.5 hirand=1\n\
+            <region> key=64 pitch_keycenter=64 sample=a.wav ampeg_attack=0.1 ampeg_release=1\n\
+            <region> key=65 pitch_keycenter=65 sample=a.wav loop_mode=one_shot pan=-100\n\
+            <region> lokey=66 hikey=80 pitch_keycenter=66 sample=a.wav pitch_keytrack=0 offset=1000\n\
+            <region> key=81 pitch_keycenter=81 sample=a.wav\n";
+        let path = dir.join("rr.sfz");
+        std::fs::write(&path, sfz).unwrap();
+        let bank = Bank::from_sfz(&path).unwrap();
+        assert_eq!(bank.keys[60].normal.len(), 1);
+        assert_eq!(bank.keys[60].alt.len(), 1);
+        let mut p = KvPiano::new(48_000.0);
+        p.banks[0] = Some(Arc::new(bank));
+        // seq_length=3: as três amostras na ordem, e volta à primeira
+        let f: Vec<f32> = (0..4).map(|_| toca(&mut p, 60, 12_000).0).collect();
+        for (got, want) in f.iter().zip([220.0f32, 330.0, 440.0, 220.0]) {
+            assert!((got - want).abs() < want * 0.01, "{f:?}");
+        }
+        // lorand/hirand: as duas aparecem
+        let f: Vec<f32> = (0..30).map(|_| toca(&mut p, 62, 6000).0).collect();
+        assert!(f.iter().any(|x| (x - 220.0).abs() < 5.0) && f.iter().any(|x| (x - 440.0).abs() < 5.0), "{f:?}");
+        // ampeg_attack=0.1: o começo é baixo; ampeg_release=1: a nota segue depois de soltar
+        let (_, l, _) = toca(&mut p, 64, 9600);
+        assert!(rms(&l[..480]) < 0.2 * rms(&l[7200..9600]), "{} {}", rms(&l[..480]), rms(&l[7200..]));
+        p.note_off(64);
+        let depois = rms(&render(&mut p, 14_400)[12_000..]);
+        assert!(depois > 0.05 * rms(&l[7200..9600]), "{depois}");
+        // a mesma nota sem ampeg_release (soltura de piano, ~0,3 s) já calou
+        let (_, l, _) = toca(&mut p, 81, 9600);
+        p.note_off(81);
+        assert!(rms(&render(&mut p, 14_400)[12_000..]) < 0.01 * rms(&l[7200..]));
+        // one_shot segue depois de soltar; pan=-100 quase só na esquerda (o tampo espalha um pouco)
+        let (_, l, r) = toca(&mut p, 65, 9600);
+        assert!(rms(&r) < 0.1 * rms(&l), "{} {}", rms(&l), rms(&r));
+        p.note_off(65);
+        assert!(rms(&render(&mut p, 9600)) > 0.5 * rms(&l[4800..]));
+        // pitch_keytrack=0: todas as teclas na mesma altura; offset começa adiante
+        let (f72, _, _) = toca(&mut p, 72, 12_000);
+        assert!((f72 - 220.0).abs() < 2.5, "{f72}");
+        p.controller(123, 0);
+        render(&mut p, 9600);
+        p.note_on(70, 100);
+        let v = p.voices.iter().find(|v| v.active && v.key == 70).unwrap();
+        assert_eq!(v.pos, 1000.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn decent_sampler_round_robin_e_envelope() {
+        let r = crate::fontes::dspreset_regions(r#"<DecentSampler><groups attack="0.2" release="1.5"><group seqLength="2"><sample path="a.wav" rootNote="60" seqPosition="1" pan="-50" start="100"/><sample path="b.wav" rootNote="60" seqPosition="2"/></group></groups></DecentSampler>"#);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0]["seq_position"], "1");
+        assert_eq!(r[1]["seq_length"], "2");
+        assert_eq!(r[0]["ampeg_attack"], "0.2");
+        assert_eq!(r[0]["ampeg_release"], "1.5");
+        assert_eq!(r[0]["pan"], "-50");
+        assert_eq!(r[0]["offset"], "100");
     }
 
     #[test]
