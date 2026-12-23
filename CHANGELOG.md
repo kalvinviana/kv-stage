@@ -2,6 +2,16 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.38.4 (23/12/2026, PR #137): cada tela aparece inteira ao trocar
+- Pedido do Kalvin (23/12): ao trocar de tela, pedaços da anterior ficavam um instante e depois saíam. As trocas foram gravadas a 60 quadros por segundo no KVStage compilado para Linux, antes e depois.
+- **Causa:** o HISE mudava os botões e textos numa batida do relógio e o desenho de cada painel chegava em outra. Entre as duas aparecia uma mistura das duas telas.
+- **Correção no HISE** (`build/Corrigir-HISE.ps1`, mais seis arquivos do `hise410`): a tela espera os scripts terminarem (no máximo 0,15 s) e mostra tudo de uma vez.
+- **BOUTIQUE:** o visor ao vivo da aba anterior sai junto com ela (ficava até 0,45 s por cima da nova). O STAGE atrás dela não é mais desenhado, e o número da CPU tem um painel só dele: antes a página inteira era redesenhada a cada mudança.
+- **EDITAR:** só redesenha quando algum valor muda (eram 4 vezes por segundo, sempre, até com a BOUTIQUE por cima).
+- **Medido (antes e depois):** voltar do MASTER, resto de 15% da tela por 0,35 s, agora sem resto; abrir a BOUTIQUE, 0,17 s e agora 0,08 s; aba SYNTH SOM, resto por 0,45 s, agora sem resto. Parado, sem tocar, desenhar o EDITAR gastava 25,7% de um núcleo e agora gasta 1%; a BOUTIQUE, 72% e agora 24%.
+- **Teste:** o `testar-aovivo.js` confere que nenhum visor da aba anterior fica por cima.
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`** (a primeira exportação demora mais, porque recompila o HISE); o nó continua o mesmo.
+
 ## Sem versão nova (23/12/2026, PR #132): o otimizador não perde mais o plano de energia
 - Achados no PC, no primeiro uso da 0.37.0. Abrir, otimizar, pausar a tarefa e voltar ao fechar funcionaram.
 - **Plano de energia esquecido:** otimizar de novo logo depois de fechar o KV Stage podia apagar a anotação do plano original. Agora um espera o outro, e só desfaz quem otimizou por último.
