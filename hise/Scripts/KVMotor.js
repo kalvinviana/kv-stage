@@ -3716,21 +3716,35 @@ inline function editFocus(f)
 	}
 	refreshFx();
 }
+// o que a página escreve e pode mudar sozinho; igual ao da última vez, não precisa desenhar de novo
+inline function editTexto()
+{
+	local d = EditPanel.data;
+	local s = d.title + d.sub + d.fxTitle + d.ampLine + (isDefined(d.head.inst) ? d.head.inst + d.head.hybrid : "");
+	for (r in d.fx) s += r[0] + r[1] + r[2] + r[3];
+	for (r in d.irDisp) s += r[0] + "," + r[1] + r[3];
+	for (r in d.vals) s += r[0] + "," + r[1] + r[3];
+	return s;
+}
+const var EDIT_VISTO = {t: ""};
 // o resumo acompanha o que muda na coluna EFFECTS enquanto a página está aberta
 EditPanel.setTimerCallback(function()
 {
+	var s = "";
+	var novo = false;
 	if (editPage == "") { this.stopTimer(); return; }
 	editFxRows();
 	ampInfo();
 	irInfo();
 	if (editPage == "synth")
 	{
-		if (SYN_ED.layer != LAYER.syn) synOpen();
-		else if (SYN_ED.dirty == 1) { SYN_ED.dirty = 0; synLayout(); }
+		if (SYN_ED.layer != LAYER.syn) { synOpen(); novo = true; }
+		else if (SYN_ED.dirty == 1) { SYN_ED.dirty = 0; synLayout(); novo = true; }
 		synVals();
 		synHeader();
 	}
-	this.repaint();
+	s = editTexto();
+	if (novo || s != EDIT_VISTO.t) { EDIT_VISTO.t = s; this.repaint(); }
 });
 
 // ---------- montar a página ----------
@@ -4006,6 +4020,7 @@ inline function editOpen(page)
 	irInfo();
 	syncPainel();
 	EditPanel.set("visible", true);
+	EDIT_VISTO.t = editTexto();
 	EditPanel.repaint();
 	EditPanel.startTimer(250);
 }

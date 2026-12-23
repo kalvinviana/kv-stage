@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.38.3 (23/12/2026, PR #134): PROGRAM 1 no primeiro clique e tela principal certa |
+| Versão | 0.38.4 (23/12/2026, PR #137): cada tela aparece inteira ao trocar |
 | Último teste no PC | 23/12/2026, 0.37.0 build 349, build/Atualizar-Tudo.ps1 (13:20) e abertura com o OTIMIZAR: Comando único até o fim em 35 min. Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO (calor), 0 FALHOU. Média de 93 °C, 2,1 a 2,9 GHz. Mais pesado: 32,2%. TUDO + synth A-D na MÁXIMA: bloco 480 com 32,0%, bloco 128 com 32,2% e bloco 64 com 33,3%. O KV abriu no SETTINGS, otimizou e voltou tudo ao fechar; aberto sem tocar, 80 °C de média e 0,8% de CPU |
-| Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 38 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 61, 13 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 19:19 (versão 0.38.3) |
+| Itens da auditoria em aberto | 34 (2 de 11 achados, 22 de 39 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 62, 14 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 23/12/2026 às 20:20 (versão 0.38.4) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 51%** (34 de 67 itens fechados).
+**Auditoria concluída: 50%** (34 de 68 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 17 | 38 | 45% |
+| Correções | 17 | 39 | 44% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **34** | **67** | **51%** |
+| **Total** | **34** | **68** | **50%** |
 
-Esperando só o teste no PC: 15 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.30, 6.31, 6.32, 6.33, 6.34, 6.35, P1, P2). Com eles aprovados, o total vai a 73%.
+Esperando só o teste no PC: 16 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.30, 6.31, 6.32, 6.33, 6.34, 6.35, 6.36, P1, P2). Com eles aprovados, o total vai a 74%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -108,6 +108,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | sem versão | 23/12/2026 | #136 | — | — | som mudo ao trocar de piano conferido |
+| 0.38.4 | 23/12/2026 | #137 | — | — | cada tela aparece inteira ao trocar |
 | sem versão | 23/12/2026 | #132 | — | — | o otimizador não perde mais o plano de energia |
 | sem versão | 23/12/2026 | #133 | — | — | manutenção, quinta rodada |
 | 0.38.3 | 23/12/2026 | #134 | — | — | PROGRAM 1 no primeiro clique e tela principal certa |
@@ -429,6 +430,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.33 | SYN B, SYN C e ORGAN B com valores fora da faixa ao abrir o programa | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: estado antigo guardado no projeto, de antes da ordem atual dos parâmetros. A camada com valor impossível volta ao som de fábrica. |
 | 6.34 | Desenho: luzes por cima do EDITAR, IR DO CORPO sobre AMP / MICROFONE no CP-70/CP-80, botões do SETTINGS quase invisíveis, textos cortados ou fora do lugar | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: achados na revisão das 129 telas e estados com o programa de verdade. |
 | 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Testar no PC** (tarefa 140) | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. |
+| 6.36 | Troca de tela em pedaços: botões e textos mudavam antes ou depois do desenho do painel, e o visor da aba anterior ficava por cima | PR #137 | **Testar no PC** (tarefa 141) | 0.38.4 | 23/12: o HISE aplicava as mudanças e os desenhos em momentos diferentes. Agora espera os scripts e mostra de uma vez; a BOUTIQUE e o EDITAR redesenham menos. |
 
 <!-- correcoes:fim -->
 
@@ -497,7 +499,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 11. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
 12. Ver no PC a BOUTIQUE: cada fileira de blocos no seu lugar em todas as abas (Testar no PC, tarefa 137)
 13. Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC, tarefa 139)
-14. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+14. Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC, tarefa 141)
+15. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
