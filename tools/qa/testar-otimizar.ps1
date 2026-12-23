@@ -93,6 +93,27 @@ try {
     Rodar -Desfazer
     Confere 'e o desfazer ainda sabe o plano original' ((Plano) -eq $planoAntes)
 
+    # limite de velocidade do processador: entra com o KV Stage e sai com ele
+    function MHz { (@([regex]::Matches(((powercfg /qh SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 75b0ae3f-bce0-45a7-8c89-c9611c25e100) | Out-String), ':\s*0x([0-9a-fA-F]{8})\s*$', 'Multiline') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) }) | Select-Object -Last 2) -join ',' }
+    $mhzAlto = ''
+    powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c | Out-Null; $mhzAlto = MHz
+    powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e | Out-Null
+    Rodar -Limite 2400
+    Confere 'guardar o limite nao mexe no plano' ((Plano) -eq $planoAntes -and (Get-Content "$raiz\limite-processador.txt") -eq '2400')
+    Rodar
+    Confere 'limite de 2400 MHz com o KV Stage aberto' ((MHz) -eq '2400,2400')
+    Confere 'a analise mostra o limite' (((Analisar).itens | Where-Object { $_.n -eq 'ENERGIA' }).v -like '*2.4 GHz')
+    Rodar
+    Fechar
+    Confere 'fechou: o plano volta' (Espera { (Plano) -eq $planoAntes })
+    powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c | Out-Null
+    Confere 'e o Alto desempenho fica sem o limite, como era' ($mhzAlto -and (MHz) -eq $mhzAlto)
+    powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e | Out-Null
+    Rodar -Limite 0
+    Rodar -SemAbrir
+    Confere 'com -Limite 0 nao limita' ((MHz) -eq $mhzAlto)
+    Rodar -Desfazer
+
     # ja num plano de palco: fica nele
     $palco = [Guid]::NewGuid().ToString()
     powercfg /duplicatescheme 381b4222-f694-41f0-9685-ff5bb260df2e $palco | Out-Null

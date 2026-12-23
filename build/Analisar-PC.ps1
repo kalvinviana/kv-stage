@@ -63,7 +63,11 @@ function Soma($nomes) { $s = 0.0; foreach ($n in $nomes) { if ($usa.ContainsKey(
 $plano = (powercfg /getactivescheme) | Out-String
 $estado = Join-Path $Raiz 'backup\otimizar-estado.txt'
 $nosso = if (Test-Path $estado) { (Get-Content $estado | Where-Object { $_ -match '^plano_mexido=(.+)$' } | Select-Object -First 1) -replace '^plano_mexido=', '' }
-if ($plano -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c|\((Palco|KV Stage)\b' -or ($nosso -and $plano -match [regex]::Escape($nosso))) { Item 'ENERGIA' 'alto desempenho ligado' 0 }
+if ($plano -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c|\((Palco|KV Stage)\b' -or ($nosso -and $plano -match [regex]::Escape($nosso))) {
+    $mhz = @([regex]::Matches(((powercfg /qh SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 75b0ae3f-bce0-45a7-8c89-c9611c25e100) | Out-String), ':\s*0x([0-9a-fA-F]{8})\s*$', 'Multiline') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
+    $ate = if ($mhz.Count -ge 2) { $mhz[$mhz.Count - 2] } else { 0 }
+    Item 'ENERGIA' $(if ($ate) { "alto desempenho, ate $(($ate / 1000).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)) GHz" } else { 'alto desempenho ligado' }) 0
+}
 else { Item 'ENERGIA' 'economia de energia ligada: aperte OTIMIZAR' 1 }
 
 $bateria = $null

@@ -8,6 +8,16 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **No PC:** cerca de 300 trocas de programa com nota soando, direto no motor, sem queda nem erro.
 - A tarefa 134 continua aberta: falta importar de novo a pasta NORD.
 
+## Sem versão nova (23/12/2026, PR #138): menos calor com o KV Stage aberto
+- Pedido do Kalvin (23/12): "Como podemos melhorar o calor".
+- **Limite de velocidade:** com o KV Stage aberto, o otimizador limita o processador do notebook a 2,4 GHz, e tira o limite quando ele fecha. Sem limite, o processador dispara, chega a 94 °C e perde velocidade sozinho.
+- **Medido no PC (0.38.3, i7-8550U), no ritmo de tocar o cenário mais pesado, 2,5 minutos cada, duas rodadas:** de 85,7 para 72,7 °C e de 84,1 para 67,8 °C em média; pico de 94 para 82 a 88 °C. O uso do processador ficou igual (31% a 32%). Em 2,0 GHz esfria só mais 3 °C e o pior bloco chega a 93,5%: por isso ficou em 2,4.
+- Refrigeração "Ativa" já estava ligada no plano dele. O estado mínimo de 5%, sozinho, não baixou o calor.
+- Vale sozinho só em notebook com processador de até 2,4 GHz de fábrica. `Otimizar-Windows.ps1 -Limite 2800` troca o valor e `-Limite 0` desliga. O SETTINGS mostra o limite na linha ENERGIA.
+- `build/Medir-Calor.ps1` (novo): repete a comparação numa cópia do plano de energia e volta tudo no fim.
+- **Teste:** o `tools/qa/testar-otimizar.ps1` confere que o limite entra, aparece na lista e sai ao fechar.
+- Só mudam scripts do PC: não precisa de `.exe` nem de nó novos.
+
 ## 0.38.4 (23/12/2026, PR #137): cada tela aparece inteira ao trocar
 - Pedido do Kalvin (23/12): ao trocar de tela, pedaços da anterior ficavam um instante e depois saíam. As trocas foram gravadas a 60 quadros por segundo no KVStage compilado para Linux, antes e depois.
 - **Causa:** o HISE mudava os botões e textos numa batida do relógio e o desenho de cada painel chegava em outra. Entre as duas aparecia uma mistura das duas telas.

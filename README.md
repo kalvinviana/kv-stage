@@ -101,13 +101,14 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-62 tarefas pendentes (53 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 34 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+62 tarefas pendentes (53 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 32 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
 - Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha (Testar no PC)
 - Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Em andamento)
 - Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Em andamento)
+- Ver no PC o limite de 2,4 GHz: o SETTINGS mostra "ate 2.4 GHz" em ENERGIA, tocar uma música longa sem chiar e o limite sair ao fechar (Testar no PC)
 - Tocar o synth no teclado para confirmar que não está mudo (Testar no PC)
 - Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC)
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
@@ -116,7 +117,6 @@ Prioridade alta:
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
-- Ver no PC a BOUTIQUE: cada fileira de blocos no seu lugar em todas as abas (Testar no PC)
 - Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC)
 - Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC)
 
@@ -385,8 +385,9 @@ linha do processador.
 ## Antes de tocar
 
 Desde a 0.37.0 basta abrir o KV Stage. Ele abre no SETTINGS, com a placa de áudio e o MIDI à mão, e já deixa o
-Windows pronto: plano de energia "Alto desempenho" (ou o seu plano "Palco - ...", se já estiver ligado), USB sem economia (a UR22 não é desligada), prioridade alta e
-tarefas automáticas em pausa. O bloco OTIMIZAR O PC mostra o que está pesando e o que não está. Quando o KV Stage
+Windows pronto: plano de energia "Alto desempenho" (ou o seu plano "Palco - ...", se já estiver ligado), USB sem economia (a UR22 não é desligada), prioridade alta,
+tarefas automáticas em pausa e, em notebook, o processador limitado a 2,4 GHz (medido no PC: 13 a 16 °C a menos tocando,
+com o mesmo uso). O bloco OTIMIZAR O PC mostra o que está pesando e o que não está. Quando o KV Stage
 fecha, tudo volta como estava. OTIMIZAR AO ABRIR e ABRIR NESTA TELA, no mesmo bloco, desligam cada parte.
 
 Uma vez só, se quiser, diga qual tarefa agendada do Windows pausar enquanto toca e faça o antivírus do Windows
@@ -395,6 +396,9 @@ ignorar a pasta do KV (só isto pede administrador):
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Otimizar-Windows.ps1 -Pausar "nome da tarefa" -Antivirus ignorar
 ```
+
+Para trocar o limite do processador, use `-Limite 2800` (em MHz); `-Limite 0` tira. O `build/Medir-Calor.ps1` compara o
+calor com cada ajuste em uns 20 minutos, sem mexer no seu plano de energia.
 
 O `build/Otimizar-Windows.ps1` sem opções otimiza e abre o KV Stage; com `-Desfazer`, volta o Windows na hora. O
 `build/Analisar-PC.ps1` mostra a mesma lista no PowerShell.
@@ -472,7 +476,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
 | `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
-| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), fazer tudo de uma vez (`Atualizar-Tudo.ps1`), só atualizar os arquivos (`Atualizar-KV.ps1`), corrigir no HISE o X da janela, a abertura com o driver ocupado e o maximizar (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), ver a temperatura e a ventoinha ao vivo (`Sensores-KV.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
+| `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), fazer tudo de uma vez (`Atualizar-Tudo.ps1`), só atualizar os arquivos (`Atualizar-KV.ps1`), corrigir no HISE o X da janela, a abertura com o driver ocupado e o maximizar (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), ver a temperatura e a ventoinha ao vivo (`Sensores-KV.ps1`), comparar o calor com ajustes de energia diferentes (`Medir-Calor.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
 | `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4, de 15/12 (PR #31) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua
