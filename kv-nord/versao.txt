@@ -1,1 +1,1 @@
-KV Stage 0.36.2  build 341 (11f48e3)
+KV Stage 0.36.3  build 342 (2e6a81f)
