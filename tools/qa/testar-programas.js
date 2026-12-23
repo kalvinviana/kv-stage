@@ -18,6 +18,13 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
 
   let app = recomecar();
   passar(3000);
+  ok(app.eval('PROG_BTN.every((b) => Content.getComponent(b).getValue() == 0)'), 'nenhum botão PROGRAM nasce apertado (o primeiro clique vale)');
+  app.eval('kvSet("PianoOn", 1); kvSet("PianoLayerAOn", 1); NAMES.pnoA = "Teste"; updateScreens()');
+  ok(app.eval('KV_TELA_RAW["Screen_1_L3"]').includes('Teste'), 'PIANO ligado mostra o nome');
+  app.eval('Content.getComponent("Piano_OnOff").setValue(0); onControl(Content.getComponent("Piano_OnOff"), 0)');
+  ok(!app.eval('KV_TELA_RAW["Screen_1_L3"]').includes('Teste'), 'PIANO desligado no botão apaga o nome na hora');
+  app = recomecar();
+  passar(3000);
   const progs = JSON.parse(disco[NV + 'catalogo.json']).programas, num = (i) => 'N' + String(i + 1).padStart(4, '0');
   importar(app, progs.length);
   ok(!app.eval('NORD_IMPORT.on'), 'a importação termina');
@@ -43,6 +50,8 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
       const ns4 = p.ns4 && p.ns4.secoes;
       if (tem(pb) && e.b != pb || (tem(pb) && ns4 ? e.bOn != p.ns4.pno[1] : e.bOn > 0)) ruins.push(`${i} ${p.nome}: piano B`);
       if (ns4 && e.pno != p.ns4.secoes[0]) ruins.push(`${i} ${p.nome}: seção piano`);
+      // tela principal: seção desligada não mostra nome
+      ['Piano', 'Synth', 'Organ'].forEach((s, k) => { if (app.eval(`kvGet("${s}On")`) < 0.5 && !app.eval(`KV_TELA_RAW["Screen_1_L${3 + k}"]`).endsWith('– – –')) ruins.push(`${i} ${p.nome}: ${s} desligado com nome na tela`); });
       for (let l = 0; l < 3; l++) if ((p.amostras[l] || '') != e.smp[l] && app.eval(`nordFindSample(${JSON.stringify(p.amostras[l] || '')})`) >= 0) ruins.push(`${i} ${p.nome}: amostra ${l}`);
     }
     ok(ruins.length == 0, `${de}: ${ruins.length} programas errados. ${ruins.slice(0, 4).join(' | ')}`);

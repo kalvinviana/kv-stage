@@ -11,6 +11,14 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medido no PC (0.37.0 build 349):** 11 OK, 1 ATENÇÃO (calor), 0 FALHOU; cenário mais pesado com 32,2% do bloco. Com o KV Stage aberto e sem tocar, 80 °C de média em 3 minutos e 0,8% de CPU.
 - Só mudam scripts do PC: não precisa de `.exe` nem de nó novos.
 
+## 0.38.3 (23/12/2026, PR #134): PROGRAM 1 no primeiro clique e tela principal certa
+- A troca de programas foi conferida na janela do `KVStage.exe` 0.37.0 no PC: 9 programas dos bancos N trocaram piano, timbres, órgão, efeitos e nome, e H09 e H10, gravados com o STORE, reabriram com o piano certo. Três defeitos de tela apareceram no teste:
+- **PROGRAM 1:** o botão nascia apertado, e o primeiro clique nele depois de abrir o KV Stage não fazia nada.
+- **Tela principal:** mostrava o nome do piano, do synth ou do órgão mesmo com a seção desligada (só olhava as camadas). Agora mostra "– – –", e muda na hora ao ligar e desligar a seção.
+- **BOUTIQUE:** as luzes dos faders do STAGE apareciam paradas por cima da página. A 0.38.2 resolvia as do PIANO e do SYNTH; as do ORGAN continuavam.
+- **Teste:** o `testar-programas.js` e o `testar-aovivo.js` conferem os três casos.
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
+
 ## 0.38.2 (23/12/2026, PR #131): revisão de todas as telas e botões
 - Pedido do Kalvin (23/12): "revisar todas telas pra achar defeitos e botões". As 129 telas e estados do teste foram abertas no KVStage compilado para Linux, e os botões e knobs de cada tipo de tela foram clicados com o mouse de verdade.
 - **Listas das telas pretas (STAGE):** clicar no meio de uma frase abria uma busca com "undefined" e "nada encontrado", em vez da lista de bancos, pianos, sons e motores. O teclado também não buscava. O HISE lia uma variável da raiz com o mesmo nome (`k`) no lugar da tecla. Agora a lista abre no item atual, e digitar busca.
