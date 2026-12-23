@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.38.0 (23/12/2026, PR —): SFZ mais completo e plano mestre revisto |
+| Versão | 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto |
 | Último teste no PC | 23/12/2026, 0.36.3 build 342, build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados: Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C |
 | Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 33 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 60, 13 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 12:43 (versão 0.38.0) |
+| Planilha | Atualizada em 23/12/2026 às 12:50 (versão 0.38.0) |
 
 <!-- situacao:fim -->
 
@@ -107,7 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.38.0 | 23/12/2026 | — | — | — | SFZ mais completo e plano mestre revisto |
+| 0.38.0 | 23/12/2026 | #130 | — | — | SFZ mais completo e plano mestre revisto |
 | 0.37.0 | 23/12/2026 | #128 | — | — | abre nas configurações e deixa o PC pronto para tocar |
 | sem versão | 22/12/2026 | #122 | — | — | manutenção, quarta rodada |
 | 0.36.3 | 22/12/2026 | #126 | — | — | trocar de programa troca também o piano |
