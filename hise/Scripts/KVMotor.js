@@ -239,7 +239,8 @@ inline function irRecall(sec)
 }
 
 // ---------- formatos ----------
-inline function fmtNum(v, d) { return Engine.doubleToString(v, d); }
+// com 0 casas o HISE escreve o número inteiro (33.8544): arredonda antes
+inline function fmtNum(v, d) { return Engine.doubleToString(d == 0 ? Math.round(v) : v, d); }
 inline function fmtHz(v) { return v >= 1000 ? fmtNum(v / 1000, v >= 10000 ? 0 : 1) + " kHz" : fmtNum(v, 0) + " Hz"; }
 inline function fmtTime(v) { return v < 1 ? fmtNum(v * 1000, 0) + " ms" : fmtNum(v, 1) + " s"; }
 inline function fmtTen(v) { return fmtNum(v * 10, 1); }
@@ -1844,6 +1845,26 @@ inline function mkStart()
 	MK.settle = 3;
 }
 
+// Estado gravado numa versão antiga, com os ajustes das camadas em outra ordem (o projeto do HISE no PC tem um, e ele
+// vai dentro do .exe): os valores caem no ajuste errado, como CORTE 0 e FORMA 6. Nenhum programa gravado certo tem valor
+// fora da faixa, então a camada que tiver algum volta inteira ao padrão de fábrica.
+inline function camadaEmOrdem(prefixo, nomes)
+{
+	local ruim = false;
+	local p = 0;
+	for (n in nomes)
+	{
+		p = KVP[prefixo + n];
+		if (isDefined(p) && (kvValues[p - KVP_OFFSET] < KVP_RANGE[p][0] - 0.0001 || kvValues[p - KVP_OFFSET] > KVP_RANGE[p][1] + 0.0001)) ruim = true;
+	}
+	if (!ruim) return;
+	for (n in nomes)
+	{
+		p = KVP[prefixo + n];
+		if (isDefined(p)) kvValues[p - KVP_OFFSET] = KVP_RANGE[p][2];
+	}
+}
+
 inline function onState(component, value)
 {
 	if (!isDefined(value) || !Array.isArray(value) || value.length < 200) return;
@@ -1852,6 +1873,10 @@ inline function onState(component, value)
 	for (k in SET_PARAMS) SET_KEEP.push(kvGet(k));
 	// presets antigos (200 valores): os ajustes finos novos ficam no padrão
 	for (j = 0; j < KV_N; j++) kvValues[j] = j < value.length ? value[j] : KVP_RANGE[j + KVP_OFFSET][2];
+	camadaEmOrdem("SynB", SYN_LAYER_P);
+	camadaEmOrdem("SynC", SYN_LAYER_P);
+	camadaEmOrdem("SynD", SYN_LAYER_P);
+	camadaEmOrdem("OrgB", ORG_LAYER_P);
 	// antes das camadas o fader mexia no volume da seção: passa para a camada A
 	for (sn in ["Piano", "Synth", "Organ"])
 	{
@@ -2107,6 +2132,21 @@ BOTAO_LAF.registerFunction("drawToggleButton", function(g, obj)
 	// ligado (chaves do SETTINGS) fica verde, como as luzes do painel
 	g.setColour(Colours.withAlpha(obj.down ? 0xFF6A1015 : (obj.value ? 0xFF1F7A33 : (obj.over ? 0xFF303030 : 0xFF141414)), forte));
 	g.fillRoundedRectangle([0, 0, w, h], 4);
+	g.setFont("Arial Bold", 12);
+	g.setColour(Colours.withAlpha(0xFFFFFFFF, forte));
+	g.drawFittedText(obj.text, [4, 0, w - 8, h], "centred", 1, 0.7);
+});
+// SETTINGS: o fundo já é quase preto, então o botão é cinza com contorno (o preto do EDITAR sumia ali)
+const var BOTAO_SET_LAF = Content.createLocalLookAndFeel();
+BOTAO_SET_LAF.registerFunction("drawToggleButton", function(g, obj)
+{
+	var w = obj.area[2];
+	var h = obj.area[3];
+	var forte = obj.enabled ? 1.0 : 0.4;
+	g.setColour(Colours.withAlpha(obj.down ? 0xFF6A1015 : (obj.value ? 0xFF1F7A33 : (obj.over ? 0xFF454545 : 0xFF303030)), forte));
+	g.fillRoundedRectangle([0, 0, w, h], 4);
+	g.setColour(Colours.withAlpha(0xFF5C5C5C, forte));
+	g.drawRoundedRectangle([0, 0, w, h], 4, 1);
 	g.setFont("Arial Bold", 12);
 	g.setColour(Colours.withAlpha(0xFFFFFFFF, forte));
 	g.drawFittedText(obj.text, [4, 0, w - 8, h], "centred", 1, 0.7);
@@ -3707,13 +3747,24 @@ inline function editHideAll()
 // (os blocos da esquerda vão de x 28 a 744 e de y 96 até o AMP, em 426). [knob, coluna]
 const var EK_SIZES = [[64, 88], [60, 84], [58, 80], [52, 76], [EK_SIZE, EK_COL]];
 const var EK_NOW = {size: EK_SIZE, col: EK_COL};
+// blocos da página. O CP-70 e o CP-80 não usam ANO / MODELO (é do Rhodes e do Wurlitzer): sem ele, o IR DO CORPO, que só
+// eles têm, cabe na segunda fileira em vez de cair por cima do AMP
+inline function editSemAno(page) { return page == "ep" && isDefined(KVP["RhodesVariant"]) && Math.round(kvGet("PianoModel")) >= 5; }
+inline function editGrupos(page)
+{
+	local todos = EDIT_GROUPS[page];
+	if (!editSemAno(page)) return todos;
+	local o = [];
+	for (g in todos) if (g[0] != "ANO / MODELO") o.push(g);
+	return o;
+}
 inline function editFits(page, ks, kc)
 {
 	local x = 28;
 	local y = 96;
 	local rowH = 0;
 	local limit = isDefined(EDIT_AMP_SEC[page]) ? 424 : 630;
-	for (g in EDIT_GROUPS[page])
+	for (g in editGrupos(page))
 	{
 		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : kc);
 		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : ks + 34);
@@ -3763,7 +3814,7 @@ inline function editSpread(page, ks, kc)
 	local cols = [0];
 	local add = [];
 	local i = 0;
-	for (g in EDIT_GROUPS[page])
+	for (g in editGrupos(page))
 	{
 		local bw = g[1] * (g[2] == "r" ? 70 : (g[2] == "m" ? 170 : kc)) + 16;
 		if (x + bw > 744) { x = 28; row++; ends.push(28); cols.push(0); }
@@ -3797,7 +3848,7 @@ inline function editLayout(page)
 	local x = 28;
 	local y = 96;
 	local rowH = 0;
-	local idx = 0;
+	local idx = editSemAno(page) ? 2 : 0; // os dois knobs de ANO / MODELO são os primeiros da lista
 	local rock = 0;
 	local j = 0;
 	local lesEnd = 456;
@@ -3806,7 +3857,7 @@ inline function editLayout(page)
 	local ks = EK_NOW.size;
 	local add = editSpread(page, ks, EK_NOW.col);
 	local gi = 0;
-	for (g in EDIT_GROUPS[page])
+	for (g in editGrupos(page))
 	{
 		local n = g[1];
 		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : EK_NOW.col + add[gi]);
@@ -4126,8 +4177,9 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.setColour(0xFFB0B0B0);
 	g.drawAlignedText(fmtNum(PIANOS.length - MODELS.length, 0) + " pianos  " + fmtNum(NORD_SMP.length, 0) + " amostras  "
 		+ fmtNum(CAT.programas.length, 0) + " programas", [790, 176, 290, 20], "left");
-	g.drawAlignedText(CAT.lendo ? "lendo a pasta..." : (CAT.erros.length > 0 ? CAT.erros[0] : fmtNum(CAT.pacotes.length, 0) + " backups / pacotes lidos"),
-		[790, 198, 290, 20], "left");
+	// (o aviso de pasta não encontrada não cabe numa linha: até duas)
+	g.drawFittedText(CAT.lendo ? "lendo a pasta..." : (CAT.erros.length > 0 ? CAT.erros[0] : fmtNum(CAT.pacotes.length, 0) + " backups / pacotes lidos"),
+		[790, 196, 290, 32], "topLeft", 2, 0.8);
 	// programa Nord escolhido
 	if (CAT.programas.length > 0)
 	{
@@ -4169,12 +4221,13 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawFittedText(PCO.fase == 2 ? "otimizando e vendo o que pesa..." : (PCO.fase == 1 ? "vendo o que pesa..." : PCO.resumo), [240, 762, 640, 24], "left", 1, 0.8);
 	g.setColour(0xFFB0B0B0);
 	if (PCO.hora != "") g.drawAlignedText("visto as " + PCO.hora, [890, 762, 180, 24], "right");
-	for (i = 0; i < Math.min(PCO.itens.length, 8); i++)
+	var ln = 0;
+	for (ln = 0; ln < Math.min(PCO.itens.length, 8); ln++)
 	{
-		var pi = PCO.itens[i];
+		var pi = PCO.itens[ln];
 		var pp = Math.range(Math.round(pi.p), 0, 2);
-		var px = 30 + Math.floor(i / 4) * 530;
-		var py = 794 + (i % 4) * 32;
+		var px = 30 + Math.floor(ln / 4) * 530;
+		var py = 794 + (ln % 4) * 32;
 		g.setColour(0xFF222222);
 		g.fillRoundedRectangle([px, py, 510, 28], 4);
 		g.setColour(PCO_COR[pp]);
@@ -5256,10 +5309,11 @@ for (tp in TL_PANELS)
 	});
 	tp.setMouseCallback(function(event) { tlMouse(this, event); });
 	tp.setConsumedKeyPresses("all");
-	tp.setKeyPressCallback(function(k)
+	// "tecla", e não "k": com um "reg k" na raiz, o HISE lia o reg e toda lista abria numa busca vazia
+	tp.setKeyPressCallback(function(tecla)
 	{
-		if (isDefined(k.isFocusChange) && k.isFocusChange) return;
-		tlKey(k);
+		if (isDefined(tecla.isFocusChange) && tecla.isFocusChange) return;
+		tlKey(tecla);
 	});
 }
 
@@ -5605,7 +5659,7 @@ SetMidi.setContentData({"Type": "MidiSources", "FontSize": 15,
 inline function setButton(id, text, x, y, w, toggle)
 {
 	local b = Content.addButton(id, 0, 0);
-	b.setLocalLookAndFeel(BOTAO_LAF);
+	b.setLocalLookAndFeel(BOTAO_SET_LAF);
 	b.set("parentComponent", "SettingsPanel");
 	b.setPosition(x, y, w, 32);
 	b.set("text", text);

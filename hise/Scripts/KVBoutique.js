@@ -679,7 +679,7 @@ inline function bqHeader(g, chips, chipSel, chipKind, inst, text)
 		bqHit(x + 85, y + 8, x + 170, y + 38, "inst", 1, 0);
 		x += 184;
 	}
-	bqTextFit(g, text, x, y + 4, BQG.x1 - x - 12, 38, 14, false, BQC.txt2, "centredLeft", 2);
+	bqTextFit(g, text, x, y + 4, BQG.x1 - x - 12, 38, 14, false, BQC.txt2, "left", 2);
 }
 
 inline function bqSideBtn(g, x0, x1, by, t, kind)
@@ -1988,7 +1988,7 @@ inline function bqPageArp(g)
 		bqHit(xx, y, xx + 40, y + 34, "arg", i, 2);
 	}
 	xx = lx + 12 * 44 + 24;
-	bqTextFit(g, "AJUSTES GERAIS", xx, y + 2, 110, 30, 13, true, BQC.acc, "centredLeft", 1);
+	bqTextFit(g, "AJUSTES GERAIS", xx, y + 2, 110, 30, 13, true, BQC.acc, "left", 1);
 	xx += 118;
 	n = (x1 - 14 - xx + 6) / 4;
 	for (i = 0; i < 4; i++)
@@ -2015,7 +2015,7 @@ inline function bqPageArp(g)
 		bqRect(g, lx, yy, lx + 16 * sw, yy + rh - 1, col);
 		bqRR(g, x0 + 12, yy + 1, lx - 6, yy + rh - 2, 3, 0xFFC9CCD2, 0);
 		bqText(g, ARD_NOME[k], x0 + 18, yy + rh / 2 - 7, 76, 13, true, false, 0xFF141416, "left");
-		if (k > 6) bqTextFit(g, ARD_AJUDA[k], x0 + 82, yy + rh / 2 - 8, lx - x0 - 94, 16, 11, false, 0xFF50545C, "centredRight", 1);
+		if (k > 6) bqTextFit(g, ARD_AJUDA[k], x0 + 82, yy + rh / 2 - 8, lx - x0 - 94, 16, 11, false, 0xFF50545C, "right", 1);
 	}
 	for (i = 0; i < 17; i++) bqLine(g, lx + i * sw, gy, lx + i * sw, gy + 11 * rh, i % 4 == 0 ? 0xFF4A4A52 : 0xFF232628, 1);
 	for (i = 0; i < 16; i++)
@@ -2116,10 +2116,11 @@ inline function bqPageArp(g)
 	bqHit(lx, y + 50, lx + 16 * sw, y + lh - 4, "arv", 0, 0);
 	y += lh + 8;
 	n = (x1 - x0 + 6) / ARD_FERR.length;
+	x2 = ardConta(tam); // fora do fmtNum: ardConta também usa o fmtNum
 	for (i = 0; i < ARD_FERR.length; i++)
 	{
 		xx = x0 + i * n;
-		if (i == 3) { bqRR(g, xx, y, xx + n - 6, y + 34, 5, 0xFF0A0A0A, BQC.line); bqTextFit(g, "- EUCLIDES " + fmtNum(ardConta(tam), 0) + "/" + fmtNum(tam, 0) + " +", xx + 4, y + 2, n - 14, 30, 13, true, BQC.txt, "centred", 1); }
+		if (i == 3) { bqRR(g, xx, y, xx + n - 6, y + 34, 5, 0xFF0A0A0A, BQC.line); bqTextFit(g, "- EUCLIDES " + fmtNum(x2, 0) + "/" + fmtNum(tam, 0) + " +", xx + 4, y + 2, n - 14, 30, 13, true, BQC.txt, "centred", 1); }
 		else if (i == 4) ardBtn(g, xx, y, n - 6, 34, "GROOVE " + ARD_GROOVE[BQ.arpGro][0], false, false);
 		else if (i == 6 && ARD_REC.on) ardBtn(g, xx, y, n - 6, 34, "PAUSA", false, false);
 		else if (i == 9) ardBtn(g, xx, y, n - 6, 34, ARD_REC.on ? "PARAR " + fmtNum(ARD_REC.s, 0) : "GRAVAR", ARD_REC.on, false);
@@ -3293,7 +3294,7 @@ BqOpenBtn.setControlCallback(onBqOpenBtn);
 // 14 = synth inteiro; 20 = piano; 30 = órgão; 40 = saída; 0 = nada (MODO PALCO).
 const var VIVO_DT = 0.033;
 const var VIVO_RB = VIVO.novo ? Synth.getDisplayBufferSource("HardcodedMasterFX1").getDisplayBuffer(0) : 0;
-const var LUZ = {fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
+const var LUZ = {sob: false, fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
 const var LUZ_ON = [["PianoOn", "PianoLayerAOn"], ["PianoOn", "PianoLayerBOn"], ["SynthOn", "SynthLayerAOn"], ["SynthOn", "SynthLayerBOn"],
 	["SynthOn", "SynthLayerCOn"], ["SynthOn", "SynthLayerDOn"], ["OrganOn", "OrganLayerAOn"], ["OrganOn", "OrganLayerBOn"]];
 // barrinha laranja: segura meio segundo e cai 6,5 luzes por segundo; com a camada desligada, 3 (bem devagar)
@@ -3334,6 +3335,13 @@ inline function luzesPasso()
 	local i = 0;
 	local f = 0.0;
 	local p = 0.0;
+	local sob = EditPanel.get("visible") == true;
+	// o EDITAR fica por cima do PIANO e do SYNTH: no .exe as luzes deles apareciam na frente da página
+	if (sob != LUZ.sob)
+	{
+		LUZ.sob = sob;
+		for (i = 0; i < 6; i++) LUZES[i].set("visible", !sob);
+	}
 	for (i = 0; i < 8; i++)
 	{
 		f = VIVO.ok ? 11 * vivoDb(VIVO_Q[2 + i]) : 0.0;
