@@ -63,7 +63,7 @@ Cada PR passa sozinho; o defeito costuma aparecer na soma. Antes de levar uma ve
 
 ```
 npm ci --prefix tools/qa                 # uma vez
-node tools/qa/analisar-scripts.js        # scripts do HISE
+node tools/qa/analisar-scripts.js        # scripts do HISE (nomes errados, parâmetro de inline function mudado)
 node tools/qa/testar-telas.js telas      # abre todas as telas e grava as imagens na pasta telas
 node tools/qa/testar-botoes.js           # clica em tudo, em todas as telas (uns 2 minutos)
 node tools/qa/testar-botoes.js organ     # só as telas com "organ" no nome

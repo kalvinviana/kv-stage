@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.38.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar
+- **Defeito:** no `.exe`, as páginas da BOUTIQUE com mais de uma fileira de blocos desenhavam todas na mesma altura. Na aba PIANO, CORPO, IMAGEM e CALOR tapavam SECAO, TOQUE E ACUSTICA e SOLTURA, que não dava para ver nem usar.
+- **Causa:** a função que desenha as fileiras mudava o próprio parâmetro (`y += h + 10`). No HISE, parâmetro de `inline function` é só leitura: dentro do HISE isso dá erro, e no `.exe` a conta é ignorada sem aviso. Agora a altura fica numa variável local. O arrastar dos knobs da BOUTIQUE tinha o mesmo uso e foi corrigido junto.
+- **Teste:** `tools/qa/analisar-scripts.js` acusa qualquer `inline function` que mude um parâmetro. O simulador não via o defeito, porque o JavaScript comum aceita essa conta.
+- **Conferido** com o KVStage compilado para Linux: a falha aparece com os scripts da 0.37.0 e some com estes, nas 7 abas da BOUTIQUE.
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`; o nó continua o mesmo.**
+
 ## 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto
 - Pedido do Kalvin ("Os dois"): os dois itens que sobraram do roteiro 0.34.0, o SFZ mais completo e o `docs/plano-mestre-status.md` atualizado.
 - **SFZ (e Decent Sampler) no piano de amostras**, além de tecla, força, loop, soltura e pedal:

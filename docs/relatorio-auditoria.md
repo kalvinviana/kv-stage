@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.38.0 (23/12/2026, PR #130): SFZ mais completo e plano mestre revisto |
+| Versão | 0.38.1 (23/12/2026, PR #129): BOUTIQUE com as fileiras no lugar |
 | Último teste no PC | 23/12/2026, 0.36.3 build 342, build/Testar-KV.ps1 (9:46), navegador e KV Stage fechados: Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO, 0 FALHOU. 90 a 94 °C e 2,0 a 2,8 GHz: o calor vem do próprio teste. TUDO + synth A-D na MÁXIMA: bloco 480 com 30,7%, bloco 128 com 30,6%, bloco 64 com 34,5% e 96 kHz com 58,6%. SIMD com tudo ligado: 64% a 68% menos na MÁXIMA. Parado, o PC fica em 54 a 61 °C |
-| Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 33 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 60, 13 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 12:50 (versão 0.38.0) |
+| Itens da auditoria em aberto | 30 (2 de 11 achados, 18 de 34 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 61, 14 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 23/12/2026 às 13:22 (versão 0.38.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 53%** (33 de 62 itens fechados).
+**Auditoria concluída: 52%** (33 de 63 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 16 | 33 | 48% |
+| Correções | 16 | 34 | 47% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **33** | **62** | **53%** |
+| **Total** | **33** | **63** | **52%** |
 
-Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.28, 6.29, 6.30, P1, P2). Com eles aprovados, o total vai a 71%.
+Esperando só o teste no PC: 12 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.28, 6.29, 6.30, 6.31, P1, P2). Com eles aprovados, o total vai a 71%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.38.1 | 23/12/2026 | #129 | — | — | BOUTIQUE com as fileiras no lugar |
 | 0.38.0 | 23/12/2026 | #130 | — | — | SFZ mais completo e plano mestre revisto |
 | 0.37.0 | 23/12/2026 | #128 | — | — | abre nas configurações e deixa o PC pronto para tocar |
 | sem versão | 22/12/2026 | #122 | — | — | manutenção, quarta rodada |
@@ -416,6 +417,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.28 | Motor mudo até reabrir depois de duas trocas de piano com notas soando | PR #125 | **Testar no PC** (tarefa 133) | 0.36.2 | 22/12: a nota antiga era lida no piano novo, que tem menos gravações. Agora ela some antes de o piano novo entrar, e um motor calado tenta de novo a cada segundo |
 | 6.29 | IMPORTAR TUDO, STORE e SAVE PROG diziam que gravaram, mas o arquivo não ia para a pasta de programas | PR #125 | **Testar no PC** (tarefa 134) | 0.36.2 | 22/12: agora grava na hora, no arquivo certo, confere no disco e avisa se falhou; tools/qa/testar-programas.js em todo PR |
 | 6.30 | Ao abrir um programa, o piano da camada A não trocava e a tela mostrava o nome errado | PR #126 | **Testar no PC** (tarefa 135) | 0.36.3 | 22/12: o HISE devolve texto solto como zero; agora o caminho vai no objeto do KVNames. Conferido com o catálogo real em tools/qa/testar-programas.js |
+| 6.31 | BOUTIQUE: fileiras de blocos desenhadas na mesma altura, uma tapando a outra | PR #129 | **Testar no PC** (tarefa 137) | 0.38.1 | 23/12: visto numa foto do PC. O simulador não via; agora o analisar-scripts.js acusa em todo PR. |
 
 <!-- correcoes:fim -->
 
@@ -484,7 +486,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
 12. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
 13. Abrir o KV Stage no PC: ele tem que abrir no SETTINGS, otimizar o Windows, mostrar o que pesa e, ao fechar, voltar tudo como estava (Testar no PC, tarefa 136)
-14. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+14. Ver no PC a BOUTIQUE: cada fileira de blocos no seu lugar em todas as abas (Testar no PC, tarefa 137)
+15. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
