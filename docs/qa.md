@@ -35,6 +35,7 @@ o `tools/qa/testar-sensores.ps1` roda o `Testar-KV.ps1` inteiro com programas e 
 | usa num script um nome que não existe, repete uma chave ou deixa código que nunca roda | falha em "Análise dos scripts do HISE" | — |
 | faz uma tela dar erro ao abrir ou cola textos no STAGE ou na BOUTIQUE | falha em "Todas as telas abrem"; as imagens ficam no resultado da rodada | — |
 | deixa um botão, knob, seletor ou lista sem efeito, coberto por outro, ou o STAGE mostrando um valor que não é o que vale | falha em "Todos os botões funcionam", com a tela e o botão | — |
+| faz um programa abrir com o piano, a amostra ou o nome de outro | falha em "IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa" | — |
 | faz as luzes ou os visores pararem, ou animarem na tela fechada | falha em "Luzes do STAGE e visores da BOUTIQUE ao vivo" | — |
 | faz o IMPORTAR TUDO, o STORE ou o SAVE PROG perder ou trocar um programa | falha em "IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa" | — |
 | faz um botão aparecer cortado, porque a imagem é maior que o espaço dele | falha em "Todas as telas abrem", com o nome do botão | — |
@@ -65,7 +66,7 @@ node tools/qa/testar-telas.js telas      # abre todas as telas e grava as imagen
 node tools/qa/testar-botoes.js           # clica em tudo, em todas as telas (uns 2 minutos)
 node tools/qa/testar-botoes.js organ     # só as telas com "organ" no nome
 node tools/qa/testar-aovivo.js           # luzes do STAGE e visores da BOUTIQUE, com um motor de mentira
-node tools/qa/testar-programas.js        # IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa
+node tools/qa/testar-programas.js        # IMPORTAR TUDO, STORE e SAVE PROG gravam, e cada programa abre com os seus timbres
 python3 tools/qa/sombras.py              # sombras e brilhos dos botões cortados (numpy e pillow)
 powershell -File tools\qa\testar-corrigir-hise.ps1   # no Windows: as correções entram no HISE 4.1.0 e se desfazem
 tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrind)

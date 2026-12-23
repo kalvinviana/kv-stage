@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 22/12/2026 às 23:17 (versão 0.36.2). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 22/12/2026 às 23:18 (versão 0.36.3). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**59 pendentes.**
+**60 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (50)
+## No PC: tocar, ouvir e atualizar (51)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -22,6 +22,7 @@ Planilha: Atualizada em 22/12/2026 às 23:17 (versão 0.36.2). A aba 'O que falt
 | 132 | Ver no PC as telas corrigidas: botões inteiros no EDITAR, maximizar e restaurar, e botões de texto legíveis | Alta | Testar no PC | 7 Performance e integração | PR #124 · 0.36.1 | 22/12, duas capturas do Kalvin com o .exe da 0.36.0. O EDITAR mostrava só o quarto de cima dos botões giratórios; maximizada, a tela ficava no canto; restaurada, saía cortada. Conferido na nuvem com o KVStage compilado para Linux. O build/Atualizar-Tudo.ps1 gera o .exe novo; não precisa recompilar o nó. |
 | 133 | Trocar de piano várias vezes com notas soando: o som não pode mais sumir | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12, relato do Kalvin ("importei tudo que esta pasta nord e ficou mudo"). Duas trocas de piano com uma nota soando davam 3 erros seguidos e o motor se calava até reabrir o programa. Repetido na nuvem com 5 pianos da pasta dele. |
 | 134 | Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12: os 936 programas importados e os A01 a A03 não estavam no disco. O HISE gravava com atraso e fora da pasta. O que foi gravado antes pelo .exe se perdeu e precisa ser feito de novo. |
+| 135 | Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa | Alta | Testar no PC | 7 Performance e integração | PR #126 · 0.36.3 | 22/12, relato do Kalvin ("não puxa os presets e não programa o kv"). O caminho do piano da camada A voltava como zero ao abrir o programa. Os bancos N abrem do catálogo, sem importar de novo. |
 | 131 | Rodar no PC o teste novo, com calor, velocidade do processador e ventoinha (build/Testar-KV.ps1) | Média | Testar no PC | 3 Desempenho | PR #119 | 22/12, pedidos do Kalvin. O Atualizar-Tudo.ps1 já traz e roda o teste novo. A ventoinha só aparece com o HWiNFO64 ou o LibreHardwareMonitor aberto, se um deles mostrar a deste notebook. Falta ver no PC de verdade: no GitHub as temperaturas são de mentira. |
 | 104 | Ouvir a FLAUTA do motor FÍSICO com o REALISMO (antes oscilava perto de 24 kHz) | Média | Testar no PC | 4 Motores de síntese | PR #99 · 0.32.0 | 22/12: com o REALISMO ligado ela toca a nota, até 15 cents de erro do C4 ao G6 (teste automático). Desligado, continua como antes. O preset Emulator Flute usa ela. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |

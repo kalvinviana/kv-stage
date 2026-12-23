@@ -1,6 +1,6 @@
 [package]
 name = "kv-nord"
-version = "0.36.2"
+version = "0.36.3"
 edition = "2021"
 description = "KV Stage – leitura direta dos arquivos Nord (.npno, .nsmp4) para o motor do KV Stage"
 

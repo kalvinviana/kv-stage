@@ -29,6 +29,36 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
   importar(app, progs.length);
   ok(janelas() == 0, 'importar de novo não abre janela de confirmação');
 
+  // ABRIR: cada programa põe no motor o piano e as amostras dele e mostra o nome certo na tela
+  const nomeP = (c) => c.split('/').pop();
+  const abre = (n) => { app.eval(`openProgram(${8 + Math.floor(n / 10)}, ${n % 10})`); passar(1500); };
+  const pianos = app.eval('PIANOS'), estado = () => app.eval('({a: ABERTO.pnoA, b: ABERTO.pnoB, smp: ABERTO.smp.slice(), l2: KV_TELA_RAW["Screen_2_L2"], m: kvGet("PianoModel"), pno: kvGet("PianoOn"), bOn: kvGet("PianoLayerBOn")})');
+  const confere = (de, passo) => {
+    const ruins = [];
+    for (let i = 0; i < progs.length; i += passo) {
+      const p = progs[i], pa = p.pianos[0] || '', pb = p.pianos[1] || '';
+      abre(i);
+      const e = estado(), tem = (x) => x && pianos.find((q) => q.path == x);
+      if (tem(pa) && (e.a != pa || e.m != 0 || !e.l2.includes(tem(pa).nome))) ruins.push(`${i} ${p.nome}: piano ${nomeP(pa)}, motor ${nomeP(e.a)}, tela ${e.l2}`);
+      const ns4 = p.ns4 && p.ns4.secoes;
+      if (tem(pb) && e.b != pb || (tem(pb) && ns4 ? e.bOn != p.ns4.pno[1] : e.bOn > 0)) ruins.push(`${i} ${p.nome}: piano B`);
+      if (ns4 && e.pno != p.ns4.secoes[0]) ruins.push(`${i} ${p.nome}: seção piano`);
+      for (let l = 0; l < 3; l++) if ((p.amostras[l] || '') != e.smp[l] && app.eval(`nordFindSample(${JSON.stringify(p.amostras[l] || '')})`) >= 0) ruins.push(`${i} ${p.nome}: amostra ${l}`);
+    }
+    ok(ruins.length == 0, `${de}: ${ruins.length} programas errados. ${ruins.slice(0, 4).join(' | ')}`);
+  };
+  const passo = Math.max(1, Math.floor(progs.length / 120));
+  confere('abrir programa gravado', passo);
+  // de volta para o mesmo programa: o piano que já está aberto não é lido de novo do disco
+  const comPiano = progs.findIndex((p) => pianos.some((q) => q.path && q.path == p.pianos[0]));
+  if (comPiano >= 0) {
+    abre(comPiano); disco[NV + 'piano-a.txt'] = 'marca'; abre(comPiano);
+    ok(disco[NV + 'piano-a.txt'] == 'marca', 'o piano já aberto não é pedido de novo');
+  }
+  // lista importada sem os arquivos (importação de antes da 0.36.2): o som sai do catálogo
+  for (const k of Object.keys(disco)) if (/PRESETS\/N\d+/.test(k)) delete disco[k];
+  confere('abrir programa sem arquivo', passo);
+
   // STORE num KV que nunca abriu programa, e gravar por cima
   app = recomecar();
   passar(3000);
@@ -36,6 +66,18 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
   ok(arquivo('A02') && valor(app, 'A02', 'PianoOn') == 1, 'STORE grava na hora, mesmo sem programa aberto');
   app.eval('kvSet("PianoOn", 0); KVState.setValue(kvValues); progSave(0, 1, "")');
   ok(valor(app, 'A02', 'PianoOn') == 0 && janelas() == 0, 'gravar por cima troca o programa sem janela');
+
+  // o piano escolhido volta com o programa, e o modelado também
+  if (pianos.length > 8) {
+    app.eval('selectLayer("Piano", 0); pianoIndex = 6; pianoStep(1)'); passar(1500);
+    const quer = app.eval('PIANOS[7].path');
+    app.eval('progSave(0, 3, "Amostra"); pianoIndex = 0; pianoStep(-1); pianoStep(1)'); passar(1500);
+    app.eval('progSave(0, 4, "Modelo"); pianoIndex = 7; pianoStep(1)'); passar(1500);
+    app.eval('openProgram(0, 3)'); passar(1500);
+    ok(estado().a == quer && estado().m == 0 && estado().l2.includes(app.eval('PIANOS[7].nome')), 'STORE guarda o piano de amostras e o LOAD devolve');
+    app.eval('openProgram(0, 4)'); passar(1500);
+    ok(estado().m == 1, 'STORE guarda o piano modelado e o LOAD devolve');
+  }
 
   // disco que não grava: a tela avisa e o programa não aparece como gravado
   cfg.discoCheio = true;
@@ -51,10 +93,10 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
 };
 if (require.main === module) {
   const programa = (i) => ({
-    nome: `Prog ${i}`, cat: 'Pop', origem: 'backup.ns4b', pianos: ['', ''], amostras: ['', '', ''], faltando: [], pianoCat: 'Grand',
-    ns4: { secoes: [i % 2 ? 0 : 1, i % 3 ? 1 : 0, i % 5 ? 0 : 1], pno: [1, 0], syn: [1, 0, 0], niveis: [1, 1, 1, 1, 1, 1, 1], fx: {}, synv: [{}, {}, {}], org: [0, 1].map(() => ({ on: 0, model: 0, db: [8, 8, 8, 0, 0, 0, 0, 0, 0], vib: 0, perc: [0, 0, 0, 0] })) },
+    nome: `Prog ${i}`, cat: 'Pop', origem: 'backup.ns4b', pianos: [i % 4 ? `C:/NORD/P${i % 4}.npno` : '', i % 3 == 1 ? 'C:/NORD/P4.npno' : ''], amostras: [i % 2 ? `C:/NORD/S${i % 5}.nsmp` : '', '', ''], faltando: [], pianoCat: 'Grand',
+    ns4: { secoes: [i % 2 ? 0 : 1, i % 3 ? 1 : 0, i % 5 ? 0 : 1], pno: [1, i % 3 ? 1 : 0], syn: [1, 0, 0], niveis: [1, 1, 1, 1, 1, 1, 1], fx: {}, synv: [{}, {}, {}], org: [0, 1].map(() => ({ on: 0, model: 0, db: [8, 8, 8, 0, 0, 0, 0, 0, 0], vib: 0, perc: [0, 0, 0, 0] })) },
   });
-  const cat = process.argv[2] ? fs.readFileSync(process.argv[2], 'utf8') : JSON.stringify({ token: 'x', pasta: 'C:/NORD', pianos: [], amostras: [], programas: Array.from({ length: 37 }, (_, i) => programa(i)), pacotes: [], erros: [] });
+  const cat = process.argv[2] ? fs.readFileSync(process.argv[2], 'utf8') : JSON.stringify({ token: 'x', pasta: 'C:/NORD', pianos: [1, 2, 3, 4].map((i) => ({ nome: `Piano ${i}`, cat: 'Grand', path: `C:/NORD/P${i}.npno` })), amostras: [0, 1, 2, 3, 4].map((i) => ({ nome: `Cordas ${i}`, cat: 'Strings', path: `C:/NORD/S${i}.nsmp` })), programas: Array.from({ length: 37 }, (_, i) => programa(i)), pacotes: [], erros: [] });
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'kv-prog-'));
   // o catálogo de verdade não cabe na linha de comando: vai por um arquivo
   const cfg = path.join(dir, 'cfg.json');

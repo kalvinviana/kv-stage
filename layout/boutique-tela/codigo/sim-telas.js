@@ -163,7 +163,14 @@ function gravarPreset(f) {
   if (typeof f !== 'string') return cfg.discoCheio ? undefined : gravaEm(f.toString(0));
   const t = cronometro(); t.setTimerCallback(() => { t.stopTimer(); if (ultimoPreset) gravaEm(path.dirname(ultimoPreset) + '/' + f + '.preset'); }); t.startTimer(300);
 }
-function abrirPreset(f) { ultimoPreset = f.toString(0); const o = f.loadAsObject(); for (const c of lista) if (o[c.id] !== undefined) { c.v = copia(o[c.id]); if (c.cb) c.cb.call(c, c, c.v); } }
+// como no HISE 4.1 (ScriptingApiContent.cpp, getCleanedComponentValue): fora dos rótulos, texto volta como número (0);
+// primeiro voltam todos os valores e só depois rodam os callbacks
+function abrirPreset(f) {
+  ultimoPreset = f.toString(0);
+  const o = f.loadAsObject(), voltam = lista.filter((c) => o[c.id] !== undefined);
+  for (const c of voltam) { const v = copia(o[c.id]); c.v = v !== null && typeof v == 'object' || c.tipo == 'label' ? v : Number.parseFloat(v) || 0; }
+  for (const c of voltam) if (c.cb) c.cb.call(c, c, c.v);
+}
 // o quadro que o motor manda para a tela (tools/kv-nord/src/visores.rs). cfg.vivo = {nivel: [8], secao: [4], corte, env: [estágio, valor], fenv, lfo: [fase, valor], hz}
 const atributos = {};
 let nQuadro = 0;
