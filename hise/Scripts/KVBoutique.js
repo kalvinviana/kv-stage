@@ -38,6 +38,7 @@ BqPanel.setPosition(0, 0, 1540, 1236);
 BqPanel.set("saveInPreset", false);
 BqPanel.set("allowCallbacks", "All Callbacks");
 BqPanel.set("visible", false);
+BqPanel.set("opaque", true); // cobre a janela inteira: o STAGE atrás não precisa ser desenhado
 BqPanel.setZLevel("AlwaysOnTop");
 BqPanel.data.hits = [];
 
@@ -538,6 +539,7 @@ inline function bqProgText()
 	t = t.replace("<", "").replace(">", "").trim();
 	return t;
 }
+inline function bqCpu(g, x, y) { bqText(g, "CPU " + fmtNum(Math.round(BQ.cpu), 0) + "%", x, y, 98, 14, true, true, BQ.cpu < 60 ? 0xFF78E68C : BQC.acc, "left"); }
 inline function bqFrame(g, leftTitle, leftItems, leftSel, leftKind)
 {
 	local i = 0;
@@ -567,7 +569,7 @@ inline function bqFrame(g, leftTitle, leftItems, leftSel, leftKind)
 	bqHit(dx + 1290, 12, dx + 1320, 52, "prog", -1, 0);
 	bqHit(dx + 1630, 12, dx + 1660, 52, "prog", 1, 0);
 	bqRR(g, dx + 1670, 12, dx + 1790, 52, 4, 0xFF080808, 0);
-	bqText(g, "CPU " + fmtNum(Math.round(BQ.cpu), 0) + "%", dx + 1682, 22, 104, 14, true, true, BQ.cpu < 60 ? 0xFF78E68C : BQC.acc, "left");
+	if (BQ.pop != "") bqCpu(g, dx + 1682, 22); // sem lista aberta quem mostra é o BqCpu
 	bqText(g, "KV " + BQ_VERSAO, dx + 1802, 22, 112, 16, true, false, 0xFFFFE8E6, "left");
 	// abas
 	bqRect(g, 0, 66, BQG.w, 108, 0xFF18181B);
@@ -2837,6 +2839,9 @@ BqPanel.setPaintRoutine(function(g)
 	// canto de arrastar (três riscos), como no Stage
 	for (d in [7, 13, 19]) bqLine(g, BQG.w - 4, BQG.h - d - 1, BQG.w - d - 1, BQG.h - 4, 0xFFC8C8CE, 2);
 	bqHit(BQG.w - 34, BQG.h - 34, BQG.w, BQG.h, "grip", 0, 0);
+	BqCpu.set("visible", BQ.pop == ""); // com uma lista aberta, a página escurece inteira
+	BqCpu.repaint();
+	if (isDefined(HOOK.visores)) HOOK.visores(); // o visor ao vivo que não é desta página sai junto com o desenho antigo
 });
 
 // ---------- ações ----------
@@ -3009,6 +3014,19 @@ const var BqFind = Content.addLabel("BqFind", 0, 0);
 BqFind.set("parentComponent", "BqPanel");
 inline function bqFindPos() { BqFind.setPosition((BQG.w - 404) * BQS + 2, BQOY + 72 * BQS + 2, 200 * BQS - 4, 32 * BQS - 4); }
 bqFindPos();
+// o número da CPU muda o tempo todo: fica num painel só dele, para não redesenhar a página inteira
+const var BqCpu = Content.addPanel("BqCpu", 0, 0);
+BqCpu.set("parentComponent", "BqPanel");
+BqCpu.set("saveInPreset", false);
+BqCpu.set("enabled", false); // o clique passa para a BOUTIQUE
+BqCpu.set("opaque", true);
+BqCpu.setPaintRoutine(function(g)
+{
+	g.fillAll(0xFF080808);
+	bqCpu(g, 6, 6);
+});
+inline function bqCpuPos() { BqCpu.setPosition(Math.round((BQG.w - 244) * BQS), Math.round(BQOY + 16 * BQS), Math.round(108 * BQS), Math.round(32 * BQS)); }
+bqCpuPos();
 BqFind.set("editable", true);
 BqFind.set("saveInPreset", false);
 BqFind.set("text", "");
@@ -3045,6 +3063,7 @@ inline function bqTamanho(w, h)
 	BQG.x1 = BQG.w - 320;
 	BqPanel.setPosition(0, 0, w, h);
 	bqFindPos();
+	bqCpuPos();
 	Content.setWidth(w);
 	Content.setHeight(h);
 }
@@ -3248,10 +3267,10 @@ BqPanel.setTimerCallback(function()
 	var c = Engine.getCpuUsage();
 	for (j = 0; j < kvValues.length; j++) s += kvValues[j] * (1 + (j % 7));
 	if (BQ.msgT > 0) { BQ.msgT = BQ.msgT - 1; if (BQ.msgT == 0) { BQ.msg = ""; s += 0.5; } }
-	if (s != BQ.sum || Math.abs(c - BQ.cpu) >= 1.0)
+	if (!BQ.palco && Math.abs(c - BQ.cpu) >= 1.0) { BQ.cpu = c; BqCpu.repaint(); }
+	if (s != BQ.sum)
 	{
 		BQ.sum = s;
-		if (!BQ.palco) BQ.cpu = c;
 		this.repaint();
 	}
 });
@@ -3280,6 +3299,7 @@ inline function bqOpen(tab)
 	BqPanel.set("visible", true);
 	BqPanel.repaint();
 	BqPanel.startTimer(500);
+	EditPanel.stopTimer(); // atrás da BOUTIQUE ele não aparece; ao voltar, o editOpen liga de novo
 }
 // o botão ABRIR BOUTIQUE é criado no KVMotor.js, com o resto do rodapé do EDITAR
 inline function onBqOpenBtn(component, value)
@@ -3496,6 +3516,23 @@ inline function vivoConta()
 		else if (e == 2) VIVO.env[i].t = Math.min(0.6, VIVO.env[i].t + VIVO_DT);
 	}
 }
+// o visor que ficou de outra página (ou de outro lugar da mesma) não pode continuar por cima do desenho novo
+inline function vivoArruma()
+{
+	local i = 0;
+	local P = 0;
+	local d = 0;
+	for (i = 0; i < 4; i++)
+	{
+		P = VIVO_P[i];
+		if (!P.get("visible")) continue;
+		if (i >= VIVO.vis.length) { P.set("visible", false); continue; }
+		d = VIVO.vis[i];
+		if (P.data.d.tipo != d.tipo || P.data.d.title != d.title || P.data.d.x != d.x || P.data.d.y != d.y || P.data.d.w != d.w || P.data.d.h != d.h)
+			P.set("visible", false);
+	}
+}
+HOOK.visores = function() { vivoArruma(); };
 inline function vivoPasso()
 {
 	local m = vivoModo();
@@ -3507,7 +3544,7 @@ inline function vivoPasso()
 	{
 		VIVO.modo = m;
 		KV.setAttribute(KVP_VISORES, m);
-		for (i = 0; i < 4; i++) VIVO_P[i].set("visible", false);
+		if (m < 2) for (i = 0; i < 4; i++) VIVO_P[i].set("visible", false);
 	}
 	// se o HISE mudar o tamanho (ao trocar a placa de som, por exemplo), pede de novo em vez de dar erro
 	if (VIVO_RB.getReadBuffer().length != 1024) { VIVO_RB.setRingBufferProperties({"BufferLength": 1024, "NumChannels": 1}); return; }
