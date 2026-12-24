@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.38.4** (23/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.38.5** (23/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -68,6 +68,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] Nada do STAGE por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas: nem luz, nem clique que passa para trás (0.38.5)
 - [ ] Trocas de tela inteiras, sem pedaços da anterior, no EDITAR, na BOUTIQUE, no SETTINGS e na volta ao STAGE (0.38.4)
 - [ ] PROGRAM 1 respondendo no primeiro clique, tela principal sem nome de seção desligada e BOUTIQUE sem luzes por cima (0.38.3)
 - [ ] Listas das telas pretas abrindo com os itens (e a busca pelo teclado), botões do SETTINGS bem visíveis e as luzes sem passar por cima do EDITAR (0.38.2)
@@ -101,7 +102,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-65 tarefas pendentes (53 no PC, 4 esperando decisão sua, 8 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 32 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+66 tarefas pendentes (55 no PC, 4 esperando decisão sua, 7 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -114,12 +115,13 @@ Prioridade alta:
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
+- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Testar no PC)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
 - Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC)
 - Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC)
-- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Em andamento)
+- Ver no PC, tocando com tudo ligado: nenhuma luz por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas, e o botão "<" dos PROGRAMAS NORD sem mexer no synth que está atrás (Testar no PC)
 
 <!-- pendencias:fim -->
 
@@ -179,7 +181,7 @@ O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nor
 copia os scripts e as imagens para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se o GitHub ainda
 estiver gerando a dll desta versão, ele espera antes de trocar qualquer coisa. Se nada mudou desde o
 último backup, não cria outro. Ele também corrige onze arquivos do HISE em `C:\KV\hise410`, para o X fechar o programa sem áudio e para o
-programa abrir com som quando o driver está ocupado, a tela acompanhar o maximizar e cada tela aparecer inteira ao trocar (`build/Corrigir-HISE.ps1`; `-Desfazer` volta como era). Ele não compila o nó nem gera o `.exe`.
+programa abrir com som quando o driver está ocupado, a tela acompanhar o maximizar e cada tela aparecer inteira ao trocar e as janelas ficarem sempre na frente (`build/Corrigir-HISE.ps1`; `-Desfazer` volta como era). Ele não compila o nó nem gera o `.exe`.
 
 ### 2. Nó do HISE
 
@@ -468,7 +470,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
-| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), luzes e visores ao vivo (`testar-aovivo.js`), abertura no SETTINGS com o OTIMIZAR O PC (`testar-abertura.js`), sombras cortadas (`sombras.py`), gravação e abertura dos programas (`testar-programas.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
+| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), luzes e visores ao vivo (`testar-aovivo.js`), peças do STAGE por cima das janelas (`testar-sobreposicao.js`), abertura no SETTINGS com o OTIMIZAR O PC (`testar-abertura.js`), sombras cortadas (`sombras.py`), gravação e abertura dos programas (`testar-programas.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |

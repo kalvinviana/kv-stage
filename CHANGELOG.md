@@ -7,8 +7,18 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **`kv-golden ensaio`:** toca sempre a mesma sequência de notas, forças e pedais e mede volume por força, faixa de teclas, soltura tecla a tecla, os três pedais e o meio pedal, nota repetida, ataque, queda, timbre e afinação. Cada teste sai APROVADO, OUVIR ou REPROVADO.
 - **Fora do motor também:** a sequência sai em MIDI, e o mesmo medidor lê a gravação de um VST ou de um teclado e compara com o KV, numa página com gráficos.
 - **Efeitos e IRs:** `ensaio efeitos` toca o mesmo som sem e com cada um dos 35 efeitos do KV e mede volume, equalização, cauda, repetições, modulação, compressão e largura; `ensaio efeito` faz o mesmo com gravações de fora, e `ensaio ir` mede arquivos de IR. Os efeitos do KV passaram todos.
-- **Medido nos 33 motores:** no CP-70 e no CP-80 as teclas do Fá 6 para cima continuam soando depois de soltar (no Wurlitzer, o Dó 7), e o piano de amostras não tem sostenuto nem una corda. Viraram as tarefas 144 e 145; nada disso foi mudado aqui.
+- **Medido nos 33 motores:** no CP-70 e no CP-80 as teclas do Fá 6 para cima continuam soando depois de soltar (no Wurlitzer, o Dó 7), e o piano de amostras não tem sostenuto nem una corda. Viraram as tarefas 146 e 147; nada disso foi mudado aqui.
 - O motor, o som e os parâmetros não mudam.
+
+## 0.38.5 (23/12/2026, PR #141): nada do STAGE por cima das janelas
+- Pedido do Kalvin (23/12), com foto da luz do PNO A por cima do SETTINGS: revisar todos os painéis e as sobreposições.
+- **Causa geral:** ao montar a tela, o HISE esquecia quais painéis ficam sempre na frente (`setZLevel`). Valia então a ordem do projeto salvo, e nela toda peça criada depois vai para a frente de tudo. Por isso o defeito voltava a cada peça nova.
+- **Correção no HISE** (`build/Corrigir-HISE.ps1`, em dois arquivos do `hise410`): a ordem pedida pelos scripts é aplicada quando a tela é montada. As quatro listas das telas pretas também passaram a pedir a frente.
+- **Não eram só as luzes:** as áreas de clique do STAGE também ficavam por cima, invisíveis. No SETTINGS, o botão "<" dos PROGRAMAS NORD trocava o ACENTO do arpejo do synth que estava atrás; no EDITAR do piano, dois knobs do AMP abriam outra coisa.
+- **Luzes dos faders:** a que tem uma janela por cima (EDITAR, SETTINGS ou BOUTIQUE) sai da tela, pela posição dela, e volta quando a janela fecha.
+- **Revisão:** 101 janelas e abas abertas no KVStage compilado para Linux, com todas as peças do STAGE pintadas de rosa. Antes, o rosa aparecia em todas as páginas do EDITAR e no SETTINGS; agora, em nenhuma.
+- **Teste novo, em todo PR:** `tools/qa/testar-sobreposicao.js` abre 29 telas com tudo tocando, supõe a pior ordem possível e acusa qualquer peça que possa ficar por cima.
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`** (a primeira exportação demora mais, porque recompila o HISE); o nó continua o mesmo.
 
 ## Sem versão nova (23/12/2026, PR #136): som mudo ao trocar de piano conferido
 - A tarefa 133 (correção da 0.36.2, PR #125) está feita. O motor, o som, os parâmetros e as telas não mudam.

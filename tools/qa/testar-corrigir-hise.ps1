@@ -12,7 +12,10 @@ $base = 'https://raw.githubusercontent.com/christophhart/HISE/4.1.0/'
 
 $arquivos = @([regex]::Matches([IO.File]::ReadAllText($script), "Arquivo = 'hise410/([^']+)'") | ForEach-Object { $_.Groups[1].Value })
 if ($arquivos.Count -lt 5) { throw "esperava 5 arquivos ou mais no Corrigir-HISE.ps1, achei $($arquivos.Count)" }
-if (@($arquivos | Select-Object -Unique).Count -ne $arquivos.Count) { throw 'dois itens mudam o mesmo arquivo: o .original do segundo guardaria o arquivo ja mudado' }
+$itens = $arquivos.Count
+$marcas = @([regex]::Matches([IO.File]::ReadAllText($script), "Arquivo = 'hise410/([^']+)'\s+Marca\s+= '([^']+)'") | ForEach-Object { $_.Groups[1].Value + ' ' + $_.Groups[2].Value })
+if ($marcas.Count -ne $itens -or @($marcas | Select-Object -Unique).Count -ne $itens) { throw 'dois itens do mesmo arquivo com a mesma marca: o segundo nunca entraria' }
+$arquivos = @($arquivos | Select-Object -Unique)
 
 function Marcas { $arquivos | ForEach-Object { (Get-FileHash (Join-Path $raiz "hise410/$_")).Hash } }
 function Rodar([string]$oque, [switch]$Desfazer) {
@@ -30,11 +33,12 @@ try {
     Rodar 'corrigir'
     $depois = Marcas
     for ($i = 0; $i -lt $arquivos.Count; $i++) { if ($antes[$i] -eq $depois[$i]) { throw "$($arquivos[$i]) nao mudou" } }
+    foreach ($m in $marcas) { $f, $marca = $m -split ' ', 2; if (-not [IO.File]::ReadAllText((Join-Path $raiz "hise410/$f")).Contains($marca)) { throw "faltou '$marca' em $f" } }
     Rodar 'corrigir de novo'
     if (Compare-Object $depois (Marcas) -SyncWindow 0) { throw 'rodar de novo mudou algum arquivo' }
     Rodar 'desfazer' -Desfazer
     if (Compare-Object $antes (Marcas) -SyncWindow 0) { throw 'desfazer nao voltou os arquivos como eram' }
-    Write-Host "OK: $($arquivos.Count) correcoes entram no HISE 4.1.0 e se desfazem"
+    Write-Host "OK: $itens correcoes em $($arquivos.Count) arquivos entram no HISE 4.1.0 e se desfazem"
 } finally {
     if (Test-Path $raiz) { Remove-Item -Recurse -Force $raiz }
 }

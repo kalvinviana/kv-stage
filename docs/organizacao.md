@@ -18,7 +18,7 @@ PC**, pelo `build/Atualizar-Tudo.ps1` (que chama o `build/Atualizar-KV.ps1`).
 |---|---|
 | `kv-stage` | O repositório, sempre no main. Não editar aqui: a mudança vem pelo `git pull` |
 | `KVStage` | O projeto do HISE: é o que se abre no HISE e onde sai o `KVStage.exe` |
-| `hise410` | O HISE 4.1.0 usado para compilar o nó e o `.exe`, com correções nossas: o X fecha sem áudio, o programa abre com o driver ocupado, a tela acompanha o maximizar e cada tela aparece inteira ao trocar (`build/Corrigir-HISE.ps1`) |
+| `hise410` | O HISE 4.1.0 usado para compilar o nó e o `.exe`, com correções nossas: o X fecha sem áudio, o programa abre com o driver ocupado, a tela acompanha o maximizar e cada tela aparece inteira ao trocar e as janelas ficam na frente (`build/Corrigir-HISE.ps1`) |
 | `HISE` | Outra cópia do HISE (clone do Git). O último projeto gerado (21/12/2026) não usa esta |
 | `ferramentas` | Programas de teste e atalhos do Modo Show |
 | `Biblioteca` | Catálogo da biblioteca Nord e patches de DX7 |
