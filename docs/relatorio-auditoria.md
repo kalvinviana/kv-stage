@@ -107,7 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| sem versão | 23/12/2026 | #139 | — | — | testes programados para qualquer som |
+| sem versão | 23/12/2026 | #140 | — | — | testes programados para qualquer som |
 | sem versão | 23/12/2026 | #138 | — | — | menos calor com o KV Stage aberto |
 | 0.38.4 | 23/12/2026 | #137 | — | — | cada tela aparece inteira ao trocar |
 | sem versão | 23/12/2026 | #132 | — | — | o otimizador não perde mais o plano de energia |

@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (23/12/2026, PR #139): testes programados para qualquer som
+## Sem versão nova (23/12/2026, PR #140): testes programados para qualquer som
 - Pedido do Kalvin (23/12): testes programados para saber como o motor de som funciona, que sirvam para comparar com qualquer outro instrumento.
 - **`kv-golden ensaio`:** toca sempre a mesma sequência de notas, forças e pedais e mede volume por força, faixa de teclas, soltura tecla a tecla, os três pedais e o meio pedal, nota repetida, ataque, queda, timbre e afinação. Cada teste sai APROVADO, OUVIR ou REPROVADO.
 - **Fora do motor também:** a sequência sai em MIDI, e o mesmo medidor lê a gravação de um VST ou de um teclado e compara com o KV, numa página com gráficos.
