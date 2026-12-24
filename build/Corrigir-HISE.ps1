@@ -1,9 +1,10 @@
 ﻿<#
-KV Stage - corrige no codigo do HISE do PC quatro defeitos que aparecem no KVStage.exe:
+KV Stage - corrige no codigo do HISE do PC cinco defeitos que aparecem no KVStage.exe:
   1. O X da janela nao fechava o programa quando o audio estava parado.
   2. Com o driver de audio ocupado, o programa abria mudo e preso num aviso ("could not be opened").
   3. Ao maximizar, a tela ficava no canto; ao restaurar, saia cortada.
   4. Ao trocar de tela, pedacos da tela anterior ficavam um instante e depois saiam.
+  5. Pecas do STAGE (as luzes dos faders) apareciam por cima do EDITAR, do SETTINGS e da BOUTIQUE.
 
 Como rodar (o Atualizar-KV.ps1 ja roda este script sozinho):
   powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Corrigir-HISE.ps1
@@ -25,7 +26,10 @@ tamanho dela (maximizar, restaurar), a tela cresce ou encolhe ate caber e fica n
 A troca de tela: as pecas mudavam numa batida do relogio e o desenho de cada painel chegava em outra. Agora
 tudo espera a linha dos scripts terminar (no maximo 0,15 s) e aparece de uma vez.
 
-Muda onze arquivos em hise410\hi_core, hise410\hi_frontend e hise410\hi_scripting. Nao precisa compilar o HISE de novo: o codigo dele entra no
+A ordem das janelas: o pedido de ficar na frente (setZLevel) se perdia, porque vinha antes de a tela existir.
+Agora ele e guardado e vale quando a tela e montada.
+
+Muda doze arquivos em hise410\hi_core, hise410\hi_frontend e hise410\hi_scripting. Nao precisa compilar o HISE de novo: o codigo dele entra no
 KVStage.exe quando voce exporta. O original de cada um fica guardado ao lado, com .original no nome.
 Sai com 0 se os arquivos estao certos (corrigidos agora ou antes) e com 1 se algum nao deu.
 #>
@@ -211,6 +215,53 @@ $correcoes = @(
 
 				tl->resized();
 			}
+'@
+    },
+    @{
+        Nome    = 'janela na frente: ordem guardada'
+        Arquivo = 'hise410/hi_scripting/scripting/api/ScriptingApiContent.h'
+        Marca   = 'KV Stage: ordem das janelas'
+        Antes   = @'
+		void removeZLevelListener(ZLevelListener* l)
+'@
+        Depois  = @'
+		// KV Stage: ordem das janelas (build/Corrigir-HISE.ps1). O setZLevel do onInit vem antes de a
+		// tela existir e se perdia: quem monta a tela pede a ordem guardada com esta funcao.
+		void mandaZLevel()
+		{
+			if (currentZLevel == ZLevelListener::ZLevel::Default)
+				return;
+
+			for (auto l : zLevelListeners)
+			{
+				if (l != nullptr)
+					l->zLevelChanged(currentZLevel);
+			}
+		}
+
+		void removeZLevelListener(ZLevelListener* l)
+'@
+    },
+    @{
+        Nome    = 'janela na frente: ao montar a tela'
+        Arquivo = 'hise410/hi_scripting/scripting/components/ScriptingContentComponent.cpp'
+        Marca   = 'KV Stage: ordem das janelas'
+        Antes   = @'
+			addChildComponent(newComponent);
+			newComponent->setVisible(sc->isShowing(false));
+		}
+	}
+'@
+        Depois  = @'
+			addChildComponent(newComponent);
+			newComponent->setVisible(sc->isShowing(false));
+		}
+	}
+
+	// KV Stage: ordem das janelas (build/Corrigir-HISE.ps1). Sem isto o EDITAR, o SETTINGS e a BOUTIQUE
+	// ficavam atras de toda peca nova do painel, que o HISE poe no fim da lista.
+	for (int i = 0; i < contentData->components.size(); i++)
+		contentData->components[i]->mandaZLevel();
 '@
     },
     @{
@@ -627,6 +678,7 @@ foreach ($c in $correcoes) {
     $texto = $latin1.GetString([IO.File]::ReadAllBytes($arquivo))
     if ($texto.Contains($c.Marca)) { Write-Host "   OK: $($c.Nome): ja esta corrigido no codigo do HISE" -ForegroundColor Green; continue }
 
+    $jaTinha = $texto.Contains('KV Stage: ')
     $crlf = $texto.Contains("`r`n")
     if ($crlf) { $texto = $texto.Replace("`r`n", "`n") }
     $antes = $c.Antes.Replace("`r`n", "`n")
@@ -639,7 +691,8 @@ foreach ($c in $correcoes) {
     }
     $texto = $texto.Substring(0, $pos) + $depois + $texto.Substring($pos + $antes.Length)
     if ($crlf) { $texto = $texto.Replace("`n", "`r`n") }
-    Copy-Item -Force $arquivo $original
+    # dois itens podem mudar o mesmo arquivo: o .original e sempre o do HISE, sem correcao nenhuma
+    if (-not ((Test-Path $original) -and $jaTinha)) { Copy-Item -Force $arquivo $original }
     [IO.File]::WriteAllBytes($arquivo, $latin1.GetBytes($texto))
     Write-Host "   OK: $($c.Nome): corrigido no codigo do HISE. Vale depois de exportar o KVStage.exe" -ForegroundColor Green
 }

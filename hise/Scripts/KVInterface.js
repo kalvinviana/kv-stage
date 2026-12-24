@@ -314,7 +314,7 @@ Keyboard.setPosition(94, 1098, 1090, 122);
 Keyboard.set("ContentType", "Keyboard");
 
 // ---------- luzes ao lado dos faders: acendem com o som (ver "ao vivo" no fim do KVBoutique.js) ----------
-// ficam aqui, antes das janelas do KVMotor.js, para o EDITAR e o SETTINGS cobrirem as luzes
+// peça nova o HISE põe por cima de tudo, seja qual for o lugar dela aqui: quem cobre o STAGE precisa de setZLevel
 const var LUZ_POS = [[644, 98], [722, 98], [55, 450], [119, 450], [183, 450], [247, 450], [79, 820], [154, 820]];
 const var LUZES = [];
 for (i = 0; i < 8; i++)

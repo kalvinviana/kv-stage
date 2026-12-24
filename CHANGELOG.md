@@ -2,6 +2,16 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.38.5 (23/12/2026, PR #141): nada do STAGE por cima das janelas
+- Pedido do Kalvin (23/12), com foto da luz do PNO A por cima do SETTINGS: revisar todos os painéis e as sobreposições.
+- **Causa geral:** ao montar a tela, o HISE esquecia quais painéis ficam sempre na frente (`setZLevel`). Valia então a ordem do projeto salvo, e nela toda peça criada depois vai para a frente de tudo. Por isso o defeito voltava a cada peça nova.
+- **Correção no HISE** (`build/Corrigir-HISE.ps1`, em dois arquivos do `hise410`): a ordem pedida pelos scripts é aplicada quando a tela é montada. As quatro listas das telas pretas também passaram a pedir a frente.
+- **Não eram só as luzes:** as áreas de clique do STAGE também ficavam por cima, invisíveis. No SETTINGS, o botão "<" dos PROGRAMAS NORD trocava o ACENTO do arpejo do synth que estava atrás; no EDITAR do piano, dois knobs do AMP abriam outra coisa.
+- **Luzes dos faders:** a que tem uma janela por cima (EDITAR, SETTINGS ou BOUTIQUE) sai da tela, pela posição dela, e volta quando a janela fecha.
+- **Revisão:** 101 janelas e abas abertas no KVStage compilado para Linux, com todas as peças do STAGE pintadas de rosa. Antes, o rosa aparecia em todas as páginas do EDITAR e no SETTINGS; agora, em nenhuma.
+- **Teste novo, em todo PR:** `tools/qa/testar-sobreposicao.js` abre 29 telas com tudo tocando, supõe a pior ordem possível e acusa qualquer peça que possa ficar por cima.
+- O motor, o som e os parâmetros não mudam. **Precisa exportar o `.exe`** (a primeira exportação demora mais, porque recompila o HISE); o nó continua o mesmo.
+
 ## Sem versão nova (23/12/2026, PR #136): som mudo ao trocar de piano conferido
 - A tarefa 133 (correção da 0.36.2, PR #125) está feita. O motor, o som, os parâmetros e as telas não mudam.
 - **Na nuvem:** com o KVStage completo e a 0.37.1, 24 trocas de piano pela tela com notas presas, sem erro do motor e sem o som parar. O STORE gravou A03 e A04, e os dois voltaram com o piano certo depois de fechar e abrir.
