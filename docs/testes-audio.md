@@ -88,7 +88,8 @@ kv-golden ensaio ir pasta-de-irs              # cauda por banda, atraso inicial 
 ```
 
 O melhor som para isso é um synth simples e parado, seco. Do efeito com movimento lento (menos de 0,2 Hz) não sai a
-velocidade. Com delay ou reverb, balanço abaixo de 0,6 Hz não é contado como modulação: é o acorde se somando.
+velocidade. Com delay ou reverb ligado não há medida de modulação, e com delay não há medida de cauda: meça um efeito por
+vez.
 
 ## Matriz (`tests/matriz_audio.rs`)
 

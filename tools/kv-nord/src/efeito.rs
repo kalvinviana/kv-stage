@@ -168,16 +168,18 @@ pub fn medir(nome: &str, seco: &[f32], com: &[f32]) -> Result<Efeito, String> {
         if k == 0 { seca = s.vol(t, t + 0.05); }
     }
     let tem = v[0][0] > seca + 6.0 && v[0][0] > -90.0;
-    let rt = [0, 1, 2, 3].map(|i| if tem { rt60(&v[i], passo, CHAO + 10.0) } else { None });
+    // com repetições, a queda é a delas, em degraus
+    let eco = eco(&s, &c);
+    let delay = eco.as_ref().is_some_and(|e| e.0 > 30.0);
+    let rt = [0, 1, 2, 3].map(|i| if tem && !delay { rt60(&v[i], passo, CHAO + 10.0) } else { None });
 
     // modulação: quanto o efeito levanta ou abaixa o som, de 10 em 10 ms, em cada lado
     let g: Vec<Vec<f64>> = (0..2).map(|q| canal(&c, q, a, b, 0.01).iter().zip(canal(&s, q, a, b, 0.01)).map(|(x, y)| x - y).collect()).collect();
     let r = [ritmo(&g[0], 0.01), ritmo(&g[1], 0.01)];
     let forte = if r[1].db > r[0].db { r[1] } else { r[0] };
-    // com repetições ou cauda, o som do acorde vai se somando devagar: isso não é modulação
-    let eco = eco(&s, &c);
-    let lento = if eco.is_some() || tem { 0.6 } else { 0.0 };
-    let balanco = (forte.db > 1.0 && forte.certeza > 0.5 && forte.hz > lento).then_some(forte);
+    // repetição ou cauda enche as quedas do próprio acorde, e a conta veria um balanço que não existe
+    let parado = eco.is_some() || tem;
+    let balanco = (forte.db > 1.0 && forte.certeza > 0.5 && !parado).then_some(forte);
     let lados = {
         let m = [0, 1].map(|q| g[q].iter().sum::<f64>() / g[q].len() as f64);
         let (mut ab, mut aa, mut bb) = (0.0, 1e-12, 1e-12);
@@ -198,7 +200,7 @@ pub fn medir(nome: &str, seco: &[f32], com: &[f32]) -> Result<Efeito, String> {
         }
     }
     let medio: Vec<f64> = (0..nq).map(|k| o.iter().map(|l| l[k]).sum::<f64>() / o.len() as f64).collect();
-    let timbre = o.iter().map(|l| ritmo(&l.iter().zip(&medio).map(|(x, y)| x - y).collect::<Vec<_>>(), ho)).filter(|r| r.db > 1.5 && r.certeza > 0.4 && r.hz > lento).max_by(|x, y| (x.db * x.certeza).total_cmp(&(y.db * y.certeza)));
+    let timbre = o.iter().map(|l| ritmo(&l.iter().zip(&medio).map(|(x, y)| x - y).collect::<Vec<_>>(), ho)).filter(|r| r.db > 1.5 && r.certeza > 0.4 && !parado).max_by(|x, y| (x.db * x.certeza).total_cmp(&(y.db * y.certeza)));
 
     let ganho = |i: usize| { let t = ESCADA + i as f64; c.vol(t + 0.02, t + 0.7) - s.vol(t + 0.02, t + 0.7) };
     let larg = |s: &Som| {
