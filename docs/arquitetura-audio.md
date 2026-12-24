@@ -8,6 +8,9 @@
 
 ## Caminho do som (um bloco)
 
+Antes do motor, a força de cada nota passa pela curva do teclado escolhido no SETTINGS (`kvForcaNota`, no `KVMotor.js`;
+[`curvas-de-forca.md`](curvas-de-forca.md)). No Padrao ela não muda.
+
 `KvEngine::render_add` corta o bloco onde há rampa de volume ou troca de SOBREAMOSTRAGEM e chama `render_block`:
 
 1. **Trabalhos independentes, divididos entre os núcleos** (desde a 0.18.0): cada camada do synth, o órgão inteiro e o piano inteiro rodam em paralelo (`pool.rs`). A soma é feita depois, sempre na mesma ordem, então o som é o mesmo bit a bit com qualquer número de núcleos.

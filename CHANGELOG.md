@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (24/12/2026, PR #145): manutenção, sexta rodada
+- Rodada automática depois de 11 PRs juntados (#132, #134 e #136 a #144). O motor, o som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta o mesmo que na 0.38.2, com o REALISMO desligado e no Cheio.
+- **Código:** saiu uma variável vazia da BOUTIQUE, e a explicação do PANIC no motor voltou para o lugar dela.
+- **Documentos:** `docs/arquitetura-audio.md` mostra onde entra a curva de força do teclado (0.39.0).
+- **Regra nova, combinada com o Kalvin em 23/12:** a manutenção apaga os ramos que já entraram no main e junta o próprio PR sem pedir, com os testes passados e o som igual (`docs/manutencao.md`).
+
 ## Sem versão nova (24/12/2026, PR #144): repetição e cauda curta certas no ensaio de efeitos
 - Medido de novo com as gravações do PC: o `kv-golden ensaio efeito` ainda via uma repetição de 10 ms no tremolo e no compressor do Rhodes, e por isso não media o tremolo; um reverb de 0,3 s ficava sem cauda.
 - **Agora:** repetição só conta a partir de 20 ms e se o som sobe de novo; a cauda é conferida 0,15 s depois, e não 0,3 s. O tremolo do Rhodes aparece com 6,1 dB a 0,80 Hz.
