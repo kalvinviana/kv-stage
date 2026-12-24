@@ -16,6 +16,7 @@ O que roda sozinho (no CI a cada PR e com `cargo test --release` aqui), sem o HI
 | kv-golden analisar | volume percebido, pico entre as amostras, estéreo, perda em mono, nível parado, corte e estalos; com duas pastas, acusa só o que não havia | `kv-golden analisar a b` |
 | kv-golden pagina | página para ouvir antes, depois e só a diferença, com a onda e o espectrograma | `kv-golden pagina a b mudou.html` |
 | kv-golden midi | toca um arquivo MIDI num cenário e grava WAV | `kv-golden midi musica.mid saida.wav syn_mode8 Cutoff=3000` |
+| kv-golden ensaio | como um som se comporta: força, faixa de teclas, soltura, pedais, repetição e timbre, no KV ou em outro instrumento ([abaixo](#ensaio-de-um-som)) | `kv-golden ensaio motores piano` |
 | kv-golden simd | as vozes do synth e as contas dos efeitos calculadas juntas ([simd-vozes.md](simd-vozes.md)) dão o mesmo som, bit a bit, nos 3 modos da SOBREAMOSTRAGEM | `kv-golden simd` |
 | kv-aliasing | serrilhado de cada estágio e de cada motor | `kv-aliasing <nota>` |
 | kv-bench | CPU por cenário e por motor | `kv-bench` |
@@ -37,6 +38,40 @@ formato de plugin, que só valem para VST.
 **Limites.** O `analisar` acha um estalo quando ele se destaca do que toca em volta; num som cheio, um estalo pequeno
 passa. O `sujeira` não vê o que dura só a primeira nota, e dois cenários com camadas na mesma nota ficam numa lista de
 conhecidos, porque o volume deles depende da fase entre as camadas.
+
+## Ensaio de um som
+
+Uma sequência fixa de 4,7 minutos de notas, forças e pedais, e as contas que leem a gravação dela. O kv-golden toca no
+motor; qualquer outro instrumento que aceite MIDI (um VST, um teclado gravado pela placa) toca o mesmo arquivo, e os
+dois são medidos do mesmo jeito.
+
+| Parte | O que mede |
+|---|---|
+| `forca` | 17 forças em 3 teclas: volume, formato da curva, a primeira força que soa, saltos entre camadas |
+| `pedais` | sustain antes e depois da nota, meio pedal em 7 posições, sostenuto (CC 66) e una corda (CC 67) |
+| `repetida` | a mesma tecla dez vezes seguidas |
+| `timbre` | 3 notas longas: ataque, queda, 27 faixas de 1/3 de oitava, largura estéreo |
+| `controles` | roda de modulação e pedal de expressão |
+| `soltura` | 17 teclas soltas cedo e seguradas: em quanto tempo calam e quais não têm abafador |
+| `faixa` | as 88 teclas: a primeira e a última que soam, teclas mudas, volume e afinação de cada uma |
+
+```bash
+kv-golden ensaio motores                      # os 33 motores do KV (ou só alguns: ensaio motores piano)
+kv-golden ensaio roteiro ensaio.mid           # o MIDI para tocar em outro instrumento
+kv-golden ensaio tocar kv.wav pno_m1          # o mesmo ensaio no KV (aceita Nome=valor e piano=arquivo)
+kv-golden ensaio medir tipo=eletrico Outro=outro.wav KV=kv.wav pagina.html
+```
+
+Cada teste sai APROVADO, OUVIR ou REPROVADO. O `tipo` diz o que se espera: `acustico` (do Fá 6 para cima as teclas
+não têm abafador e os três pedais agem), `eletrico` (elétricos, digitais, Clavinet e CP: toda tecla cala ao soltar),
+`orgao` (a força não muda o volume) e `livre`. Com mais de um arquivo (até três), o primeiro é a referência dos outros. A página
+tem os gráficos e os números; `.json` grava tudo para outro programa. `partes=forca,pedais` faz só essas, e tem de ser
+igual ao tocar e ao medir. A gravação pode começar até 1 s atrasada em relação ao MIDI.
+
+**Limites.** Sons que mudam ao acaso (granular, ruído, acoplados) dão OUVIR sem ter defeito. Uma tecla muito aguda que
+morre sozinha antes do teste fica sem resposta sobre o abafador. Os testes não rodam no CI como trava: em 23/12/2026 o
+CP-70, o CP-80 e o Wurlitzer ainda reprovam na soltura das teclas agudas, e o piano de amostras não tem sostenuto nem
+una corda.
 
 ## Matriz (`tests/matriz_audio.rs`)
 

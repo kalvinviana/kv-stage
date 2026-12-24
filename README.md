@@ -101,7 +101,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-63 tarefas pendentes (54 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+66 tarefas pendentes (54 no PC, 4 esperando decisão sua, 8 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -120,6 +120,7 @@ Prioridade alta:
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
 - Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC)
 - Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC)
+- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição e timbre, no motor ou em qualquer instrumento que toque MIDI (Em andamento)
 
 <!-- pendencias:fim -->
 
@@ -423,6 +424,7 @@ cargo run --release --bin kv-golden -- render depois    # depois
 cargo run --release --bin kv-golden -- compare antes depois
 cargo run --release --bin kv-golden -- analisar antes depois            # volume, pico, estéreo, estalos
 cargo run --release --bin kv-golden -- pagina antes depois mudou.html  # ouvir e ver o que mudou
+cargo run --release --bin kv-golden -- ensaio motores    # força, soltura, pedais e faixa de teclas de cada motor
 cargo run --release --bin kv-golden -- blocos           # mesmo som com qualquer tamanho de bloco
 ```
 

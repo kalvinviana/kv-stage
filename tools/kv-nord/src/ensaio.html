@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{TITULO}}</title>
+<style>
+:root{color-scheme:light;--bg:#f6f6f5;--s1:#fff;--t1:#191919;--t2:#5f5f5f;--line:#dcdcd9;--c0:#257de0;--c1:#f47230;--c2:#00b894}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--s1:#191919;--t1:#efefef;--t2:#a5a5a5;--line:#333;--c0:#338ced;--c1:#e76624;--c2:#00a888}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t1);font:16px/1.5 system-ui,"Segoe UI",sans-serif}main{max-width:1120px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px}h2{font-size:20px;margin:36px 0 4px}h3{font-size:15px;margin:0 0 6px}p{margin:4px 0 12px;max-width:75ch}.fr{color:var(--t2);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}.rol{overflow-x:auto}td:nth-child(2){white-space:nowrap;font-weight:600}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}.cx{background:var(--s1);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:8px 0 14px}.leg i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--t2);font-size:12px}summary{cursor:pointer;color:var(--t2);font-size:14px;margin-top:8px}
+#dica{position:fixed;pointer-events:none;background:var(--s1);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;display:none;z-index:9}
+</style><main><h1>{{TITULO}}</h1><p class="fr" id="sub"></p><div id="grupos"></div><h2>Gráficos</h2><div class="leg" id="leg"></div><div class="grade" id="graf"></div></main><div id="dica"></div>
+<script>
+const D={{DADOS}};
+const N=["Dó","Dó#","Ré","Ré#","Mi","Fá","Fá#","Sol","Sol#","Lá","Lá#","Si"],tecla=k=>N[k%12]+" "+(Math.floor(k/12)-1);
+const $=id=>document.getElementById(id),el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
+const SIN={APROVADO:"✓ aprovado",OUVIR:"? ouvir",REPROVADO:"✕ reprovado",info:"informação"};
+$("sub").textContent="Todos tocaram as mesmas notas, forças e pedais. "+(D.sons.length>1?"A referência é "+D.sons[0].nome+".":"");
+function tabela(cab,lin){const r=el("div"),t=el("table"),h=el("tr");r.className="rol";cab.forEach(c=>h.append(el("th",c)));t.append(h);lin.forEach(l=>{const q=el("tr");l.forEach(c=>q.append(el("td",c)));t.append(q)});r.append(t);return r}
+D.grupos.forEach(g=>{$("grupos").append(el("h2",g.nome),el("p",g.resumo+"."),tabela(["Teste","Resultado","Medido"],g.itens.map(i=>[i[0],SIN[i[1]],i[2]])))});
+D.sons.forEach((s,i)=>{const e=el("span"),c=el("i");c.style.background=`var(--c${i})`;e.append(c,s.nome);$("leg").append(e)});
+if(D.sons.length<2)$("leg").remove();
+// linhas: cada série é [nome, [[x,y],...]]; y nulo corta a linha
+function graf(titulo,series,un,fx,xs,uni){
+  const P=series.flatMap(s=>s[1]).filter(p=>p[1]!=null);if(!P.length)return;
+  const W=440,H=240,L=46,R=12,T=10,B=28;let a=Math.min(...P.map(p=>p[1])),b=Math.max(...P.map(p=>p[1]));
+  const br=(b-a||1)/4,m=10**Math.floor(Math.log10(br)),st=[1,2,5,10].map(k=>k*m).find(k=>k>=br);a=Math.floor(a/st)*st;b=Math.ceil(b/st)*st;if(a==b)b=a+st;
+  const X=[...new Set(series.flatMap(s=>s[1].map(p=>p[0])))].sort((p,q)=>p-q),x0=X[0],x1=X[X.length-1],px=x=>L+(x-x0)/(x1-x0||1)*(W-L-R),py=y=>T+(b-y)/(b-a)*(H-T-B);
+  let s="";for(let y=a;y<=b+st/2;y+=st)s+=`<path d="M${L} ${py(y)}H${W-R}" stroke="var(--line)"/><text x="${L-6}" y="${py(y)+4}" text-anchor="end">${+y.toFixed(1)}</text>`;
+  xs.forEach((x,i)=>s+=`<text x="${px(x)}" y="${H-8}" text-anchor="${i==0?"start":i==xs.length-1?"end":"middle"}">${fx(x)}</text>`);
+  series.forEach((q,i)=>{let d="",c=false;q[1].forEach((p,j)=>{if(p[1]==null){c=false;return}d+=(c?"L":"M")+px(p[0]).toFixed(1)+" "+py(p[1]).toFixed(1);c=true;const v=q[1][j-1],n=q[1][j+1];if((!v||v[1]==null)&&(!n||n[1]==null))s+=`<circle cx="${px(p[0])}" cy="${py(p[1])}" r="4" fill="var(--c${i})"/>`});s+=`<path d="${d}" fill="none" stroke="var(--c${i})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`});
+  const cx=el("div");cx.className="cx";cx.append(el("h3",titulo));const v=el("div");v.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img">${s}<path class="m" stroke="var(--t2)" d=""/></svg>`;cx.append(v);
+  const g=v.firstChild,m2=g.querySelector(".m"),val=(q,x)=>{const p=q[1].find(p=>p[0]==x);return p&&p[1]!=null?+p[1].toFixed(1)+" "+un:uni||"sem som"};g.setAttribute("aria-label",titulo);
+  g.onpointermove=e=>{const r=g.getBoundingClientRect(),q=(e.clientX-r.left)/r.width*W,x=X.reduce((p,c)=>Math.abs(px(c)-q)<Math.abs(px(p)-q)?c:p),d=$("dica");m2.setAttribute("d",`M${px(x)} ${T}V${H-B}`);d.replaceChildren(el("b",fx(x)),...series.map(s=>el("div",s[0]+": "+val(s,x))));d.style.display="block";d.style.left=Math.min(e.clientX+14,innerWidth-d.offsetWidth-8)+"px";d.style.top=e.clientY+14+"px"};
+  g.onpointerleave=()=>{$("dica").style.display="none";m2.setAttribute("d","")};
+  const de=el("details");de.append(el("summary","Ver os números"),tabela([""].concat(series.map(s=>s[0])),X.map(x=>[fx(x)].concat(series.map(s=>val(s,x))))));cx.append(de);$("graf").append(cx)}
+const S=f=>D.sons.map(s=>[s.nome,f(s)]),A=D.sons[0];
+A.forca.forEach((q,i)=>graf("Volume pela força, "+tecla(q.nota)+" (dBFS)",S(s=>s.forca[i].pontos.map(p=>[p[0],p[1]])),"dB",x=>"força "+x,[1,64,127]));
+if(A.faixa.length)graf("Volume de cada tecla (dBFS)",S(s=>s.faixa.map(p=>[p[0],p[1]?p[2]:null])),"dB",tecla,[21,60,108],"muda");
+if(A.soltura.length)graf("Tempo para calar ao soltar (ms até cair 20 dB)",S(s=>s.soltura.map(p=>[p[0],p[1]])),"ms",tecla,[24,60,108],"não caiu em 1,6 s");
+if(A.meio.length)graf("Meio pedal (dB abaixo da tecla segurada)",S(s=>s.meio.map(p=>[p[0],-p[1]])),"dB",x=>"pedal em "+x,[10,55,110]);
+A.timbre.forEach((q,i)=>graf("Timbre, "+tecla(q.nota)+" (dB do total, por faixa)",S(s=>s.timbre[i].bandas.map((v,k)=>[k,v])),"dB",k=>{const h=40*2**(k/3);return h<1000?Math.round(h)+" Hz":(h/1000).toFixed(1)+" kHz"},[0,13,26]));
+</script></html>

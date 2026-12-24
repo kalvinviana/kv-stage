@@ -2,9 +2,9 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 23/12/2026 às 20:22 (versão 0.38.4). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 23/12/2026 às 21:53 (versão 0.38.4). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**63 pendentes.**
+**66 pendentes.**
 
 ## No PC: tocar, ouvir e atualizar (54)
 
@@ -74,12 +74,15 @@ Planilha: Atualizada em 23/12/2026 às 20:22 (versão 0.38.4). A aba 'O que falt
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (5)
+## No repositório (dá para fazer sem o PC) (8)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
+| 143 | Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição e timbre, no motor ou em qualquer instrumento que toque MIDI | Alta | Em andamento | 4 Motores de síntese | PR #139 | 23/12, pedido do Kalvin ("criar testes programados pra saber como funciona o motor de som"; depois "timbres, motor de synth, organ, IRs, fx, tudo que se refere a áudio"). Feito: teclas, pedais e timbre, com os 33 motores do KV medidos. Falta: testes de efeitos e IRs. |
 | 125 | Deixar o VETOR e o PPG mais leves com o REALISMO ligado | Média | A fazer | 3 Desempenho | main 0.32.3 | 22/12, manutenção: com 12 notas e o REALISMO no Cheio, o VETOR vai de 3,69% para 13,60% de um núcleo na nuvem, e o PPG de 3,17% para 10,31%. No VETOR as instruções sobem só 1,7 vez: provavelmente é espera pela memória na leitura das tabelas das cópias. O som tem de ficar igual. |
 | 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
+| 144 | Teclas agudas do CP-70, CP-80 e Wurlitzer: calar ao soltar, como pediu o Kalvin (só o piano acústico soa livre do Fá 6 para cima) | Média | A fazer | 4 Motores de síntese | — | Achado pelo kv-golden ensaio em 23/12: no CP-70 e no CP-80, 6 das 7 teclas testadas do Fá 6 para cima continuam soando; no Wurlitzer, o Dó 7. Muda o som. |
+| 145 | Pedais do piano de amostras: sostenuto (CC 66) e una corda (CC 67) não fazem nada | Média | A fazer | 4 Motores de síntese | — | Achado pelo kv-golden ensaio em 23/12. O Kalvin pediu todos os pedais do piano funcionando, cada um com a sua função. Muda o som. |
 | 123 | Órgão: camada B sempre na mesma fase da A | Baixa | A fazer | 3 Desempenho | kv-golden sujeira | 22/12: achado pelo kv-golden sujeira. Com as duas camadas do órgão na mesma nota, o volume varia de nota para nota (até uns 4 dB) conforme a hora em que a camada B foi ligada, porque as rodas dela começam em outra fase. Num órgão de verdade as rodas são as mesmas. Muda o som: o Kalvin precisa ouvir antes. |
 | 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |

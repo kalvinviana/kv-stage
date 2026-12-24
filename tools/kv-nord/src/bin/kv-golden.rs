@@ -32,6 +32,12 @@
 //! `kv-golden sujeira [quantos] [filtro]`: abre o cenário num motor que já tocou de tudo e compara com um motor
 //! novo (nota presa, volume e timbre); depois muda parâmetros de outra linha de execução enquanto toca.
 //! `kv-golden midi <arquivo.mid> <saida.wav> [cenário] [Nome=valor...]`: toca um arquivo MIDI no motor.
+//! `kv-golden ensaio`: como um som se comporta (força, faixa de teclas, soltura, pedais, repetição, timbre), no motor
+//! ou em qualquer outro instrumento que toque o mesmo MIDI (src/ensaio.rs, docs/testes-audio.md):
+//! `ensaio roteiro <saida.mid|.json> [partes]`, `ensaio tocar <saida.wav> [cenário] [Nome=valor...] [piano=arquivo]`,
+//! `ensaio medir [tipo=acustico|eletrico|orgao|livre] <nome>=<a.wav> [<nome>=<b.wav>...] [saida.html|.md|.json...]`
+//! (o primeiro é a referência dos outros) e `ensaio motores [filtro] [pasta]` (cada piano, órgão e motor de synth do KV).
+//! `partes=forca,pedais` faz só essas, e tem de ser igual ao tocar e ao medir.
 //! `kv-golden cobertura [filtro]`: parâmetros do motor que nenhum cenário mexe.
 //! Roteiros (dez/2026): o pseudoparâmetro "Roteiro" de cada cenário escolhe o que se toca (arpejo,
 //! pedal, nota repetida, curva de força, pontas do teclado, staccato, trilo, acordes; ver
@@ -465,6 +471,7 @@ fn main() {
             let m = kv_nord::analise::analisar(&out);
             println!("{} acontecimentos, {:.1} s em {}; {:.1} LUFS, pico real {:.1} dBTP", ev.len(), total as f64 / SR as f64, a[3], m.lufs, m.pico_real);
         }
+        "ensaio" => ensaio(&a[2..]),
         "cobertura" => {
             // quais parâmetros do motor nenhum cenário mexe (o kv-golden não veria mudança neles)
             let lista = scenarios();
@@ -483,9 +490,145 @@ fn main() {
             println!("roteiros: {}", ROTEIROS.iter().enumerate().map(|(i, n)| format!("{i} {n}")).collect::<Vec<_>>().join(", "));
         }
         _ => {
-            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|trocas|sujeira|spectrum|relatorio|verificar|medidas|analisar|pagina|midi|cobertura (ver o começo de kv-golden.rs)");
+            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|trocas|sujeira|spectrum|relatorio|verificar|medidas|analisar|pagina|midi|ensaio|cobertura (ver o começo de kv-golden.rs)");
             std::process::exit(2);
         }
+    }
+}
+
+/// Toca o ensaio no motor, com cada acontecimento na amostra exata.
+fn toca_ensaio(e: &mut KvEngine, en: &kv_nord::ensaio::Ensaio) -> Vec<f32> {
+    let sr = kv_nord::ensaio::SR;
+    let total = (en.dur * sr as f64) as usize;
+    let na = |j: usize| en.eventos.get(j).map_or(usize::MAX, |x| (x.0 * sr as f64).round() as usize);
+    let (mut out, mut c, mut j) = (Vec::with_capacity(total * 2), 0, 0);
+    while c < total {
+        while na(j) <= c { tocar(e, en.eventos[j].1); j += 1; }
+        let m = 256.min(total - c).min(na(j) - c);
+        let (mut l, mut r) = ([0f32; 256], [0f32; 256]);
+        e.render_add(&mut l[..m], &mut r[..m]);
+        for i in 0..m { out.push(l[i]); out.push(r[i]); }
+        c += m;
+    }
+    out
+}
+
+use kv_nord::ensaio::Tipo;
+/// (nome, seção, parâmetro que escolhe o motor, valor, o que se espera dele)
+const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 33] = [
+    ("piano-amostras", "Piano", "PianoModel", 0.0, Tipo::Acustico),
+    ("piano-rhodes", "Piano", "PianoModel", 1.0, Tipo::Eletrico),
+    ("piano-suitcase", "Piano", "PianoModel", 2.0, Tipo::Eletrico),
+    ("piano-wurlitzer", "Piano", "PianoModel", 3.0, Tipo::Eletrico),
+    ("piano-clavinet", "Piano", "PianoModel", 4.0, Tipo::Eletrico),
+    ("piano-cp70", "Piano", "PianoModel", 5.0, Tipo::Eletrico),
+    ("piano-cp80", "Piano", "PianoModel", 6.0, Tipo::Eletrico),
+    ("orgao-b3", "Organ", "OrganModel", 0.0, Tipo::Orgao),
+    ("orgao-vox", "Organ", "OrganModel", 1.0, Tipo::Orgao),
+    ("orgao-farfisa", "Organ", "OrganModel", 2.0, Tipo::Orgao),
+    ("orgao-tubos1", "Organ", "OrganModel", 3.0, Tipo::Orgao),
+    ("orgao-tubos2", "Organ", "OrganModel", 4.0, Tipo::Orgao),
+    ("synth-analog", "Synth", "OscMode", 0.0, Tipo::Livre),
+    ("synth-wavetable", "Synth", "OscMode", 1.0, Tipo::Livre),
+    ("synth-fm2", "Synth", "OscMode", 2.0, Tipo::Livre),
+    ("synth-fmx", "Synth", "OscMode", 3.0, Tipo::Livre),
+    ("synth-pd", "Synth", "OscMode", 4.0, Tipo::Livre),
+    ("synth-aditivo", "Synth", "OscMode", 5.0, Tipo::Livre),
+    ("synth-granular", "Synth", "OscMode", 6.0, Tipo::Livre),
+    ("synth-fisico", "Synth", "OscMode", 7.0, Tipo::Livre),
+    ("synth-fm4", "Synth", "OscMode", 8.0, Tipo::Livre),
+    ("synth-ring", "Synth", "OscMode", 9.0, Tipo::Livre),
+    ("synth-dco", "Synth", "OscMode", 10.0, Tipo::Livre),
+    ("synth-ppg", "Synth", "OscMode", 11.0, Tipo::Livre),
+    ("synth-vetor", "Synth", "OscMode", 12.0, Tipo::Livre),
+    ("synth-la", "Synth", "OscMode", 13.0, Tipo::Livre),
+    ("synth-ipd", "Synth", "OscMode", 14.0, Tipo::Livre),
+    ("synth-ensemble", "Synth", "OscMode", 15.0, Tipo::Livre),
+    ("synth-formantes", "Synth", "OscMode", 16.0, Tipo::Livre),
+    ("synth-banco", "Synth", "OscMode", 17.0, Tipo::Livre),
+    ("synth-acoplados", "Synth", "OscMode", 18.0, Tipo::Livre),
+    ("synth-ruido", "Synth", "OscMode", 19.0, Tipo::Livre),
+    ("synth-ressintese", "Synth", "OscMode", 20.0, Tipo::Livre),
+];
+
+fn ensaio(a: &[String]) {
+    use kv_nord::ensaio::*;
+    let sai = |m: String| -> ! { eprintln!("{m}"); std::process::exit(2) };
+    let op = |n: &str| a.iter().find_map(|x| x.strip_prefix(n)?.strip_prefix('='));
+    let partes: Vec<&str> = op("partes").map_or(vec![], |v| v.split(',').collect());
+    if let Some(p) = partes.iter().find(|p| !PARTES.contains(p)) { sai(format!("parte desconhecida: {p} (use {})", PARTES.join(", "))); }
+    let en = Ensaio::novo(&partes);
+    let saida = || a.get(1).filter(|x| !x.contains('=')).unwrap_or_else(|| sai("falta o arquivo de saída".into()));
+    match a.first().map(String::as_str).unwrap_or("") {
+        "roteiro" => {
+            let s = saida();
+            std::fs::write(s, if s.ends_with(".json") { en.json().into_bytes() } else { en.midi() }).unwrap_or_else(|e| sai(format!("{s}: {e}")));
+            println!("{:.0} s de ensaio em {s}", en.dur);
+        }
+        "tocar" => {
+            let s = saida();
+            let mut e = KvEngine::new(SR as f32);
+            for p in a[2..].iter().filter(|p| !p.starts_with("partes=")) {
+                match p.split_once('=') {
+                    Some(("piano", f)) => {
+                        e.load_piano(std::path::Path::new(f));
+                        let t0 = std::time::Instant::now();
+                        while e.piano_status() != kv_nord::piano::STATUS_READY {
+                            if e.piano_status() == kv_nord::piano::STATUS_ERROR || t0.elapsed().as_secs() > 120 { sai(format!("o piano não abriu: {f}")); }
+                            std::thread::sleep(std::time::Duration::from_millis(5));
+                        }
+                    }
+                    Some((k, v)) => e.set_param(idx(k), v.parse().unwrap_or_else(|_| sai(format!("valor inválido: {p}")))),
+                    None => { let (_, c) = scenarios().into_iter().find(|(n, _)| n == p).unwrap_or_else(|| sai(format!("cenário desconhecido: {p}"))); preparar(&e, &c); }
+                }
+            }
+            let o = toca_ensaio(&mut e, &en);
+            let canal = |c: usize| o.iter().skip(c).step_by(2).copied().collect::<Vec<f32>>();
+            kv_nord::wav::write_f32(std::path::Path::new(s), SR as u32, &[&canal(0), &canal(1)]).unwrap_or_else(|e| sai(format!("{s}: {e}")));
+            println!("{:.0} s em {s}", en.dur);
+        }
+        "medir" => {
+            let tipo = op("tipo").map_or(Tipo::Livre, |t| tipo_de(t).unwrap_or_else(|| sai(format!("tipo desconhecido: {t} (acustico, eletrico, orgao, livre)"))));
+            let mut ms = Vec::new();
+            for (n, f) in a[1..].iter().filter_map(|x| x.split_once('=')).filter(|x| x.0 != "tipo" && x.0 != "partes") {
+                let w = kv_nord::wav::read(std::path::Path::new(f)).unwrap_or_else(|e| sai(e));
+                let c: Vec<Vec<f32>> = w.channels.iter().take(2).map(|c| if w.sample_rate as usize == SR { c.clone() } else { kv_nord::wav::resample(c, w.sample_rate, SR as u32) }).collect();
+                let Some(l) = c.first() else { sai(format!("{f}: sem som")) };
+                let r = c.get(1).unwrap_or(l);
+                let x: Vec<f32> = l.iter().zip(r).flat_map(|(a, b)| [*a, *b]).collect();
+                ms.push(medir(n, &x, &en).unwrap_or_else(|e| sai(e)));
+            }
+            if ms.is_empty() || ms.len() > 3 { sai("diga de um a três sons: nome=arquivo.wav".into()); }
+            let g = grupos(&ms, tipo);
+            println!("{}", texto(&g));
+            for f in a[1..].iter().filter(|x| !x.contains('=')) {
+                let t = if f.ends_with(".html") { pagina(&ms.iter().map(|m| m.nome.as_str()).collect::<Vec<_>>().join(" x "), &ms, &g) } else if f.ends_with(".json") { json(&ms, &g) } else { texto(&g) };
+                std::fs::write(f, t).unwrap_or_else(|e| sai(format!("{f}: {e}")));
+            }
+        }
+        "motores" => {
+            std::env::set_var("KV_NUCLEOS", "1");
+            let livres: Vec<&String> = a[1..].iter().filter(|x| !x.contains('=')).collect();
+            let filt = livres.first().map_or("", |x| x.as_str());
+            let pasta = livres.get(1);
+            if let Some(p) = pasta { std::fs::create_dir_all(p).unwrap_or_else(|e| sai(format!("{p}: {e}"))); }
+            let lista: Vec<_> = ENSAIO_MOTORES.iter().filter(|m| m.0.contains(filt)).collect();
+            if lista.is_empty() { sai(format!("nenhum motor com \"{filt}\": {}", ENSAIO_MOTORES.map(|m| m.0).join(", "))); }
+            let r = em_paralelo(lista.len(), |i| {
+                let (nome, secao, param, valor, tipo) = *lista[i];
+                let mut e = KvEngine::new(SR as f32);
+                let mut p: Vec<(String, f32)> = ["Piano", "Synth", "Organ"].iter().map(|s| (format!("{s}On"), (*s == secao) as u8 as f32)).collect();
+                p.push((param.into(), valor));
+                if nome == "piano-amostras" { p.push(("BancoTeste".into(), 1.0)); }
+                preparar(&e, &p);
+                let m = match medir(nome, &toca_ensaio(&mut e, &en), &en) { Ok(m) => m, Err(e) => return format!("## {e}\n\n") };
+                let g = grupos(std::slice::from_ref(&m), tipo);
+                if let Some(p) = pasta { std::fs::write(format!("{p}/{nome}.html"), pagina(nome, &[m], &g)).unwrap_or_else(|e| sai(format!("{p}: {e}"))); }
+                texto(&g)
+            });
+            println!("{}", r.concat());
+        }
+        x => sai(format!("ensaio: use roteiro, tocar, medir ou motores (veio \"{x}\")")),
     }
 }
 
