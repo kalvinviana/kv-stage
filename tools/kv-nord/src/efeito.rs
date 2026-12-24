@@ -129,12 +129,15 @@ fn eco(seco: &Som, com: &Som) -> Option<(f64, Vec<f64>)> {
     }
     crate::synth_engines::fft(&mut br, &mut bi, true);
     let maior = |a: usize, b: usize| (a..b.min(n / 2)).map(|i| (br[i].abs() as f64, i)).fold((0.0, 0), |m, v| if v.0 > m.0 { v } else { m });
+    // de 20 ms em diante: antes disso é o som direto e as primeiras reflexões
     let direto = maior(0, 480).0;
     if direto <= 0.0 { return None; }
-    let (p, d) = maior(SR * 9 / 1000, SR * 21 / 10);
+    let (p, d) = maior(SR / 50, SR * 21 / 10);
     // uma repetição se destaca do que há em volta; a cauda de um reverb, não
     let viz = SR * 6 / 1000;
     let longe = maior(d.saturating_sub(viz * 4).max(480), d - viz.min(d)).0.max(maior(d + viz, d + viz * 4).0);
+    // no começo da busca ainda pode ser a ponta do som direto, que vai caindo: a repetição sobe de novo
+    if p < maior(d - viz, d - viz / 4).0 * 2.0 { return None; }
     if p < direto * 0.03 || p < longe * 4.0 { return None; }
     let r = (1..=6).map(|k| 20.0 * (maior((d * k).saturating_sub(48), d * k + 48).0 / direto).max(1e-3).log10()).take_while(|v| *v > -40.0).collect();
     Some((d as f64 * 1000.0 / SR as f64, r))
@@ -165,13 +168,13 @@ pub fn medir(nome: &str, seco: &[f32], com: &[f32]) -> Result<Efeito, String> {
         let t = GOLPE + 0.35 + k as f64 * passo;
         let (hz, p) = c.espectro(t, 0.05, 4096);
         for (q, f) in v.iter_mut().zip(faixas) { q.push(db(p[(f.0 / hz) as usize..(f.1 / hz) as usize].iter().sum())); }
-        if k == 0 || k == 12 { seca[k / 12] = s.vol(t, t + 0.05); }
+        if k == 0 || k == 6 { seca[k / 6] = s.vol(t, t + 0.05); }
     }
-    // cauda: soa bem mais que o seco logo depois do golpe e continua assim 0,3 s depois (um tremolo só sobe a soltura do som)
-    let tem = v[0][0] > -90.0 && v[0][0] > seca[0] + 6.0 && v[0][12] > -90.0 && v[0][12] > seca[1] + 10.0;
+    // cauda: soa bem mais que o seco logo depois do golpe e continua assim 0,15 s depois (um tremolo só sobe a soltura do som)
+    let tem = v[0][0] > -90.0 && v[0][0] > seca[0] + 6.0 && v[0][6] > -90.0 && v[0][6] > seca[1] + 10.0;
     // com repetições, a queda é a delas, em degraus
     let eco = eco(&s, &c);
-    let delay = eco.as_ref().is_some_and(|e| e.0 > 30.0);
+    let delay = eco.is_some();
     let rt = [0, 1, 2, 3].map(|i| if tem && !delay { rt60(&v[i], passo, CHAO + 10.0) } else { None });
 
     // modulação: quanto o efeito levanta ou abaixa o som, de 10 em 10 ms, em cada lado
@@ -179,7 +182,7 @@ pub fn medir(nome: &str, seco: &[f32], com: &[f32]) -> Result<Efeito, String> {
     let r = [ritmo(&g[0], 0.01), ritmo(&g[1], 0.01)];
     let forte = if r[1].db > r[0].db { r[1] } else { r[0] };
     // repetição ou cauda enche as quedas do próprio acorde, e a conta veria um balanço que não existe
-    let parado = eco.is_some() || tem;
+    let parado = delay || tem;
     let balanco = (forte.db > 1.0 && forte.certeza > 0.5 && !parado).then_some(forte);
     let lados = {
         let m = [0, 1].map(|q| g[q].iter().sum::<f64>() / g[q].len() as f64);
@@ -411,7 +414,21 @@ mod tests {
         assert!(m.rt[0].is_none() && m.balanco.is_none() && m.timbre.is_none(), "{m:?}");
         let tr: Vec<f32> = s.iter().enumerate().map(|(i, v)| v * (1.0 + 0.6 * (std::f64::consts::TAU * (0.8 * t(i) - 0.6)).sin()) as f32).collect();
         let m = medir("trem", &s, &tr).unwrap();
-        assert!(m.rt[0].is_none() && m.timbre.is_none() && m.balanco.is_some_and(|b| (b.hz - 0.8).abs() < 0.03), "{m:?}");
+        assert!(m.eco.is_none() && m.rt[0].is_none() && m.timbre.is_none() && m.balanco.is_some_and(|b| (b.hz - 0.8).abs() < 0.03), "{m:?}");
+    }
+
+    /// Reverb de 0,35 s num som que cala rápido: ainda é cauda.
+    #[test]
+    fn reverb_curto_tem_cauda() {
+        let s = seco();
+        let mut z: u32 = 3;
+        let rv: Vec<f32> = s.iter().enumerate().map(|(i, v)| {
+            z ^= z << 13; z ^= z >> 17; z ^= z << 5;
+            let q = (i / 2) as f64 / SR as f64 - GOLPE - 0.13;
+            v + if q > 0.0 { (0.3 * 10f64.powf(-3.0 * q / 0.35) * (z as f64 / u32::MAX as f64 * 2.0 - 1.0)) as f32 } else { 0.0 }
+        }).collect();
+        let m = medir("curto", &s, &rv).unwrap();
+        assert!(m.rt[0].is_some_and(|r| (r - 0.35).abs() < 0.05), "{:?}", m.rt);
     }
 
     #[test]
