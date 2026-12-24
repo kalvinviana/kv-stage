@@ -3108,7 +3108,6 @@ impl KvEngine {
         }
     }
 
-    /// PANIC: solta todas as notas de todas as seções e camadas.
     /// Depois de um erro no meio do bloco: solta tudo e corta na hora as notas dos pianos, para a
     /// nota que causou o erro não repetir o erro no bloco seguinte.
     pub fn depois_do_erro(&mut self) {
@@ -3120,6 +3119,7 @@ impl KvEngine {
         }
     }
 
+    /// PANIC: solta todas as notas de todas as seções e camadas.
     pub fn panic(&mut self) {
         for s in 0..3 {
             self.all_notes_off(s);

@@ -32,8 +32,10 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
 6. **Organização do GitHub** (pedido de 21/12/2026: "deixar tudo organizado", dentro da manutenção):
    `python3 tools/manutencao/organizar.py --ramos` mostra arquivos repetidos, gerados ou grandes demais, o que está
    na raiz e fora do README, links quebrados e ramos que já entraram no main. O script só mostra. Os arquivos se
-   arrumam no PR da rodada. Um ramo só é apagado com o sim do Kalvin, e só se estiver na lista "já juntados".
-   O acesso do Claude ao GitHub recusa apagar ramo: a resposta da rodada traz o comando para ele rodar no PC.
+   arrumam no PR da rodada. Desde 23/12/2026 os ramos "já juntados" são apagados sem perguntar ("vamos combinar fazer
+   isso sem mais autorizaçao"), se o ramo está no mesmo commit do PR e inteiro no main, e guardando antes a lista com
+   os commits. Ramo sem PR juntado não se apaga. O acesso do Claude ao GitHub recusa apagar ramo: isso é feito pelo PC
+   do Kalvin, quando está ligado.
 7. **Organização do PC** (`C:\KV`): a rotina roda na nuvem e só enxerga o PC quando ele está ligado e a pasta foi
    liberada. Se enxergar, compara o que existe com a lista de `docs/organizacao.md`, sem mudar nada, e diz o que
    sobra. Quem arruma é o `build/Organizar-PC.ps1`, que o Kalvin roda: sem opção ele só simula. Se não enxergar, a
@@ -52,7 +54,9 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
 - **Não mexe em arquivo que outro PR aberto está mudando.**
 - Um PR só, pequeno. O que não couber vira tarefa na planilha.
 - O PR atualiza README, planilha e relatório juntos (`python3 tools/tarefas/gerar.py --planilha`), acrescenta a
-  linha da rodada na tabela abaixo e espera o sim do Kalvin para entrar no main.
+  linha da rodada na tabela abaixo. Desde 23/12/2026 ele entra no main sozinho ("Juntar sozinho daqui em diante"), com
+  todos os testes do GitHub passados e o som igual; o Kalvin é avisado depois. Vale só para o PR da manutenção. Na
+  dúvida, ou se o som, a CPU ou os parâmetros mudarem, pergunta antes.
 - Sem nada para arrumar, o PR leva só a linha da tabela: é ela que mostra que a rodada foi feita.
 
 ## Rodadas
@@ -64,3 +68,4 @@ O foco são os arquivos que mudaram desde a rodada anterior (`git diff <commit d
 | 3 | 22/12/2026 | #110 | cb9f45e | 3,84 bilhões na 0.32.3 com o REALISMO desligado (+1,4%); 4,33 com ele no Cheio (+14%, motivo no CHANGELOG da 0.32.0) | a conta de CPU do PR mede também com o REALISMO; ficha de CPU com ele; números das rodadas 1 e 2 refeitos só com a rotina de áudio | 125 |
 | 4 | 22/12/2026 | #119 | c010f6b | 3,85 bilhões na 0.36.0 com o REALISMO desligado e 4,33 no Cheio (iguais à rodada 3) | pasta `telas/` tirada (54 imagens do teste das telas, 18 MB, que entraram por engano no PR #116); MONO na arquitetura do áudio | tirar `BQI_ROUTE`, sem uso no `KVBoutique.js`, junto com a próxima mudança de tela (sozinha, só faria o GitHub gerar o motor de novo) |
 | 5 | 23/12/2026 | #131 | 0199a64 | 3,85 bilhões na 0.38.2 com o REALISMO desligado e 4,33 no Cheio (iguais à rodada 4) | documentos em dia: número de parâmetros no README, erro no motor e troca de piano na arquitetura do áudio, limites do SFZ | tirar `BQI_ROUTE` do `KVBoutique.js` e pôr o comentário do PANIC de volta em cima de `panic` no `engine.rs`, junto com a próxima mudança de tela ou de motor |
+| 6 | 24/12/2026 | #144 | 9e0e0a0 | 3,85 bilhões na 0.39.0 com o REALISMO desligado e 4,33 no Cheio (iguais à rodada 5) | variável vazia `BQI_ROUTE` tirada do `KVBoutique.js`; comentário do PANIC no lugar no `engine.rs`; curva de força do teclado na arquitetura do áudio; regra dos ramos e de juntar o PR da rodada | nada |
