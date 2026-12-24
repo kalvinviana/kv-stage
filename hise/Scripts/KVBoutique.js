@@ -3314,7 +3314,7 @@ BqOpenBtn.setControlCallback(onBqOpenBtn);
 // 14 = synth inteiro; 20 = piano; 30 = órgão; 40 = saída; 0 = nada (MODO PALCO).
 const var VIVO_DT = 0.033;
 const var VIVO_RB = VIVO.novo ? Synth.getDisplayBufferSource("HardcodedMasterFX1").getDisplayBuffer(0) : 0;
-const var LUZ = {sob: 0, fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
+const var LUZ = {livre: [true, true, true, true, true, true, true, true], fila: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], pico: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], segura: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]};
 const var LUZ_ON = [["PianoOn", "PianoLayerAOn"], ["PianoOn", "PianoLayerBOn"], ["SynthOn", "SynthLayerAOn"], ["SynthOn", "SynthLayerBOn"],
 	["SynthOn", "SynthLayerCOn"], ["SynthOn", "SynthLayerDOn"], ["OrganOn", "OrganLayerAOn"], ["OrganOn", "OrganLayerBOn"]];
 // barrinha laranja: segura meio segundo e cai 6,5 luzes por segundo; com a camada desligada, 3 (bem devagar)
@@ -3350,15 +3350,33 @@ for (i = 0; i < 8; i++)
 		}
 	});
 }
-// no .exe as luzes aparecem na frente da página que está por cima. O EDITAR cobre o PIANO e o SYNTH
-// (as 6 primeiras colunas); a BOUTIQUE cobre tudo. Roda também com a BOUTIQUE aberta.
+// a luz que tem uma janela por cima sai da tela: EDITAR, SETTINGS e BOUTIQUE. A ordem quem garante é o
+// setZLevel das janelas (com a correção do HISE); isto também poupa o desenho do que ninguém vê.
+const var LUZ_JANELAS = [BqPanel, EditPanel, SettingsPanel];
 inline function luzesEsconde()
 {
 	local i = 0;
-	local sob = BqPanel.get("visible") == true ? 8 : (EditPanel.get("visible") == true ? 6 : 0);
-	if (sob == LUZ.sob) return;
-	LUZ.sob = sob;
-	for (i = 0; i < 8; i++) LUZES[i].set("visible", i >= sob);
+	local n = 0;
+	local w = 0;
+	local x = 0;
+	local y = 0;
+	local livre = true;
+	for (i = 0; i < 8; i++)
+	{
+		livre = true;
+		x = LUZ_POS[i][0] - 2;
+		y = LUZ_POS[i][1] - 3;
+		for (n = 0; n < 3; n++)
+		{
+			w = LUZ_JANELAS[n];
+			if (w.get("visible") && x < w.get("x") + w.get("width") && x + 16 > w.get("x") && y < w.get("y") + w.get("height") && y + 136 > w.get("y")) livre = false;
+		}
+		if (livre != LUZ.livre[i])
+		{
+			LUZ.livre[i] = livre;
+			LUZES[i].set("visible", livre);
+		}
+	}
 }
 inline function luzesPasso()
 {
