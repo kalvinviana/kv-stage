@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 66, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 23:11 (versão 0.39.0) |
+| Planilha | Atualizada em 23/12/2026 às 23:51 (versão 0.39.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 23/12/2026 | #143 | — | — | medida de modulação sem engano em som que cai |
 | 0.39.0 | 23/12/2026 | #139 | — | — | curva de força para cada teclado |
 | sem versão | 23/12/2026 | #140 | — | — | testes programados para qualquer som |
 | 0.38.5 | 23/12/2026 | #141 | — | — | nada do STAGE por cima das janelas |
@@ -503,7 +504,7 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 7. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 8. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 9. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
-10. Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Testar no PC, tarefa 145)
+10. Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Em andamento, tarefa 145)
 11. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
 12. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
 13. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)

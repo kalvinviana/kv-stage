@@ -87,7 +87,7 @@ kv-golden ensaio efeito Outro=sem.wav,com.wav KV=kv-sem.wav,kv-com.wav   # um ef
 kv-golden ensaio ir pasta-de-irs              # cauda por banda, atraso inicial e largura de cada IR
 ```
 
-O melhor som para isso é um synth simples e parado, seco. Do efeito com movimento lento (menos de 0,2 Hz) não sai a
+O melhor som para isso é um synth simples e parado, seco. Do efeito com movimento lento (menos de 0,3 Hz) não sai a
 velocidade. Com delay ou reverb ligado não há medida de modulação, e com delay não há medida de cauda: meça um efeito por
 vez.
 

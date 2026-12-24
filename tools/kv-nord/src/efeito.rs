@@ -65,7 +65,7 @@ fn canal(s: &Som, c: usize, a: f64, b: f64, passo: f64) -> Vec<f64> {
     }).collect()
 }
 
-/// Procura um balanço regular em `y` (dB, um valor a cada `passo` s): tira a inclinação e varre 0,1 a 14 Hz.
+/// Procura um balanço regular em `y` (dB, um valor a cada `passo` s): tira a inclinação e varre até 14 Hz.
 fn ritmo(y: &[f64], passo: f64) -> Ritmo {
     let n = y.len();
     if n < 20 { return Ritmo::default(); }
@@ -84,8 +84,8 @@ fn ritmo(y: &[f64], passo: f64) -> Ritmo {
     };
     let mut m = (0.0, 0.0);
     let d = 0.2 / (nf * passo);
-    // pelo menos uma volta e meia na gravação
-    let mut hz = (1.5 / (nf * passo)).max(0.1);
+    // pelo menos duas voltas e meia na gravação: menos que isso é só o som caindo
+    let mut hz = 2.5 / (nf * passo);
     while hz < 14.0f64.min(0.4 / passo) { let f = forca(hz); if f > m.0 { m = (f, hz); } hz += d; }
     // onda não senoidal: junta o segundo harmônico na certeza
     let certeza = (m.0 + if 2.0 * m.1 < 0.5 / passo { forca(2.0 * m.1) } else { 0.0 }).min(1.0);
@@ -160,14 +160,15 @@ pub fn medir(nome: &str, seco: &[f32], com: &[f32]) -> Result<Efeito, String> {
     let passo = 0.025;
     let faixas = [(40.0, 16_000.0), (177.0, 354.0), (707.0, 1414.0), (2828.0, 5657.0)];
     let mut v: [Vec<f64>; 4] = Default::default();
-    let mut seca = CHAO;
+    let mut seca = [CHAO; 2];
     for k in 0..((LONGO - 0.2 - GOLPE - 0.35) / passo) as usize {
         let t = GOLPE + 0.35 + k as f64 * passo;
         let (hz, p) = c.espectro(t, 0.05, 4096);
         for (q, f) in v.iter_mut().zip(faixas) { q.push(db(p[(f.0 / hz) as usize..(f.1 / hz) as usize].iter().sum())); }
-        if k == 0 { seca = s.vol(t, t + 0.05); }
+        if k == 0 || k == 12 { seca[k / 12] = s.vol(t, t + 0.05); }
     }
-    let tem = v[0][0] > seca + 6.0 && v[0][0] > -90.0;
+    // cauda: soa bem mais que o seco logo depois do golpe e continua assim 0,3 s depois (um tremolo só sobe a soltura do som)
+    let tem = v[0][0] > -90.0 && v[0][0] > seca[0] + 6.0 && v[0][12] > -90.0 && v[0][12] > seca[1] + 10.0;
     // com repetições, a queda é a delas, em degraus
     let eco = eco(&s, &c);
     let delay = eco.as_ref().is_some_and(|e| e.0 > 30.0);
@@ -196,7 +197,8 @@ pub fn medir(nome: &str, seco: &[f32], com: &[f32]) -> Result<Efeito, String> {
         for (i, l) in o.iter_mut().enumerate() {
             let f = 125.0 * 2f64.powi(i as i32);
             let (x, y) = ((f / hz) as usize, (2.0 * f / hz) as usize);
-            l.push(db(p[x..y].iter().sum()) - db(q[x..y].iter().sum()).max(-90.0));
+            // abaixo do piso os dois são silêncio, e a diferença não quer dizer nada
+            l.push(db(p[x..y].iter().sum()).max(-90.0) - db(q[x..y].iter().sum()).max(-90.0));
         }
     }
     let medio: Vec<f64> = (0..nq).map(|k| o.iter().map(|l| l[k]).sum::<f64>() / o.len() as f64).collect();
@@ -338,17 +340,20 @@ mod tests {
     use super::*;
     use crate::ensaio::Ensaio;
 
-    fn seco() -> Vec<f32> {
+    fn seco() -> Vec<f32> { toca(80.0, 0.0) }
+
+    /// instrumento de mentira: velocidade com que cala ao soltar e com que cai segurado (1/s)
+    fn toca(solta_k: f64, queda: f64) -> Vec<f32> {
         let e = Ensaio::efeitos();
         let n = (e.dur * SR as f64) as usize;
         let mut x = vec![0f32; 2 * n];
         for t in &e.toques {
             let w = std::f64::consts::TAU * 440.0 * 2f64.powf((t.nota as f64 - 69.0) / 12.0) / SR as f64;
-            let (a, b) = ((t.t * SR as f64) as usize, ((t.solta + 0.1) * SR as f64) as usize);
+            let (a, b) = ((t.t * SR as f64) as usize, ((t.solta + 8.0 / solta_k) * SR as f64) as usize);
             for i in a..b.min(n) {
                 let q = (i - a) as f64;
                 let solta = ((t.t - t.solta) * SR as f64 + q).max(0.0) / SR as f64;
-                let y: f64 = (1..12).map(|h| (w * q * h as f64).sin() / h as f64).sum::<f64>() * 0.08 * (t.forca as f64 / 127.0).powi(2) * (-solta * 80.0).exp();
+                let y: f64 = (1..12).map(|h| (w * q * h as f64).sin() / h as f64).sum::<f64>() * 0.08 * (t.forca as f64 / 127.0).powi(2) * (-solta * solta_k - q / SR as f64 * queda).exp();
                 x[2 * i] += y as f32;
                 x[2 * i + 1] += y as f32;
             }
@@ -393,6 +398,20 @@ mod tests {
         assert!((c - 13.0).abs() < 1.0, "{c}");
         assert!(comparar(&medir("a", &s, &d).unwrap(), &medir("b", &s, &d).unwrap()).iter().all(|i| i.nota == Nota::Aprovado));
         assert!(medir("curta", &s[..1000], &s).is_err());
+    }
+
+    /// Um elétrico: cai enquanto segura e demora a calar. Nada disso é cauda nem balanço do efeito.
+    #[test]
+    fn som_que_cai_nao_vira_efeito() {
+        let s = toca(8.0, 1.5);
+        let t = |i: usize| (i / 2) as f64 / SR as f64;
+        let mut y = [0f32; 2];
+        let eq: Vec<f32> = s.iter().enumerate().map(|(i, v)| { y[i % 2] += 0.1 * (v - y[i % 2]); v + y[i % 2] }).collect();
+        let m = medir("eq", &s, &eq).unwrap();
+        assert!(m.rt[0].is_none() && m.balanco.is_none() && m.timbre.is_none(), "{m:?}");
+        let tr: Vec<f32> = s.iter().enumerate().map(|(i, v)| v * (1.0 + 0.6 * (std::f64::consts::TAU * (0.8 * t(i) - 0.6)).sin()) as f32).collect();
+        let m = medir("trem", &s, &tr).unwrap();
+        assert!(m.rt[0].is_none() && m.timbre.is_none() && m.balanco.is_some_and(|b| (b.hz - 0.8).abs() < 0.03), "{m:?}");
     }
 
     #[test]
