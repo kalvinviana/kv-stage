@@ -10,6 +10,12 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medido nos 33 motores:** no CP-70 e no CP-80 as teclas do Fá 6 para cima continuam soando depois de soltar (no Wurlitzer, o Dó 7), e o piano de amostras não tem sostenuto nem una corda. Viraram as tarefas 144 e 145; nada disso foi mudado aqui.
 - O motor, o som e os parâmetros não mudam.
 
+## Sem versão nova (23/12/2026, PR #136): som mudo ao trocar de piano conferido
+- A tarefa 133 (correção da 0.36.2, PR #125) está feita. O motor, o som, os parâmetros e as telas não mudam.
+- **Na nuvem:** com o KVStage completo e a 0.37.1, 24 trocas de piano pela tela com notas presas, sem erro do motor e sem o som parar. O STORE gravou A03 e A04, e os dois voltaram com o piano certo depois de fechar e abrir.
+- **No PC:** cerca de 300 trocas de programa com nota soando, direto no motor, sem queda nem erro.
+- A tarefa 134 continua aberta: falta importar de novo a pasta NORD.
+
 ## Sem versão nova (23/12/2026, PR #138): menos calor com o KV Stage aberto
 - Pedido do Kalvin (23/12): "Como podemos melhorar o calor".
 - **Limite de velocidade:** com o KV Stage aberto, o otimizador limita o processador do notebook a 2,4 GHz, e tira o limite quando ele fecha. Sem limite, o processador dispara, chega a 94 °C e perde velocidade sozinho.
