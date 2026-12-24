@@ -41,6 +41,11 @@
 //! (as duas gravações do roteiro `partes=efeitos`) e `ensaio ir <arquivo.wav|pasta>...`.
 //! `partes=forca,pedais` faz só essas, e tem de ser igual ao tocar e ao medir.
 //! `kv-golden cobertura [filtro]`: parâmetros do motor que nenhum cenário mexe.
+//! `kv-golden sensibilidade [filtro] [todos]`: quanto cada parâmetro sem cenário (com "todos", cada
+//! parâmetro) muda o som sozinho, num som de base da seção dele, ordenado do que mais muda.
+//! `kv-golden efetivo [filtro] [detalhes]`: tira um parâmetro de cada vez de cada cenário e lista os
+//! que não mudam o som de nenhum cenário (sai com erro se houver): um parâmetro assim está na lista,
+//! mas não está sendo testado de verdade. Com "detalhes", também em quais cenários cada um não muda.
 //! Roteiros (dez/2026): o pseudoparâmetro "Roteiro" de cada cenário escolhe o que se toca (arpejo,
 //! pedal, nota repetida, curva de força, pontas do teclado, staccato, trilo, acordes; ver
 //! `cenarios::ROTEIROS`) e "BancoTeste" abre no piano um banco de amostras gerado (piano de
@@ -491,8 +496,69 @@ fn main() {
             for n in faltam.iter().filter(|n| n.contains(&filt)) { println!("  {n}"); }
             println!("roteiros: {}", ROTEIROS.iter().enumerate().map(|(i, n)| format!("{i} {n}")).collect::<Vec<_>>().join(", "));
         }
+        "sensibilidade" => {
+            // quanto cada parâmetro sem cenário muda o som: cada um sozinho, num som de base da
+            // seção dele, longe do padrão; ordenado do que mais muda para o que menos muda
+            let lista = scenarios();
+            let usados: std::collections::HashSet<String> = lista.iter().flat_map(|(_, p)| p.iter().map(|(k, _)| k.split('@').next().unwrap_or(k).to_string())).collect();
+            let filt = a.get(2).cloned().unwrap_or_default();
+            let todos = a.get(3).map(|x| x == "todos").unwrap_or(false);
+            let nomes: Vec<(String, f32, f32, f32)> = (0..NUM_PARAMS).filter_map(param_info).filter(|p| !p.0.contains("Reserved") && p.0.contains(&filt) && (todos || !usados.contains(&p.0))).collect();
+            let res = em_paralelo(nomes.len(), |i| {
+                let (n, lo, hi, def) = &nomes[i];
+                let Some(base) = base_sensibilidade(n) else { return (n.clone(), f32::NAN, f64::NAN, "sem base") };
+                let x = longe_do_padrao(*lo, *hi, *def);
+                let b = render(&base);
+                let mut p = base.clone();
+                p.retain(|(k, _)| k != n);
+                p.push((n.clone(), x));
+                let o = render(&p);
+                let (mut se, mut sd) = (0f64, 0f64);
+                for (u, w) in b.iter().zip(&o) { se += (*u as f64).powi(2); sd += ((*u - *w) as f64).powi(2); }
+                let db = if !sd.is_finite() || o.iter().any(|v| !v.is_finite()) { f64::INFINITY } else if sd == 0.0 { f64::NEG_INFINITY } else { 10.0 * (sd / se.max(1e-30)).log10() };
+                (n.clone(), x, db, "")
+            });
+            let mut r = res;
+            r.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
+            for (n, x, db, nota) in &r {
+                if !nota.is_empty() { println!("{n:28} {nota}"); } else if db.is_infinite() && *db > 0.0 { println!("{n:28} = {x:<9} NÃO FINITO"); } else if *db == f64::NEG_INFINITY { println!("{n:28} = {x:<9} igual bit a bit"); } else { println!("{n:28} = {x:<9} {db:7.1} dB"); }
+            }
+        }
+        "efetivo" => {
+            // cada parâmetro dos cenários muda o som de pelo menos um deles? Tira o parâmetro de
+            // um cenário (fica o padrão) e compara. Os que nunca mudam o som estão na lista, mas
+            // não estão sendo testados de verdade.
+            let filt = a.get(2).cloned().unwrap_or_default();
+            let lista: Vec<_> = scenarios().into_iter().filter(|(n, _)| n.contains(&filt)).collect();
+            let pseudo = |k: &str| k.contains('@') || k == "Roteiro" || k == "BancoTeste" || k == "Controles";
+            let casos: Vec<(usize, String)> = lista.iter().enumerate().flat_map(|(c, (_, p))| {
+                let mut ks: Vec<String> = p.iter().map(|(k, _)| k.clone()).filter(|k| !pseudo(k)).collect();
+                ks.dedup();
+                ks.into_iter().map(move |k| (c, k))
+            }).collect();
+            let bases = em_paralelo(lista.len(), |c| render(&lista[c].1));
+            let res = em_paralelo(casos.len(), |i| {
+                let (c, k) = &casos[i];
+                let mut p = lista[*c].1.clone();
+                p.retain(|(n, _)| n != k);
+                render(&p) != bases[*c]
+            });
+            let mut muda: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
+            let mut nao: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
+            for (i, &m) in res.iter().enumerate() {
+                let (c, k) = &casos[i];
+                if m { muda.entry(k).or_default().push(&lista[*c].0); } else { nao.entry(k).or_default().push(&lista[*c].0); }
+            }
+            let sem: Vec<_> = nao.iter().filter(|(k, _)| !muda.contains_key(*k)).collect();
+            for (k, cs) in &sem { println!("{k:28} não muda o som em nenhum cenário ({})", cs.join(", ")); }
+            if a.get(3).map(|x| x == "detalhes").unwrap_or(false) {
+                for (k, cs) in &nao { if muda.contains_key(*k) { println!("{k:28} não muda o som em: {}", cs.join(", ")); } }
+            }
+            println!("{} cenários; {} parâmetros diferentes mudam o som de algum cenário; {} não mudam em nenhum", lista.len(), muda.len(), sem.len());
+            if !sem.is_empty() { std::process::exit(1); }
+        }
         _ => {
-            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|trocas|sujeira|spectrum|relatorio|verificar|medidas|analisar|pagina|midi|ensaio|cobertura (ver o começo de kv-golden.rs)");
+            eprintln!("uso: kv-golden render|compare|hashes|blocos|simd|trocas|sujeira|spectrum|relatorio|verificar|medidas|analisar|pagina|midi|ensaio|cobertura|sensibilidade|efetivo (ver o começo de kv-golden.rs)");
             std::process::exit(2);
         }
     }
@@ -930,6 +996,71 @@ const SUJEIRA_VOLUME_DB: f64 = 1.5;
 const SUJEIRA_BANDA_DB: f64 = 9.0;
 /// O que já se sabe e ainda não foi resolvido (não reprova).
 const SUJEIRA_CONHECIDA: [(&str, &str); 2] = [("syn_layers", "três camadas na mesma nota somam ou se cancelam conforme a fase entre elas"), ("org_layerB", "as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)")];
+
+/// Um valor longe do padrão, dentro da faixa: a 3/4 do caminho para a ponta mais distante
+/// (liga/desliga e listas curtas: inteiro).
+fn longe_do_padrao(lo: f32, hi: f32, def: f32) -> f32 {
+    let x = if def - lo <= hi - def { lo + 0.75 * (hi - lo) } else { lo + 0.25 * (hi - lo) };
+    let inteiro = lo.fract() == 0.0 && hi.fract() == 0.0 && def.fract() == 0.0 && hi - lo <= 64.0;
+    if hi - lo == 1.0 && inteiro { if def >= 0.5 { lo } else { hi } } else if inteiro { x.round() } else { x }
+}
+
+/// O som de base do `sensibilidade` para um parâmetro: a seção dele ligada (e a camada e o efeito
+/// a que ele pertence), tocando o roteiro que o põe para trabalhar. None: não muda o som por si
+/// (arquivos de IR, canais MIDI, pânico).
+fn base_sensibilidade(n: &str) -> Option<Vec<(String, f32)>> {
+    let pula = ["IR", "MidiMulti", "MidiCh", "Panic", "VocMicInput"];
+    if pula.iter().any(|x| n.ends_with(x) || n.starts_with(x)) { return None; }
+    let mut b: Vec<(String, f32)> = Vec::new();
+    let mut liga = |k: &str, x: f32| b.push((k.to_string(), x));
+    let so = |sec: &str, liga: &mut dyn FnMut(&str, f32)| for s in ["Piano", "Synth", "Organ"] { liga(&format!("{s}On"), if s == sec { 1.0 } else { 0.0 }); };
+    // a seção, pela cara do nome
+    let (sec, resto) = if let Some(r) = n.strip_prefix("Master") { ("Master", r) }
+        else if let Some(r) = n.strip_prefix("Piano") { ("Piano", r) }
+        else if let Some(r) = n.strip_prefix("Organ").or_else(|| n.strip_prefix("OrgB")).or_else(|| n.strip_prefix("Leslie")) { ("Organ", r) }
+        else if n.starts_with("Drawbar") || n.starts_with("Perc") || n.starts_with("Rotary") || n.starts_with("Vib") && !n.starts_with("VibMode") && !n.starts_with("VibDepth") && !n.starts_with("VibRate") && !n.starts_with("VibDelay") { ("Organ", n) }
+        else if n.starts_with("Ep") || n.starts_with("Clav") || n.starts_with("Rhodes") || n.starts_with("Wurli") { ("Piano", n) }
+        else { ("Synth", n.strip_prefix("Synth").unwrap_or(n)) };
+    match sec {
+        "Master" => { so("Synth", &mut liga); liga("Waveform", 0.0); liga("Cutoff", 4000.0); liga("MasterFxOn", 1.0); }
+        "Organ" => { so("Organ", &mut liga); if n.starts_with("Leslie") { liga("RotaryOn", 1.0); } liga("Roteiro", 7.0); }
+        "Piano" => {
+            so("Piano", &mut liga);
+            if n.starts_with("Clav") { liga("PianoModel", 4.0); } else if n.starts_with("Ep") || n.starts_with("Rhodes") { liga("PianoModel", 1.0); } else if n.starts_with("Wurli") { liga("PianoModel", 3.0); }
+            else { liga("PianoModel", 0.0); liga("BancoTeste", 1.0); }
+            liga("Roteiro", 1.0);
+        }
+        _ => { so("Synth", &mut liga); liga("Roteiro", 7.0); liga("Controles", 15.0); }
+    }
+    // a camada dele
+    for (pre, sec2) in [("SynB", "SynthLayerB"), ("SynC", "SynthLayerC"), ("SynD", "SynthLayerD"), ("OrgB", "OrganLayerB")] {
+        if n.starts_with(pre) { liga(&format!("{sec2}On"), 1.0); liga(&format!("{}LayerAOn", &sec2[..sec2.len() - 6]), 0.0); }
+    }
+    for (l, s) in [("B", "Synth"), ("C", "Synth"), ("D", "Synth"), ("B", "Organ"), ("B", "Piano")] {
+        if n.starts_with(&format!("{s}{l}")) && !n.starts_with(&format!("{s}{l}ass")) && !n.contains("Layer") {
+            liga(&format!("{s}Layer{l}On"), 1.0); liga(&format!("{s}LayerAOn"), 0.0); liga(&format!("{s}FxLayers"), 1.0);
+        }
+    }
+    // o efeito, o arpejo ou o vocoder a que ele pertence
+    let r = resto.trim_start_matches(['B', 'C', 'D']);
+    let fx = [("Mod1", "Mod1On"), ("Mod2", "Mod2On"), ("Amp", "AmpOn"), ("Drive", "AmpOn"), ("Bass", "AmpOn"), ("Mid", "AmpOn"), ("Treble", "AmpOn"), ("Comp", "CompOn"), ("Delay", "DelayOn"), ("Reverb", "ReverbOn"), ("Rig", "RigOn"), ("ModTrig", "Mod1On")];
+    if sec != "Synth" || n.starts_with("Synth") {
+        let pre = &n[..n.len() - r.len()];
+        for (f, on) in fx { if r.starts_with(f) && !r.ends_with("On") { liga(&format!("{pre}{on}"), 1.0); if f == "ModTrig" { liga(&format!("{pre}Mod2On"), 1.0); } } }
+    }
+    if n.starts_with("Tape") { liga("TapeOn", 1.0); }
+    if n.starts_with("Voc") { liga("VocOn", 1.0); liga("VocBands", 20.0); }
+    let semcamada = n.trim_start_matches("SynB").trim_start_matches("SynC").trim_start_matches("SynD");
+    if semcamada.starts_with("Arp") {
+        let pre = &n[..n.len() - semcamada.len()];
+        liga(&format!("{pre}ArpMode"), 1.0); liga(&format!("{pre}ArpRate"), 240.0); liga(&format!("{pre}ArpRange"), 2.0);
+        if semcamada.starts_with("ArpStep") || semcamada.starts_with("ArpLen") { liga(&format!("{pre}ArpPattern"), 9.0); liga(&format!("{pre}ArpPatternLength"), 32.0); }
+    }
+    if semcamada.starts_with("Fm4") { let pre = &n[..n.len() - semcamada.len()]; liga(&format!("{pre}OscMode"), 8.0); liga(&format!("{pre}OscCtrl"), 0.6); }
+    if semcamada.starts_with("Fm") && !semcamada.starts_with("Fm4") { let pre = &n[..n.len() - semcamada.len()]; liga(&format!("{pre}OscMode"), 3.0); }
+    if semcamada.starts_with("Hp") || semcamada == "FilterOn" { }
+    Some(b)
+}
 
 /// Faz `n` contas, uma por núcleo, e devolve na ordem.
 fn em_paralelo<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {

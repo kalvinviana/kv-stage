@@ -168,7 +168,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 
 | Item | Situação |
 |---|---|
-| kv-golden sempre verde | FEITO (1881 assinaturas, comparadas no GitHub a cada build; SIMD e bloco de qualquer tamanho iguais bit a bit) |
+| kv-golden sempre verde | FEITO (2133 assinaturas de 1011 cenários, com 1378 dos 1417 parâmetros mexidos desde 24/12, comparadas no GitHub a cada build; SIMD e bloco de qualquer tamanho iguais bit a bit) |
 | Aliasing e CPU por motor | FEITO em parte (kv-aliasing, kv-bench) |
 | `guard::run` na fronteira com o HISE | FEITO (`lib.rs`) |
 | Fuzz | FEITO 0.19.1 (`src/fuzz_leitores.rs`; achou e corrigiu um pedido de 8,7 GB num `.npno` estragado) |

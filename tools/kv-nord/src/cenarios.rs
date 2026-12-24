@@ -306,7 +306,192 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     fxbase(&mut v, "master_mono".into(), &[("MasterMonoOn", 1.0), ("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), ("MasterReverbOn", 1.0)]);
     fxbase(&mut v, "master_grave_mono".into(), &[("MasterBassMonoHz", 150.0), ("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), ("MasterReverbOn", 1.0)]);
     troca(&mut v, "master_mono_troca", &[("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), rot(7)], &[("MasterMonoOn", 0.4, 1.0), ("MasterBassMonoHz", 0.8, 300.0), ("MasterMonoOn", 1.2, 0.0), ("MasterBassMonoHz", 1.6, 0.0)]);
+    cobertura(&mut v);
     v
+}
+
+/// Acrescentados em 24/12/2026 (pedido do Kalvin: "Aumenta a cobertura"): os parâmetros que
+/// nenhum cenário mexia (`kv-golden cobertura`), começando pelos que mais mudam o som
+/// (`kv-golden sensibilidade`). Todos os cenários começam com "cob_". O `kv-golden efetivo cob_`
+/// confere que cada parâmetro daqui muda o som de pelo menos um cenário.
+fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
+    use crate::synth::ArpPasso as P;
+    let so = |s: &str| -> Vec<(String, f32)> { ["PianoOn", "SynthOn", "OrganOn"].iter().map(|n| (n.to_string(), if n.starts_with(s) { 1.0 } else { 0.0 })).collect() };
+    let rot = |r: usize| (ROTEIRO.to_string(), r as f32);
+    let ctl = |m: u32| (CONTROLES.to_string(), m as f32);
+    let kv = |xs: &[(&str, f32)]| -> Vec<(String, f32)> { xs.iter().map(|(k, x)| (k.to_string(), *x)).collect() };
+    let amostras = || { let mut b = so("Piano"); b.push(("PianoModel".into(), 0.0)); b.push((BANCO.into(), 1.0)); b };
+
+    // --- synth: grupos escritos com os nomes da camada A; cada um vale também nas camadas B, C e D
+    // (o mesmo nome com "SynB", "SynC" ou "SynD" na frente, quando existe), com só aquela camada ligada
+    let mut g: Vec<(&str, Vec<(String, f32)>)> = Vec::new();
+    g.push(("envelope", { let mut b = kv(&[("Attack", 0.25), ("Decay", 0.6), ("Sustain", 0.3), ("Release", 0.8)]); b.push(rot(5)); b }));
+    g.push(("afinacao", kv(&[("Pitch", 7.0), ("FineTune", 20.0)])));
+    g.push(("env_osc", kv(&[("OscEnvAmount", 0.8), ("OscCtrl", 0.2), ("EnvOscCtrl", 0.7), ("OscEnvOn", 1.0), ("Waveform", 0.0)])));
+    g.push(("env_osc_desligado", kv(&[("OscEnvAmount", 0.8), ("EnvOscCtrl", 0.7), ("OscEnvOn", 0.0)])));
+    g.push(("sem_filtro", kv(&[("FilterOn", 0.0), ("Cutoff", 600.0), ("Resonance", 0.5)])));
+    g.push(("filtro", kv(&[("Waveform", 1.0), ("FilterType", 2.0), ("Cutoff", 1200.0), ("Resonance", 0.7), ("FilterEnv", 0.5), ("FilterDrive", 0.5), ("KeyTrack", 1.0)])));
+    g.push(("env_filtro", kv(&[("Cutoff", 500.0), ("FilterEnv", 0.8), ("FEnvOn", 1.0), ("FEnvAttack", 0.3), ("FEnvDecay", 0.5), ("FEnvSustain", 0.4), ("FEnvRelease", 0.9), ("FEnvInvertOn", 1.0)])));
+    g.push(("forca", kv(&[("VelAmp", 0.0), ("VelFilter", 0.2), ("Cutoff", 700.0), ("FilterEnv", 0.6)])));
+    g.push(("mono_grave", kv(&[("VoiceMode", 1.0), ("NotePrioMode", 1.0), ("Glide", 0.15)])));
+    g.push(("mono_aguda", kv(&[("VoiceMode", 1.0), ("NotePrioMode", 2.0)])));
+    // GLIDE só ligado: notas separadas (roteiro da nota repetida) não deslizam
+    g.push(("glide_ligado", { let mut b = kv(&[("VoiceMode", 1.0), ("Glide", 0.3), ("GlideMode", 1.0), ("Release", 1.0)]); b.push(rot(2)); b }));
+    g.push(("legato", kv(&[("VoiceMode", 2.0), ("Glide", 0.3), ("Accent", 1.0)])));
+    g.push(("duo", kv(&[("VoiceMode", 3.0), ("Accent", 0.8)])));
+    for f in 1..5 { g.push((["", "lfo_forma1", "lfo_forma2", "lfo_forma3", "lfo_forma4"][f], kv(&[("LfoShape", f as f32), ("LfoAmount", 0.6), ("LfoRate", 3.0), ("LfoDest", 0.0)]))); }
+    g.push(("lfo_filtro", kv(&[("LfoAmount", 0.7), ("LfoRate", 5.0), ("LfoDest", 1.0), ("Cutoff", 1500.0)])));
+    g.push(("vibrato", kv(&[("VibMode", 1.0), ("VibRate", 6.5), ("VibDepth", 60.0)])));
+    g.push(("vibrato_atraso", kv(&[("VibMode", 2.0), ("VibRate", 6.5), ("VibDepth", 60.0), ("VibDelay", 0.8)])));
+    g.push(("unison", kv(&[("Unison", 3.0), ("UniDetune", 60.0), ("Analog", 0.8)])));
+    g.push(("sub_ruido", kv(&[("SubLevel", 0.8), ("NoiseLevel", 0.4)])));
+    g.push(("ring", kv(&[("RingDepth", 0.8), ("RingSpeed", 400.0), ("RingEnv", 0.6)])));
+    g.push(("passa_altas", kv(&[("HpCutoff", 600.0), ("HpRes", 0.8)])));
+    g.push(("osc2", kv(&[("Osc2Level", 0.8), ("Osc2Waveform", 2.0), ("Osc2Pitch", 7.0), ("Osc2Detune", 10.0)])));
+    g.push(("wavetable", kv(&[("OscMode", 1.0), ("Wavetable", 20.0), ("OscCtrl", 0.6)])));
+    g.push(("fmx", kv(&[("OscMode", 3.0), ("FmBright", 12.0), ("FmGrain", 0.8), ("FmAlgorithm", 12.0), ("OscCtrl", 0.5)])));
+    g.push(("fm4", kv(&[("OscMode", 8.0), ("Wavetable", 0.0), ("OscCtrl", 0.6), ("Fm4Op1Level", 0.8), ("Fm4Op2Level", 0.5), ("Fm4Op3Level", 0.3), ("Fm4Op4Level", 0.7), ("Fm4Op1Ratio", 2.0), ("Fm4Op2Ratio", 3.5), ("Fm4Op3Ratio", 0.5), ("Fm4Op4Ratio", 7.0), ("Fm4Feedback", 0.7), ("Fm4AntiAlias", 1.0)])));
+    g.push(("fm4_envelopes", kv(&[("OscMode", 8.0), ("Wavetable", 0.0), ("OscCtrl", 0.6),
+        ("Fm4Op1Attack", 0.2), ("Fm4Op2Attack", 0.05), ("Fm4Op3Attack", 0.3), ("Fm4Op4Attack", 0.1),
+        ("Fm4Op1Decay", 0.5), ("Fm4Op2Decay", 0.4), ("Fm4Op3Decay", 0.6), ("Fm4Op4Decay", 0.3),
+        ("Fm4Op1Sustain", 0.4), ("Fm4Op2Sustain", 0.2), ("Fm4Op3Sustain", 0.5), ("Fm4Op4Sustain", 0.3)])));
+    // MORPH: a roda, o aftertouch e o pedal de expressão em rampa (pseudoparâmetro "Controles")
+    for (nome, fonte, m) in [("morph_roda", "Wheel", 1u32), ("morph_aftertouch", "At", 2), ("morph_pedal", "Pedal", 4)] {
+        let mut b = kv(&[("Cutoff", 1500.0), ("LfoAmount", 0.2), ("LfoRate", 4.0), ("LfoDest", 0.0), ("FilterEnv", 0.3)]);
+        for (d, x) in [("Cutoff", 0.8), ("Res", 0.7), ("Ctrl", 0.9), ("FEnv", -0.6), ("Lfo", 0.8), ("Vol", -0.7)] { b.push((format!("Morph{fonte}{d}"), x)); }
+        b.push(ctl(m));
+        g.push((nome, b));
+    }
+    // arpejo: os ajustes gerais e um desenho de 32 passos, todos diferentes
+    let arp = |xs: &[(&str, f32)]| { let mut b = kv(&[("ArpMode", 1.0), ("ArpRate", 240.0), ("ArpRange", 2.0)]); b.extend(kv(xs)); b.push(rot(0)); b };
+    g.push(("arp_ajustes", arp(&[("ArpChance", 0.6), ("ArpKeyVel", 0.3), ("ArpOffset", 3.0), ("ArpRepeats", 2.0), ("ArpVary", 0.5), ("ArpLength", 0.5), ("ArpHuman", 0.4), ("ArpTrigger", 1.0), ("ArpSyncMode", 3.0)])));
+    // GATE com ZIGZAG e dureza, como no syn_arp_nord_gate
+    g.push(("arp_gate", { let mut b = arp(&[("ArpMode", 6.0), ("ArpPattern", 9.0), ("ArpPatternLength", 7.0), ("ArpRange", 2.5), ("ArpPolyDir", 2.0), ("ArpGateHard", 0.4)]); b.retain(|(k, x)| k != ROTEIRO && !(k == "ArpMode" && *x == 1.0) && !(k == "ArpRange" && *x == 2.0)); b.push(rot(7)); b }));
+    g.push(("arp_ordem", arp(&[("ArpShift", 5.0), ("ArpShiftTimes", 2.0), ("ArpZigzag", 1.0), ("ArpMode", 3.0)])));
+    g.push(("arp_escala", arp(&[("ArpScale", 2.0), ("ArpRoot", 3.0), ("ArpChord", 9.0), ("ArpChordInv", 2.0), ("ArpStrum", 0.6), ("ArpPolyDir", 2.0), ("ArpMode", 5.0)])));
+    g.push(("arp_hold", { let mut b = arp(&[("ArpHold", 1.0), ("ArpHoldAdd", 1.0)]); b.retain(|(k, _)| k != ROTEIRO); b.push(rot(7)); b }));
+    g.push(("arp_hold_fora", { let mut b = arp(&[("ArpHold", 1.0), ("ArpHoldOff", 1.0)]); b.retain(|(k, _)| k != ROTEIRO); b.push(rot(7)); b }));
+    let mut desenho = arp(&[("ArpPattern", 9.0), ("ArpPatternLength", 32.0), ("ArpRate", 300.0), ("ArpSwing", 0.4), ("ArpSlideTime", 0.4), ("ArpRepeatFade", -0.6), ("ArpBright", 0.4), ("Cutoff", 2000.0)]);
+    desenho.retain(|(k, x)| !(k == "ArpRate" && *x == 240.0));
+    for i in 0..32u32 {
+        let linhas = [1u32, 2, 4, 1 | 4, 8, 2 | 8, 16, 1 << 9][i as usize % 8];
+        desenho.push((format!("ArpStepNotes{}", i + 1), P::notas(linhas, 50 + (i * 7) % 50, 1 + i % 3, i % 4)));
+        desenho.push((format!("ArpStepShape{}", i + 1), P::forma(6 + (i * 5) % 14, [3, 12, -5, 7, 5, -12, 2][i as usize % 7], 70 + (i * 11) % 31)));
+        desenho.push((format!("ArpStepExtra{}", i + 1), P::extra(i % 5 != 4, (i * 13) % 101) + P::extra2([0, 30, -40, 50][i as usize % 4], i % 3 == 1, i % 4, [0, 0, 0, 1, 0][i as usize % 5])));
+    }
+    // em 3 s o relógio não chega ao fim dos 32 passos: a segunda metade começa no passo 17
+    // (ArpStart), indo e voltando (ArpPlayDir)
+    let mut fim = desenho.clone();
+    fim.extend(kv(&[("ArpStart", 16.0), ("ArpPlayDir", 2.0)]));
+    g.push(("arp_desenho32", desenho));
+    g.push(("arp_desenho32_fim", fim));
+    let mut faixas = arp(&[("ArpPattern", 9.0), ("ArpPatternLength", 16.0), ("ArpLenVol", 5.0), ("ArpLenDur", 3.0), ("ArpLenPitch", 7.0), ("ArpLenRep", 5.0), ("ArpLenChance", 3.0), ("ArpLenPan", 6.0), ("ArpLenBright", 4.0), ("ArpLenDelay", 5.0), ("Cutoff", 2000.0)]);
+    for i in 0..16u32 {
+        faixas.push((format!("ArpStepNotes{}", i + 1), P::notas(1 << (i % 4), 40 + (i * 9) % 60, 1 + i % 4, 0)));
+        faixas.push((format!("ArpStepShape{}", i + 1), P::forma(5 + (i * 3) % 15, [0, 7, 12, -12, 5][i as usize % 5], 60 + (i * 7) % 41)));
+        faixas.push((format!("ArpStepExtra{}", i + 1), P::extra(false, (i * 17) % 101) + P::extra2([40, -30, 0, 60, -60][i as usize % 5], false, (i * 3) % 7, 0)));
+    }
+    g.push(("arp_faixas", faixas));
+    // linha acima do acorde (ArpWrap "cala"): com uma tecla só (roteiro da nota repetida), a linha 2
+    // e a 3 ficam acima dela
+    let mut sobra = arp(&[("ArpPattern", 9.0), ("ArpPatternLength", 2.0), ("ArpWrap", 2.0)]);
+    sobra.retain(|(k, _)| k != ROTEIRO);
+    sobra.push(rot(2));
+    for (i, l) in [1u32 | 2, 1 | 4].iter().enumerate() { sobra.push((format!("ArpStepNotes{}", i + 1), P::notas(*l, 45 + 15 * i as u32, 1, 0))); }
+    g.push(("arp_sobra", sobra));
+
+    // camada A: só o synth; camadas B, C e D: só aquela camada ligada
+    for (l, pre) in [("a", ""), ("b", "SynB"), ("c", "SynC"), ("d", "SynD")] {
+        for (nome, ps) in &g {
+            let mut b = so("Synth");
+            if !pre.is_empty() { b.push(("SynthLayerAOn".into(), 0.0)); b.push((format!("SynthLayer{}On", &pre[3..]), 1.0)); }
+            for (k, x) in ps {
+                let k2 = format!("{pre}{k}");
+                b.push((if !pre.is_empty() && idx(&k2).is_some() { k2 } else { k.clone() }, *x));
+            }
+            v.push((format!("cob_syn{l}_{nome}"), b));
+        }
+    }
+    // filtro de alta qualidade e as camadas com volume próprio, juntas
+    let mut b = so("Synth"); b.extend(kv(&[("SynthFilterQuality", 1.0), ("FilterType", 7.0), ("Resonance", 0.9), ("Cutoff", 2500.0), ("FilterDrive", 0.6)])); v.push(("cob_syn_filtro_qualidade".into(), b));
+    let mut b = so("Synth");
+    b.extend(kv(&[("SynthLayerBOn", 1.0), ("SynthLayerCOn", 1.0), ("SynthLayerDOn", 1.0), ("SynthLayerAGain", 0.4), ("SynthLayerBGain", 1.3), ("SynthLayerCGain", 0.7), ("SynthLayerDGain", 1.1), ("SynBPitch", 12.0), ("SynCPitch", -12.0), ("SynDPitch", 7.0)]));
+    v.push(("cob_syn_volume_camadas".into(), b));
+    // divisão do teclado, volume e pan da seção, reforço geral e SOLO
+    let mut b = so("Synth"); b.extend(kv(&[("SynthKeyLow", 50.0), ("SynthKeyHigh", 70.0), ("SynthGain", 0.6), ("SynthPan", -0.6), ("MasterGain", 0.7)])); v.push(("cob_syn_divisao".into(), b));
+    let mut b = so("Organ"); b.extend(kv(&[("OrganKeyLow", 50.0), ("OrganKeyHigh", 70.0), ("OrganGain", 0.6), ("OrganPan", 0.6), ("OrganOctave", 1.0)])); b.push(rot(7)); v.push(("cob_org_divisao".into(), b));
+    for m in [1.0, 2.0, 4.0, 5.0] {
+        let mut b: Vec<(String, f32)> = kv(&[("PianoOn", 1.0), ("SynthOn", 1.0), ("OrganOn", 1.0), ("PianoModel", 1.0), ("SoloMask", m)]);
+        b.push(rot(7)); v.push((format!("cob_solo{m}"), b));
+    }
+    // o que o teclado aceita: pedal, roda/bend, aftertouch e expressão desligados
+    for (nome, k, r, c) in [("pedal", "AcceptSustain", 1usize, 0u32), ("roda_bend", "AcceptPbMod", 0, 9), ("aftertouch", "AcceptAftertouch", 0, 2), ("expressao", "AcceptExpression", 0, 4)] {
+        let mut b = so("Synth"); b.extend(kv(&[(k, 0.0), ("VibMode", 1.0), ("VibDepth", 60.0), ("MorphPedalCutoff", 0.8), ("MorphAtCutoff", 0.8), ("Release", 0.5)]));
+        b.push(rot(r)); if c != 0 { b.push(ctl(c)); }
+        v.push((format!("cob_aceita_{nome}"), b));
+    }
+    // andamento: o arpejo e o eco no tempo da música
+    let mut b = so("Synth"); b.extend(kv(&[("TempoBpm", 90.0), ("ArpMode", 1.0), ("ArpSyncMode", 3.0)])); b.push(rot(0));
+    v.push(("cob_andamento".into(), b));
+
+    // --- efeitos: a mesma lista na cadeia de cada camada (CAMADAS COM EFEITO PRÓPRIO ligado), no
+    // master e onde faltava na seção
+    let fx: [(&str, Vec<(&str, f32)>); 8] = [
+        ("mod1", vec![("Mod1On", 1.0), ("Mod1Type", 3.0), ("Mod1Rate", 5.0), ("Mod1Amount", 0.7)]),
+        ("mod2", vec![("Mod2On", 1.0), ("Mod2Type", 4.0), ("Mod2Rate", 1.5), ("Mod2Amount", 0.7)]),
+        ("modtrig", vec![("Mod1On", 1.0), ("Mod1Type", 1.0), ("Mod1Rate", 0.7), ("Mod1Amount", 0.8), ("Mod2On", 1.0), ("Mod2Type", 2.0), ("Mod2Rate", 0.5), ("ModTrig", 1.0)]),
+        ("amp", vec![("AmpOn", 1.0), ("AmpType", 2.0), ("Drive", 0.6), ("Bass", 4.0), ("Mid", -6.0), ("MidFreq", 2500.0), ("Treble", 5.0)]),
+        ("comp", vec![("CompOn", 1.0), ("CompAmount", 0.8), ("CompFast", 1.0)]),
+        ("delay", vec![("DelayOn", 1.0), ("DelayTime", 230.0), ("DelayFeedback", 0.6), ("DelayMix", 0.5), ("DelayPingPong", 1.0)]),
+        ("reverb", vec![("ReverbOn", 1.0), ("ReverbType", 4.0), ("ReverbMix", 0.6), ("ReverbColor", 2.0)]),
+        ("rig", vec![("RigOn", 1.0), ("RigPreType", 1.0), ("RigAmpType", 1.0), ("RigPreTone", 0.5), ("RigPreMix", 0.5), ("RigAmpMix", 0.5), ("RigMicType", 2.0), ("RigMicMix", 0.5), ("RigLevel", -6.0)]),
+    ];
+    let synth_fx = || { let mut b = so("Synth"); b.extend(kv(&[("Waveform", 0.0), ("Cutoff", 4000.0)])); b };
+    let cadeias: Vec<(String, String, Vec<(String, f32)>)> = vec![
+        ("syn".into(), "Synth".into(), synth_fx()),
+        ("synb".into(), "SynthB".into(), { let mut b = synth_fx(); b.extend(kv(&[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynthFxLayers", 1.0)])); b }),
+        ("sync".into(), "SynthC".into(), { let mut b = synth_fx(); b.extend(kv(&[("SynthLayerAOn", 0.0), ("SynthLayerCOn", 1.0), ("SynthFxLayers", 1.0)])); b }),
+        ("synd".into(), "SynthD".into(), { let mut b = synth_fx(); b.extend(kv(&[("SynthLayerAOn", 0.0), ("SynthLayerDOn", 1.0), ("SynthFxLayers", 1.0)])); b }),
+        ("org".into(), "Organ".into(), { let mut b = so("Organ"); b.push(rot(7)); b }),
+        ("orgb".into(), "OrganB".into(), { let mut b = so("Organ"); b.extend(kv(&[("OrganLayerAOn", 0.0), ("OrganLayerBOn", 1.0), ("OrganFxLayers", 1.0)])); b.push(rot(7)); b }),
+        // (no arpejo: com o pedal ou o staccato, o AMP e o MOD 2 do piano B mudam com o tamanho do
+        // bloco acima do que o `blocos` aceita)
+        ("pnob".into(), "PianoB".into(), { let mut b = amostras(); b.extend(kv(&[("PianoLayerAOn", 0.0), ("PianoLayerBOn", 1.0), ("PianoFxLayers", 1.0)])); b.push(rot(0)); b }),
+        ("master".into(), "Master".into(), synth_fx()),
+    ];
+    for (nome, sec, base) in &cadeias {
+        for (f, ps) in &fx {
+            // só onde algum parâmetro desse efeito ainda não tinha cenário (o resto já é testado)
+            let ks: Vec<String> = ps.iter().map(|(k, _)| format!("{sec}{k}")).collect();
+            if ks.iter().any(|k| idx(k).is_none()) { continue; }
+            let mut b = base.clone();
+            b.extend(ks.into_iter().zip(ps.iter().map(|p| p.1)));
+            v.push((format!("cob_fx_{nome}_{f}"), b));
+        }
+    }
+    // tudo desligado pelos botões gerais de efeito
+    let mut b = synth_fx(); b.extend(kv(&[("SynthReverbOn", 1.0), ("SynthDelayOn", 1.0), ("EffectsOn", 0.0)])); v.push(("cob_fx_desligados".into(), b));
+    let mut b = synth_fx(); b.extend(kv(&[("MasterReverbOn", 1.0), ("MasterDelayOn", 1.0), ("MasterFxOn", 0.0)])); v.push(("cob_fx_master_desligado".into(), b));
+
+    // --- órgão: Leslie, camadas e a camada B por inteiro
+    let leslie = |xs: &[(&str, f32)]| { let mut b = so("Organ"); b.extend(kv(xs)); b.push(rot(7)); b };
+    v.push(("cob_org_leslie_lento".into(), leslie(&[("RotaryFast", 0.0), ("LeslieSlow", 1.3), ("LeslieBalance", 0.8), ("LeslieMics", 0.9)])));
+    v.push(("cob_org_leslie_rapido".into(), leslie(&[("RotaryFast", 1.0), ("LeslieFast", 4.5), ("LeslieBalance", 0.2), ("LeslieMics", 0.1)])));
+    let mut b = leslie(&[("LeslieAccel", 0.9)]); b.push(("RotaryFast@0.500".into(), 1.0)); b.push(("RotaryFast@1.700".into(), 0.0)); v.push(("cob_org_leslie_aceleracao".into(), b));
+    let mut b = so("Organ");
+    b.extend(kv(&[("OrganLayerAOn", 0.0), ("OrganLayerBOn", 1.0), ("OrgBDrawbar1", 0.0), ("OrgBDrawbar2", 4.0), ("OrgBDrawbar3", 6.0), ("OrgBDrawbar4", 8.0), ("OrgBDrawbar5", 2.0), ("OrgBDrawbar6", 5.0), ("OrgBDrawbar7", 3.0), ("OrgBDrawbar8", 7.0), ("OrgBDrawbar9", 1.0), ("OrgBOrganClick", 0.0)]));
+    b.push(rot(7)); v.push(("cob_orgb_registro".into(), b));
+    for (t, so_, fa) in [(1.0, 1.0, 0.0), (0.0, 0.0, 0.0)] {
+        let mut b = so("Organ"); b.extend(kv(&[("OrganLayerAOn", 0.0), ("OrganLayerBOn", 1.0), ("OrgBPercOn", 1.0), ("OrgBPercThird", t), ("OrgBPercSoft", so_), ("OrgBPercFast", fa)]));
+        b.push(rot(2)); v.push((format!("cob_orgb_perc_t{t}"), b));
+    }
+    for t in [0.0, 2.0] { let mut b = so("Organ"); b.extend(kv(&[("OrganLayerAOn", 0.0), ("OrganLayerBOn", 1.0), ("OrgBVibOn", 1.0), ("OrgBVibType", t)])); v.push((format!("cob_orgb_vib{t}"), b)); }
+    let mut b = so("Organ"); b.extend(kv(&[("OrganLayerBOn", 1.0), ("OrganLayerAGain", 0.5), ("OrganLayerBGain", 1.3), ("OrgBDrawbar4", 8.0)])); b.push(rot(7)); v.push(("cob_org_volume_camadas".into(), b));
+
+    // --- fita e vocoder
+    let mut b = synth_fx(); b.extend(kv(&[("TapeOn", 1.0), ("TapeDrive", 6.0), ("TapeSpeedMode", 1.0), ("TapeMix", 0.5)])); v.push(("cob_fita".into(), b));
+    let voc = |xs: &[(&str, f32)]| { let mut b = so("Synth"); b.extend(kv(&[("VocOn", 1.0), ("VocBands", 20.0)])); b.extend(kv(xs)); b };
+    v.push(("cob_vocoder_vogais".into(), voc(&[("VocVowel", 0.8), ("VocFormant", 0.5), ("VocMix", 0.6)])));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -332,6 +517,10 @@ use std::path::PathBuf;
 pub const ROTEIRO: &str = "Roteiro";
 /// Pseudoparâmetro: 1 abre no piano o banco de amostras de teste.
 pub const BANCO: &str = "BancoTeste";
+/// Pseudoparâmetro (24/12/2026): mexe nos controles durante o roteiro, somando os que pedir:
+/// 1 roda de modulação, 2 aftertouch, 4 pedal de expressão, 8 pitch bend. Até aqui nenhum roteiro
+/// mexia neles, e o MORPH (roda, aftertouch e pedal) não tinha como ser testado. Ver `controles`.
+pub const CONTROLES: &str = "Controles";
 
 /// Nomes dos roteiros, na ordem do valor de "Roteiro". Só acrescentar no fim.
 pub const ROTEIROS: [&str; 8] = ["arpejo", "pedal", "repetida", "dinamica", "extremos", "staccato", "trilo", "acordes"];
@@ -368,7 +557,31 @@ pub fn eventos_do(params: &[(String, f32)], rot: usize, sr: usize) -> Vec<(usize
         })
         .collect();
     v.extend(eventos(rot, sr));
+    if let Some((_, x)) = params.iter().find(|(k, _)| k == CONTROLES) {
+        v.extend(controles(*x as u32, sr));
+    }
     v.sort_by_key(|e| e.0);
+    v
+}
+
+/// Os controles do pseudoparâmetro "Controles" (máscara: 1 roda, 2 aftertouch, 4 expressão,
+/// 8 bend), em rampas de 0,2 a 2,4 s, a cada 40 ms: cada um sobe até o fim e volta, em
+/// tempos diferentes, e termina em repouso (roda, aftertouch e bend em 0, expressão no máximo).
+pub fn controles(mask: u32, sr: usize) -> Vec<(usize, Evento)> {
+    let s = |seg: f64| (seg * sr as f64).round() as usize;
+    let mut v = Vec::new();
+    // subida até o pico em `pico` e volta a zero em `fim` (0..1)
+    let rampa = |t: f64, ini: f64, pico: f64, fim: f64| -> f64 {
+        if t <= ini || t >= fim { 0.0 } else if t <= pico { (t - ini) / (pico - ini) } else { (fim - t) / (fim - pico) }
+    };
+    for i in 0..=55 {
+        let t = 0.2 + 0.04 * i as f64;
+        let cc = |x: f64| (x * 127.0).round().clamp(0.0, 127.0) as u8;
+        if mask & 1 != 0 { v.push((s(t), Evento::Cc(1, cc(rampa(t, 0.2, 1.0, 2.4))))); }
+        if mask & 2 != 0 { v.push((s(t), Evento::Cc(crate::engine::CC_AFTERTOUCH, cc(rampa(t, 0.3, 1.4, 2.4))))); }
+        if mask & 4 != 0 { v.push((s(t), Evento::Cc(11, cc(1.0 - 0.8 * rampa(t, 0.2, 1.2, 2.4))))); }
+        if mask & 8 != 0 { v.push((s(t), Evento::Bend((rampa(t, 0.4, 1.0, 2.0) * 0.5) as f32))); }
+    }
     v
 }
 
@@ -386,6 +599,7 @@ pub fn separar(params: &[(String, f32)]) -> (usize, bool, Vec<(String, f32)>) {
         match k.as_str() {
             ROTEIRO => rot = (x.max(0.0) as usize).min(ROTEIROS.len() - 1),
             BANCO => banco = *x >= 0.5,
+            CONTROLES => {}
             _ if k.contains('@') => {}
             _ => resto.push((k.clone(), *x)),
         }
