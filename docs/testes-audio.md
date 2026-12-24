@@ -89,7 +89,7 @@ kv-golden ensaio ir pasta-de-irs              # cauda por banda, atraso inicial 
 
 O melhor som para isso é um synth simples e parado, seco. Do efeito com movimento lento (menos de 0,3 Hz) não sai a
 velocidade. Com delay ou reverb ligado não há medida de modulação, e com delay não há medida de cauda: meça um efeito por
-vez.
+vez. Repetição é contada a partir de 20 ms.
 
 ## Matriz (`tests/matriz_audio.rs`)
 
