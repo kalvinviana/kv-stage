@@ -4179,6 +4179,7 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawAlignedText("BIBLIOTECA NORD", [790, 66, 300, 24], "left");
 	g.drawAlignedText("PROGRAMAS NORD", [790, 362, 300, 24], "left");
 	g.drawAlignedText("ACEITAR DO TECLADO", [30, 590, 400, 24], "left");
+	g.drawAlignedText("SEU TECLADO", [690, 590, 140, 24], "left");
 	g.drawAlignedText("MICROFONE DO VOCODER", [30, 474, 400, 24], "left");
 	g.drawAlignedText("VOLUME DA SAIDA", [30, 672, 240, 24], "left");
 	g.drawAlignedText("REALISMO", [450, 672, 240, 24], "left");
@@ -4228,6 +4229,8 @@ SettingsPanel.setPaintRoutine(function(g)
 	g.drawMultiLineText("O mic e a entrada do dispositivo acima (ASIO: entradas 1-2 da interface; Windows Audio: o mic padrao de gravacao do Windows).", [30, 546], 440, "left", 1);
 	g.drawMultiLineText("Vale para todos os programas. Se o som apertar com tudo ligado, use um valor menor.", [240, 698], 190, "left", 1);
 	g.drawMultiLineText("Corpo, estereo e variacao entre as notas em todos os motores. Usa mais CPU.", [662, 698], 400, "left", 1);
+	g.drawFittedText(TEC.i < 0 ? "Padrao: a forca passa como o teclado manda" : "Forca 24, 56 e 104 viram " + fmtNum(KV_FORCA[24], 0) + ", " + fmtNum(KV_FORCA[56], 0) + " e " + fmtNum(KV_FORCA[104], 0),
+		[830, 590, 250, 24], "left", 1, 0.8);
 	// otimizar o PC: uma linha para cada coisa que pode atrapalhar o som, com o peso dela
 	g.setColour(0x40FFFFFF);
 	g.drawLine(20, 1080, 752, 752, 1);
@@ -5608,11 +5611,116 @@ HOOK.nordProg = function(p) { applyNordProgram(p, false); };
 
 // ---------- SETTINGS: áudio, MIDI, biblioteca e o que aceitar do teclado ----------
 // (tudo aqui funciona; as escolhas ficam em kvnord\settings.json e voltam ao abrir)
+// ---------- SEU TECLADO (0.39.0): curva de força ----------
+// Cada teclado manda a força de um jeito: com a mesma mão, um chega a 127 e outro para em 100. A curva
+// acerta isso uma vez só, na entrada, antes de qualquer som (o Interface.js chama kvForcaNota em toda
+// nota). Padrao = a força passa como veio, igual a antes. Não é parâmetro do motor nem vai nos
+// programas: fica no settings.json, pelo nome (acrescentar ou mudar a ordem da tabela não troca a escolha).
+// [marca, modelo, força que o teclado manda, força que o KV usa]. Origem: docs/curvas-de-forca.md
+const var TECLADOS = [
+	["Casio", "PX-330", [0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 127], [0, 5, 11, 21, 32, 43, 53, 59, 64, 69, 75, 85, 96, 107, 116, 123, 127]],
+	["Casio", "PX-130 / PX-200", [0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 127], [0, 5, 11, 21, 32, 43, 53, 59, 64, 69, 75, 85, 96, 107, 116, 123, 127]],
+	["Casio", "PX-150 / PX-350", [0, 3, 13, 22, 38, 57, 72, 90, 108, 124, 127], [0, 0, 23, 36, 55, 70, 83, 97, 112, 127, 127]],
+	["Casio", "PX-750", [1, 25, 50, 77, 102, 120], [0, 20, 43, 71, 100, 127]],
+	["Casio", "PX-S1000", [0, 13, 25, 38, 51, 64, 76, 89, 102, 114, 127], [0, 4, 13, 27, 45, 64, 82, 100, 114, 123, 127]],
+	["Casio", "CDP-100", [10, 38, 65, 87, 112], [0, 25, 54, 85, 127]],
+	["Casio", "CDP-130", [0, 1, 20, 34, 57, 86, 114, 127], [0, 0, 32, 61, 94, 113, 127, 127]],
+	["Yamaha", "CP33", [0, 19, 34, 48, 79, 93, 108, 127], [0, 6, 18, 35, 92, 109, 121, 127]],
+	["Yamaha", "CP88", [0, 1, 29, 51, 86, 113, 127], [0, 0, 32, 58, 98, 127, 127]],
+	["Yamaha", "MOX8", [0, 12, 22, 41, 79, 90, 120], [0, 30, 44, 58, 77, 86, 127]],
+	["Yamaha", "P-45", [0, 18, 108, 127], [0, 0, 127, 127]],
+	["Yamaha", "P-80", [0, 10, 26, 42, 58, 74, 90, 106, 117, 127], [0, 0, 14, 33, 55, 79, 101, 118, 127, 127]],
+	["Yamaha", "P-115", [0, 10, 28, 48, 74, 100, 127], [0, 5, 30, 70, 106, 127, 127]],
+	["Yamaha", "P-255", [0, 13, 109], [1, 3, 127]],
+	["Yamaha", "P-515", [0, 20, 39, 56, 64, 73, 93, 105, 116], [0, 18, 36, 54, 64, 74, 96, 110, 127]],
+	["Yamaha", "DGX-670", [0, 1, 33, 59, 82, 99, 111, 127], [0, 0, 13, 32, 64, 96, 114, 127]],
+	["Yamaha", "PSR-E343", [0, 4, 22, 31, 58, 118, 127], [0, 0, 32, 64, 96, 127, 127]],
+	["Roland", "FP-7", [0, 112], [0, 127]],
+	["Roland", "FP-10", [0, 1, 18, 32, 50, 108, 127], [0, 0, 30, 57, 84, 127, 127]],
+	["Roland", "FP-90", [0, 7, 18, 34, 52, 73, 98, 127], [0, 8, 21, 38, 57, 78, 102, 127]],
+	["Roland", "FP-90X", [0, 1, 23, 59, 90, 116, 127], [0, 0, 32, 64, 96, 126, 127]],
+	["Roland", "RD-300GX", [0, 1, 9, 35, 64, 127], [0, 0, 40, 64, 96, 127]],
+	["Roland", "RD-700GX", [0, 20, 57, 87, 127], [0, 15, 52, 84, 127]],
+	["Roland", "RD-700NX", [0, 1, 24, 71, 87, 127], [0, 0, 32, 64, 96, 127]],
+	["Roland", "Juno-DS88", [1, 15, 24, 32, 45, 63, 79, 90, 105, 127], [2, 4, 9, 27, 44, 75, 100, 119, 127, 127]],
+	["Roland", "Juno Stage", [0, 19, 32, 40, 60, 77, 95, 112, 127], [0, 11, 22, 29, 47, 64, 85, 105, 127]],
+	["Nord", "Electro 3", [0, 1, 29, 74, 93, 127], [0, 0, 32, 64, 96, 127]],
+	["Nord", "Piano 2 HP", [0, 20, 35, 52, 73, 93, 112, 127], [0, 13, 24, 42, 74, 102, 119, 127]],
+	["Korg", "D1", [0, 27, 41, 56, 69, 83, 89, 98, 127], [0, 14, 29, 44, 65, 94, 108, 121, 127]],
+	["Korg", "Kronos", [0, 1, 15, 30, 51, 69, 87, 104, 119, 127], [0, 0, 11, 28, 55, 79, 102, 114, 125, 127]],
+	["Korg", "SP-170", [0, 25, 41, 54, 69, 82, 98, 127], [6, 15, 35, 57, 94, 116, 123, 127]],
+	["Korg", "SP-300", [0, 5, 15, 30, 48, 58, 71, 83, 95, 104, 114, 127], [0, 13, 29, 46, 64, 75, 84, 94, 109, 119, 122, 127]],
+	["Kawai", "ES7", [0, 5, 26, 51, 83, 112, 127], [0, 0, 32, 64, 96, 124, 127]],
+	["Kawai", "ES110", [7, 29, 53, 87, 99, 105, 127], [0, 20, 48, 97, 119, 127, 127]],
+	["Kawai", "MP8", [0, 1, 18, 45, 80, 117, 127], [0, 0, 32, 64, 96, 127, 127]],
+	["Kawai", "MP11", [0, 34, 68, 96, 127], [0, 32, 64, 96, 127]],
+	["Kawai", "VPC1", [0, 21, 38, 59, 80, 100, 118, 127], [0, 14, 29, 48, 67, 90, 116, 127]],
+	["Kurzweil", "PC3X", [3, 5, 15, 30, 49, 72, 98, 127], [0, 24, 44, 62, 79, 95, 111, 127]],
+	["Studiologic", "Numa Piano X GT", [0, 7, 18, 34, 52, 73, 98, 127], [0, 8, 21, 38, 57, 78, 102, 127]],
+	["Studiologic", "SL73 / SL88 Studio", [7, 17, 26, 34, 43, 50, 57, 65, 74, 83, 91, 101, 110, 120], [1, 5, 11, 19, 29, 39, 51, 64, 79, 93, 103, 113, 122, 127]],
+	["Studiologic", "SL-880", [10, 37, 61, 97, 121], [0, 22, 50, 102, 127]],
+	["Studiologic", "VMK-188 Plus", [0, 28, 50, 66, 80, 95, 110, 127], [0, 24, 50, 68, 87, 102, 116, 127]],
+	["Arturia", "KeyLab 88 MkII", [0, 14, 27, 37, 52, 72, 98, 113, 127], [1, 8, 24, 41, 65, 85, 106, 118, 127]],
+	["M-Audio", "Hammer 88", [0, 1, 22, 41, 62, 94, 127], [0, 0, 32, 64, 96, 127, 127]],
+	["M-Audio", "Keystation 88 MK3", [0, 16, 32, 48, 61, 71, 83, 94, 109, 127], [0, 4, 11, 27, 54, 86, 116, 125, 127, 127]],
+	["Akai", "MPK88", [0, 16, 48, 83, 127], [3, 29, 64, 96, 127]],
+	["Alesis", "Q49", [0, 1, 43, 90, 110, 127], [0, 0, 32, 64, 96, 127]],
+	["N. Instruments", "Kontrol S88 MK3", [0, 14, 27, 37, 52, 72, 98, 127], [0, 8, 24, 41, 65, 85, 106, 127]],
+	["Outro", "Sai forte demais", [0, 32, 64, 96, 127], [0, 21, 52, 88, 127]],
+	["Outro", "Sai fraco demais", [0, 32, 64, 96, 127], [0, 45, 76, 103, 127]]
+];
+const var TEC = {i: -1, modelos: []}; // i = linha da tabela (-1 = Padrao)
+const var TEC_MARCAS = [];
+for (i = 0; i < TECLADOS.length; i++)
+	if (TEC_MARCAS.indexOf(TECLADOS[i][0]) < 0) TEC_MARCAS.push(TECLADOS[i][0]);
+const var KV_FORCA = []; // força que chega -> força que toca, pronta para a nota não calcular nada
+for (i = 0; i < 128; i++) KV_FORCA.push(i);
+inline function kvForcaNota()
+{
+	Message.setVelocity(KV_FORCA[Message.getVelocity()]);
+}
+// a curva entre os pontos é reta; antes do primeiro e depois do último fica parada. Nunca dá 0: uma
+// nota fraca continua soando
+inline function forcaDaCurva(v, xs, ys)
+{
+	local u = xs.length - 1;
+	local r = ys[u];
+	local k = 0;
+	if (v <= xs[0]) r = ys[0];
+	else
+		for (k = 1; k <= u; k++)
+			if (v <= xs[k])
+			{
+				r = ys[k - 1] + (ys[k] - ys[k - 1]) * (v - xs[k - 1]) / (xs[k] - xs[k - 1]);
+				break;
+			}
+	return Math.range(Math.round(r), 1, 127);
+}
+inline function tecladoUsar(linha)
+{
+	TEC.i = linha;
+	local v = 0;
+	for (v = 1; v < 128; v++) KV_FORCA[v] = linha < 0 ? v : forcaDaCurva(v, TECLADOS[linha][2], TECLADOS[linha][3]);
+}
+inline function tecladoNome()
+{
+	return TEC.i < 0 ? "" : TECLADOS[TEC.i][0] + " " + TECLADOS[TEC.i][1];
+}
+inline function tecladoLer(nome)
+{
+	local j = 0;
+	local achou = -1;
+	for (j = 0; j < TECLADOS.length; j++)
+		if (TECLADOS[j][0] + " " + TECLADOS[j][1] == nome) achou = j;
+	tecladoUsar(achou);
+}
+
 const var SETTINGS_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/settings.json");
 inline function settingsSave()
 {
 	local o = {};
 	for (k in SET_PARAMS) o[k] = kvGet(k);
+	o.Teclado = tecladoNome();
 	SETTINGS_FILE.writeObject(o);
 }
 // VOLUME DA SAIDA (0.31.0): reforço geral em dB, igual para todos os programas. No motor o padrão é
@@ -5632,6 +5740,7 @@ inline function settingsLoad()
 	if (!isDefined(o)) return;
 	for (k in SET_PARAMS)
 		if (isDefined(o[k])) kvSet(k, o[k]);
+	if (isDefined(o.Teclado)) tecladoLer(o.Teclado);
 }
 settingsLoad();
 // os ajustes da SETTINGS que também estão no EDITAR (MONO e GRAVE MONO do master) ficam no
@@ -5709,10 +5818,10 @@ const var ProgMake = setButton("ProgMake", "CRIAR PROGRAMA", 914, 436, 166, fals
 const var ProgAll = setButton("ProgAll", "IMPORTAR TUDO (BANCOS N)", 790, 538, 290, false);
 // aceitar do teclado
 const var SET_ACCEPT = [
-	setButton("SetSus", "PEDAL SUSTAIN", 30, 626, 240, true),
-	setButton("SetPbMod", "PITCH BEND / MOD", 290, 626, 240, true),
-	setButton("SetAt", "AFTERTOUCH", 550, 626, 240, true),
-	setButton("SetExpr", "PEDAL EXPRESSAO", 810, 626, 240, true)
+	setButton("SetSus", "PEDAL SUSTAIN", 30, 626, 146, true),
+	setButton("SetPbMod", "PITCH BEND / MOD", 186, 626, 164, true),
+	setButton("SetAt", "AFTERTOUCH", 360, 626, 120, true),
+	setButton("SetExpr", "PEDAL EXPRESSAO", 490, 626, 160, true)
 ];
 const var SET_ACCEPT_P = ["AcceptSustain", "AcceptPbMod", "AcceptAftertouch", "AcceptExpression"];
 const var SetClose = setButton("SetClose", "FECHAR", 810, 984, 240, false);
@@ -5753,8 +5862,51 @@ inline function onSetReal(component, value)
 }
 SetReal.setControlCallback(onSetReal);
 
+// SEU TECLADO: a marca e, ao lado, os modelos dela. Escolher a marca já usa o primeiro modelo
+const var SetTecMarca = setCombo("SetTecMarca", "Padrao\n" + TEC_MARCAS.join("\n"), 690, 628, 150);
+const var SetTecModelo = setCombo("SetTecModelo", "-", 850, 628, 230);
+inline function tecladoMostra()
+{
+	local m = TEC.i < 0 ? -1 : TEC_MARCAS.indexOf(TECLADOS[TEC.i][0]);
+	local nomes = [];
+	local j = 0;
+	TEC.modelos = [];
+	for (j = 0; j < TECLADOS.length; j++)
+		if (m >= 0 && TECLADOS[j][0] == TEC_MARCAS[m])
+		{
+			TEC.modelos.push(j);
+			nomes.push(TECLADOS[j][1]);
+		}
+	SetTecMarca.setValue(m + 2);
+	SetTecModelo.set("items", m < 0 ? "-" : nomes.join("\n"));
+	SetTecModelo.set("enabled", m >= 0);
+	SetTecModelo.setValue(m < 0 ? 1 : TEC.modelos.indexOf(TEC.i) + 1);
+	SettingsPanel.repaint();
+}
+inline function onSetTecMarca(component, value)
+{
+	local m = Math.round(value) - 2;
+	local j = 0;
+	local primeiro = -1;
+	for (j = TECLADOS.length - 1; j >= 0; j--)
+		if (m >= 0 && TECLADOS[j][0] == TEC_MARCAS[m]) primeiro = j;
+	tecladoUsar(primeiro);
+	tecladoMostra();
+	settingsSave();
+}
+SetTecMarca.setControlCallback(onSetTecMarca);
+inline function onSetTecModelo(component, value)
+{
+	if (TEC.i < 0) return;
+	tecladoUsar(TEC.modelos[Math.range(Math.round(value) - 1, 0, TEC.modelos.length - 1)]);
+	settingsSave();
+	SettingsPanel.repaint();
+}
+SetTecModelo.setControlCallback(onSetTecModelo);
+
 inline function settingsShow()
 {
+	tecladoMostra();
 	SetSaida.setValue(Math.range(Math.round(kvGet("OutputBoost") / 3), 0, 4) + 1);
 	SetReal.setValue(Math.range(Math.round(kvGet("Realism") * 2), 0, 2) + 1);
 	SetMulti.setValue(kvGet("MidiMulti"));

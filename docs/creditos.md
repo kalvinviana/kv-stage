@@ -11,4 +11,6 @@ elétricos, o ruído do ataque, uns 90 ms por nota). As licenças pedem o crédi
 | Órgãos de tubos com o REALISMO (`tubo_data.bin`) | VSCO 2 Community Edition, órgão gravado por Simon Dalzell (Ivy Audio) | Versilian Studios | CC0 | https://github.com/sgossner/VSCO-2-CE |
 | Modelo do Wurlitzer com o REALISMO (`wurli_data.bin`) | Greg Sullivan's E-Pianos (Wurlitzer EP200) | Greg Sullivan | CC-BY 3.0 | https://github.com/sfzinstruments/GregSullivan.E-Pianos |
 
+As curvas de força do SETTINGS > SEU TECLADO são números medidos por usuários do Pianoteq e publicados pela Modartt em https://www.modartt.com/velocity_curves (detalhes em [`curvas-de-forca.md`](curvas-de-forca.md)).
+
 As músicas de teste em banda usam outras gravações, listadas com as licenças em `tools/banda/README.md`. Nenhuma vai no KV Stage.

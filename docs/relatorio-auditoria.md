@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.38.5 (23/12/2026, PR #141): nada do STAGE por cima das janelas |
+| Versão | 0.39.0 (23/12/2026, PR #139): curva de força para cada teclado |
 | Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
-| Itens da auditoria em aberto | 32 (2 de 11 achados, 20 de 40 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 65, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 22:49 (versão 0.38.5) |
+| Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 66, 15 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 23/12/2026 às 23:11 (versão 0.39.0) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 54%** (37 de 69 itens fechados).
+**Auditoria concluída: 53%** (37 de 70 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 20 | 40 | 50% |
+| Correções | 20 | 41 | 49% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **37** | **69** | **54%** |
+| **Total** | **37** | **70** | **53%** |
 
-Esperando só o teste no PC: 14 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.30, 6.33, 6.34, 6.35, 6.38, P1, P2). Com eles aprovados, o total vai a 74%.
+Esperando só o teste no PC: 15 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.30, 6.33, 6.34, 6.35, 6.38, 6.37, P1, P2). Com eles aprovados, o total vai a 74%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.39.0 | 23/12/2026 | #139 | — | — | curva de força para cada teclado |
 | sem versão | 23/12/2026 | #140 | — | — | testes programados para qualquer som |
 | 0.38.5 | 23/12/2026 | #141 | — | — | nada do STAGE por cima das janelas |
 | sem versão | 23/12/2026 | #136 | — | — | som mudo ao trocar de piano conferido |
@@ -437,6 +438,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Testar no PC** (tarefa 140) | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. |
 | 6.36 | Troca de tela em pedaços: botões e textos mudavam antes ou depois do desenho do painel, e o visor da aba anterior ficava por cima | PR #137 | **Feito** | 0.38.4 | 23/12: o HISE aplicava as mudanças e os desenhos em momentos diferentes. Agora espera os scripts e mostra de uma vez; a BOUTIQUE e o EDITAR redesenham menos. Conferido no PC em 23/12 com a 0.38.4, sem notas tocando. |
 | 6.38 | Peças do STAGE por cima das janelas: luz do PNO A no SETTINGS e áreas de clique invisíveis no SETTINGS e no EDITAR | PR #141 | **Testar no PC** (tarefa 144) | 0.38.5 | 23/12: o HISE esquecia, ao montar a tela, quais painéis ficam na frente. Corrigido no HISE; testar-sobreposicao.js confere em todo PR. |
+| 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Testar no PC** (tarefa 143) | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. |
 
 <!-- correcoes:fim -->
 

@@ -40,6 +40,8 @@ jobs:
         run: node tools/qa/testar-sobreposicao.js
       - name: Abertura no SETTINGS, com o OTIMIZAR O PC
         run: node tools/qa/testar-abertura.js
+      - name: Curva de força do SEU TECLADO (SETTINGS)
+        run: node tools/qa/testar-teclado.js
       - name: IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa
         run: node tools/qa/testar-programas.js
       - name: Nenhuma sombra ou brilho dos botões cortado

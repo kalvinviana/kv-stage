@@ -38,6 +38,7 @@ e o `tools/qa/testar-otimizar.ps1` otimiza o Windows com um KV Stage de mentira 
 | deixa um botão, knob, seletor ou lista sem efeito, coberto por outro, ou o STAGE mostrando um valor que não é o que vale | falha em "Todos os botões funcionam", com a tela e o botão | — |
 | faz um programa abrir com o piano, a amostra ou o nome de outro | falha em "IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa" | — |
 | faz o KV não abrir no SETTINGS, ou a lista do OTIMIZAR O PC não aparecer | falha em "Abertura no SETTINGS, com o OTIMIZAR O PC" | — |
+| faz uma curva de força calar uma nota, tocar mais fraco com mais força ou perder a escolha do teclado | falha em "Curva de força do SEU TECLADO" | — |
 | faz as luzes ou os visores pararem, ou animarem na tela fechada | falha em "Luzes do STAGE e visores da BOUTIQUE ao vivo" | — |
 | faz o IMPORTAR TUDO, o STORE ou o SAVE PROG perder ou trocar um programa | falha em "IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa" | — |
 | faz um botão aparecer cortado, porque a imagem é maior que o espaço dele | falha em "Todas as telas abrem", com o nome do botão | — |
@@ -71,6 +72,7 @@ node tools/qa/testar-aovivo.js           # luzes do STAGE e visores da BOUTIQUE,
 node tools/qa/testar-sobreposicao.js     # nada do STAGE por cima do EDITAR, do SETTINGS, da BOUTIQUE nem das listas, com tudo tocando
 node tools/qa/testar-programas.js        # IMPORTAR TUDO, STORE e SAVE PROG gravam, e cada programa abre com os seus timbres
 node tools/qa/testar-abertura.js         # abre no SETTINGS, otimiza o PC e mostra o que pesa
+node tools/qa/testar-teclado.js          # curvas de força do SEU TECLADO: tabela, listas e volta ao abrir
 python3 tools/qa/sombras.py              # sombras e brilhos dos botões cortados (numpy e pillow)
 powershell -File tools\qa\testar-corrigir-hise.ps1   # no Windows: as correções entram no HISE 4.1.0 e se desfazem
 tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrind)
