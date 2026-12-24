@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.38.5 (23/12/2026, PR #140): nada do STAGE por cima das janelas
+## 0.38.5 (23/12/2026, PR #141): nada do STAGE por cima das janelas
 - Pedido do Kalvin (23/12), com foto da luz do PNO A por cima do SETTINGS: revisar todos os painéis e as sobreposições.
 - **Causa geral:** ao montar a tela, o HISE esquecia quais painéis ficam sempre na frente (`setZLevel`). Valia então a ordem do projeto salvo, e nela toda peça criada depois vai para a frente de tudo. Por isso o defeito voltava a cada peça nova.
 - **Correção no HISE** (`build/Corrigir-HISE.ps1`, em dois arquivos do `hise410`): a ordem pedida pelos scripts é aplicada quando a tela é montada. As quatro listas das telas pretas também passaram a pedir a frente.
