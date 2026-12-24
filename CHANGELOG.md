@@ -9,7 +9,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Pseudoparâmetro novo `Controles`:** mexe na roda, no aftertouch, no pedal de expressão e no bend em rampas durante o roteiro (1, 2, 4 e 8, somados). Até aqui nenhum cenário mexia neles, e o MORPH não tinha como ser testado.
 - **Comandos novos:** `kv-golden sensibilidade [filtro] [todos]` mede quanto cada parâmetro sem cenário muda o som sozinho (para escolher os primeiros); `kv-golden efetivo [filtro] [detalhes]` tira cada parâmetro de cada cenário e diz quais não mudam o som em nenhum (sai com erro se houver). Nos 252 novos, todos mudam.
 - **Ficam sem cenário (39):** os IRs (abrem arquivo em outra thread), o banco de patches do FM-X, o microfone do vocoder (sibilância, resposta e fonte), os canais MIDI, o PANIC, a vaga e a troca de vaga do arpejo (quem guarda é a tela) e `OrganLayerC`, que não existe no motor.
-- **Achado:** o piano B com AMP ou MOD 2, nos roteiros do pedal e do staccato, muda com o tamanho do bloco (até -55 dB do sinal no MOD 2, com bloco de 480), acima do que o `kv-golden blocos` aceita. Os cenários novos do piano B usam o arpejo; corrigir fica para depois, se o Kalvin quiser.
+- **Achado:** o piano B com AMP ou MOD 2, nos roteiros do pedal e do staccato, muda com o tamanho do bloco (até -55 dB do sinal no MOD 2, com bloco de 480), acima do que o `kv-golden blocos` aceita. Os cenários novos do piano B usam o arpejo; a correção ficou como tarefa 148.
 - **Testes:** os novos passam no `blocos`, no `simd` (iguais bit a bit com 4 e 8 vozes juntas) e no `verificar` (sem NaN, mudo ou pico). O teste de alocação toca também os cenários com `Controles`.
 
 ## 0.40.0 (24/12/2026, PR #146): abafadores e pedais como nos instrumentos reais

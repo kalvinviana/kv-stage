@@ -16,8 +16,8 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Versão | 0.40.0 (24/12/2026, PR #146): abafadores e pedais como nos instrumentos reais |
 | Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 66, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 24/12/2026 às 14:57 (versão 0.40.0) |
+| Tarefas pendentes | 67, 15 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 24/12/2026 às 20:11 (versão 0.40.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 24/12/2026 | #147 | — | — | kv-golden cobre quase todos os parâmetros |
 | 0.40.0 | 24/12/2026 | #146 | — | — | abafadores e pedais como nos instrumentos reais |
 | sem versão | 24/12/2026 | #145 | — | — | manutenção, sexta rodada |
 | sem versão | 24/12/2026 | #144 | — | — | repetição e cauda curta certas no ensaio de efeitos |
