@@ -23,6 +23,8 @@ pub enum EpModel {
 }
 
 const NMODES: usize = 4;
+/// Wurlitzer 200/200A: a primeira tecla sem abafador (Sol# 6); dela para cima soam livres.
+pub const WURLI_LIVRE_DE: u8 = 92;
 
 /// Variante (ano/modelo) de uma família: diferenças reais entre os modelos, aplicadas por cima do
 /// modelo físico. Os valores neutros (`EP_NEUTRA`) dão exatamente o som de antes, bit a bit.
@@ -452,15 +454,21 @@ impl KvEp {
         let sr = self.sr;
         let k = f32::from(key.clamp(21, 108));
         let t = (k - 21.0) / 87.0;
+        let livre = self.model == EpModel::Wurlitzer && key >= WURLI_LIVRE_DE;
         let vc = &mut self.voices[key as usize];
         if !vc.active {
             return;
         }
-        vc.damped = true;
         vc.held = false;
         vc.sustained = false;
-        // feltro do abafador: o grave demora um pouco mais; o topo quase não tem abafador
-        let td = if k >= 96.0 { 0.9 } else { 0.32 - 0.22 * t } * 3f32.powf((self.damper - 0.5) * 2.0);
+        // Wurlitzer 200/200A: as cinco de cima (Sol# 6 a Dó 7) não têm feltro no abafador e soam
+        // livres, como no instrumento (o braço é curto e sem feltro). O Rhodes abafa todas.
+        if livre {
+            return;
+        }
+        vc.damped = true;
+        // feltro do abafador: o grave demora um pouco mais
+        let td = (0.32 - 0.22 * t) * 3f32.powf((self.damper - 0.5) * 2.0);
         let nl = self.noise_level;
         for i in 0..NMODES {
             vc.modes[i].tune(vc.freq[i], td.min(vc.t60[i]), sr);

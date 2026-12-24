@@ -40,6 +40,11 @@ const LOOP_UPDATES_PER_SECOND: f64 = 43_402.343_75 / 2.0;
 const MASTER: f32 = 0.5;
 /// Passo do `att` das gravações Nord, em dB (ver `camada_do_nivel`).
 const PASSO_ATT_DB: f32 = 0.375;
+/// una corda: a força que a nota passa a ter (o martelo pega menos cordas). Cerca de 3 a 4 dB
+/// mais baixo e com a gravação de uma batida mais leve, mais escura.
+const UNA_CORDA: f32 = 0.75;
+/// piano de armário: o pedal da esquerda aproxima os martelos (meia batida), sem mudar de corda
+const MEIA_BATIDA: f32 = 0.87;
 
 // ---------------- reamostragem ----------------
 
@@ -152,6 +157,8 @@ pub struct Bank {
     keys: Vec<KeyMap>,
     /// as camadas dizem até que força (MIDI) cada uma vale (arquivos SFZ): `att` = 127 - última força
     faixas: bool,
+    /// piano de armário (Upright): o pedal da esquerda só aproxima os martelos (meia batida)
+    pub armario: bool,
 }
 
 impl Bank {
@@ -236,7 +243,7 @@ impl Bank {
             return Err("o arquivo não tem notas".into());
         }
         let name = if inst.long_name.is_empty() { inst.name.split('#').next().unwrap_or("").trim().to_string() } else { inst.long_name.clone() };
-        Ok(Self { name, strokes, keys, faixas: false })
+        Ok(Self { name, strokes, keys, faixas: false, armario: false })
     }
 
     /// Amostras da Nord Sample Library (`.nsmp4`/`.nsmp3`): as zonas dizem que teclas e que faixa
@@ -306,7 +313,7 @@ impl Bank {
             return Err("as amostras não cobrem nenhuma tecla".into());
         }
         let name = if smp.name.is_empty() { "Amostra Nord".to_string() } else { smp.name.clone() };
-        Ok(Self { name, strokes, keys, faixas: false })
+        Ok(Self { name, strokes, keys, faixas: false, armario: false })
     }
 
     pub fn memory_bytes(&self) -> usize {
@@ -315,10 +322,22 @@ impl Bank {
 }
 
 pub fn load_bank(path: &Path) -> Result<Bank, String> {
+    let mut b = abre_banco(path)?;
+    // armário pelo nome (pastas e arquivo); o .npno já olhou também o tipo gravado no cabeçalho
+    b.armario |= crate::nordlib::piano_category(&path.to_string_lossy(), &[]) == "Upright";
+    Ok(b)
+}
+
+fn abre_banco(path: &Path) -> Result<Bank, String> {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     match ext.as_str() {
         // arquivo solto ou timbre dentro de um backup/pacote Nord ("backup.ns4b::Piano/X.npno")
-        "npno" => Bank::from_npno_bytes(&crate::nordlib::read_source(path)?),
+        "npno" => {
+            let bytes = crate::nordlib::read_source(path)?;
+            let mut b = Bank::from_npno_bytes(&bytes)?;
+            b.armario = crate::nordlib::piano_category(&path.to_string_lossy(), &bytes[..bytes.len().min(16)]) == "Upright";
+            Ok(b)
+        }
         "nsmp4" | "nsmp3" | "nsmp" => Bank::from_nsmp_bytes(&crate::nordlib::read_source(path)?),
         "sfz" => Bank::from_sfz(path),
         "dspreset" => {
@@ -725,7 +744,7 @@ impl Bank {
         if keys.iter().all(|k| k.normal.is_empty()) {
             return Err("o SFZ não tem notas".into());
         }
-        Ok(Self { name, strokes, keys, faixas: true })
+        Ok(Self { name, strokes, keys, faixas: true, armario: false })
     }
 }
 
@@ -1024,6 +1043,13 @@ pub struct KvPiano {
     /// round robin do SFZ: quantas vezes cada tecla já tocou, e o sorteio do `lorand`/`hirand`
     rr_conta: [u8; 128],
     rr_rng: u32,
+    /// pedal do meio (sostenuto, CC 66) pisado
+    sos_down: bool,
+    /// teclas que estavam abaixadas quando o sostenuto desceu: o abafador delas fica levantado
+    /// até o pedal subir
+    sos_keys: [bool; 128],
+    /// pedal da esquerda (una corda, CC 67) pisado: vale para as notas tocadas com ele no fundo
+    una_corda: bool,
 }
 
 // ---------------- ruído do pedal ----------------
@@ -1220,6 +1246,9 @@ impl KvPiano {
             realismo: 0.0,
             rr_conta: [0; 128],
             rr_rng: 0x2545_f491,
+            sos_down: false,
+            sos_keys: [false; 128],
+            una_corda: false,
         };
         p.set_timbre(1);
         p
@@ -1299,6 +1328,8 @@ impl KvPiano {
     /// saiu em silêncio e uma nota com defeito daria o mesmo erro no bloco seguinte.
     pub fn corta_tudo(&mut self) {
         self.keys_held = [false; 128];
+        self.sos_down = false;
+        self.sos_keys = [false; 128];
         for v in self.voices.iter_mut() {
             v.active = false;
         }
@@ -1455,6 +1486,15 @@ impl KvPiano {
         if velocity == 0 {
             return self.note_off(note);
         }
+        // una corda: o martelo desliza e bate em menos cordas; a nota sai mais baixa e mais
+        // escura, como uma batida mais leve (escolhe a gravação e o volume dessa força)
+        // no piano de armário o pedal só aproxima os martelos das cordas: efeito mais leve
+        let velocity = if self.una_corda {
+            let f = if self.banks[self.current].as_ref().is_some_and(|b| b.armario) { MEIA_BATIDA } else { UNA_CORDA };
+            ((f32::from(velocity) * f).round() as u8).max(1)
+        } else {
+            velocity
+        };
         self.keys_held[note as usize & 127] = true;
         let Some(bank) = self.banks[self.current].clone() else { return };
         let km = &bank.keys[note as usize & 127];
@@ -1560,9 +1600,15 @@ impl KvPiano {
         self.start(s, key, km.cents, root, amp * w * level, loud, true);
     }
 
+    /// A tecla está presa pelo pedal do meio (sostenuto)? Então o pedal da direita não a abafa.
+    fn preso_no_meio(&self, key: u8) -> bool {
+        self.sos_down && self.sos_keys[key as usize & 127]
+    }
+
     /// Solta todas as notas (e o pedal).
     pub fn all_notes_off(&mut self) {
         self.controller(64, 0);
+        self.controller(66, 0);
         for n in 0..128 {
             self.note_off(n);
         }
@@ -1574,7 +1620,7 @@ impl KvPiano {
         for i in 0..self.voices.len() {
             let v = self.voices[i];
             if v.active && v.held && v.key == note && !v.is_release {
-                if self.pedal_down {
+                if self.pedal_down || self.sos_down && self.sos_keys[note as usize & 127] {
                     self.voices[i].held = false;
                     self.voices[i].sustained = true;
                 } else {
@@ -1600,7 +1646,7 @@ impl KvPiano {
                     let sr = self.sr;
                     for i in 0..self.voices.len() {
                         let v = self.voices[i];
-                        if v.active && v.sustained {
+                        if v.active && v.sustained && !self.preso_no_meio(v.key) {
                             if let Some(t) = self.soltura(&v) {
                                 let t = t * (1.0 + 25.0 * h * h * h);
                                 let vm = &mut self.voices[i];
@@ -1626,7 +1672,7 @@ impl KvPiano {
                     let mut nk = 0;
                     for i in 0..self.voices.len() {
                         let v = self.voices[i];
-                        if v.active && v.sustained {
+                        if v.active && v.sustained && !self.preso_no_meio(v.key) {
                             if !keys[..nk].iter().any(|k| k.0 == v.key) && nk < keys.len() {
                                 keys[nk] = (v.key, v.loudness, v.note_amp);
                                 nk += 1;
@@ -1640,7 +1686,45 @@ impl KvPiano {
                 }
                 self.pedal_down = down;
             }
+            66 => {
+                let down = value >= 64;
+                if down && !self.sos_down {
+                    // prende os abafadores levantados agora: as teclas abaixadas e, com o pedal
+                    // da direita pisado, as notas que ele segura (como no piano de cauda)
+                    self.sos_keys = self.keys_held;
+                    if self.pedal_down {
+                        for v in self.voices.iter().filter(|v| v.active && v.sustained) {
+                            self.sos_keys[v.key as usize & 127] = true;
+                        }
+                    }
+                } else if !down && self.sos_down {
+                    // solta: abafa as que ele segurava, se o pedal da direita não estiver pisado
+                    self.sos_down = false;
+                    if !self.pedal_down {
+                        let mut keys = [(0u8, 0f32, 0f32); 128];
+                        let mut nk = 0;
+                        for i in 0..self.voices.len() {
+                            let v = self.voices[i];
+                            if v.active && v.sustained && self.sos_keys[v.key as usize & 127] {
+                                if !keys[..nk].iter().any(|k| k.0 == v.key) && nk < keys.len() {
+                                    keys[nk] = (v.key, v.loudness, v.note_amp);
+                                    nk += 1;
+                                }
+                                self.release_voice(i);
+                            }
+                        }
+                        for &(k, l, a) in &keys[..nk] {
+                            self.release_sound(k, l, a * 0.6);
+                        }
+                    }
+                    self.sos_keys = [false; 128];
+                }
+                self.sos_down = down;
+            }
+            67 => self.una_corda = value >= 64,
             120 | 123 => {
+                self.sos_down = false;
+                self.sos_keys = [false; 128];
                 self.keys_held = [false; 128];
                 for v in self.voices.iter_mut().filter(|v| v.active) {
                     v.releasing = true;
@@ -1788,8 +1872,9 @@ impl KvPiano {
         }
         for (j, s) in self.res.iter_mut().enumerate() {
             let key = 21 + j;
-            let open = pedal || self.keys_held[key] || key >= 89;
-            let lift = if self.keys_held[key] || key >= 89 { 1.0 } else { self.pedal_level.max(0.05) };
+            let sos = self.sos_down && self.sos_keys[key];
+            let open = pedal || self.keys_held[key] || sos || key >= 89;
+            let lift = if self.keys_held[key] || sos || key >= 89 { 1.0 } else { self.pedal_level.max(0.05) };
             let target = if !open {
                 0.0
             } else if sounding[key] {
@@ -1986,7 +2071,7 @@ mod tests {
         let mut keys = vec![KeyMap::default(); 128];
         keys[60] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![], alt: Vec::new() };
         keys[62] = KeyMap { root: Some(60), cents: 0.0, normal: vec![0, 1, 2], damper: vec![], release: vec![], alt: Vec::new() };
-        Bank { name: "teste".into(), strokes, keys, faixas: false }
+        Bank { name: "teste".into(), strokes, keys, faixas: false, armario: false }
     }
 
     fn with_bank() -> KvPiano {
@@ -2227,6 +2312,82 @@ mod tests {
         p.controller(64, 0);
         let x = render(&mut p, 48_000);
         assert!(rms(&x[40_000..]) < 1e-4, "pedal solto não abafou");
+    }
+
+    #[test]
+    fn sostenuto_prende_so_a_tecla_que_estava_abaixada() {
+        let mut p = with_bank();
+        p.note_on(60, 100);
+        render(&mut p, 4800);
+        p.controller(66, 127);
+        p.note_off(60);
+        // tocada depois de pisar: abafa ao soltar
+        p.note_on(62, 100);
+        render(&mut p, 4800);
+        p.note_off(62);
+        render(&mut p, 24_000);
+        assert!(p.voices.iter().any(|v| v.active && v.key == 60 && !v.releasing), "sostenuto não segurou o Dó");
+        assert!(!p.voices.iter().any(|v| v.active && v.key == 62 && !v.is_release && !v.releasing), "sostenuto prendeu a tecla de fora");
+        let x = render(&mut p, 24_000);
+        assert!(rms(&x[20_000..]) > 1e-3, "o Dó não ficou soando");
+        // o pedal da direita pisado e solto não abafa o que o do meio segura
+        p.controller(64, 127);
+        p.controller(64, 0);
+        assert!(p.voices.iter().any(|v| v.active && v.key == 60 && !v.releasing), "o pedal da direita soltou o Dó preso no meio");
+        p.controller(66, 0);
+        let x = render(&mut p, 48_000);
+        assert!(rms(&x[40_000..]) < 1e-4, "sostenuto solto não abafou");
+    }
+
+    #[test]
+    fn sostenuto_solto_com_o_pedal_da_direita_pisado_deixa_soando() {
+        let mut p = with_bank();
+        p.note_on(60, 100);
+        p.controller(66, 127);
+        p.controller(64, 127);
+        p.note_off(60);
+        p.controller(66, 0);
+        let x = render(&mut p, 24_000);
+        assert!(rms(&x[20_000..]) > 1e-3, "o pedal da direita devia continuar segurando");
+        p.controller(64, 0);
+        let x = render(&mut p, 48_000);
+        assert!(rms(&x[40_000..]) < 1e-4, "não abafou");
+    }
+
+    #[test]
+    fn piano_de_armario_tem_pedal_da_esquerda_mais_leve() {
+        let toca = |armario: bool, pedal: bool| {
+            let mut b = fake_bank();
+            b.armario = armario;
+            let mut p = KvPiano::new(48_000.0);
+            p.banks[0] = Some(Arc::new(b));
+            if pedal {
+                p.controller(67, 127);
+            }
+            p.note_on(60, 100);
+            rms(&render(&mut p, 9600)[480..])
+        };
+        let (sem, cauda, armario) = (toca(false, false), toca(false, true), toca(true, true));
+        assert!(cauda < armario && armario < sem, "{cauda} {armario} {sem}");
+    }
+
+    #[test]
+    fn una_corda_toca_mais_baixo() {
+        let mut p = with_bank();
+        p.note_on(60, 100);
+        let sem = rms(&render(&mut p, 9600)[480..]);
+        let mut p = with_bank();
+        p.controller(67, 127);
+        p.note_on(60, 100);
+        let com = rms(&render(&mut p, 9600)[480..]);
+        assert!(com < sem * 0.85, "{com} {sem}");
+        // vale para a nota tocada com o pedal no fundo: soltar o pedal não muda a que já soa
+        let mut p = with_bank();
+        p.controller(67, 127);
+        p.controller(67, 0);
+        p.note_on(60, 100);
+        let x = rms(&render(&mut p, 9600)[480..]);
+        assert!((x / sem - 1.0).abs() < 1e-6, "{x} {sem}");
     }
 
     #[test]

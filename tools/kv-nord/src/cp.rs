@@ -527,8 +527,9 @@ impl KvCp {
         let t = (kf - 21.0) / 87.0;
         self.voices[i].held = false;
         self.voices[i].sustained = false;
-        // as notas mais agudas não têm abafador (como num piano de cauda)
-        if kf >= 89.0 && self.voices[i].banco == 0 {
+        // CP-70/80 e Rhodes abafam todas as teclas; a Wurlitzer, só até o Sol 6 (as cinco de
+        // cima não têm feltro, como no instrumento)
+        if self.voices[i].banco == 2 && key >= crate::ep::WURLI_LIVRE_DE {
             return;
         }
         let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0);

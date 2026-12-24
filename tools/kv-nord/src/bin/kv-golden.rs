@@ -35,7 +35,7 @@
 //! `kv-golden ensaio`: como um som se comporta (força, faixa de teclas, soltura, pedais, repetição, timbre), no motor
 //! ou em qualquer outro instrumento que toque o mesmo MIDI (src/ensaio.rs, docs/testes-audio.md):
 //! `ensaio roteiro <saida.mid|.json> [partes]`, `ensaio tocar <saida.wav> [cenário] [Nome=valor...] [piano=arquivo]`,
-//! `ensaio medir [tipo=acustico|eletrico|orgao|livre] <nome>=<a.wav> [<nome>=<b.wav>...] [saida.html|.md|.json...]`
+//! `ensaio medir [tipo=acustico|eletrico|wurlitzer|orgao|livre] <nome>=<a.wav> [<nome>=<b.wav>...] [saida.html|.md|.json...]`
 //! (o primeiro é a referência dos outros) e `ensaio motores [filtro] [pasta]` (cada piano, órgão e motor de synth do KV).
 //! Efeitos (src/efeito.rs): `ensaio efeitos [filtro]` (cada efeito do KV), `ensaio efeito <nome>=<sem.wav>,<com.wav> [...]`
 //! (as duas gravações do roteiro `partes=efeitos`) e `ensaio ir <arquivo.wav|pasta>...`.
@@ -521,7 +521,7 @@ const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 33] = [
     ("piano-amostras", "Piano", "PianoModel", 0.0, Tipo::Acustico),
     ("piano-rhodes", "Piano", "PianoModel", 1.0, Tipo::Eletrico),
     ("piano-suitcase", "Piano", "PianoModel", 2.0, Tipo::Eletrico),
-    ("piano-wurlitzer", "Piano", "PianoModel", 3.0, Tipo::Eletrico),
+    ("piano-wurlitzer", "Piano", "PianoModel", 3.0, Tipo::Wurlitzer),
     ("piano-clavinet", "Piano", "PianoModel", 4.0, Tipo::Eletrico),
     ("piano-cp70", "Piano", "PianoModel", 5.0, Tipo::Eletrico),
     ("piano-cp80", "Piano", "PianoModel", 6.0, Tipo::Eletrico),
@@ -625,7 +625,7 @@ fn ensaio(a: &[String]) {
             println!("{:.0} s em {s}", en.dur);
         }
         "medir" => {
-            let tipo = op("tipo").map_or(Tipo::Livre, |t| tipo_de(t).unwrap_or_else(|| sai(format!("tipo desconhecido: {t} (acustico, eletrico, orgao, livre)"))));
+            let tipo = op("tipo").map_or(Tipo::Livre, |t| tipo_de(t).unwrap_or_else(|| sai(format!("tipo desconhecido: {t} (acustico, eletrico, wurlitzer, orgao, livre)"))));
             let mut ms = Vec::new();
             for (n, f) in a[1..].iter().filter_map(|x| x.split_once('=')).filter(|x| x.0 != "tipo" && x.0 != "partes") {
                 ms.push(medir(n, &le_estereo(f).unwrap_or_else(|e| sai(e)), &en).unwrap_or_else(|e| sai(e)));
