@@ -119,7 +119,7 @@ Prioridade alta:
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
-- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Testar no PC)
+- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Em andamento)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)

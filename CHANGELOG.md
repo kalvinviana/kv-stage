@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (23/12/2026, PR #143): medida de modulação sem engano em som que cai
+- Na primeira rodada no PC (Royal, Rhodes, Clavinet e CP, e 17 efeitos no Rhodes), o `kv-golden ensaio efeito` via um balanço de 0,18 Hz até em equalizador e amplificador, e não via o tremolo num elétrico que demora a calar.
+- **Causa:** a nota caindo até o silêncio contava como balanço, e a soltura do elétrico contava como cauda de reverb. Agora o silêncio não entra na conta, o balanço precisa de duas voltas e meia na gravação e a cauda precisa continuar depois que o som seco calou.
+- **Teste novo:** um elétrico de mentira com equalizador (nenhum balanço) e com tremolo (0,8 Hz achado). Os 35 efeitos do KV continuam passando.
+- O motor, o som e os parâmetros não mudam.
+
 ## 0.39.0 (23/12/2026, PR #139): curva de força para cada teclado
 - Pedido do Kalvin (23/12): ver na internet a curva de força dos teclados e deixar o usuário escolher a do teclado dele nas configurações, com uma opção padrão.
 - **SETTINGS > SEU TECLADO:** a marca e o modelo, 48 teclados de 13 marcas, mais "Outro" para quem não achar o seu (sai forte demais ou fraco demais). Ao lado aparece no que viram três forças.
