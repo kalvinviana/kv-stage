@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.38.4** (23/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.39.0** (23/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -32,6 +32,9 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   cresce até caber e fica no centro. A borda normal da janela não dá para puxar (limite do HISE).
 - **Volume:** em SETTINGS, o VOLUME DA SAIDA sobe todos os programas por igual (0 a +12 dB, nasce em +6), sem
   mexer no equilíbrio entre eles. O nível de cada motor está em [`docs/volume-motores.md`](docs/volume-motores.md).
+- **Seu teclado:** em SETTINGS, SEU TECLADO escolhe a curva de força do modelo que você usa (48 teclados, mais dois
+  ajustes para quem não achar o seu). No Padrao a força passa como o teclado manda
+  ([`docs/curvas-de-forca.md`](docs/curvas-de-forca.md)).
 - **Realismo:** em SETTINGS, o REALISMO (Desligado, Médio, Cheio; nasce Cheio) dá corpo, estéreo e variação entre
   as notas em todos os motores e usa mais CPU. Com ele ligado, os pianos da Nord tocam a gravação certa para cada
   força, e o Clavinet também toca a gravação ([`docs/realismo.md`](docs/realismo.md)).
@@ -68,6 +71,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] Curva de força do seu teclado no SETTINGS, com a opção Padrao (0.39.0)
 - [ ] Trocas de tela inteiras, sem pedaços da anterior, no EDITAR, na BOUTIQUE, no SETTINGS e na volta ao STAGE (0.38.4)
 - [ ] PROGRAM 1 respondendo no primeiro clique, tela principal sem nome de seção desligada e BOUTIQUE sem luzes por cima (0.38.3)
 - [ ] Listas das telas pretas abrindo com os itens (e a busca pelo teclado), botões do SETTINGS bem visíveis e as luzes sem passar por cima do EDITAR (0.38.2)
@@ -101,7 +105,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-63 tarefas pendentes (54 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+64 tarefas pendentes (55 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 34 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -467,7 +471,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
 | `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
-| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), luzes e visores ao vivo (`testar-aovivo.js`), abertura no SETTINGS com o OTIMIZAR O PC (`testar-abertura.js`), sombras cortadas (`sombras.py`), gravação e abertura dos programas (`testar-programas.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
+| `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), luzes e visores ao vivo (`testar-aovivo.js`), abertura no SETTINGS com o OTIMIZAR O PC (`testar-abertura.js`), curvas de força (`testar-teclado.js`), sombras cortadas (`sombras.py`), gravação e abertura dos programas (`testar-programas.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |

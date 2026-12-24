@@ -2,6 +2,16 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.39.0 (23/12/2026, PR #139): curva de força para cada teclado
+- Pedido do Kalvin (23/12): ver na internet a curva de força dos teclados e deixar o usuário escolher a do teclado dele nas configurações, com uma opção padrão.
+- **SETTINGS > SEU TECLADO:** a marca e o modelo, 48 teclados de 13 marcas, mais "Outro" para quem não achar o seu (sai forte demais ou fraco demais). Ao lado aparece no que viram três forças.
+- **Padrao** (como nasce): a força passa como o teclado manda, igual a antes. O som não muda para quem não escolher nada.
+- A curva entra uma vez só, na chegada da nota, e vale para todos os sons. A escolha fica no `settings.json`: vale para todos os programas e não vai dentro deles.
+- **Origem das curvas:** medidas por usuários do Pianoteq e publicadas pela Modartt ([docs/curvas-de-forca.md](docs/curvas-de-forca.md)). São um ponto de partida. Para o Casio PX-330 não há curva publicada: usa a do PX-130 e do PX-200, que muda no máximo 5 pontos de força.
+- **Conferido** no KVStage compilado para Linux: tocando no teclado da tela, a força que chega ao motor é a da curva, e o Padrao a deixa como veio.
+- **Teste:** o `tools/qa/testar-teclado.js` confere as 50 curvas (mais força nunca toca mais fraco, nenhuma nota some, o máximo chega a 127), as duas listas e a volta da escolha ao abrir.
+- O motor e os parâmetros não mudam. **Precisa exportar o `.exe`**; o nó continua o mesmo.
+
 ## Sem versão nova (23/12/2026, PR #138): menos calor com o KV Stage aberto
 - Pedido do Kalvin (23/12): "Como podemos melhorar o calor".
 - **Limite de velocidade:** com o KV Stage aberto, o otimizador limita o processador do notebook a 2,4 GHz, e tira o limite quando ele fecha. Sem limite, o processador dispara, chega a 94 °C e perde velocidade sozinho.
