@@ -29,8 +29,10 @@ pub(crate) const CHAO: f64 = -120.0;
 pub enum Tipo {
     /// piano acústico: do Fá 6 para cima não há abafador, e os três pedais agem
     Acustico,
-    /// elétrico, digital, Clavinet e CP: toda tecla cala ao soltar
+    /// elétrico, digital e Clavinet: toda tecla cala ao soltar
     Eletrico,
+    /// CP-70/80: tem cordas, então do Fá 6 para cima não há abafador, mas sem pedal do meio nem da esquerda
+    Cp,
     /// Wurlitzer 200/200A: como o elétrico, mas as cinco de cima (Sol# 6 a Dó 7) não têm abafador
     Wurlitzer,
     /// órgão: a força não muda o volume
@@ -43,6 +45,7 @@ pub fn tipo_de(s: &str) -> Option<Tipo> {
     Some(match s {
         "acustico" => Tipo::Acustico,
         "eletrico" => Tipo::Eletrico,
+        "cp" => Tipo::Cp,
         "wurlitzer" => Tipo::Wurlitzer,
         "orgao" => Tipo::Orgao,
         "livre" => Tipo::Livre,
@@ -611,6 +614,9 @@ pub fn conferir(m: &Medidas, tipo: Tipo) -> Vec<Item> {
             Tipo::Acustico if !graves.is_empty() => (Reprovado, format!("abaixo do Fá 6 deviam calar e continuam soando: {}", teclas(&graves))),
             Tipo::Acustico if !presas.is_empty() => (Reprovado, format!("do Fá 6 para cima não há abafador num piano, mas calam ao soltar: {}", teclas(&presas))),
             Tipo::Acustico => (Aprovado, "cala até o Mi 6 e soa livre do Fá 6 para cima".into()),
+            Tipo::Cp if !graves.is_empty() => (Reprovado, format!("abaixo do Fá 6 deviam calar e continuam soando: {}", teclas(&graves))),
+            Tipo::Cp if !presas.is_empty() => (Reprovado, format!("do Fá 6 para cima o CP não tem abafador, mas calam ao soltar: {}", teclas(&presas))),
+            Tipo::Cp => (Aprovado, "cala até o Mi 6 e soa livre do Fá 6 para cima".into()),
             Tipo::Wurlitzer if !graves.is_empty() => (Reprovado, format!("abaixo do {nome_livre} deviam calar e continuam soando: {}", teclas(&graves))),
             Tipo::Wurlitzer if !presas.is_empty() => (Reprovado, format!("as cinco de cima da Wurlitzer não têm abafador, mas calam ao soltar: {}", teclas(&presas))),
             Tipo::Wurlitzer => (Aprovado, "cala até o Sol 6 e soa livre do Sol# 6 para cima".into()),
