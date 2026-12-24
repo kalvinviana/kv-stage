@@ -36,6 +36,8 @@ jobs:
         run: node tools/qa/testar-botoes.js
       - name: Luzes do STAGE e visores da BOUTIQUE ao vivo
         run: node tools/qa/testar-aovivo.js
+      - name: Nada do STAGE por cima das janelas, com tudo tocando
+        run: node tools/qa/testar-sobreposicao.js
       - name: Abertura no SETTINGS, com o OTIMIZAR O PC
         run: node tools/qa/testar-abertura.js
       - name: Curva de força do SEU TECLADO (SETTINGS)

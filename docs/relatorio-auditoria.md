@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.39.0 (23/12/2026, PR #139): curva de força para cada teclado |
 | Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
-| Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 40 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 63, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 23/12/2026 às 22:08 (versão 0.39.0) |
+| Itens da auditoria em aberto | 34 (2 de 11 achados, 22 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 64, 15 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 23/12/2026 às 22:39 (versão 0.39.0) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 52%** (36 de 69 itens fechados).
+**Auditoria concluída: 51%** (36 de 70 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 19 | 40 | 48% |
+| Correções | 19 | 41 | 46% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **36** | **69** | **52%** |
+| **Total** | **36** | **70** | **51%** |
 
-Esperando só o teste no PC: 15 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.30, 6.33, 6.34, 6.35, 6.36, 6.37, P1, P2). Com eles aprovados, o total vai a 74%.
+Esperando só o teste no PC: 16 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.30, 6.33, 6.34, 6.35, 6.36, 6.38, 6.37, P1, P2). Com eles aprovados, o total vai a 74%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -108,6 +108,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | 0.39.0 | 23/12/2026 | #139 | — | — | curva de força para cada teclado |
+| 0.38.5 | 23/12/2026 | #141 | — | — | nada do STAGE por cima das janelas |
 | sem versão | 23/12/2026 | #136 | — | — | som mudo ao trocar de piano conferido |
 | sem versão | 23/12/2026 | #138 | — | — | menos calor com o KV Stage aberto |
 | 0.38.4 | 23/12/2026 | #137 | — | — | cada tela aparece inteira ao trocar |
@@ -435,6 +436,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.34 | Desenho: luzes por cima do EDITAR, IR DO CORPO sobre AMP / MICROFONE no CP-70/CP-80, botões do SETTINGS quase invisíveis, textos cortados ou fora do lugar | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: achados na revisão das 129 telas e estados com o programa de verdade. |
 | 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Testar no PC** (tarefa 140) | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. |
 | 6.36 | Troca de tela em pedaços: botões e textos mudavam antes ou depois do desenho do painel, e o visor da aba anterior ficava por cima | PR #137 | **Testar no PC** (tarefa 141) | 0.38.4 | 23/12: o HISE aplicava as mudanças e os desenhos em momentos diferentes. Agora espera os scripts e mostra de uma vez; a BOUTIQUE e o EDITAR redesenham menos. |
+| 6.38 | Peças do STAGE por cima das janelas: luz do PNO A no SETTINGS e áreas de clique invisíveis no SETTINGS e no EDITAR | PR #141 | **Testar no PC** (tarefa 144) | 0.38.5 | 23/12: o HISE esquecia, ao montar a tela, quais painéis ficam na frente. Corrigido no HISE; testar-sobreposicao.js confere em todo PR. |
 | 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Testar no PC** (tarefa 143) | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. |
 
 <!-- correcoes:fim -->
@@ -505,7 +507,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 12. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
 13. Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC, tarefa 139)
 14. Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC, tarefa 141)
-15. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+15. Ver no PC, tocando com tudo ligado: nenhuma luz por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas, e o botão "<" dos PROGRAMAS NORD sem mexer no synth que está atrás (Testar no PC, tarefa 144)
+16. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

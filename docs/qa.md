@@ -69,6 +69,7 @@ node tools/qa/testar-telas.js telas      # abre todas as telas e grava as imagen
 node tools/qa/testar-botoes.js           # clica em tudo, em todas as telas (uns 2 minutos)
 node tools/qa/testar-botoes.js organ     # só as telas com "organ" no nome
 node tools/qa/testar-aovivo.js           # luzes do STAGE e visores da BOUTIQUE, com um motor de mentira
+node tools/qa/testar-sobreposicao.js     # nada do STAGE por cima do EDITAR, do SETTINGS, da BOUTIQUE nem das listas, com tudo tocando
 node tools/qa/testar-programas.js        # IMPORTAR TUDO, STORE e SAVE PROG gravam, e cada programa abre com os seus timbres
 node tools/qa/testar-abertura.js         # abre no SETTINGS, otimiza o PC e mostra o que pesa
 node tools/qa/testar-teclado.js          # curvas de força do SEU TECLADO: tabela, listas e volta ao abrir

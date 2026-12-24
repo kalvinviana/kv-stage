@@ -794,6 +794,7 @@ for (i = 0; i < 4; i++)
 	tlp.set("allowCallbacks", "Clicks, Hover & Dragging");
 	tlp.set("saveInPreset", false);
 	tlp.set("visible", false);
+	tlp.setZLevel("Front"); // a lista cobre os textos e as setas da tela preta
 	tlp.data.screen = i;
 	TL_PANELS.push(tlp);
 }
