@@ -102,7 +102,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-63 tarefas pendentes (54 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+62 tarefas pendentes (53 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 32 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -119,7 +119,6 @@ Prioridade alta:
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
 - Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC)
-- Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC)
 - Ver no PC, tocando com tudo ligado: nenhuma luz por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas, e o botão "<" dos PROGRAMAS NORD sem mexer no synth que está atrás (Testar no PC)
 
 <!-- pendencias:fim -->
