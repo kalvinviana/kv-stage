@@ -120,7 +120,7 @@ Prioridade alta:
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
 - Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC)
 - Ver no PC as trocas de tela: EDITAR, MASTER, SAÍDA, abas da BOUTIQUE, SETTINGS e volta ao STAGE aparecem inteiros, sem pedaços da tela anterior (Testar no PC)
-- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição e timbre, no motor ou em qualquer instrumento que toque MIDI (Em andamento)
+- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Em andamento)
 
 <!-- pendencias:fim -->
 

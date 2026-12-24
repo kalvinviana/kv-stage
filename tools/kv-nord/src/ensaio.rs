@@ -22,7 +22,7 @@ const TECLAS_FORCA: [u8; 3] = [36, 60, 84];
 const TECLAS_SOLTURA: [u8; 17] = [24, 36, 48, 60, 72, 80, 84, 86, 87, 88, 89, 90, 92, 96, 100, 104, 108];
 const MEIO_PEDAL: [u8; 7] = [10, 25, 40, 55, 70, 90, 110];
 /// Abaixo disto (dBFS) é silêncio.
-const CHAO: f64 = -120.0;
+pub(crate) const CHAO: f64 = -120.0;
 
 /// O que se espera do som: muda o que é defeito e o que é só informação.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -49,17 +49,19 @@ pub fn tipo_de(s: &str) -> Option<Tipo> {
 
 /// Uma nota do ensaio e o que ela testa.
 #[derive(Clone, Copy, Debug)]
-struct Toque {
+pub(crate) struct Toque {
     /// começo e fim da tecla apertada, em segundos
-    t: f64,
-    solta: f64,
-    nota: u8,
-    forca: u8,
-    caso: Caso,
+    pub(crate) t: f64,
+    pub(crate) solta: f64,
+    pub(crate) nota: u8,
+    pub(crate) forca: u8,
+    pub(crate) caso: Caso,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Caso {
+pub(crate) enum Caso {
+    /// notas dos ensaios de efeito (`crate::efeito`)
+    Efeito,
     Marca,
     Forca,
     Faixa,
@@ -85,7 +87,7 @@ enum Caso {
 pub struct Ensaio {
     pub eventos: Vec<(f64, Evento)>,
     pub dur: f64,
-    toques: Vec<Toque>,
+    pub(crate) toques: Vec<Toque>,
 }
 
 impl Ensaio {
@@ -172,7 +174,7 @@ impl Ensaio {
         e
     }
 
-    fn toque(&mut self, t: f64, dur: f64, nota: u8, forca: u8, caso: Caso) {
+    pub(crate) fn toque(&mut self, t: f64, dur: f64, nota: u8, forca: u8, caso: Caso) {
         self.eventos.push((t, Evento::On(nota, forca)));
         self.eventos.push((t + dur, Evento::Off(nota)));
         self.toques.push(Toque { t, solta: t + dur, nota, forca, caso });
@@ -183,8 +185,22 @@ impl Ensaio {
     }
 
     /// "Cala tudo" do MIDI: uma nota sem abafador (ou com laço que não cai) não invade o teste seguinte.
-    fn cala(&mut self, t: f64) {
+    pub(crate) fn cala(&mut self, t: f64) {
         self.cc(t, 120, 0);
+    }
+
+    /// O ensaio dos efeitos (`crate::efeito`), que se toca duas vezes: sem e com o efeito.
+    pub fn efeitos() -> Ensaio {
+        let mut e = Ensaio { eventos: Vec::new(), dur: 37.0, toques: Vec::new() };
+        for k in TECLAS_FORCA { e.toque(1.0, 0.5, k, 100, Caso::Marca); }
+        e.cala(4.0);
+        for k in crate::efeito::ACORDE {
+            e.toque(crate::efeito::GOLPE, 0.12, k, 110, Caso::Efeito);
+            e.toque(crate::efeito::LONGO, 9.0, k, 90, Caso::Efeito);
+        }
+        for (i, v) in crate::efeito::ESCADA_FORCAS.iter().enumerate() { e.toque(crate::efeito::ESCADA + i as f64, 0.8, 60, *v, Caso::Efeito); }
+        e.eventos.sort_by(|a, b| a.0.total_cmp(&b.0));
+        e
     }
 
     /// Arquivo MIDI de uma trilha, canal 1, 1 tique = 1 ms.
@@ -231,7 +247,7 @@ impl Ensaio {
 
 // ---------------- medidas ----------------
 
-fn db(p: f64) -> f64 {
+pub(crate) fn db(p: f64) -> f64 {
     (10.0 * p.max(1e-12).log10()).max(CHAO)
 }
 
@@ -242,22 +258,22 @@ pub fn nome_tecla(k: u8) -> String {
 }
 
 /// A gravação, com o atraso entre o MIDI e o som já descontado.
-struct Som<'a> {
-    x: &'a [f32],
-    atraso: f64,
+pub(crate) struct Som<'a> {
+    pub(crate) x: &'a [f32],
+    pub(crate) atraso: f64,
 }
 
 impl Som<'_> {
-    fn i(&self, t: f64) -> usize {
+    pub(crate) fn i(&self, t: f64) -> usize {
         (((t + self.atraso) * SR as f64).round().max(0.0) as usize).min(self.x.len() / 2)
     }
     /// volume (dBFS, média dos dois lados) entre dois instantes
-    fn vol(&self, a: f64, b: f64) -> f64 {
+    pub(crate) fn vol(&self, a: f64, b: f64) -> f64 {
         let v = &self.x[2 * self.i(a)..2 * self.i(b)];
         db(v.iter().map(|s| (*s as f64).powi(2)).sum::<f64>() / v.len().max(1) as f64)
     }
     /// espectro de potência (Hz por ponto, pontos) da janela que começa em `a`
-    fn espectro(&self, a: f64, dur: f64, n: usize) -> (f64, Vec<f64>) {
+    pub(crate) fn espectro(&self, a: f64, dur: f64, n: usize) -> (f64, Vec<f64>) {
         let (i, m) = (self.i(a), ((dur * SR as f64) as usize).min(n));
         let mut p = vec![0f64; n / 2];
         for c in 0..2 {
@@ -367,20 +383,26 @@ pub struct Medidas {
     pub expressao: Option<(f64, f64)>,
 }
 
-/// Mede uma gravação do ensaio (estéreo intercalado, 48 kHz). Erro se não achar o começo.
-pub fn medir(nome: &str, x: &[f32], e: &Ensaio) -> Result<Medidas, String> {
-    if x.iter().any(|v| !v.is_finite()) { return Err(format!("{nome}: a gravação tem NaN ou infinito")); }
-    if (x.len() / 2) as f64 / (SR as f64) < e.dur - 1.0 {
-        return Err(format!("{nome}: a gravação tem {:.1} s e o ensaio, {:.1} s (as partes são as mesmas?)", (x.len() / 2) as f64 / SR as f64, e.dur));
-    }
-    // a marca (três teclas em 1,0 s): o som passa de -30 dB do pico dela
+/// Acha o começo pela marca (três teclas em 1,0 s): o som passa de -30 dB do pico dela.
+pub(crate) fn alinhar<'a>(nome: &str, x: &'a [f32]) -> Result<Som<'a>, String> {
+    if x.len() < 5 * SR { return Err(format!("{nome}: a gravação é curta demais")); }
     let q = |a: f64, b: f64| &x[2 * (a * SR as f64) as usize..2 * (b * SR as f64) as usize];
     let pico = |v: &[f32]| v.iter().fold(0f32, |m, s| m.max(s.abs()));
     let (p, fundo) = (pico(q(1.0, 2.0)), pico(q(0.0, 0.9)));
     if p < 1e-4 || p < fundo * 3.0 { return Err(format!("{nome}: não achei a nota do começo (a gravação está muda ou não começa junto com o MIDI)")); }
     let lim = (p * 0.0316).max(fundo * 1.5);
     let ini = q(0.95, 2.0).iter().position(|s| s.abs() > lim).unwrap_or(0) / 2;
-    let s = Som { x, atraso: ini as f64 / SR as f64 - 0.05 };
+    Ok(Som { x, atraso: ini as f64 / SR as f64 - 0.05 })
+}
+
+/// Mede uma gravação do ensaio (estéreo intercalado, 48 kHz). Erro se não achar o começo.
+pub fn medir(nome: &str, x: &[f32], e: &Ensaio) -> Result<Medidas, String> {
+    if x.iter().any(|v| !v.is_finite()) { return Err(format!("{nome}: a gravação tem NaN ou infinito")); }
+    if (x.len() / 2) as f64 / (SR as f64) < e.dur - 1.0 {
+        return Err(format!("{nome}: a gravação tem {:.1} s e o ensaio, {:.1} s (as partes são as mesmas?)", (x.len() / 2) as f64 / SR as f64, e.dur));
+    }
+    let q = |a: f64, b: f64| &x[2 * (a * SR as f64) as usize..2 * (b * SR as f64) as usize];
+    let s = alinhar(nome, x)?;
     let mut m = Medidas { nome: nome.into(), atraso_ms: s.atraso * 1000.0, fundo: db(q(0.0, 0.9).iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / q(0.0, 0.9).len() as f64), ..Default::default() };
     let acha = |c: Caso| e.toques.iter().find(|t| t.caso == c);
 
@@ -676,7 +698,7 @@ pub fn comparar(a: &Medidas, b: &Medidas) -> Vec<Item> {
     r
 }
 
-fn mediana(v: impl Iterator<Item = f64>) -> f64 {
+pub(crate) fn mediana(v: impl Iterator<Item = f64>) -> f64 {
     let mut v: Vec<f64> = v.collect();
     v.sort_by(f64::total_cmp);
     v.get(v.len() / 2).copied().unwrap_or(0.0)
@@ -684,7 +706,7 @@ fn mediana(v: impl Iterator<Item = f64>) -> f64 {
 
 // ---------------- saídas ----------------
 
-fn palavra(n: Nota) -> &'static str {
+pub fn palavra(n: Nota) -> &'static str {
     match n { Nota::Aprovado => "APROVADO", Nota::Ouvir => "OUVIR", Nota::Reprovado => "REPROVADO", Nota::Info => "info" }
 }
 

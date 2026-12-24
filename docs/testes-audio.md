@@ -16,7 +16,7 @@ O que roda sozinho (no CI a cada PR e com `cargo test --release` aqui), sem o HI
 | kv-golden analisar | volume percebido, pico entre as amostras, estéreo, perda em mono, nível parado, corte e estalos; com duas pastas, acusa só o que não havia | `kv-golden analisar a b` |
 | kv-golden pagina | página para ouvir antes, depois e só a diferença, com a onda e o espectrograma | `kv-golden pagina a b mudou.html` |
 | kv-golden midi | toca um arquivo MIDI num cenário e grava WAV | `kv-golden midi musica.mid saida.wav syn_mode8 Cutoff=3000` |
-| kv-golden ensaio | como um som se comporta: força, faixa de teclas, soltura, pedais, repetição e timbre, no KV ou em outro instrumento ([abaixo](#ensaio-de-um-som)) | `kv-golden ensaio motores piano` |
+| kv-golden ensaio | como um som se comporta: força, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no KV ou em outro instrumento ([abaixo](#ensaio-de-um-som)) | `kv-golden ensaio motores piano` |
 | kv-golden simd | as vozes do synth e as contas dos efeitos calculadas juntas ([simd-vozes.md](simd-vozes.md)) dão o mesmo som, bit a bit, nos 3 modos da SOBREAMOSTRAGEM | `kv-golden simd` |
 | kv-aliasing | serrilhado de cada estágio e de cada motor | `kv-aliasing <nota>` |
 | kv-bench | CPU por cenário e por motor | `kv-bench` |
@@ -72,6 +72,23 @@ igual ao tocar e ao medir. A gravação pode começar até 1 s atrasada em rela�
 morre sozinha antes do teste fica sem resposta sobre o abafador. Os testes não rodam no CI como trava: em 23/12/2026 o
 CP-70, o CP-80 e o Wurlitzer ainda reprovam na soltura das teclas agudas, e o piano de amostras não tem sostenuto nem
 una corda.
+
+### Efeitos e IRs
+
+Para um efeito, o mesmo som toca duas vezes, sem e com ele, e a diferença diz o que o efeito faz: volume, equalização
+por 1/3 de oitava, cauda até -60 dB (tudo, 250 Hz, 1 kHz e 4 kHz), tempo e volume de cada repetição, balanço de volume
+e de timbre (velocidade e tamanho), quanto abaixa o forte em relação ao fraco e largura estéreo.
+
+```bash
+kv-golden ensaio efeitos                      # os 35 efeitos do KV (ou só alguns: ensaio efeitos reverb)
+kv-golden ensaio roteiro efeitos.mid partes=efeitos
+kv-golden ensaio tocar sem.wav partes=efeitos SynthOn=1 PianoOn=0
+kv-golden ensaio efeito Outro=sem.wav,com.wav KV=kv-sem.wav,kv-com.wav   # um efeito contra o outro
+kv-golden ensaio ir pasta-de-irs              # cauda por banda, atraso inicial e largura de cada IR
+```
+
+O melhor som para isso é um synth simples e parado, seco. Do efeito com movimento lento (menos de 0,2 Hz) não sai a
+velocidade. Com delay ou reverb, balanço abaixo de 0,6 Hz não é contado como modulação: é o acorde se somando.
 
 ## Matriz (`tests/matriz_audio.rs`)
 

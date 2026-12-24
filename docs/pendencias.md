@@ -2,7 +2,7 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 23/12/2026 às 21:53 (versão 0.38.4). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 23/12/2026 às 22:04 (versão 0.38.4). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **66 pendentes.**
 
@@ -78,7 +78,7 @@ Planilha: Atualizada em 23/12/2026 às 21:53 (versão 0.38.4). A aba 'O que falt
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
-| 143 | Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição e timbre, no motor ou em qualquer instrumento que toque MIDI | Alta | Em andamento | 4 Motores de síntese | PR #140 | 23/12, pedido do Kalvin ("criar testes programados pra saber como funciona o motor de som"; depois "timbres, motor de synth, organ, IRs, fx, tudo que se refere a áudio"). Feito: teclas, pedais e timbre, com os 33 motores do KV medidos. Falta: testes de efeitos e IRs. |
+| 143 | Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI | Alta | Em andamento | 4 Motores de síntese | PR #140 | 23/12, pedido do Kalvin ("criar testes programados pra saber como funciona o motor de som"; depois "timbres, motor de synth, organ, IRs, fx, tudo que se refere a áudio"). Feito: teclas, pedais e timbre nos 33 motores do KV, os 35 efeitos e os arquivos de IR. Falta: juntar o PR. |
 | 125 | Deixar o VETOR e o PPG mais leves com o REALISMO ligado | Média | A fazer | 3 Desempenho | main 0.32.3 | 22/12, manutenção: com 12 notas e o REALISMO no Cheio, o VETOR vai de 3,69% para 13,60% de um núcleo na nuvem, e o PPG de 3,17% para 10,31%. No VETOR as instruções sobem só 1,7 vez: provavelmente é espera pela memória na leitura das tabelas das cópias. O som tem de ficar igual. |
 | 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
 | 144 | Teclas agudas do CP-70, CP-80 e Wurlitzer: calar ao soltar, como pediu o Kalvin (só o piano acústico soa livre do Fá 6 para cima) | Média | A fazer | 4 Motores de síntese | — | Achado pelo kv-golden ensaio em 23/12: no CP-70 e no CP-80, 6 das 7 teclas testadas do Fá 6 para cima continuam soando; no Wurlitzer, o Dó 7. Muda o som. |

@@ -37,6 +37,8 @@
 //! `ensaio roteiro <saida.mid|.json> [partes]`, `ensaio tocar <saida.wav> [cenário] [Nome=valor...] [piano=arquivo]`,
 //! `ensaio medir [tipo=acustico|eletrico|orgao|livre] <nome>=<a.wav> [<nome>=<b.wav>...] [saida.html|.md|.json...]`
 //! (o primeiro é a referência dos outros) e `ensaio motores [filtro] [pasta]` (cada piano, órgão e motor de synth do KV).
+//! Efeitos (src/efeito.rs): `ensaio efeitos [filtro]` (cada efeito do KV), `ensaio efeito <nome>=<sem.wav>,<com.wav> [...]`
+//! (as duas gravações do roteiro `partes=efeitos`) e `ensaio ir <arquivo.wav|pasta>...`.
 //! `partes=forca,pedais` faz só essas, e tem de ser igual ao tocar e ao medir.
 //! `kv-golden cobertura [filtro]`: parâmetros do motor que nenhum cenário mexe.
 //! Roteiros (dez/2026): o pseudoparâmetro "Roteiro" de cada cenário escolhe o que se toca (arpejo,
@@ -551,13 +553,48 @@ const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 33] = [
     ("synth-ressintese", "Synth", "OscMode", 20.0, Tipo::Livre),
 ];
 
+/// Uma gravação em estéreo intercalado a 48 kHz.
+fn le_estereo(f: &str) -> Result<Vec<f32>, String> {
+    use kv_nord::ensaio::SR;
+    let w = kv_nord::wav::read(std::path::Path::new(f))?;
+    let c: Vec<Vec<f32>> = w.channels.iter().take(2).map(|c| if w.sample_rate as usize == SR { c.clone() } else { kv_nord::wav::resample(c, w.sample_rate, SR as u32) }).collect();
+    let l = c.first().ok_or_else(|| format!("{f}: sem som"))?;
+    Ok(l.iter().zip(c.get(1).unwrap_or(l)).flat_map(|(a, b)| [*a, *b]).collect())
+}
+
+/// Os efeitos do KV: (nome, parâmetros sem o prefixo da seção, o que cada um tem de fazer).
+fn ensaio_efeitos() -> Vec<(String, Vec<(&'static str, f32)>, kv_nord::efeito::Espera)> {
+    use kv_nord::efeito::Espera::*;
+    let mut v = Vec::new();
+    for (i, n) in ["tremolo", "autopan", "ringmod", "wah", "autowah", "pump", "suitcase"].iter().enumerate() {
+        // o wah fica parado sem o pedal; o pump segue o andamento (120 BPM)
+        let espera = match i { 2..=4 => Muda, 5 => Balanco(Some(2.0)), _ => Balanco(Some(3.0)) };
+        v.push((format!("mod1-{n}"), vec![("Mod1On", 1.0), ("Mod1Type", i as f32), ("Mod1Rate", 3.0), ("Mod1Amount", 0.7)], espera));
+    }
+    for (i, n) in ["chorus", "flanger", "phaser", "vibe", "spin", "ensemble", "detune"].iter().enumerate() {
+        v.push((format!("mod2-{n}"), vec![("Mod2On", 1.0), ("Mod2Type", i as f32), ("Mod2Rate", 0.8), ("Mod2Amount", 0.7)], if (1..=3).contains(&i) { Balanco(None) } else { Muda }));
+    }
+    for (i, n) in ["small", "jc", "twin", "rotary", "lp", "hp", "pedal"].iter().enumerate() {
+        v.push((format!("amp-{n}"), vec![("AmpOn", 1.0), ("AmpType", i as f32), ("Drive", 0.4)], Muda));
+    }
+    for (n, p) in [("eq-graves", "Bass"), ("eq-medios", "Mid"), ("eq-agudos", "Treble")] { v.push((n.into(), vec![("AmpOn", 1.0), ("AmpType", 1.0), (p, 12.0)], Muda)); }
+    for f in [0.0, 1.0] { v.push((if f > 0.0 { "comp-rapido" } else { "comp" }.into(), vec![("CompOn", 1.0), ("CompAmount", 0.8), ("CompFast", f)], Comprime)); }
+    for (n, ms, pp) in [("delay-250", 250.0, 0.0), ("delay-600", 600.0, 0.0), ("delay-pingpong", 300.0, 1.0)] {
+        v.push((n.into(), vec![("DelayOn", 1.0), ("DelayTime", ms), ("DelayFeedback", 0.5), ("DelayMix", 0.5), ("DelayPingPong", pp)], Eco(ms as f64)));
+    }
+    for (i, n) in ["booth", "room", "stage", "spring", "hall", "cathedral"].iter().enumerate() {
+        v.push((format!("reverb-{n}"), vec![("ReverbOn", 1.0), ("ReverbType", i as f32), ("ReverbMix", 0.5)], Cauda));
+    }
+    v
+}
+
 fn ensaio(a: &[String]) {
     use kv_nord::ensaio::*;
     let sai = |m: String| -> ! { eprintln!("{m}"); std::process::exit(2) };
     let op = |n: &str| a.iter().find_map(|x| x.strip_prefix(n)?.strip_prefix('='));
     let partes: Vec<&str> = op("partes").map_or(vec![], |v| v.split(',').collect());
-    if let Some(p) = partes.iter().find(|p| !PARTES.contains(p)) { sai(format!("parte desconhecida: {p} (use {})", PARTES.join(", "))); }
-    let en = Ensaio::novo(&partes);
+    if let Some(p) = partes.iter().find(|p| !PARTES.contains(p) && partes != ["efeitos"]) { sai(format!("parte desconhecida: {p} (use {}, ou só efeitos)", PARTES.join(", "))); }
+    let en = if partes == ["efeitos"] { Ensaio::efeitos() } else { Ensaio::novo(&partes) };
     let saida = || a.get(1).filter(|x| !x.contains('=')).unwrap_or_else(|| sai("falta o arquivo de saída".into()));
     match a.first().map(String::as_str).unwrap_or("") {
         "roteiro" => {
@@ -591,12 +628,7 @@ fn ensaio(a: &[String]) {
             let tipo = op("tipo").map_or(Tipo::Livre, |t| tipo_de(t).unwrap_or_else(|| sai(format!("tipo desconhecido: {t} (acustico, eletrico, orgao, livre)"))));
             let mut ms = Vec::new();
             for (n, f) in a[1..].iter().filter_map(|x| x.split_once('=')).filter(|x| x.0 != "tipo" && x.0 != "partes") {
-                let w = kv_nord::wav::read(std::path::Path::new(f)).unwrap_or_else(|e| sai(e));
-                let c: Vec<Vec<f32>> = w.channels.iter().take(2).map(|c| if w.sample_rate as usize == SR { c.clone() } else { kv_nord::wav::resample(c, w.sample_rate, SR as u32) }).collect();
-                let Some(l) = c.first() else { sai(format!("{f}: sem som")) };
-                let r = c.get(1).unwrap_or(l);
-                let x: Vec<f32> = l.iter().zip(r).flat_map(|(a, b)| [*a, *b]).collect();
-                ms.push(medir(n, &x, &en).unwrap_or_else(|e| sai(e)));
+                ms.push(medir(n, &le_estereo(f).unwrap_or_else(|e| sai(e)), &en).unwrap_or_else(|e| sai(e)));
             }
             if ms.is_empty() || ms.len() > 3 { sai("diga de um a três sons: nome=arquivo.wav".into()); }
             let g = grupos(&ms, tipo);
@@ -628,7 +660,54 @@ fn ensaio(a: &[String]) {
             });
             println!("{}", r.concat());
         }
-        x => sai(format!("ensaio: use roteiro, tocar, medir ou motores (veio \"{x}\")")),
+        "efeito" => {
+            use kv_nord::efeito::{comparar, conferir, medir, Espera};
+            let mut ms = Vec::new();
+            for (n, f) in a[1..].iter().filter_map(|x| x.split_once('=')) {
+                let Some((s, c)) = f.split_once(',') else { sai(format!("{n}: diga as duas gravações, sem e com o efeito: {n}=sem.wav,com.wav")) };
+                let [s, c] = [s, c].map(|f| le_estereo(f).unwrap_or_else(|e| sai(e)));
+                ms.push(medir(n, &s, &c).unwrap_or_else(|e| sai(e)));
+            }
+            if ms.is_empty() || ms.len() > 3 { sai("diga de um a três: nome=sem.wav,com.wav".into()); }
+            let mut g: Vec<(String, Vec<Item>)> = ms.iter().map(|m| (m.nome.clone(), vec![conferir(m, Espera::Muda)])).collect();
+            for m in &ms[1..] { g.push((format!("{} contra {}", m.nome, ms[0].nome), comparar(&ms[0], m))); }
+            println!("{}", texto(&g));
+        }
+        "efeitos" => {
+            use kv_nord::efeito::{conferir, medir};
+            std::env::set_var("KV_NUCLEOS", "1");
+            let filt = a.get(1).map_or("", String::as_str);
+            let lista: Vec<_> = ensaio_efeitos().into_iter().filter(|x| x.0.contains(filt)).collect();
+            if lista.is_empty() { sai(format!("nenhum efeito com \"{filt}\": {}", ensaio_efeitos().iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join(", "))); }
+            let en = Ensaio::efeitos();
+            let toca = |p: &[(&str, f32)]| {
+                let mut e = KvEngine::new(SR as f32);
+                let mut v: Vec<(String, f32)> = [("PianoOn", 0.0), ("OrganOn", 0.0), ("SynthOn", 1.0), ("SynthGain", 0.5)].map(|x| (x.0.to_string(), x.1)).to_vec();
+                v.extend(p.iter().map(|x| (format!("Synth{}", x.0), x.1)));
+                preparar(&e, &v);
+                toca_ensaio(&mut e, &en)
+            };
+            let seco = toca(&[]);
+            let r = em_paralelo(lista.len(), |i| {
+                let (nome, p, espera) = &lista[i];
+                medir(nome, &seco, &toca(p)).map_or_else(|e| Item { teste: "Efeito", nota: Nota::Reprovado, texto: e }, |m| conferir(&m, *espera))
+            });
+            println!("{} de {} aprovados.\n\n| efeito | resultado | medido |\n|---|---|---|", r.iter().filter(|x| x.nota == Nota::Aprovado).count(), r.len());
+            for (l, x) in lista.iter().zip(&r) { println!("| {} | {} | {} |", l.0, palavra(x.nota), x.texto); }
+        }
+        "ir" => {
+            let mut fs: Vec<std::path::PathBuf> = Vec::new();
+            for f in &a[1..] {
+                let p = std::path::PathBuf::from(f);
+                if p.is_dir() { fs.extend(kv_nord::kvfx::scan_irs(&[p])); } else { fs.push(p); }
+            }
+            if fs.is_empty() { sai("diga os arquivos de IR ou uma pasta".into()); }
+            for f in fs {
+                let r = kv_nord::wav::read(&f).and_then(|w| kv_nord::efeito::medir_ir(&w.channels, w.sample_rate));
+                println!("{}: {}", f.display(), r.unwrap_or_else(|e| format!("ERRO: {e}")));
+            }
+        }
+        x => sai(format!("ensaio: use roteiro, tocar, medir, motores, efeito, efeitos ou ir (veio \"{x}\")")),
     }
 }
 
