@@ -64,14 +64,13 @@ kv-golden ensaio medir tipo=eletrico Outro=outro.wav KV=kv.wav pagina.html
 
 Cada teste sai APROVADO, OUVIR ou REPROVADO. O `tipo` diz o que se espera: `acustico` (do Fá 6 para cima as teclas
 não têm abafador e os três pedais agem), `eletrico` (elétricos, digitais, Clavinet e CP: toda tecla cala ao soltar),
-`orgao` (a força não muda o volume) e `livre`. Com mais de um arquivo (até três), o primeiro é a referência dos outros. A página
+`cp` (CP-70/80: do Fá 6 para cima soa livre, como no piano de cauda, sem cobrar os pedais do meio e da esquerda), `wurlitzer` (como o elétrico, mas as cinco de cima, Sol# 6 a Dó 7, soam livres, como na 200A), `orgao` (a força não muda o volume) e `livre`. Com mais de um arquivo (até três), o primeiro é a referência dos outros. A página
 tem os gráficos e os números; `.json` grava tudo para outro programa. `partes=forca,pedais` faz só essas, e tem de ser
 igual ao tocar e ao medir. A gravação pode começar até 1 s atrasada em relação ao MIDI.
 
 **Limites.** Sons que mudam ao acaso (granular, ruído, acoplados) dão OUVIR sem ter defeito. Uma tecla muito aguda que
-morre sozinha antes do teste fica sem resposta sobre o abafador. Os testes não rodam no CI como trava: em 23/12/2026 o
-CP-70, o CP-80 e o Wurlitzer ainda reprovam na soltura das teclas agudas, e o piano de amostras não tem sostenuto nem
-una corda.
+morre sozinha antes do teste fica sem resposta sobre o abafador. Os testes não rodam no CI como trava. Desde a 0.40.0
+(24/12/2026) os 7 pianos passam na soltura e o piano de amostras nos três pedais.
 
 ### Efeitos e IRs
 

@@ -1065,7 +1065,7 @@ fn stem_of(name: &str) -> String {
 }
 
 /// Tipo do piano pelo nome das pastas/arquivo ou, se não der, pelo cabeçalho do .npno.
-fn piano_category(text: &str, header: &[u8]) -> String {
+pub(crate) fn piano_category(text: &str, header: &[u8]) -> String {
     let t = text.to_lowercase();
     let has = |k: &str| t.contains(k);
     let by_text = if has("upright") {

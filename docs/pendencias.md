@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 24/12/2026 às 01:54 (versão 0.39.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 24/12/2026 às 14:57 (versão 0.40.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **66 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (55)
+## No PC: tocar, ouvir e atualizar (57)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -29,6 +29,8 @@ Planilha: Atualizada em 24/12/2026 às 01:54 (versão 0.39.0). A aba 'O que falt
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
 | 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. |
 | 122 | Recursos do arpejador dos VSTs e do Nord no editor de arpejo (32 passos, vagas, suingue, deslize, escala, gravar tocando) | Média | Testar no PC | 4 Motores de síntese | PR #114 · 0.34.0 | 22/12, pedido do Kalvin: "pode colocar todos os recursos referente a arpejador que estiver aí nos VSTs". Precisa recompilar o nó do HISE e exportar o .exe. Conferir no PC: a marca do passo, o GRAVAR tocando, a troca de vaga e o deslize no FM-X. Ficou de fora: ler e gravar o desenho em arquivo MIDI, e trocar de vaga por uma tecla do teclado. |
+| 146 | Teclas agudas do CP-70, CP-80, Rhodes e Wurlitzer abafando como no instrumento real: o Rhodes abafa todas; o CP soa livre do Fá 6 para cima, como o piano de cauda; a Wurlitzer, do Sol# 6 ao Dó 7, como a 200A | Média | Testar no PC | 4 Motores de síntese | PR #146 · 0.40.0 | 23/12 achado pelo kv-golden ensaio; 24/12 o Kalvin pediu pesquisar na internet e fazer igual aos instrumentos. Fonte da Wurlitzer: Jupiter Vintage Pianos; Rhodes: manual de serviço; CP: texto que o Kalvin mandou em 24/12 (últimas 18 a 20 teclas sem abafador). Falta ouvir o agudo do Rhodes e da Wurlitzer no PC. Precisa recompilar o nó. |
+| 147 | Pedais do piano de amostras: sostenuto (CC 66) e una corda (CC 67) não fazem nada | Média | Testar no PC | 4 Motores de síntese | PR #146 · 0.40.0 | 23/12 achado pelo kv-golden ensaio. 24/12: sostenuto (CC 66) e una corda (CC 67) no piano de amostras; no piano de armário, meia batida. Falta pisar os pedais do meio e da esquerda no PC. Precisa recompilar o nó. |
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |
@@ -75,14 +77,12 @@ Planilha: Atualizada em 24/12/2026 às 01:54 (versão 0.39.0). A aba 'O que falt
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (7)
+## No repositório (dá para fazer sem o PC) (5)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
 | 125 | Deixar o VETOR e o PPG mais leves com o REALISMO ligado | Média | A fazer | 3 Desempenho | main 0.32.3 | 22/12, manutenção: com 12 notas e o REALISMO no Cheio, o VETOR vai de 3,69% para 13,60% de um núcleo na nuvem, e o PPG de 3,17% para 10,31%. No VETOR as instruções sobem só 1,7 vez: provavelmente é espera pela memória na leitura das tabelas das cópias. O som tem de ficar igual. |
 | 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
-| 146 | Teclas agudas do CP-70, CP-80 e Wurlitzer: calar ao soltar, como pediu o Kalvin (só o piano acústico soa livre do Fá 6 para cima) | Média | A fazer | 4 Motores de síntese | — | Achado pelo kv-golden ensaio em 23/12: no CP-70 e no CP-80, 6 das 7 teclas testadas do Fá 6 para cima continuam soando; no Wurlitzer, o Dó 7. Muda o som. |
-| 147 | Pedais do piano de amostras: sostenuto (CC 66) e una corda (CC 67) não fazem nada | Média | A fazer | 4 Motores de síntese | — | Achado pelo kv-golden ensaio em 23/12. O Kalvin pediu todos os pedais do piano funcionando, cada um com a sua função. Muda o som. |
 | 123 | Órgão: camada B sempre na mesma fase da A | Baixa | A fazer | 3 Desempenho | kv-golden sujeira | 22/12: achado pelo kv-golden sujeira. Com as duas camadas do órgão na mesma nota, o volume varia de nota para nota (até uns 4 dB) conforme a hora em que a camada B foi ligada, porque as rodas dela começam em outra fase. Num órgão de verdade as rodas são as mesmas. Muda o som: o Kalvin precisa ouvir antes. |
 | 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |

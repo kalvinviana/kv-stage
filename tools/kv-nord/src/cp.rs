@@ -258,6 +258,9 @@ pub struct KvCp {
     dc: [f32; 2],
 }
 
+/// primeira tecla sem abafador no CP-70/80 (Fá 6), como num piano de cauda
+pub const CP_LIVRE_DE: u8 = 89;
+
 impl KvCp {
     pub fn new(sample_rate: f32) -> Self {
         for i in 0..DATA.len() {
@@ -527,8 +530,10 @@ impl KvCp {
         let t = (kf - 21.0) / 87.0;
         self.voices[i].held = false;
         self.voices[i].sustained = false;
-        // as notas mais agudas não têm abafador (como num piano de cauda)
-        if kf >= 89.0 && self.voices[i].banco == 0 {
+        // o Rhodes abafa todas as teclas; o CP-70/80 tem cordas e, como o piano de cauda, não tem
+        // abafador do Fá 6 para cima; a Wurlitzer, só nas cinco de cima (Sol# 6 a Dó 7)
+        let livre_de = match self.voices[i].banco { 0 => CP_LIVRE_DE, 2 => crate::ep::WURLI_LIVRE_DE, _ => 255 };
+        if key >= livre_de {
             return;
         }
         let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0);

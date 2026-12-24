@@ -29,8 +29,12 @@ pub(crate) const CHAO: f64 = -120.0;
 pub enum Tipo {
     /// piano acústico: do Fá 6 para cima não há abafador, e os três pedais agem
     Acustico,
-    /// elétrico, digital, Clavinet e CP: toda tecla cala ao soltar
+    /// elétrico, digital e Clavinet: toda tecla cala ao soltar
     Eletrico,
+    /// CP-70/80: tem cordas, então do Fá 6 para cima não há abafador, mas sem pedal do meio nem da esquerda
+    Cp,
+    /// Wurlitzer 200/200A: como o elétrico, mas as cinco de cima (Sol# 6 a Dó 7) não têm abafador
+    Wurlitzer,
     /// órgão: a força não muda o volume
     Orgao,
     /// synth, amostra ou o que for: só o que vale para todos
@@ -41,6 +45,8 @@ pub fn tipo_de(s: &str) -> Option<Tipo> {
     Some(match s {
         "acustico" => Tipo::Acustico,
         "eletrico" => Tipo::Eletrico,
+        "cp" => Tipo::Cp,
+        "wurlitzer" => Tipo::Wurlitzer,
         "orgao" => Tipo::Orgao,
         "livre" => Tipo::Livre,
         _ => return None,
@@ -596,9 +602,11 @@ pub fn conferir(m: &Medidas, tipo: Tipo) -> Vec<Item> {
     }
     if !m.soltura.is_empty() {
         let livres = m.livres();
-        let graves: Vec<u8> = livres.iter().copied().filter(|k| *k < 89).collect();
-        let presas: Vec<u8> = m.soltura.iter().filter(|q| q.nota >= 89 && q.abafa == Some(true)).map(|q| q.nota).collect();
-        let mut t: Vec<f64> = m.soltura.iter().filter(|q| q.nota < 89).filter_map(|q| q.ms20).collect();
+        // a primeira tecla sem abafador: Fá 6 no piano de cauda, Sol# 6 na Wurlitzer
+        let (livre_de, nome_livre) = match tipo { Tipo::Wurlitzer => (92, "Sol# 6"), _ => (89, "Fá 6") };
+        let graves: Vec<u8> = livres.iter().copied().filter(|k| *k < livre_de).collect();
+        let presas: Vec<u8> = m.soltura.iter().filter(|q| q.nota >= livre_de && q.abafa == Some(true)).map(|q| q.nota).collect();
+        let mut t: Vec<f64> = m.soltura.iter().filter(|q| q.nota < livre_de).filter_map(|q| q.ms20).collect();
         t.sort_by(f64::total_cmp);
         let tempo = t.get(t.len() / 2).map_or(String::new(), |v| format!("; cai 20 dB em {v:.0} ms (tecla do meio)"));
         let (n, txt) = match tipo {
@@ -606,6 +614,12 @@ pub fn conferir(m: &Medidas, tipo: Tipo) -> Vec<Item> {
             Tipo::Acustico if !graves.is_empty() => (Reprovado, format!("abaixo do Fá 6 deviam calar e continuam soando: {}", teclas(&graves))),
             Tipo::Acustico if !presas.is_empty() => (Reprovado, format!("do Fá 6 para cima não há abafador num piano, mas calam ao soltar: {}", teclas(&presas))),
             Tipo::Acustico => (Aprovado, "cala até o Mi 6 e soa livre do Fá 6 para cima".into()),
+            Tipo::Cp if !graves.is_empty() => (Reprovado, format!("abaixo do Fá 6 deviam calar e continuam soando: {}", teclas(&graves))),
+            Tipo::Cp if !presas.is_empty() => (Reprovado, format!("do Fá 6 para cima o CP não tem abafador, mas calam ao soltar: {}", teclas(&presas))),
+            Tipo::Cp => (Aprovado, "cala até o Mi 6 e soa livre do Fá 6 para cima".into()),
+            Tipo::Wurlitzer if !graves.is_empty() => (Reprovado, format!("abaixo do {nome_livre} deviam calar e continuam soando: {}", teclas(&graves))),
+            Tipo::Wurlitzer if !presas.is_empty() => (Reprovado, format!("as cinco de cima da Wurlitzer não têm abafador, mas calam ao soltar: {}", teclas(&presas))),
+            Tipo::Wurlitzer => (Aprovado, "cala até o Sol 6 e soa livre do Sol# 6 para cima".into()),
             _ if !livres.is_empty() => (Reprovado, format!("deviam calar ao soltar e continuam soando: {}", teclas(&livres))),
             _ => (Aprovado, "toda tecla cala ao soltar".into()),
         };

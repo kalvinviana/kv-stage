@@ -2,6 +2,24 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.40.0 (24/12/2026, PR #146): abafadores e pedais como nos instrumentos reais
+- Pedido do Kalvin (24/12): "verifica o funcionamento do pedal de piano de cauda, piano de armário, Rhodes, CP-70 e Wurlitzer e faz a mesma coisa com KV", na internet. Fecha as tarefas 146 e 147. **O som muda** no agudo do Rhodes e da Wurlitzer e com os pedais do meio e da esquerda: ouvir no PC antes de juntar.
+- **O que diz a pesquisa:**
+  - piano de cauda e de armário: as teclas do topo não têm abafador (no KV, do Fá 6 para cima, como o piano de amostras já fazia). No cauda, o pedal do meio (sostenuto) segura só os abafadores que estavam levantados quando ele desceu, e o da esquerda (una corda) faz o martelo bater em menos cordas. No armário, o da esquerda só aproxima os martelos (meia batida) e o do meio costuma ser surdina de estudo ([Wikipedia, pedais do piano](https://en.wikipedia.org/wiki/Piano_pedals));
+  - Rhodes: abafador em todas as teclas, com feltros curtos e estreitos no agudo ([manual de serviço da Rhodes](https://www.fenderrhodes.com/org/manual2.pdf));
+  - Wurlitzer 200 e 200A: as cinco de cima (Sol# 6 a Dó 7) não têm feltro e soam livres, de fábrica ([Jupiter Vintage Pianos](https://www.jupitervintagepianos.com/help-guides/wurlitzer-help/top-five-keys-of-my-wurlitzer-piano-always-sustain/));
+  - CP-70 e CP-80: têm cordas e, como o piano de cauda, as últimas 18 a 20 teclas não têm abafador (texto que o Kalvin mandou em 24/12; não achei fonte original). Num CP-80 de 88 teclas, as últimas 20 começam no Fá 6.
+- **CP-70 e CP-80:** continuam soando livres do Fá 6 para cima, como antes. O `kv-golden ensaio` ganhou o tipo `cp`, que cobra isso sem cobrar os pedais do meio e da esquerda.
+- **Rhodes e Suitcase:** abafam todas as teclas (antes, do Dó 7 para cima o abafador era fraco, 0,9 s).
+- **Wurlitzer:** do Sol# 6 para cima soa livre, como a 200A (antes só o Dó 7, e com abafador fraco). Vale para o modelo e para o REALISMO.
+- **Piano de amostras, pedal do meio (CC 66):** sostenuto. Segura as teclas abaixadas quando ele desce (e, com o pedal da direita pisado, as notas que ele segura); as tocadas depois abafam normalmente. Soltar o pedal da direita não abafa as que o do meio segura, e as cordas delas continuam abertas para a ressonância.
+- **Piano de amostras, pedal da esquerda (CC 67):** una corda. A nota tocada com ele no fundo sai como uma batida mais leve (gravação e volume da força × 0,75, cerca de 3 dB a menos). Num piano de armário (Upright pelo nome ou pelo tipo do `.npno`) é a meia batida, mais leve (× 0,87). Soltar o pedal não muda a nota que já soa.
+- **No piano de armário o pedal do meio também é sostenuto**, e não surdina: é o que um teclado de palco manda no CC 66.
+- **Sons de teste:** 1863 de 1881 assinaturas iguais. Mudaram só os cenários de teclas extremas do Rhodes e do Suitcase (`pno_m1/m2_extremos`, nas 9 variações de cada), por causa do abafador do agudo. Nenhum cenário antigo usa o CC 66 ou o CC 67.
+- **Ensaio dos motores:** os 7 pianos passam na soltura; o piano de amostras passa nos três pedais (una corda -3,1 dB). O `kv-golden ensaio` ganhou os tipos `wurlitzer` e `cp`.
+- **Testes novos:** sostenuto segura só a tecla abaixada e resiste ao pedal da direita; sostenuto solto com o pedal da direita pisado; una corda mais baixa e só nas notas tocadas com ele; meia batida do armário mais leve que a una corda.
+- Os parâmetros e as telas não mudam. **Precisa recompilar o nó no HISE** (Export > Compile DSP networks as dll) e exportar o `.exe`.
+
 ## Sem versão nova (24/12/2026, PR #145): manutenção, sexta rodada
 - Rodada automática depois de 11 PRs juntados (#132, #134 e #136 a #144). O motor, o som, os parâmetros e as telas não mudam.
 - **CPU:** o cenário mais pesado gasta o mesmo que na 0.38.2, com o REALISMO desligado e no Cheio.
