@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (23/12/2026, PR #140): testes programados para qualquer som
+- Pedido do Kalvin (23/12): testes programados para saber como o motor de som funciona, que sirvam para comparar com qualquer outro instrumento.
+- **`kv-golden ensaio`:** toca sempre a mesma sequência de notas, forças e pedais e mede volume por força, faixa de teclas, soltura tecla a tecla, os três pedais e o meio pedal, nota repetida, ataque, queda, timbre e afinação. Cada teste sai APROVADO, OUVIR ou REPROVADO.
+- **Fora do motor também:** a sequência sai em MIDI, e o mesmo medidor lê a gravação de um VST ou de um teclado e compara com o KV, numa página com gráficos.
+- **Efeitos e IRs:** `ensaio efeitos` toca o mesmo som sem e com cada um dos 35 efeitos do KV e mede volume, equalização, cauda, repetições, modulação, compressão e largura; `ensaio efeito` faz o mesmo com gravações de fora, e `ensaio ir` mede arquivos de IR. Os efeitos do KV passaram todos.
+- **Medido nos 33 motores:** no CP-70 e no CP-80 as teclas do Fá 6 para cima continuam soando depois de soltar (no Wurlitzer, o Dó 7), e o piano de amostras não tem sostenuto nem una corda. Viraram as tarefas 146 e 147; nada disso foi mudado aqui.
+- O motor, o som e os parâmetros não mudam.
+
 ## 0.38.5 (23/12/2026, PR #141): nada do STAGE por cima das janelas
 - Pedido do Kalvin (23/12), com foto da luz do PNO A por cima do SETTINGS: revisar todos os painéis e as sobreposições.
 - **Causa geral:** ao montar a tela, o HISE esquecia quais painéis ficam sempre na frente (`setZLevel`). Valia então a ordem do projeto salvo, e nela toda peça criada depois vai para a frente de tudo. Por isso o defeito voltava a cada peça nova.

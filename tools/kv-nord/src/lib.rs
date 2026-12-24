@@ -6,6 +6,8 @@
 
 pub mod ampsim;
 pub mod analise;
+pub mod ensaio;
+pub mod efeito;
 pub mod clav;
 pub mod engine;
 pub mod fastmath;
