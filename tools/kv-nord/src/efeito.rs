@@ -189,7 +189,7 @@ pub fn medir(nome: &str, seco: &[f32], com: &[f32]) -> Result<Efeito, String> {
     // timbre: o mesmo por oitava, contra a média das oitavas
     let ho = 0.02;
     let nq = ((b - a - 0.05) / ho) as usize;
-    let mut o: Vec<Vec<f64>> = vec![Vec::with_capacity(nq); 6];
+    let mut o: Vec<Vec<f64>> = vec![Vec::new(); 6];
     for k in 0..nq {
         let t = a + k as f64 * ho;
         let ((hz, p), (_, q)) = (c.espectro(t, 0.043, 2048), s.espectro(t, 0.043, 2048));
