@@ -2,7 +2,7 @@
 
 Medido com `kv-volume` (`tools/kv-nord/src/bin/kv-volume.rs`): acorde de 4 notas com força 100, fader da
 camada no máximo e MASTER onde ele nasce no painel (-3,2 dB). Pico em dBFS; volume em LUFS (os 400 ms mais
-fortes; mais perto de 0 é mais alto); "prot" é quanto a proteção de pico abaixa o som, em dB. O VPM (motor 21) entrou na 0.53.0 e foi medido do mesmo jeito em 25/12/2026.
+fortes; mais perto de 0 é mais alto); "prot" é quanto a proteção de pico abaixa o som, em dB. O VPM (motor 21) entrou na 0.55.0 e foi medido do mesmo jeito em 25/12/2026.
 
 | Motor | pico em 0 dB | volume em 0 dB | volume em +6 | prot em +6 | volume em +9 | prot em +9 | volume em +12 | prot em +12 |
 |---|---|---|---|---|---|---|---|---|
