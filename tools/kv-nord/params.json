@@ -402,7 +402,7 @@
   {"index": 400, "name": "OrgBVibOn", "min": 0, "max": 1, "def": 0, "tier": "stage_visible"},
   {"index": 401, "name": "OrgBVibType", "min": 0, "max": 5, "def": 5, "tier": "stage_visible"},
   {"index": 402, "name": "OrgBOrganClick", "min": 0, "max": 1, "def": 1, "tier": "stage_visible"},
-  {"index": 403, "name": "SynthFilterQuality", "min": 0, "max": 1, "def": 0, "tier": "stage_visible"},
+  {"index": 403, "name": "SynthFilterQuality", "min": 0, "max": 2, "def": 0, "tier": "stage_visible"},
   {"index": 404, "name": "Reserved404", "min": 0, "max": 1, "def": 0, "tier": "hidden"},
   {"index": 405, "name": "Reserved405", "min": 0, "max": 1, "def": 0, "tier": "hidden"},
   {"index": 406, "name": "Reserved406", "min": 0, "max": 1, "def": 0, "tier": "hidden"},
