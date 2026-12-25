@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.47.0 (25/12/2026, PR #154): TOLERÂNCIA DAS VOZES no synth
+## 0.47.0 (25/12/2026, PR #156): TOLERÂNCIA DAS VOZES no synth
 - Pedido do Kalvin (25/12): "faz as 3 mais deixa a opçao pra deixar mais fiel no conceito de qualidade do kv". Esta é a terceira das três partes: a imperfeição de cada voz, como as placas de voz de um synth polifônico de verdade, que nunca saem iguais da fábrica.
 - **O controle:** TOLERANCIA VOZES, em EDITAR > SYNTH - SAIDA (grupo CARATER, ao lado do ANALOGICO) e na BOUTIQUE (VOZ E UNISON). Vai de 0 (todas as vozes iguais, o padrão) a 100%. Vale para as 4 camadas do synth e para todos os motores dele, menos o FM-X de 8 operadores.
 - **O que muda:** cada uma das 16 posições de voz tem a sua diferença fixa, sempre a mesma: afinação (até 3 cents), corte do filtro (até 0,12 oitava), tempos dos dois envelopes (até 12% mais rápidos ou mais lentos) e volume (até 0,5 dB), tudo no máximo com 100%. Num acorde cada nota cai numa placa e ganha um jeito próprio; uma nota sozinha cai sempre na mesma placa e soa sempre igual, como num synth real. É diferente do ANALOGICO, que sorteia a deriva a cada nota.

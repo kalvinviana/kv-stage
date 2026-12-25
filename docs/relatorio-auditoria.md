@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.47.0 (25/12/2026, PR #154): TOLERÂNCIA DAS VOZES no synth |
+| Versão | 0.47.0 (25/12/2026, PR #156): TOLERÂNCIA DAS VOZES no synth |
 | Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 67, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 25/12/2026 às 02:42 (versão 0.47.0) |
+| Planilha | Atualizada em 25/12/2026 às 02:45 (versão 0.47.0) |
 
 <!-- situacao:fim -->
 
@@ -107,7 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.47.0 | 25/12/2026 | #154 | — | — | TOLERÂNCIA DAS VOZES no synth |
+| 0.47.0 | 25/12/2026 | #156 | — | — | TOLERÂNCIA DAS VOZES no synth |
 | 0.46.0 | 25/12/2026 | #153 | 5d62ba2 | — | qualidade FIEL nos filtros de época |
 | 0.44.0 | 25/12/2026 | #151 | — | — | piano de cauda e de armário calculados |
 | 0.43.0 | 25/12/2026 | #150 | a6ec6cc | — | filtros de época mais leves, mesmo som |
