@@ -1,5 +1,6 @@
-"""Mede as gravações do Rhodes Mark I (jRhodes3d, Jeff Learman, CC-BY 4.0) e do Wurlitzer EP200
-(Greg Sullivan, CC-BY 3.0) e gera src/rhodes_data.bin e src/wurli_data.bin, no mesmo formato e com
+"""Mede as gravações do Rhodes Mark I (jRhodes3d, Jeff Learman, CC-BY 4.0), do Wurlitzer EP200 e do
+Hohner Pianet T (Greg Sullivan, CC-BY 3.0) e gera src/rhodes_data.bin, src/wurli_data.bin e
+src/pianet_data.bin, no mesmo formato e com
 a mesma análise do CP-80 (cp_analise.py). Quem toca é o src/cp.rs.
 
 O que muda em relação ao CP: o resto do ataque é mais longo, porque o "sino" da haste do Rhodes não é
@@ -8,6 +9,7 @@ volume parecido em todas as forças), para a força da nota mandar no volume.
 
 Uso: python3 ep_analise.py rhodes <pasta jRhodes3d-mono>
      python3 ep_analise.py wurli  <pasta "Wurlitzer EP200/Samples">     (precisa de ffmpeg e numpy)
+     python3 ep_analise.py pianet <pasta "Pianet T/Samples">
 Fontes: https://github.com/sfzinstruments/jlearman.jRhodes3d
         https://github.com/sfzinstruments/GregSullivan.E-Pianos
 """
@@ -24,6 +26,10 @@ def lista(tipo, pasta):
             m = re.match(r"A_(\d+)__\w+_(\d)\.flac$", nome)
             if m:  # _5 é a mais fraca, _1 a mais forte
                 yield os.path.join(pasta, nome), int(m[1]), 5 - int(m[2])
+        elif tipo == "pianet":
+            m = re.match(r"(\d+)_[A-G]#?\d_(P|FF)\.flac$", nome)
+            if m:  # P é a fraca, FF a forte (as de soltura ficam de fora)
+                yield os.path.join(pasta, nome), int(m[1]), ["P", "FF"].index(m[2])
         else:
             m = re.match(r"([a-g]b?)(\d)(pp|mp|f|ff)\.flac$", nome)
             if m:
@@ -42,7 +48,7 @@ def um(a):
 
 def main():
     tipo, pasta = sys.argv[1:3]
-    cp.RES_MS = 450 if tipo == "rhodes" else 300
+    cp.RES_MS = {"rhodes": 450, "pianet": 250}.get(tipo, 300)
     with multiprocessing.Pool() as p:
         out = p.map(um, list(lista(tipo, pasta)), chunksize=1)
     out.sort(key=lambda o: (o[0], o[1]))
