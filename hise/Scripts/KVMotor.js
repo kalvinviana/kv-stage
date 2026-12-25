@@ -2121,6 +2121,13 @@ if (isDefined(KVP["SynthFilterQuality"]))
 	EDIT_PAGES["synthx"].insert(6, ["SynthFilterQuality", "FILTRO LEVE / ALTA / FIEL", 1]);
 	EDIT_GROUPS["synthx"][2][1] = 2;
 }
+// TOLERANCIA DAS VOZES do synth (0 = todas iguais), quando o parâmetro existe: cada placa de
+// voz com a sua pequena diferença de afinação, corte, envelope e volume, como num synth de verdade
+if (isDefined(KVP["SynthVoiceTolerance"]))
+{
+	EDIT_PAGES["synthx"].insert(1, ["SynthVoiceTolerance", "TOLERANCIA VOZES"]);
+	EDIT_GROUPS["synthx"][0][1] = 4;
+}
 // ANO / MODELO dos pianos elétricos (Rhodes, Wurlitzer, Clavinet), quando o parâmetro existe
 if (isDefined(KVP["RhodesVariant"]))
 {
