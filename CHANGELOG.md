@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.58.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
+## 0.59.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
 - Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
 - **Motor novo, o 22º (MOTOR = VPM):** fase variável com modelador de onda, como no MOD-7 (e no Prophecy e no Z1). Um modulador mexe na fase da onda principal, e o resultado passa por um modelador.
   - **FORMA** escolhe o modelador: SENO, CHEBY (harmônicos somados), DOBRA (a onda dobra quando passa do teto), CORTE (satura) e ANEL (multiplica pelo modulador).
@@ -14,8 +14,23 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medidas:** uns 0,37% de um núcleo por nota (na escala de `docs/motores.md`); volume parecido com o ANALOG e o FM 2 OP (`docs/volume-motores.md`); serrilhado na nota aguda na ECONÔMICA entre -48 e -56 dB do sinal.
 - **Testes:** 56 cenários novos no `kv-golden` (cada modelador, razão e onda do modulador, envelope, agudo nos 3 modos da SOBREAMOSTRAGEM, camada B, glide, vibrato, trocas de motor com notas soando e os 3 sons novos); uma música do VPM no `kv-demos`; as histórias sorteadas do `kv-golden trocas` passam a usar o VPM.
 - **Achado de antes:** com os cenários novos, o `kv-golden sujeira` passou a conferir o cenário do modo DUO com outra história e achou que, com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia. Isso já acontecia antes (o principal dá o mesmo resultado com a mesma história) e é como num synth de verdade; corrigir mudaria o som do DUO, então ficou anotado na lista de casos conhecidos.
-- **Som:** os 3949 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0, os sons dos .syx da 0.56.0, os efeitos da 0.56.1 e os Moogs da 0.57.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
+- **Som:** os 3964 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0, os sons dos .syx da 0.56.0, os efeitos da 0.56.1, os Moogs da 0.57.0 e as correções da 0.58.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
 - **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
+
+## 0.58.0 (25/12/2026, PR #165, commit ea69b43): correções que mudam o som
+- Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro" e, sobre esta parte, "Faz as seis também". É a última parte da revisão: as correções que mudam um pouco o som.
+- **Amostras com o loop até o fim:** no piano de amostras, uma nota cujo loop vai até o último quadro da amostra (todas as amostras Nord e muitos SFZ) parava quando chegava no fim. Agora continua dando a volta no loop, sem degrau.
+- **loop_end do SFZ:** o número do loop_end passa a contar o último quadro do loop, como no SFZ e no WAV. SF2 e Decent Sampler continuam iguais; um loop_end escrito como o tamanho da amostra vai até o fim.
+- **POLIFONIA nas camadas B a D:** o botão só valia na camada A; as outras ficavam sempre em 12 vozes. Agora vale em todas.
+- **Desligar a camada A:** soltava as notas da seção inteira, e as camadas B a D paravam junto. Agora só a camada A para.
+- **MIDI por seção:** um note-off que chegava por outro canal soltava a mesma tecla segura em outro teclado. Agora só o canal que tocou solta.
+- **CC 120 e CC 123 (ALL SOUND OFF e ALL NOTES OFF):** deixavam soando o piano B, as camadas do synth presas pelo pedal ou KB HOLD e o órgão B. Agora param tudo, como o pânico.
+- **Passa-altas do FM:** a ressonância era mais fraca que a do mesmo filtro nas vozes; agora é a mesma.
+- **Elétricos no agudo:** as ressonâncias acima de 45% da taxa tocavam um apito fixo em vez de ficarem mudas. Agora ficam mudas.
+- **Transformador e fita:** com um sinal muito forte o transformador podia estourar; agora o núcleo satura. A fita, acima de um ponto, ficava mais fraca quanto mais forte o sinal; agora para no máximo.
+- **O som muda** só nestes casos: das 3949 assinaturas antigas do `kv-golden`, 40 mudaram e 3909 continuam iguais bit a bit. Mudaram: fita e cadeia do master (`cob_fita`, `fx_limites`, `master_chain` e variações), agudos dos elétricos modelos 1 a 3 (`pno_m1/m2/m3_extremos` e variações) `cob_tol_camada_b` e `cob_moog_camada_b` (a camada B agora usa as 16 vozes da POLIFONIA).
+- **Testes novos:** 15 cenários no `kv-golden` (loop até o fim, POLIFONIA nas camadas, camada A desligada no piano, synth e órgão, CC 120 e 123, canais MIDI, passa-altas do FM), 2 testes novos do motor e 1 ampliado. A pasta do banco de teste mudou de nome (`kv-golden-banco-1b`), para um kv-golden de outra versão rodando ao mesmo tempo não trocar o banco. Passam em `blocos`, `simd`, `trocas` e `sujeira`.
+- **No PC:** o comando único atualiza o motor. As telas e os parâmetros não mudam.
 
 ## 0.57.0 (25/12/2026, PR #168, commit 3229a0d): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
 - Pedido do Kalvin (25/12): "ver se tem a parte tecnica desses synth dos motores e suas caracteristicas deles e colocar tambem, refianmento e fidelidade deles com sons caracteriscos". Terceira das três PRs dos Moogs (as outras foram a 0.42.0 e a 0.56.0).
