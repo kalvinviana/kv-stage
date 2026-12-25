@@ -11,7 +11,7 @@ Opcoes:
                 espera 20 s. Para voltar o plano de energia: Otimizar-Windows.ps1 -Desfazer
   -SemPerguntar com -Limpar, fecha sem perguntar (o build\Atualizar-Tudo.ps1 pergunta antes, no comeco)
   -Rapido       mede cada cenario de CPU por 2 s (o normal e 4 s) e pula o serrilhado
-  -Raiz C:\KV   pasta do KV (padrao C:\KV)
+  -Raiz C:\KV   pasta do KV (padrao: KV_ROOT ou C:\KV)
 
 O que ele faz, em ordem:
   1. Confere as ferramentas (o build\Atualizar-KV.ps1 baixa todas) e o que esta aberto no PC.
@@ -33,7 +33,7 @@ C:\KV\testes\relatorio.txt (o ultimo) e numa pasta com a data, junto com os WAV.
 Nao muda nada no KV Stage, nos scripts, na dll nem no Windows.
 #>
 param(
-    [string]$Raiz = 'C:\KV',
+    [string]$Raiz = $(if ($env:KV_ROOT) { $env:KV_ROOT } else { 'C:\KV' }),
     [switch]$Rapido,
     [switch]$Limpar,
     [switch]$SemPerguntar
