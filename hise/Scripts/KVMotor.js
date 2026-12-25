@@ -2113,10 +2113,10 @@ if (isDefined(KVP["MasterMonoOn"]))
 	EDIT_PAGES["master"].push(["MasterBassMonoHz", "GRAVE MONO HZ", 1]);
 	EDIT_GROUPS["master"].push(["MONO", 2, "k"]);
 }
-// FILTRO LEVE/ALTA do synth, quando o parâmetro existe (motores dos clássicos)
+// FILTRO LEVE/ALTA/FIEL do synth, quando o parâmetro existe (motores dos clássicos)
 if (isDefined(KVP["SynthFilterQuality"]))
 {
-	EDIT_PAGES["synthx"].insert(6, ["SynthFilterQuality", "FILTRO LEVE / ALTA", 1]);
+	EDIT_PAGES["synthx"].insert(6, ["SynthFilterQuality", "FILTRO LEVE / ALTA / FIEL", 1]);
 	EDIT_GROUPS["synthx"][2][1] = 2;
 }
 // ANO / MODELO dos pianos elétricos (Rhodes, Wurlitzer, Clavinet), quando o parâmetro existe
@@ -2605,7 +2605,7 @@ const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 856, 432, 160, 
 // um filtro troca o filtro da camada, e emprestar um oscilador troca o motor.
 // Itens: parâmetro, formato do visor, passo (s), meio do knob (m) e y (1 = atualiza o painel, 2 = remonta a página)
 LISTS["synArp"] = ["OFF", "UP", "DOWN", "UP/DN", "RND", "POLY", "GATE", "UP/DN +", "DN/UP", "DN/UP +", "TOCADA", "DE FORA", "DE DENTRO", "RND S/ REPETIR", "PASSEIA", "2 VEZES", "4 VEZES"];
-LISTS["synQual"] = ["LEVE", "ALTA"];
+LISTS["synQual"] = ["LEVE", "ALTA", "FIEL"];
 LISTS["osc2Wave"] = ["SERRA", "PULSO", "TRI", "SENO", "ANEL"];
 LISTS["glideMode"] = ["SEMPRE", "LIGADO"];
 LISTS["notePrio"] = ["ULTIMA", "GRAVE", "AGUDA"];

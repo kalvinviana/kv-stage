@@ -287,7 +287,7 @@ const var BQL = {
 	glide: ["SEMPRE", "LIGADO"],
 	charw: ["VALVULA", "FITA", "TRAFO"],
 	os: ["DESL", "ECO", "MAX"],
-	qual: ["LEVE", "ALTA"],
+	qual: ["LEVE", "ALTA", "FIEL"],
 	vocsrc: ["VOGAIS", "MIC"],
 	micin: ["1+2", "SO 1", "SO 2"],
 	clavp: ["AD", "AC", "BC", "BD"],

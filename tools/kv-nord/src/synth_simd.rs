@@ -849,10 +849,10 @@ impl KvSynth {
                     _ => {
                         // filtros de época (vafilter.rs)
                         let m = epoca.unwrap();
-                        let hq = self.filter_hq;
+                        let (hq, fiel) = (self.filter_hq || self.filter_fiel, self.filter_fiel);
                         let g = if hq { (c(PI) * fc / c(2.0 * sr)).min(c(1.5)).tan_filter() } else { g.tan_filter() };
-                        l = vepoca_run(m, &mut lad[0], &mut ep_xp[0], l, g, x.res, hq);
-                        rr = vepoca_run(m, &mut lad[1], &mut ep_xp[1], rr, g, x.res, hq);
+                        l = vepoca_run(m, &mut lad[0], &mut ep_xp[0], l, g, x.res, hq, fiel);
+                        rr = vepoca_run(m, &mut lad[1], &mut ep_xp[1], rr, g, x.res, hq, fiel);
                     }
                 }
             }
@@ -1039,6 +1039,12 @@ mod tests {
             ("arp leve", |s| { s.filter = Filter::Arp; s.lfo_dest = LfoDest::Cutoff; s.lfo_amount = 0.6; }),
             ("digital alta", |s| { s.filter = Filter::Digital; s.filter_hq = true; }),
             ("sem e cs80 alta", |s| { s.filter = Filter::Cs80; s.filter_hq = true; }),
+            ("ms20 fiel", |s| { s.filter = Filter::Ms20; s.filter_hq = true; s.filter_fiel = true; s.resonance = 0.9; s.drive = 0.6; }),
+            ("sem fiel", |s| { s.filter = Filter::Sem; s.filter_hq = true; s.filter_fiel = true; s.filter_env = 0.7; }),
+            ("cs80 fiel", |s| { s.filter = Filter::Cs80; s.filter_hq = true; s.filter_fiel = true; s.resonance = 1.0; }),
+            ("ssm fiel", |s| { s.filter = Filter::Ssm; s.filter_hq = true; s.filter_fiel = true; s.resonance = 1.0; s.drive = 0.5; }),
+            ("diodo fiel com acento", |s| { s.filter = Filter::Diode; s.filter_hq = true; s.filter_fiel = true; s.accent = 0.7; s.resonance = 0.95; }),
+            ("digital fiel", |s| { s.filter = Filter::Digital; s.filter_hq = true; s.filter_fiel = true; }),
         ];
         for (nome, f) in &casos {
             for os in 0..3 {
