@@ -140,8 +140,9 @@ impl Res {
         let r = (-6.907_755 / (t60.max(0.002) * sr)).exp();
         self.a1 = 2.0 * r * w.cos();
         self.a2 = -r * r;
-        // resposta ao impulso com amplitude 1
-        self.b = w.sin();
+        // resposta ao impulso com amplitude 1; um modo acima de 0,45 da taxa fica mudo (antes
+        // tocava em 0,45, um apito que a nota não tem)
+        self.b = if f > sr * 0.45 { 0.0 } else { w.sin() };
     }
     #[inline]
     fn run(&mut self, x: f32) -> f32 {

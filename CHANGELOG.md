@@ -2,7 +2,22 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.57.0 (25/12/2026, PR #168): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
+## 0.58.0 (25/12/2026, PR #165): correções que mudam o som
+- Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro" e, sobre esta parte, "Faz as seis também". É a última parte da revisão: as correções que mudam um pouco o som.
+- **Amostras com o loop até o fim:** no piano de amostras, uma nota cujo loop vai até o último quadro da amostra (todas as amostras Nord e muitos SFZ) parava quando chegava no fim. Agora continua dando a volta no loop, sem degrau.
+- **loop_end do SFZ:** o número do loop_end passa a contar o último quadro do loop, como no SFZ e no WAV. SF2 e Decent Sampler continuam iguais; um loop_end escrito como o tamanho da amostra vai até o fim.
+- **POLIFONIA nas camadas B a D:** o botão só valia na camada A; as outras ficavam sempre em 12 vozes. Agora vale em todas.
+- **Desligar a camada A:** soltava as notas da seção inteira, e as camadas B a D paravam junto. Agora só a camada A para.
+- **MIDI por seção:** um note-off que chegava por outro canal soltava a mesma tecla segura em outro teclado. Agora só o canal que tocou solta.
+- **CC 120 e CC 123 (ALL SOUND OFF e ALL NOTES OFF):** deixavam soando o piano B, as camadas do synth presas pelo pedal ou KB HOLD e o órgão B. Agora param tudo, como o pânico.
+- **Passa-altas do FM:** a ressonância era mais fraca que a do mesmo filtro nas vozes; agora é a mesma.
+- **Elétricos no agudo:** as ressonâncias acima de 45% da taxa tocavam um apito fixo em vez de ficarem mudas. Agora ficam mudas.
+- **Transformador e fita:** com um sinal muito forte o transformador podia estourar; agora o núcleo satura. A fita, acima de um ponto, ficava mais fraca quanto mais forte o sinal; agora para no máximo.
+- **O som muda** só nestes casos: das 3949 assinaturas antigas do `kv-golden`, 40 mudaram e 3909 continuam iguais bit a bit. Mudaram: fita e cadeia do master (`cob_fita`, `fx_limites`, `master_chain` e variações), agudos dos elétricos modelos 1 a 3 (`pno_m1/m2/m3_extremos` e variações) `cob_tol_camada_b` e `cob_moog_camada_b` (a camada B agora usa as 16 vozes da POLIFONIA).
+- **Testes novos:** 15 cenários no `kv-golden` (loop até o fim, POLIFONIA nas camadas, camada A desligada no piano, synth e órgão, CC 120 e 123, canais MIDI, passa-altas do FM), 2 testes novos do motor e 1 ampliado. A pasta do banco de teste mudou de nome (`kv-golden-banco-1b`), para um kv-golden de outra versão rodando ao mesmo tempo não trocar o banco. Passam em `blocos`, `simd`, `trocas` e `sujeira`.
+- **No PC:** o comando único atualiza o motor. As telas e os parâmetros não mudam.
+
+## 0.57.0 (25/12/2026, PR #168, commit 3229a0d): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
 - Pedido do Kalvin (25/12): "ver se tem a parte tecnica desses synth dos motores e suas caracteristicas deles e colocar tambem, refianmento e fidelidade deles com sons caracteriscos". Terceira das três PRs dos Moogs (as outras foram a 0.42.0 e a 0.56.0).
 - **3º oscilador** (Minimoog, Voyager, Memorymoog): nível, forma (SERRA, PULSO, TRI, SENO), afinação em semitons e fino em cents. Só no motor ANALOG, sempre na nota tocada e no centro.
 - **Inclinação da escada** (Voyager, Sub 37, Moog One): 24 dB (como antes), 18, 12 ou 6 dB. Com menos, passa mais agudo, e a ressonância fica mais mansa, como no circuito.
