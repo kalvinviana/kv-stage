@@ -1288,6 +1288,13 @@ pno_m12_sustain1 457ff4085293426d
 pno_m11_voz1_beat0 0dfb3f4dcb3f4bd5
 pno_m11_voz1_beat1 f7070019eff39159
 troca_pno_eletronicos 6cf7818534d60263
+syx_juno_pwm_pad ecd43013634fc6d9
+syx_juno_pulse_bass 2f0fa864895a52c9
+syx_juno_gate_neg 010b1a353278d049
+syx_juno_sub_noise 453bbfd56516aef1
+syx_p5_sync_fifth 45d31a605ed9a3b9
+syx_p5_brass_rev2 98e5569eff46dab9
+syx_p5_unison_bass 026a648579ad9857
 syn_w0_f0_u3_c0.6@os_eco d9452268be478437
 syn_mode1@os_eco fbf1749969a3d4c9
 syn_mode2@os_eco 91640b559ffa9115
