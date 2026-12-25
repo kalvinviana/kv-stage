@@ -144,12 +144,18 @@ fn cascade(c: &Cascade, st: &mut State, x: f32, g: f32, res: f32, passes: u32) -
     out * (1.0 + c.comp * k)
 }
 
+/// Q do filtro de 2 polos com o botão RESONANCE: cresce de forma exponencial (o fim do curso é
+/// onde ele "canta").
+#[inline]
+pub fn svf2_q(s: &Svf2, res: f32) -> f32 {
+    let r = res.clamp(0.0, 1.0);
+    s.q[0] * (s.q[1] / s.q[0]).powf(r)
+}
+
 /// [lp, bp (integradores) | bp anterior | passa-altas | ...]
 #[inline]
 fn svf2(s: &Svf2, st: &mut State, x: f32, g: f32, res: f32) -> f32 {
-    let r = res.clamp(0.0, 1.0);
-    // Q cresce de forma exponencial com o botão (o fim do curso é onde ele "canta")
-    let q = s.q[0] * (s.q[1] / s.q[0]).powf(r);
+    let q = svf2_q(s, res);
     let bp_prev = st[2];
     let k = 1.0 / q + s.nl_damp * bp_prev * bp_prev;
     let x = if s.drive != 1.0 { (x * s.drive * 0.5).ftanh() * 2.0 / s.drive.max(1.0) } else { x };
