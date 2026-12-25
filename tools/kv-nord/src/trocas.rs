@@ -175,6 +175,7 @@ impl Historia {
                 Passo::Ev(Evento::Off(k)) => format!("solta {k}"),
                 Passo::Ev(Evento::Cc(n, x)) => format!("CC{n}={x}"),
                 Passo::Ev(Evento::Bend(x)) => format!("bend {x:.2}"),
+                Passo::Ev(Evento::Canal(c)) => format!("canal {c}"),
             })
             .collect();
         format!("{} kHz, {}", self.taxa / 1000.0, p.join(", "))

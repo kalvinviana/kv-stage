@@ -410,6 +410,31 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         // synth: phaser com notas curtas
         add(&mut v, format!("blc_syn_mod2_{nome}"), only("Synth"), &[("SynthMod2On", 1.0), ("SynthMod2Type", 2.0), ("SynthMod2Rate", 1.2), ("Release", 0.05), rot(r)]);
     }
+
+
+    // 25/12/2026 (revisão do código): o que cada correção que muda o som muda
+    // loop até o último quadro: a nota continua depois do fim da amostra (antes parava ali)
+    let laco_fim = || { let mut b = only("Piano"); b.push(("PianoModel".into(), 0.0)); b.push((BANCO.into(), 2.0)); b };
+    for r in [5usize, 7] { add(&mut v, format!("pno_laco_fim_{}", ROTEIROS[r]), laco_fim(), &[rot(r)]); }
+    add(&mut v, "pno_laco_fim_camadaB".into(), laco_fim(), &[("PianoLayerAOn", 0.0), ("PianoLayerBOn", 1.0), rot(5)]);
+    // POLIFONIA vale também nas camadas B a D (antes ficavam em 12)
+    for n in [2.0f32, 6.0] {
+        add(&mut v, format!("syn_poly{n}_camadas"), only("Synth"), &[("SynthPolyphony", n), ("SynthLayerBOn", 1.0), ("SynthLayerCOn", 1.0), rot(7)]);
+        add(&mut v, format!("syn_poly{n}_fm_camadaB"), only("Synth"), &[("SynthPolyphony", n), ("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", 3.0), rot(7)]);
+    }
+    // camada A desligada no meio das notas: só ela para, as outras continuam
+    // (a camada B do piano toca o banco de teste)
+    let pno_b = || { let mut b = only("Piano"); b.push((BANCO.into(), 1.0)); b };
+    add(&mut v, "pno_camadaA_desliga".into(), pno_b(), &[("PianoLayerBOn", 1.0), ("PianoLayerAOn@1.5", 0.0), rot(5)]);
+    add(&mut v, "syn_camadaA_desliga".into(), only("Synth"), &[("SynthLayerBOn", 1.0), ("SynthLayerAOn@1.5", 0.0), rot(5)]);
+    add(&mut v, "org_camadaA_desliga".into(), only("Organ"), &[("OrganLayerBOn", 1.0), ("OrganLayerAOn@1.5", 0.0), rot(5)]);
+    // CC 123 e CC 120 param tudo, como o pânico (piano B, camadas e órgão B incluídos)
+    let tudo = || { let mut b = only("Piano"); for k in ["SynthOn", "OrganOn", "PianoLayerBOn", "SynthLayerBOn", "OrganLayerBOn"] { b.push((k.into(), 1.0)); } b };
+    for (c, nome) in [(64.0f32, "cc123"), (128.0, "cc120")] { add(&mut v, format!("cob_{nome}"), tudo(), &[rot(7), (CONTROLES, c)]); }
+    // MIDI por seção: o note-off de outro canal não solta a nota
+    add(&mut v, "cob_midi_canais".into(), only("Synth"), &[("MidiMulti", 1.0), ("MidiChSynth", 2.0), (CONTROLES, 256.0)]);
+    // passa-altas do FM com ressonância (a mesma das vozes)
+    for r in [0.5f32, 1.0] { add(&mut v, format!("syn_fmx_hp_r{r}"), only("Synth"), &[("OscMode", 3.0), ("FilterType", 4.0), ("Cutoff", 800.0), ("Resonance", r)]); }
     v
 }
 
@@ -759,7 +784,8 @@ use std::path::PathBuf;
 
 /// Pseudoparâmetro: qual roteiro tocar (índice em `ROTEIROS`).
 pub const ROTEIRO: &str = "Roteiro";
-/// Pseudoparâmetro: 1 abre no piano o banco de amostras de teste.
+/// Pseudoparâmetro: 1 abre no piano o banco de amostras de teste; 2, o mesmo banco com o loop
+/// indo até o último quadro de cada amostra (`banco_laco_fim`).
 pub const BANCO: &str = "BancoTeste";
 /// Pseudoparâmetro (24/12/2026): mexe nos controles durante o roteiro, somando os que pedir:
 /// 1 roda de modulação, 2 aftertouch, 4 pedal de expressão, 8 pitch bend. Até aqui nenhum roteiro
@@ -781,6 +807,8 @@ pub enum Evento {
     Bend(f32),
     /// índice do parâmetro, valor
     Param(usize, f32),
+    /// canal MIDI dos próximos acontecimentos (0 = sem canal)
+    Canal(u8),
 }
 
 /// Pseudoparâmetro das trocas: "Nome@segundos" muda o parâmetro com o som tocando ("Bend@segundos",
@@ -809,7 +837,7 @@ pub fn eventos_do(params: &[(String, f32)], rot: usize, sr: usize) -> Vec<(usize
 }
 
 /// Os controles do pseudoparâmetro "Controles" (máscara: 1 roda, 2 aftertouch, 4 expressão,
-/// 8 bend, 16 una corda, 32 sostenuto), em rampas de 0,2 a 2,4 s, a cada 40 ms: cada um sobe até o fim e volta, em
+/// 8 bend, 16 una corda, 32 sostenuto, 64 ALL NOTES OFF, 128 ALL SOUND OFF, 256 canais), em rampas de 0,2 a 2,4 s, a cada 40 ms: cada um sobe até o fim e volta, em
 /// tempos diferentes, e termina em repouso (roda, aftertouch e bend em 0, expressão no máximo).
 pub fn controles(mask: u32, sr: usize) -> Vec<(usize, Evento)> {
     let s = |seg: f64| (seg * sr as f64).round() as usize;
@@ -830,6 +858,19 @@ pub fn controles(mask: u32, sr: usize) -> Vec<(usize, Evento)> {
     // soando) e solto em 2,4 s
     if mask & 16 != 0 { v.push((s(0.1), Evento::Cc(67, 127))); v.push((s(2.4), Evento::Cc(67, 0))); }
     if mask & 32 != 0 { v.push((s(0.5), Evento::Cc(66, 127))); v.push((s(2.4), Evento::Cc(66, 0))); }
+    // 64 e 128 (25/12/2026): ALL NOTES OFF (CC 123) ou ALL SOUND OFF (CC 120) em 1,0 s, com notas
+    // seguras, pedal e camadas tocando: tudo para, como o pânico
+    if mask & 64 != 0 { v.push((s(1.0), Evento::Cc(123, 0))); }
+    if mask & 128 != 0 { v.push((s(1.0), Evento::Cc(120, 0))); }
+    // 256 (25/12/2026): com MIDI por seção, o Ré 4 entra pelo canal 2 em 0,1 s, um note-off do
+    // mesmo Ré 4 chega pelo canal 1 em 0,6 s (não pode soltar) e o do canal 2 em 1,6 s
+    if mask & 256 != 0 {
+        for (t, ch, ev) in [(0.1, 2u8, Evento::On(62, 100)), (0.6, 1, Evento::Off(62)), (1.6, 2, Evento::Off(62))] {
+            v.push((s(t), Evento::Canal(ch)));
+            v.push((s(t), ev));
+            v.push((s(t), Evento::Canal(0)));
+        }
+    }
     v
 }
 
@@ -838,15 +879,15 @@ pub fn idx(name: &str) -> Option<usize> {
     (0..NUM_PARAMS).find(|&i| param_info(i).map(|p| p.0 == name).unwrap_or(false))
 }
 
-/// Separa os pseudoparâmetros: (roteiro, banco de teste?, parâmetros do motor).
-pub fn separar(params: &[(String, f32)]) -> (usize, bool, Vec<(String, f32)>) {
+/// Separa os pseudoparâmetros: (roteiro, banco de teste (0 nenhum), parâmetros do motor).
+pub fn separar(params: &[(String, f32)]) -> (usize, u8, Vec<(String, f32)>) {
     let mut rot = 0usize;
-    let mut banco = false;
+    let mut banco = 0u8;
     let mut resto = Vec::with_capacity(params.len());
     for (k, x) in params {
         match k.as_str() {
             ROTEIRO => rot = (x.max(0.0) as usize).min(ROTEIROS.len() - 1),
-            BANCO => banco = *x >= 0.5,
+            BANCO => banco = x.round().clamp(0.0, 2.0) as u8,
             CONTROLES => {}
             _ if k.contains('@') => {}
             _ => resto.push((k.clone(), *x)),
@@ -863,9 +904,9 @@ pub fn preparar(e: &KvEngine, params: &[(String, f32)]) -> usize {
         let i = idx(k).unwrap_or_else(|| panic!("parâmetro desconhecido no cenário: {k}"));
         e.set_param(i, *x);
     }
-    if banco {
+    if banco > 0 {
         // o mesmo banco no piano e na camada B do piano
-        let sfz = banco_teste();
+        let sfz = if banco == 2 { banco_laco_fim() } else { banco_teste() };
         e.load_piano(&sfz);
         e.load_piano(std::path::Path::new(&format!("PB|{}", sfz.display())));
         let t0 = std::time::Instant::now();
@@ -985,6 +1026,7 @@ pub fn tocar(e: &mut KvEngine, ev: Evento) {
         Evento::Cc(n, x) => e.controller(n, x),
         Evento::Bend(x) => e.pitch_bend(x),
         Evento::Param(i, x) => e.set_param(i, x),
+        Evento::Canal(c) => e.set_channel(c),
     }
 }
 
@@ -1091,9 +1133,23 @@ impl PowDet for f64 {
 /// pedal pisado (locc64=64) e uma de soltura; 32 kHz (a reamostragem para 48 kHz não é inteira).
 pub fn banco_teste() -> PathBuf {
     static FEITO: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-    FEITO
-        .get_or_init(|| {
-            let dir = std::env::temp_dir().join("kv-golden-banco-1");
+    // o nome da pasta muda quando o arquivo muda (25/12/2026: loop_end passou a contar o último
+    // quadro): um kv-golden de outra versão rodando ao mesmo tempo não troca o banco deste
+    FEITO.get_or_init(|| gera_banco("kv-golden-banco-1b", 3)).clone()
+}
+
+/// O banco de teste com o loop indo até o último quadro (loop_end = último quadro), como as
+/// amostras Nord e muitos SFZ (25/12/2026: antes a nota morria ao chegar no fim da amostra).
+pub fn banco_laco_fim() -> PathBuf {
+    static FEITO: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    FEITO.get_or_init(|| gera_banco("kv-golden-banco-2", 1)).clone()
+}
+
+/// Gera o banco na pasta temporária `pasta`; o loop termina `antes` quadros antes do fim.
+fn gera_banco(pasta: &str, antes: u32) -> PathBuf {
+    {
+        {
+            let dir = std::env::temp_dir().join(pasta);
             std::fs::create_dir_all(&dir).expect("pasta do banco de teste");
             let sr = 32_000u32;
             let mut sfz = String::from("// banco de teste do kv-golden (gerado; não editar)\n");
@@ -1109,7 +1165,8 @@ pub fn banco_teste() -> PathBuf {
                 let t = f64::from(nota - 24) / 84.0;
                 let queda = 9.0 - 7.5 * t;
                 let seg = 1.2;
-                let laco = ((0.8 * f64::from(sr)) as u32, (seg * f64::from(sr)) as u32 - 2);
+                // loop_end é o último quadro do loop
+                let laco = ((0.8 * f64::from(sr)) as u32, (seg * f64::from(sr)) as u32 - antes);
                 for (cam, (lovel, hivel, brilho)) in [(1u8, 40u8, 0.35), (41, 85, 0.55), (86, 127, 0.75)].iter().enumerate() {
                     let nome = format!("n{nota}_v{cam}.wav");
                     grava(&nome, &nota_teste(nota, f64::from(sr), seg, *brilho, queda, false), None);
@@ -1129,6 +1186,6 @@ pub fn banco_teste() -> PathBuf {
             let sfz = dir.join("teste.sfz");
             std::fs::rename(&tmp, &sfz).expect("renomeia o sfz de teste");
             sfz
-        })
-        .clone()
+        }
+    }
 }
