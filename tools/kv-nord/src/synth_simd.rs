@@ -26,14 +26,25 @@ const CHUNK: usize = 128;
 /// Envelope de todas as pistas; `st` guarda o estágio (0 a 3) como número.
 #[inline(always)]
 fn venv<V: Vf>(v: &mut V, st: &mut V, k: &EnvK) -> V {
+    venv_k(v, st, k, [V::s(k.a), V::s(k.d), V::s(k.r)])
+}
+/// O mesmo, com os tempos de cada pista `s` vezes mais rápidos (TOLERÂNCIA das vozes; as mesmas
+/// contas de `EnvK::escala`).
+#[inline(always)]
+fn venv_s<V: Vf>(v: &mut V, st: &mut V, k: &EnvK, s: V) -> V {
+    let c = V::s;
+    venv_k(v, st, k, [(c(k.a) * s).min(c(1.0)), (c(k.d) * s).min(c(1.0)), (c(k.r) * s).min(c(1.0))])
+}
+#[inline(always)]
+fn venv_k<V: Vf>(v: &mut V, st: &mut V, k: &EnvK, [ka, kd, kr]: [V; 3]) -> V {
     let c = V::s;
     let x = *v;
     let (e1, e2, e3) = (st.ge(c(0.5)).and(st.lt(c(1.5))), st.ge(c(1.5)).and(st.lt(c(2.5))), st.ge(c(2.5)));
-    let a = x + (c(1.35) - x) * c(k.a);
+    let a = x + (c(1.35) - x) * ka;
     let cheio = a.ge(c(1.0));
     let a = cheio.sel(c(1.0), a);
-    let d = if !k.hold { x + (c(k.s) - x) * c(k.d) } else { x + (c(k.s).max(x.min(c(1.0))) - x) * c(0.001) };
-    let r = x - x * c(k.r);
+    let d = if !k.hold { x + (c(k.s) - x) * kd } else { x + (c(k.s).max(x.min(c(1.0))) - x) * c(0.001) };
+    let r = x - x * kr;
     let fim = r.lt(c(1e-5));
     let r = r.sem(fim);
     *v = e1.sel(a, e2.sel(d, e3.sel(r, x)));
@@ -460,7 +471,10 @@ impl KvSynth {
             }};
         }
         let todas = (1u32 << ids.len()) - 1;
-        pega!(vel, target_freq, target_freq2, cut_var);
+        pega!(vel, target_freq, target_freq2, cut_var, tol_oct);
+        // TOLERÂNCIA das vozes: tempos dos envelopes de cada placa (`EnvK::escala`)
+        let tol = self.tolerancia > 0.0;
+        let tol_s: V = c(1.0) + junta(vz, ids, |v| v.tol_env);
         pega_mut!(freq, freq2, drift, drift_target, vib_time, acc_env, acc_cap, ring_ph);
         let (mut amp_v, mut amp_s): (V, V) = (junta(vz, ids, |v| v.amp.v), junta(vz, ids, |v| v.amp.stage as f32));
         let (mut fe_v, mut fe_s): (V, V) = (junta(vz, ids, |v| v.fenv.v), junta(vz, ids, |v| v.fenv.stage as f32));
@@ -655,8 +669,11 @@ impl KvSynth {
         }
 
         for (t, x) in q.iter().enumerate() {
-            let amp = venv(&mut amp_v, &mut amp_s, &b.amp_k);
-            let fe = venv(&mut fe_v, &mut fe_s, &b.fenv_k);
+            let (amp, fe) = if tol {
+                (venv_s(&mut amp_v, &mut amp_s, &b.amp_k, tol_s), venv_s(&mut fe_v, &mut fe_s, &b.fenv_k, tol_s))
+            } else {
+                (venv(&mut amp_v, &mut amp_s, &b.amp_k), venv(&mut fe_v, &mut fe_s, &b.fenv_k))
+            };
             // voz que acabou agora: não soa mais e o motor dela para onde está
             let agora = amp_s.ge(c(0.5)).bits() & todas;
             if agora != vivas {
@@ -812,7 +829,7 @@ impl KvSynth {
                 let env_oct = c(x.fenv_amt) * fe * c(b.fe_sign) * c(7.0);
                 let vel_oct = (vel - c(0.7)) * c(0.6) * c(b.vel_filter) + ((vel - c(0.75)) * c(self.realismo * 0.8) + drift * c(self.realismo * 0.07));
                 let acc_oct = c(self.accent) * acc_cap * c(2.5);
-                let fc = (c(self.cutoff) * keytrack.min(c(b.kt_lim)).max(c(1.0 / b.kt_lim)) * vexp2(env_oct + c(x.cut_oct) + vel_oct + acc_oct + c(self.analog * 0.08 + self.realismo * 0.1) * cut_var))
+                let fc = (c(self.cutoff) * keytrack.min(c(b.kt_lim)).max(c(1.0 / b.kt_lim)) * vexp2(env_oct + c(x.cut_oct) + vel_oct + acc_oct + c(self.analog * 0.08 + self.realismo * 0.1) * cut_var + tol_oct))
                     .max(c(20.0))
                     .min(c(sr * 0.45));
                 let g = c(PI) * fc / c(sr);
@@ -879,7 +896,7 @@ impl KvSynth {
             let g = amp * (c(1.0 - b.vel_amp) + c(b.vel_amp) * vel) * c(0.33) * acc_g;
             gh[t % G_HIST] = g;
             let g = gh[(t + G_HIST - atraso) % G_HIST];
-            if real {
+            if real || tol {
                 l = l * pan[0];
                 rr = rr * pan[1];
             }
@@ -1045,6 +1062,10 @@ mod tests {
             ("ssm fiel", |s| { s.filter = Filter::Ssm; s.filter_hq = true; s.filter_fiel = true; s.resonance = 1.0; s.drive = 0.5; }),
             ("diodo fiel com acento", |s| { s.filter = Filter::Diode; s.filter_hq = true; s.filter_fiel = true; s.accent = 0.7; s.resonance = 0.95; }),
             ("digital fiel", |s| { s.filter = Filter::Digital; s.filter_hq = true; s.filter_fiel = true; }),
+            ("tolerancia das vozes", |s| { s.tolerancia = 1.0; s.filter_env = 0.6; }),
+            ("tolerancia com realismo e escada", |s| { s.tolerancia = 0.7; s.realismo = 0.6; s.filter = Filter::Ladder; s.resonance = 0.8; }),
+            ("tolerancia com filtro de epoca fiel", |s| { s.tolerancia = 1.0; s.filter = Filter::Ir3109; s.filter_hq = true; s.filter_fiel = true; }),
+            ("tolerancia com envelope parado", |s| { s.tolerancia = 0.5; s.fenv_own = true; s.fenv_decay = 45.0; s.unison = 2; }),
         ];
         for (nome, f) in &casos {
             for os in 0..3 {

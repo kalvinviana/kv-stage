@@ -1144,6 +1144,9 @@ const var BQI_FENV = [["FEnvOn", "ENV PROPRIO", "b"], ["FEnvAttack", "ATTACK", "
 	["FEnvRelease", "RELEASE", "tm"], ["FEnvInvertOn", "INVERTIDO", "b"]];
 const var BQI_VOZ = [["VoiceMode", "MODO DE VOZ", "L:voice"], ["Unison", "UNISON", "L:unison"], ["UniDetune", "DETUNE", "cents"], ["Glide", "GLIDE", "tm"],
 	["GlideMode", "GLIDE SO LIGADO", "b"], ["NotePrioMode", "PRIORIDADE", "L:prio"]];
+// o mesmo, com a TOLERANCIA DAS VOZES (cada placa de voz com a sua diferença), quando existe
+const var BQI_VOZ_T = [["VoiceMode", "MODO DE VOZ", "L:voice"], ["Unison", "UNISON", "L:unison"], ["UniDetune", "DETUNE", "cents"], ["Glide", "GLIDE", "tm"],
+	["GlideMode", "GLIDE SO LIGADO", "b"], ["NotePrioMode", "PRIORIDADE", "L:prio"], ["SynthVoiceTolerance", "TOLERANCIA VOZES", "pct"]];
 const var BQI_OSC2 = [["Osc2Level", "OSC 2 NIVEL", "pct"], ["Osc2Waveform", "OSC 2 FORMA", "L:osc2"], ["Osc2Pitch", "OSC 2 SEMITONS", "semi"],
 	["Osc2Detune", "OSC 2 FINO", "cent"], ["SubLevel", "SUB OSC", "pct"], ["NoiseLevel", "RUIDO", "pct"]];
 const var BQI_RING = [["RingDepth", "ANEL", "pct"], ["RingSpeed", "VELOCIDADE", "hz"], ["RingEnv", "ENV NO ANEL", "pctb"]];
@@ -1642,7 +1645,7 @@ inline function bqPageSynthSom(g)
 	bl.push(["FILTRO 1", BQI_FILT, {}, "", 0]);
 	bl.push(["ENVELOPE DO VOLUME", BQI_ENV, {}, "", 0]);
 	bl.push(["ENVELOPE DO FILTRO", BQI_FENV, {}, "", 0]);
-	bl.push(["VOZ E UNISON", BQI_VOZ, {}, "", 0]);
+	bl.push(["VOZ E UNISON", bqHas("SynthVoiceTolerance") ? BQI_VOZ_T : BQI_VOZ, {}, "", 0]);
 	bl.push(["QUALIDADE", [["SynthFilterQuality", "FILTRO", "L:qual"], ["OversampleMode", "SOBRE- AMOSTRAGEM", "L:os"]], {}, "", 0]);
 	bl.push(["EXTRAS", [], {}, "extras", 360]);
 	bl.push(["ROTEAMENTO", [], {}, "route", 330]);

@@ -184,6 +184,8 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         // MONO e GRAVE MONO do master (0.36.0)
         ("MasterMonoOn", 1.0),
         ("MasterBassMonoHz", 120.0),
+        // TOLERÂNCIA DAS VOZES do synth (0.47.0)
+        ("SynthVoiceTolerance", 1.0),
     ];
     let mut ruins = Vec::new();
     for (nome, p) in &casos {

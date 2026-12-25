@@ -495,7 +495,9 @@ pub const X_ARP_GROUP: usize = X_ARP_MAIS + 4 * ARP_MAIS_N;
 /// MONO e GRAVE MONO do master (0.36.0)
 pub const X_MASTER_MONO: usize = X_ARP_GROUP + 1;
 pub const X_MASTER_GRAVE_MONO: usize = X_MASTER_MONO + 1;
-pub const NUM_PARAMS: usize = X_MASTER_GRAVE_MONO + 1;
+/// TOLERÂNCIA DAS VOZES do synth, todas as camadas (0.47.0)
+pub const X_SYN_TOLER: usize = X_MASTER_GRAVE_MONO + 1;
+pub const NUM_PARAMS: usize = X_SYN_TOLER + 1;
 
 /// Quantos parâmetros de arpejo cada camada tem, sem o RITMO e os PASSOS (que vão por `arp_ritmos`)
 const ARP_CAMADA_N: usize = 4 + ARP_DES_N + ARP_MAIS_N;
@@ -903,6 +905,9 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_MASTER_GRAVE_MONO {
             return Some(("MasterBassMonoHz".into(), 0.0, crate::mono::GRAVE_MAX, 0.0));
+        }
+        if i == X_SYN_TOLER {
+            return Some(("SynthVoiceTolerance".into(), 0.0, 1.0, 0.0));
         }
         if (X_ARP_MAIS..X_ARP_GROUP).contains(&i) {
             use crate::synth as y;
@@ -2400,6 +2405,12 @@ impl KvEngine {
             }
             X_MASTER_MONO => self.mono.mono = v,
             X_MASTER_GRAVE_MONO => self.mono.grave_hz = v,
+            X_SYN_TOLER => {
+                self.va.tolerancia = v.clamp(0.0, 1.0);
+                for l in self.syn_l.iter_mut() {
+                    l.tolerancia = v.clamp(0.0, 1.0);
+                }
+            }
             // faixas fechadas: um parâmetro novo no fim da tabela não cai aqui por engano (cairia
             // numa camada que não existe e o motor se calava)
             x if (X_ARP_MAIS..X_ARP_GROUP).contains(&x) => {
@@ -4730,7 +4741,8 @@ pub(crate) mod tests {
         assert_eq!(idx("SynCArpSlot"), X_ARP_MAIS + 2 * ARP_MAIS_N + 48 + 12);
         assert_eq!(idx("ArpGroup"), X_MASTER_MONO - 1);
         assert_eq!(idx("MasterMonoOn"), X_MASTER_MONO);
-        assert_eq!(idx("MasterBassMonoHz"), NUM_PARAMS - 1);
+        assert_eq!(idx("MasterBassMonoHz"), X_SYN_TOLER - 1);
+        assert_eq!(idx("SynthVoiceTolerance"), NUM_PARAMS - 1);
         // o GROUP leva cada ajuste de arpejo ao mesmo ajuste das outras camadas
         for j in 0..ARP_CAMADA_N {
             let a = param_info(arp_indice(0, j)).unwrap().0;

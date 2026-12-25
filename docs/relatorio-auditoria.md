@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.47.0 (25/12/2026, PR #155): proteções do motor, mesmo som |
+| Versão | 0.48.0 (25/12/2026, PR #155): proteções do motor, mesmo som |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 70, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 25/12/2026 às 03:08 (versão 0.47.0) |
+| Planilha | Atualizada em 25/12/2026 às 04:17 (versão 0.48.0) |
 
 <!-- situacao:fim -->
 
@@ -107,8 +107,9 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.47.0 | 25/12/2026 | #155 | — | — | proteções do motor, mesmo som |
-| 0.46.0 | 25/12/2026 | #153 | — | — | qualidade FIEL nos filtros de época |
+| 0.48.0 | 25/12/2026 | #155 | — | — | proteções do motor, mesmo som |
+| 0.47.0 | 25/12/2026 | #156 | — | — | TOLERÂNCIA DAS VOZES no synth |
+| 0.46.0 | 25/12/2026 | #153 | 5d62ba2 | — | qualidade FIEL nos filtros de época |
 | 0.44.0 | 25/12/2026 | #151 | — | — | piano de cauda e de armário calculados |
 | 0.43.0 | 25/12/2026 | #150 | a6ec6cc | — | filtros de época mais leves, mesmo som |
 | 0.42.0 | 25/12/2026 | #149 | — | — | Moogs novos, sons de fábrica por synth, exportar e importar sons |
