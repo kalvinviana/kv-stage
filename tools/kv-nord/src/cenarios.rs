@@ -366,6 +366,33 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         }
         v.push((format!("troca_pno_m{nm}_afinacao"), b));
     }
+    // pianos eletrônicos calculados (0.50.0): RMI Electra-Piano, Yamaha CP-30 e Roland EP-30
+    // (modelos 10 a 12), em cada roteiro, com o REALISMO, cada VOZ, o EDITAR no mínimo e no
+    // máximo, e trocando de modelo e de voz enquanto o pedal segura
+    for (m, nm) in [(10.0f32, "10"), (11.0, "11"), (12.0, "12")] {
+        let p = ("PianoModel", m);
+        add(&mut v, format!("pno_m{nm}"), only("Piano"), &[p, ("PianoWarmth", 0.5)]);
+        for r in 0..ROTEIROS.len() { add(&mut v, format!("pno_m{nm}_{}", ROTEIROS[r]), only("Piano"), &[p, rot(r)]); }
+        add(&mut v, format!("real_pno{nm}"), only("Piano"), &[p, ("Realism", 1.0), rot(7)]);
+        for z in 1..crate::cp::ELET_VOZES {
+            add(&mut v, format!("pno_m{nm}_voz{z}"), only("Piano"), &[p, ("PianoElecVoice", z as f32), rot(7)]);
+            add(&mut v, format!("pno_m{nm}_voz{z}_acordes"), only("Piano"), &[p, ("PianoElecVoice", z as f32), rot(3)]);
+        }
+        for k in ["EpHardness", "EpBark", "EpDamper", "EpSustain"] { for x in [0.0f32, 1.0] {
+            add(&mut v, format!("pno_m{nm}_{}{x}", k[2..].to_lowercase()), only("Piano"), &[p, (k, x), rot(if k == "EpDamper" { 5 } else { 3 })]);
+        }}
+    }
+    // o coro do CP-30 (PIANO 2): o BATIMENTO abre e fecha a desafinação dos dois osciladores
+    for x in [0.0f32, 1.0] {
+        add(&mut v, format!("pno_m11_voz1_beat{x}"), only("Piano"), &[("PianoModel", 11.0), ("PianoElecVoice", 1.0), ("EpBeat", x), rot(3)]);
+    }
+    let mut b = only("Piano");
+    b.push(("PianoModel".into(), 10.0));
+    b.push((ROTEIRO.into(), 1.0));
+    for (t, k, x) in [(0.4f64, "PianoElecVoice", 2.0f32), (1.0, "PianoModel", 11.0), (1.6, "PianoModel", 12.0), (2.2, "PianoElecVoice", 3.0)] {
+        b.push((format!("{k}@{t:.3}"), x));
+    }
+    v.push(("troca_pno_eletronicos".into(), b));
     // FM-X como o da Yamaha MONTAGE M (técnica, sem copiar timbre): os 48 algoritmos novos (41-88)
     // e as formas espectrais (ALL 1/2, ODD 1/2, RES 1/2) com SKIRT e RESONANCE, em todos os
     // operadores, só nos moduladores e só nas portadoras, em algoritmos diferentes, nas camadas

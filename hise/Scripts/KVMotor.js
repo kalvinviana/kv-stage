@@ -215,7 +215,7 @@ inline function kvGet(name)
 
 // ---------- IR por motor (memória da última escolha; o resto fica junto do EDITAR) ----------
 // motor de cada modelo (PianoModel / OrganModel): chave da memória de IR
-const var PIANO_ENGINE = ["piano", "rhodes", "suitcase", "wurli", "clav", "cp70", "cp80", "pianet", "cauda", "armario"];
+const var PIANO_ENGINE = ["piano", "rhodes", "suitcase", "wurli", "clav", "cp70", "cp80", "pianet", "cauda", "armario", "rmi", "cp30", "ep30"];
 const var ORGAN_ENGINE = ["b3", "vox", "farfisa", "tubos", "tubos"];
 const var IR_MEM_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/ir-por-motor.json");
 reg irMem = {};
@@ -227,7 +227,7 @@ if (isDefined(IR_MEM_FILE) && IR_MEM_FILE.isFile())
 // motor de uma seção ("Piano", "Organ", "Synth")
 inline function engineOf(sec)
 {
-	if (sec == "Piano") return PIANO_ENGINE[Math.range(Math.round(kvGet("PianoModel")), 0, 9)];
+	if (sec == "Piano") return PIANO_ENGINE[Math.range(Math.round(kvGet("PianoModel")), 0, 12)];
 	if (sec == "Organ") return ORGAN_ENGINE[Math.range(Math.round(kvGet("OrganModel")), 0, 4)];
 	return "synth";
 }
@@ -1461,7 +1461,10 @@ const var MODELS = [
 	{nome: "Yamaha CP-80", cat: "EP modelado", model: 6, path: ""},
 	{nome: "Hohner Pianet T", cat: "EP modelado", model: 7, path: ""},
 	{nome: "Piano de cauda", cat: "Piano modelado", model: 8, path: ""},
-	{nome: "Piano de armario", cat: "Piano modelado", model: 9, path: ""}
+	{nome: "Piano de armario", cat: "Piano modelado", model: 9, path: ""},
+	{nome: "RMI Electra-Piano", cat: "Eletronico modelado", model: 10, path: ""},
+	{nome: "Yamaha CP-30", cat: "Eletronico modelado", model: 11, path: ""},
+	{nome: "Roland EP-30", cat: "Eletronico modelado", model: 12, path: ""}
 ];
 // pasta dos pianos escolhida no botão PASTA NORD (fica salva em kvnord\pasta-pianos.txt);
 // sem ela, usa a lista do kv-biblioteca

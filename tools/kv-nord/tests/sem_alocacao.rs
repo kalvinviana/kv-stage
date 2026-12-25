@@ -201,6 +201,7 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         ("PianoNoteCents60", 20.0),
         ("PianoNoteDb60", 3.0),
         ("PianoNoteHard60", 0.5),
+        ("PianoElecVoice", 2.0),
     ];
     let mut ruins = Vec::new();
     for (nome, p) in &casos {

@@ -84,6 +84,6 @@ do som é serrilhado, em dB abaixo do sinal (mais negativo = melhor; -80 dB ou m
 
 Cada mudança de som é uma PR só, com o `kv-golden` acusando a diferença de propósito, o `kv-aliasing`
 e o `kv-bench` medidos antes e depois, e o Kalvin ouvindo no PC antes de juntar. Desde a 0.19.1 o
-`kv-golden` tem um cenário por algoritmo do FM-X (40, e os 88 desde a 0.55.0, com as formas
+`kv-golden` tem um cenário por algoritmo do FM-X (40, e os 88 desde a 0.56.0, com as formas
 espectrais) e do FM 4 op (8), mais os 7 conjuntos de formas do FM 4 op, para uma mudança no FM não
 alterar outro algoritmo sem querer.
