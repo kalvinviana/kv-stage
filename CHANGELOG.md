@@ -12,7 +12,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Achado:** o piano B com AMP ou MOD 2, nos roteiros do pedal e do staccato, muda com o tamanho do bloco (até -55 dB do sinal no MOD 2, com bloco de 480), acima do que o `kv-golden blocos` aceita. Os cenários novos do piano B usam o arpejo; a correção ficou como tarefa 148.
 - **Testes:** os novos passam no `blocos`, no `simd` (iguais bit a bit com 4 e 8 vozes juntas) e no `verificar` (sem NaN, mudo ou pico). O teste de alocação toca também os cenários com `Controles`.
 
-## 0.41.0 (25/12/2026): pianos elétricos, Hohner Pianet T novo
+## 0.41.0 (25/12/2026, PR #148): pianos elétricos, Hohner Pianet T novo
 - Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos", depois "todos com ajustes finos e colocar os testes no kv golden". Uma versão por família; esta é a dos elétricos. Os acústicos e os eletrônicos vêm nas próximas.
 - **PIANO > MODELO > PIANET (Hohner Pianet T):** instrumento novo. Palheta de aço puxada por uma almofada e solta, com captador magnético. Cada tecla é refeita das 31 gravações livres do Greg Sullivan (camadas fraca e forte, a cada 4 semitons do Fá 1 ao Mi 6): os parciais e o decaimento de cada um medidos, mais o começo da gravação, como o CP-80 e o Wurlitzer com o REALISMO (`pianet_data.bin`, feito pelo `ep_analise.py pianet`). Afinação medida: até 7 cents da nota.
 - **Como no instrumento:** a almofada cala a palheta ao soltar a tecla, em todas as teclas (não há notas livres no agudo); o pedal de sustain segura. O EDITAR (dureza, rosnado, sino, abafador) vale para ele como para o CP. O ANO / MODELO e o IR DO CORPO não aparecem.
