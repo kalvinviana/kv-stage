@@ -423,6 +423,8 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     troca(&mut v, "fmx_formas", &[fmx, rot(7)], &fila("FmxForm", &[0, 1, 3, 5, 2, 4, 6, 0], 0.3));
     troca(&mut v, "fmx_skirt_res", &[fmx, ("FmxForm", 5.0), rot(7)], &[("FmxSkirt", 0.3, 7.0), ("FmxResonance", 0.7, 1.0), ("FmxFormOps", 1.1, 2.0), ("FmxSkirt", 1.5, 0.0), ("FmxResonance", 1.9, 0.0)]);
     troca(&mut v, "fmx_algoritmos_novos", &[fmx, ("FmxForm", 1.0), rot(7)], &fila("FmAlgorithm", &[41, 52, 64, 70, 77, 85, 88, 3], 0.28));
+    // 0.56.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
+    for (nome, ps) in crate::syx::cenarios() { add(&mut v, nome, only("Synth"), &ps); }
     v
 }
 
