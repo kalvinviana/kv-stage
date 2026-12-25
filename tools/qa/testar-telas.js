@@ -20,8 +20,9 @@ for (const p of EDITAR) casos.push([`edit:${p}`, 'normal', {}]);
 for (let aba = 0; aba < 7; aba++) for (const j of Object.keys(JANELAS)) casos.push([`boutique:${aba}`, j, {}]);
 // a aba do synth muda com o motor escolhido
 for (let m = 1; m <= 20; m++) casos.push(['boutique:2', 'normal', { OscMode: m }]);
-// a aba do piano muda com o modelo (o cauda e o armário têm o bloco CORDAS E TAMPO)
-for (const m of [8, 9]) for (const j of Object.keys(JANELAS)) casos.push(['boutique:0', j, { PianoModel: m }]);
+// a aba do piano muda com o modelo (o cauda e o armário têm o bloco CORDAS E TAMPO; o RMI, o
+// CP-30 e o EP-30, o bloco PIANO ELETRONICO com a VOZ)
+for (const m of [8, 9, 10, 11, 12]) for (const j of Object.keys(JANELAS)) casos.push(['boutique:0', j, { PianoModel: m }]);
 // o editor de arpejo abre por cima da aba do movimento
 for (const j of Object.keys(JANELAS)) casos.push(['boutique:3', j, { ArpMode: 1 }, { arp: 1 }]);
 

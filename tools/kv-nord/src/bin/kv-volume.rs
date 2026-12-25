@@ -61,7 +61,7 @@ fn main() {
     if saidas.is_empty() {
         saidas = vec![0.0, 6.0, 9.0, 12.0];
     }
-    let pianos = [(1, "Rhodes"), (2, "Suitcase"), (3, "Wurlitzer"), (4, "Clavinet"), (5, "CP-70"), (6, "CP-80"), (7, "Pianet T"), (8, "Piano de cauda"), (9, "Piano de armário")];
+    let pianos = [(1, "Rhodes"), (2, "Suitcase"), (3, "Wurlitzer"), (4, "Clavinet"), (5, "CP-70"), (6, "CP-80"), (7, "Pianet T"), (8, "Piano de cauda"), (9, "Piano de armário"), (10, "RMI Electra-Piano"), (11, "Yamaha CP-30"), (12, "Roland EP-30")];
     let synths = ["ANALOG", "WAVETABLE", "FM 2 OP", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FISICO", "FM 4 OP", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUIDO", "RESSINTESE"];
     let orgaos = ["B3", "VOX", "FARFISA", "TUBOS 1", "TUBOS 2"];
     let mut casos: Vec<(String, [f32; 3], &str, f32, &str)> = vec![];
