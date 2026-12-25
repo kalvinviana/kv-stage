@@ -43,6 +43,8 @@ jobs:
     needs: mudou
     if: needs.mudou.outputs.compilar == 'sim'
     runs-on: windows-latest
+    # uma rodada normal leva de 25 a 40 minutos; travada, para em 90 em vez de 6 horas
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -95,6 +97,7 @@ jobs:
           if git fetch -q --depth=1 origin builds && git show FETCH_HEAD:kv-nord/golden-ref.txt | tr -d '\r' > target/golden-anterior.txt; then
             # o CHANGELOG do commit que gerou aquele build (o número está no versao.txt)
             C=$(git show FETCH_HEAD:kv-nord/versao.txt | sed -n 's/.*(\([0-9a-f]\{7\}\)).*/\1/p')
+            if [ -z "$C" ]; then echo "o versao.txt publicado não diz o commit: comparação pulada"; exit 0; fi
             git fetch -q --filter=blob:none --unshallow origin main
             git show "$C:CHANGELOG.md" > target/changelog-anterior.md
             python som_mudou.py target/golden-anterior.txt target/golden-ref.txt "$GITHUB_STEP_SUMMARY" --changelog target/changelog-anterior.md ../../CHANGELOG.md
@@ -152,13 +155,14 @@ jobs:
       - name: Testar o kv-biblioteca
         working-directory: tools/kv-biblioteca
         run: cargo test --release
+      # só o main publica (um "Run workflow" de outro ramo compila e testa, mas não troca o que o PC baixa)
       - uses: actions/upload-artifact@v6
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: kv-biblioteca-windows
           path: tools/kv-biblioteca/target/release/kv-biblioteca.exe
       - name: Publicar o .exe no ramo "builds"
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           VER=$(grep -m1 '^version' tools/kv-nord/Cargo.toml | cut -d'"' -f2)

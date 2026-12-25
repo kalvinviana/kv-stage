@@ -6,7 +6,7 @@ Medir-Calor.ps1 - compara o calor do notebook com ajustes de energia diferentes,
 
 O plano de energia de voce nao e editado: os ajustes entram numa copia, apagada no fim.
 #>
-param([switch]$Voltar, [string]$Raiz = 'C:\KV', [int]$SegParado = 90, [int]$SegTocando = 150, [string]$Casos = '')   # -Casos '1|3' mede so esses
+param([switch]$Voltar, [string]$Raiz = $(if ($env:KV_ROOT) { $env:KV_ROOT } else { 'C:\KV' }), [int]$SegParado = 90, [int]$SegTocando = 150, [string]$Casos = '')   # -Casos '1|3' mede so esses
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $Pasta = Join-Path $Raiz 'testes\calor'

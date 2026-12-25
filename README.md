@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.52.0** (25/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.54.0** (25/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -174,7 +174,7 @@ faça os três passos.
 
 ### 1. Motor e scripts
 
-Feche o HISE e o KV Stage e rode no PowerShell:
+O comando único lá de cima já faz este passo. Para fazer só este (sem compilar o nó nem gerar o `.exe`), feche o HISE e o KV Stage e rode no PowerShell:
 
 ```powershell
 cd C:\KV\kv-stage; git pull --ff-only origin main; if ($?) { powershell -ExecutionPolicy Bypass -File C:\KV\kv-stage\build\Atualizar-KV.ps1 }
@@ -184,7 +184,7 @@ O atualizador guarda uma cópia do que existe em `C:\KV\backup`, baixa a `kv_nor
 (a versão AVX2, mais rápida, quando o processador tem AVX2; `-SemAvx2` usa a comum),
 copia os scripts e as imagens para `C:\KV\KVStage` e baixa as ferramentas para `C:\KV\ferramentas`. Se o GitHub ainda
 estiver gerando a dll desta versão, ele espera antes de trocar qualquer coisa. Se nada mudou desde o
-último backup, não cria outro. Ele também corrige onze arquivos do HISE em `C:\KV\hise410`, para o X fechar o programa sem áudio e para o
+último backup, não cria outro. Ele também corrige doze arquivos do HISE em `C:\KV\hise410`, para o X fechar o programa sem áudio e para o
 programa abrir com som quando o driver está ocupado, a tela acompanhar o maximizar e cada tela aparecer inteira ao trocar e as janelas ficarem sempre na frente (`build/Corrigir-HISE.ps1`; `-Desfazer` volta como era). Ele não compila o nó nem gera o `.exe`.
 
 ### 2. Nó do HISE
@@ -479,13 +479,11 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |
 | `tools/banda/` | Músicas de teste em banda: o KV toca com bateria e baixo gravados |
-| `tools/layout-gen/` | Gerador do painel |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
-| `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e protótipo dos macros do pacote V4 (`macros-v4/`, sem uso no programa) |
-| `kvnord/` | Catálogos e listas que o programa lê (programas Nord, sons do synth, caminhos de IR) |
+| `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e o simulador das telas que o QA usa (`boutique-tela/codigo/sim-telas.js`) |
 | `docs/` | Anotações: relatório da auditoria, decisões, formato dos programas `.ns4p`, sobreamostragem, tempo real, o quadro do plano mestre, as pendências e a planilha de tarefas (`docs/tarefas/`) |
 | `build/` | Scripts do Windows: compilar o HISE (`Compilar-HISE.bat`), fazer tudo de uma vez (`Atualizar-Tudo.ps1`), só atualizar os arquivos (`Atualizar-KV.ps1`), corrigir no HISE o X da janela, a abertura com o driver ocupado e o maximizar (`Corrigir-HISE.ps1`), testar o PC (`Testar-KV.ps1`), ver a temperatura e a ventoinha ao vivo (`Sensores-KV.ps1`), comparar o calor com ajustes de energia diferentes (`Medir-Calor.ps1`), arrumar as pastas do PC (`Organizar-PC.ps1`) e preparar o Windows para tocar (`Otimizar-Windows.ps1`) |
-| `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4, de 15/12 (PR #31) |
+| `arquivo/` | O que não é mais usado e só existe ali: a cópia do projeto do HISE do pacote V4 (PR #31), o gerador antigo do painel, o protótipo dos macros do V4 e uma cópia da pasta `kvnord` do PC de 22/12 ([`arquivo/LEIA-ME.md`](arquivo/LEIA-ME.md)) |
 
 As amostras de áudio (`Samples/`) ficam só no seu computador: são geradas a partir da sua
 biblioteca Nord e não vão para o GitHub.
