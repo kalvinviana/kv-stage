@@ -13,6 +13,7 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 | Synth, cada nota | lugar no estéreo, volume (até 0,7 dB) e afinação (até 2 cents) próprios | `pan` e `desvio` em `Voice` |
 | FÍSICO, FLAUTA | sinal do filtro do tubo corrigido e tubo afinado | `physical()` em `synth_engines.rs` |
 | Rhodes e Wurlitzer sem gravação Nord | parciais e ataque medidos em gravações | `cp.rs`, `rhodes_data.bin`, `wurli_data.bin` |
+| Pianet T (0.41.0) | sempre medido em gravações, com ou sem o REALISMO | `cp.rs`, `pianet_data.bin` |
 | Synth, notas abaixo de 210 Hz | 2º e 3º harmônicos de cada nota, para o grave encher | `enche_grave` em `synth.rs` |
 | Synth, cada nota | corte do filtro até 0,1 oitava diferente | `cut_var` em `synth.rs` |
 | Synth, cada nota (2ª parte) | afinação anda devagar (até 1,6 cent), o corte do filtro respira e tocar forte abre o filtro | `cents` e `vel_oct` em `synth.rs` e `synth_simd.rs` |

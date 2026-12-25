@@ -38,6 +38,9 @@ pub enum CpModel {
     Suitcase,
     /// Wurlitzer EP200 (Greg Sullivan, CC-BY 3.0)
     Wurli,
+    /// Hohner Pianet T (Greg Sullivan, CC-BY 3.0): palheta puxada por uma almofada de silicone,
+    /// captador magnético; a almofada volta e cala a palheta ao soltar a tecla
+    Pianet,
 }
 
 impl CpModel {
@@ -47,23 +50,27 @@ impl CpModel {
             CpModel::Cp70 | CpModel::Cp80 => 0,
             CpModel::Rhodes | CpModel::Suitcase => 1,
             CpModel::Wurli => 2,
+            CpModel::Pianet => 3,
         }
     }
 }
 
-static DATA: [&[u8]; 3] = [include_bytes!("cp80_data.bin"), include_bytes!("rhodes_data.bin"), include_bytes!("wurli_data.bin")];
+static DATA: [&[u8]; 4] = [include_bytes!("cp80_data.bin"), include_bytes!("rhodes_data.bin"), include_bytes!("wurli_data.bin"), include_bytes!("pianet_data.bin")];
 const DATA_SR: f32 = 48_000.0;
 /// componentes por voz (o grave gravado tem até ~85)
 const MAXC: usize = 96;
 const MAX_VOICES: usize = 48;
 /// centro de cada camada de força (PP, MP, F, FF) na escala de velocity do SFZ original
-const LAYER_VEL: [&[f32]; 3] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0]];
+const LAYER_VEL: [&[f32]; 4] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0], &[48.0, 108.0]];
 /// última força de cada camada, como nos mapas SFZ das gravações (no Rhodes, o meio da passagem)
-const CORTES: [&[f32]; 3] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0]];
+const CORTES: [&[f32]; 4] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0], &[82.0]];
 /// nível de saída (casado com os outros pianos elétricos modelados)
 const TRIM: f32 = 0.28;
 /// os bancos do Rhodes e do Wurlitzer vêm com o volume igualado (0,1 de RMS)
 const TRIM_EP: f32 = 1.1;
+/// O Pianet T medido sai ~5 dB acima dos outros elétricos (palheta curta, quase sem ataque):
+/// fica perto do Suitcase.
+const TRIM_PIANET: f32 = 0.6;
 
 #[derive(Clone, Copy)]
 struct Comp {
@@ -91,7 +98,7 @@ struct Bank {
 }
 
 fn bank(i: usize) -> &'static Bank {
-    static B: [OnceLock<Bank>; 3] = [const { OnceLock::new() }; 3];
+    static B: [OnceLock<Bank>; 4] = [const { OnceLock::new() }; 4];
     B[i].get_or_init(|| parse(DATA[i]))
 }
 
@@ -305,7 +312,7 @@ impl KvCp {
         let p = (self.pickup - 0.5) * 2.0; // -1..1
         let (nasal_db, pres_db) = match self.model {
             CpModel::Cp70 => (3.5, -1.5),
-            CpModel::Cp80 | CpModel::Rhodes | CpModel::Suitcase | CpModel::Wurli => (0.0, 0.0),
+            CpModel::Cp80 | CpModel::Rhodes | CpModel::Suitcase | CpModel::Wurli | CpModel::Pianet => (0.0, 0.0),
         };
         self.pre = [
             Biquad::peak(sr, 1100.0, nasal_db + 1.5 * p, 0.9),
@@ -456,7 +463,7 @@ impl KvCp {
         let e = &b.entries[ei];
         let f_target = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0005 * var * key_rand(k, 1));
         // força: volume contínuo; entre as camadas o brilho também anda (o feltro endurece)
-        let level = if banco == 0 { (vel / 127.0).powf(2.0) * e.gain * TRIM } else { (vel / 127.0).powf(1.7) * e.gain * TRIM_EP };
+        let level = if banco == 0 { (vel / 127.0).powf(2.0) * e.gain * TRIM } else { (vel / 127.0).powf(1.7) * e.gain * TRIM_EP * if banco == 3 { TRIM_PIANET } else { 1.0 } };
         let tilt = (dvel / 30.0) * 0.15 + (self.hardness - 0.5) * 1.4;
         let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0) * if cp70 { 0.8 } else { 1.0 };
         let (level, tilt) = if self.realismo > 0.0 && banco == 0 { (level * (vel / 127.0).powf(-0.4), tilt + 0.1) } else { (level, tilt) };
@@ -536,7 +543,8 @@ impl KvCp {
         if key >= livre_de {
             return;
         }
-        let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0);
+        // a almofada do Pianet volta direto na palheta: cala mais depressa que um feltro
+        let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0) * if self.voices[i].banco == 3 { 0.45 } else { 1.0 };
         let nl = 2.0 * self.noise_level;
         let v = &mut self.voices[i];
         for j in 0..v.nc {
@@ -845,5 +853,45 @@ mod tests {
         };
         let (got, want) = (ratio(1.0), expect(1.1));
         assert!((20.0 * (got / want).log10()).abs() < 6.0, "{got} {want}");
+    }
+    /// Hohner Pianet T (banco 3): afinado de ponta a ponta, mais brilhante forte, e a almofada
+    /// cala toda tecla ao soltar (o Pianet não tem notas livres no agudo).
+    #[test]
+    fn pianet_afinado_brilha_forte_e_cala_ao_soltar() {
+        for key in [29u8, 41, 53, 60, 65, 77, 89] {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Pianet);
+            c.note_on(key, 90);
+            let x = render(&mut c, 24_000);
+            let f0 = 440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0);
+            let seg = &x[2400..];
+            let q = 2f32.powf(0.5 / 12.0);
+            let at: f32 = (1..4).map(|h| mag(seg, h as f32 * f0)).sum();
+            let off: f32 = (1..4).map(|h| mag(seg, h as f32 * f0 * q) + mag(seg, h as f32 * f0 / q)).sum::<f32>() * 0.5;
+            assert!(at > off * 3.0, "Pianet {key}: {at} {off}");
+            assert!(x.iter().all(|v| v.is_finite()));
+            let held = rms(&x[19_200..]);
+            c.note_off(key);
+            render(&mut c, 9600);
+            let after = rms(&render(&mut c, 4800));
+            assert!(held > 1e-4 && after < held * 0.03, "Pianet {key}: {held} {after}");
+        }
+        let probe = |vel: u8| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Pianet);
+            c.note_on(57, vel);
+            let x = render(&mut c, 24_000);
+            let seg = &x[480..12_000];
+            let hi: f32 = (3..8).map(|h| mag(seg, 220.0 * h as f32)).sum();
+            (hi / mag(seg, 220.0).max(1e-9), rms(seg))
+        };
+        let ((bs, ls), (bl, ll)) = (probe(30), probe(120));
+        assert!(bl > bs * 1.2 && ll > ls * 2.0 && ll < 0.5, "{bs} {bl} {ls} {ll}");
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Pianet);
+        for k in [29u8, 36, 41, 48, 53, 60, 65, 72, 77, 84, 89, 96] { c.note_on(k, 127); }
+        let x = render(&mut c, 24_000);
+        let pk = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+        assert!(x.iter().all(|v| v.is_finite()) && pk < 3.0, "{pk}");
     }
 }

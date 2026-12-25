@@ -1753,7 +1753,7 @@ template <int NV> struct kv_engine : public data::display_buffer_base<true>
 		{ parameter::data p("PianoUnison", { 0.0, 3.0, 1.0 }); registerCallback<75>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("PianoPedalNoise", { 0.0, 1.0, 0.0 }); registerCallback<76>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
 		{ parameter::data p("PianoResonance", { 0.0, 1.0, 0.0 }); registerCallback<77>(p); p.setDefaultValue(0.5); data.add(std::move(p)); }
-		{ parameter::data p("PianoModel", { 0.0, 6.0, 1.0 }); registerCallback<78>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoModel", { 0.0, 7.0, 1.0 }); registerCallback<78>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Transpose", { -12.0, 12.0, 0.0 }); registerCallback<79>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SoloMask", { 0.0, 7.0, 0.0 }); registerCallback<80>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterFxOn", { 0.0, 1.0, 1.0 }); registerCallback<81>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }

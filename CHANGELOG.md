@@ -12,6 +12,17 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Achado:** o piano B com AMP ou MOD 2, nos roteiros do pedal e do staccato, muda com o tamanho do bloco (até -55 dB do sinal no MOD 2, com bloco de 480), acima do que o `kv-golden blocos` aceita. Os cenários novos do piano B usam o arpejo; a correção ficou como tarefa 148.
 - **Testes:** os novos passam no `blocos`, no `simd` (iguais bit a bit com 4 e 8 vozes juntas) e no `verificar` (sem NaN, mudo ou pico). O teste de alocação toca também os cenários com `Controles`.
 
+## 0.41.0 (25/12/2026, PR #148): pianos elétricos, Hohner Pianet T novo
+- Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos", depois "todos com ajustes finos e colocar os testes no kv golden". Uma versão por família; esta é a dos elétricos. Os acústicos e os eletrônicos vêm nas próximas.
+- **PIANO > MODELO > PIANET (Hohner Pianet T):** instrumento novo. Palheta de aço puxada por uma almofada e solta, com captador magnético. Cada tecla é refeita das 31 gravações livres do Greg Sullivan (camadas fraca e forte, a cada 4 semitons do Fá 1 ao Mi 6): os parciais e o decaimento de cada um medidos, mais o começo da gravação, como o CP-80 e o Wurlitzer com o REALISMO (`pianet_data.bin`, feito pelo `ep_analise.py pianet`). Afinação medida: até 7 cents da nota.
+- **Como no instrumento:** a almofada cala a palheta ao soltar a tecla, em todas as teclas (não há notas livres no agudo); o pedal de sustain segura. O EDITAR (dureza, rosnado, sino, abafador) vale para ele como para o CP. O ANO / MODELO e o IR DO CORPO não aparecem.
+- **Volume:** casado com os outros elétricos (acorde a -23,6 LUFS, entre o Suitcase e o CP-70).
+- **CPU:** cerca de 0,15% de um núcleo por nota, igual ao CP-80.
+- **Sons de teste:** os 2133 sons antigos continuam iguais bit a bit; 154 novos do Pianet (cada roteiro, REALISMO, EDITAR no mínimo e no máximo, nas várias taxas, blocos e sobreamostragens). O `kv-golden ensaio motores` ganhou o `piano-pianet`, que passa nos 7 testes (força, faixa, volume entre teclas, afinação, soltura, sustain e nota repetida).
+- **Teste novo do motor:** o Pianet fica afinado do grave ao agudo, brilha mais tocado forte, cala ao soltar e não passa do limite com 12 notas fortes.
+- Os outros elétricos não mudam: o Rhodes, o Suitcase e o Wurlitzer já tocam medidos de gravações reais com o REALISMO ligado.
+- **Precisa recompilar o nó no HISE** (a faixa do MODELO do piano cresceu: Export > Compile DSP networks as dll) e exportar o `.exe`.
+
 ## 0.40.0 (24/12/2026, PR #146): abafadores e pedais como nos instrumentos reais
 - Pedido do Kalvin (24/12): "verifica o funcionamento do pedal de piano de cauda, piano de armário, Rhodes, CP-70 e Wurlitzer e faz a mesma coisa com KV", na internet. Fecha as tarefas 146 e 147. **O som muda** no agudo do Rhodes e da Wurlitzer e com os pedais do meio e da esquerda: ouvir no PC antes de juntar.
 - **O que diz a pesquisa:**

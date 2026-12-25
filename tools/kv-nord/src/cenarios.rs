@@ -307,6 +307,14 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     fxbase(&mut v, "master_grave_mono".into(), &[("MasterBassMonoHz", 150.0), ("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), ("MasterReverbOn", 1.0)]);
     troca(&mut v, "master_mono_troca", &[("MasterMod2On", 1.0), ("MasterMod2Type", 4.0), rot(7)], &[("MasterMonoOn", 0.4, 1.0), ("MasterBassMonoHz", 0.8, 300.0), ("MasterMonoOn", 1.2, 0.0), ("MasterBassMonoHz", 1.6, 0.0)]);
     cobertura(&mut v);
+    // Hohner Pianet T (0.41.0): palhetas medidas nas gravações do Greg Sullivan, em cada roteiro,
+    // com o REALISMO, com o EDITAR no mínimo e no máximo e com o abafador (solta tudo)
+    add(&mut v, "pno_m7".into(), only("Piano"), &[("PianoModel", 7.0), ("PianoWarmth", 0.5)]);
+    for r in 0..ROTEIROS.len() { add(&mut v, format!("pno_m7_{}", ROTEIROS[r]), only("Piano"), &[("PianoModel", 7.0), rot(r)]); }
+    add(&mut v, "real_pno7".into(), only("Piano"), &[("PianoModel", 7.0), ("Realism", 1.0), rot(7)]);
+    for k in ["EpHardness", "EpBark", "EpBell", "EpDamper"] { for x in [0.0f32, 1.0] {
+        add(&mut v, format!("pno_m7_{}{x}", k[2..].to_lowercase()), only("Piano"), &[("PianoModel", 7.0), (k, x), rot(if k == "EpDamper" { 5 } else { 3 })]);
+    }}
     v
 }
 
