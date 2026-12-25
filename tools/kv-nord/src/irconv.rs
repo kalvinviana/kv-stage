@@ -14,7 +14,7 @@
 //!   classificado pela duração (menos de 300 ms = gabinete, mais = reverb).
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 
 /// Capacidade dos canais com a thread de áudio: `sync_channel` reserva a fila na criação, e
 /// `try_send` não aloca (o canal sem limite aloca um bloco novo a cada ~31 mensagens).
@@ -572,7 +572,7 @@ fn loader() -> &'static Mutex<SyncSender<Job>> {
                 for job in rx {
                     match job {
                         Job::Load(key, sr, reply) => {
-                            if let Ok(c) = build(key, sr) {
+                            if let Ok(c) = crate::guard::tenta("kv-ir-gabinete", || build(key, sr)) {
                                 let _ = reply.send(Box::new(c));
                             }
                         }
@@ -593,6 +593,9 @@ pub struct IrSlot {
     tx: SyncSender<Box<Convolver>>,
     rx: Receiver<Box<Convolver>>,
     jobs: SyncSender<Job>,
+    /// Convolvedor que a fila cheia não aceitou: volta para a fila no próximo `poll`, para não
+    /// ser liberado na thread de áudio.
+    sobra: Option<Box<Convolver>>,
 }
 
 impl IrSlot {
@@ -600,7 +603,7 @@ impl IrSlot {
     pub fn new(sr: f32) -> Self {
         let (tx, rx) = sync_channel(4);
         let jobs = loader().lock().map(|g| g.clone()).unwrap_or_else(|e| e.into_inner().clone());
-        Self { sr, want: None, conv: None, tx, rx, jobs }
+        Self { sr, want: None, conv: None, tx, rx, jobs, sobra: None }
     }
 
     /// Escolhe o IR (None = modelado, sem convolução).
@@ -626,13 +629,25 @@ impl IrSlot {
     /// Recebe o que ficou pronto (barato: só olha o canal).
     #[inline]
     pub fn poll(&mut self) {
+        if let Some(c) = self.sobra.take() {
+            self.solta(c);
+        }
         while let Ok(c) = self.rx.try_recv() {
             if Some(c.key) == self.want {
                 if let Some(old) = self.conv.replace(c) {
-                    let _ = self.jobs.try_send(Job::Drop(old));
+                    self.solta(old);
                 }
             } else {
-                let _ = self.jobs.try_send(Job::Drop(c));
+                self.solta(c);
+            }
+        }
+    }
+
+    /// Manda o convolvedor para ser liberado fora do áudio; com a fila cheia, guarda para depois.
+    fn solta(&mut self, c: Box<Convolver>) {
+        if let Err(TrySendError::Full(Job::Drop(c))) = self.jobs.try_send(Job::Drop(c)) {
+            if self.sobra.is_none() {
+                self.sobra = Some(c);
             }
         }
     }
@@ -647,7 +662,7 @@ impl IrSlot {
 
 impl Drop for IrSlot {
     fn drop(&mut self) {
-        if let Some(c) = self.conv.take() {
+        for c in [self.conv.take(), self.sobra.take()].into_iter().flatten() {
             let _ = self.jobs.try_send(Job::Drop(c));
         }
     }

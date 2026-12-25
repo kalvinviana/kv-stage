@@ -39,6 +39,8 @@ pub mod diag {
     pub static ENGINES: AtomicU32 = AtomicU32::new(0);
     /// erros do motor pegos na fronteira com o HISE (ver `crate::guard`)
     pub static FAULTS: AtomicU32 = AtomicU32::new(0);
+    /// amostras da saída que não eram número (NaN/infinito) e a proteção de pico trocou por silêncio
+    pub static NAO_NUMEROS: AtomicU64 = AtomicU64::new(0);
     pub static LAST_FAULT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
     /// Tempo que o motor leva em cada bloco de áudio (medido na fronteira com o HISE, em
@@ -203,6 +205,10 @@ pub mod diag {
                     if faults > 0 {
                         let last = LAST_FAULT.lock().map(|g| g.clone()).unwrap_or_default();
                         txt.push_str(&format!("erros do motor (o programa seguiu): {faults} (ultimo: {last})\r\n"));
+                    }
+                    let nn = NAO_NUMEROS.load(Ordering::Relaxed);
+                    if nn > 0 {
+                        txt.push_str(&format!("amostras sem numero (NaN) trocadas por silencio na saida: {nn}\r\n"));
                     }
                     let _ = std::fs::write(&path, txt);
                 }
@@ -943,7 +949,7 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
                 x => (format!("PianoNoteHard{}", x - X_PNO_NOTA_DUREZA + 21), -1.0, 1.0, 0.0),
             });
         }
-        if i >= X_ARP_MAIS {
+        if (X_ARP_MAIS..X_ARP_GROUP).contains(&i) {
             use crate::synth as y;
             let (l, k) = ((i - X_ARP_MAIS) / ARP_MAIS_N, (i - X_ARP_MAIS) % ARP_MAIS_N);
             let pre = ["", "SynB", "SynC", "SynD"][l];
@@ -957,7 +963,7 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
                 }
             });
         }
-        if i >= X_ARP_CAMADA {
+        if (X_ARP_CAMADA..X_ARP_MAIS).contains(&i) {
             let (l, k) = ((i - X_ARP_CAMADA) / 2, (i - X_ARP_CAMADA) % 2);
             let pre = ["SynB", "SynC", "SynD"][l];
             return Some(if k == 0 {
@@ -966,7 +972,7 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
                 (format!("{pre}ArpPatternLength"), 0.0, crate::synth::ARP_PASSOS as f32, 0.0)
             });
         }
-        if i >= X_ARP_DES {
+        if (X_ARP_DES..X_ARP_CAMADA).contains(&i) {
             use crate::synth as y;
             let (l, k) = ((i - X_ARP_DES) / ARP_DES_N, (i - X_ARP_DES) % ARP_DES_N);
             let pre = ["", "SynB", "SynC", "SynD"][l];
@@ -1454,6 +1460,10 @@ impl PianoJob<'_> {
             br.fill(0.0);
             if lg[1].viva() {
                 self.piano_b.render_add(bl, br);
+            } else {
+                // a camada B desligada ainda recebe o piano que terminou de abrir: sem isso a fila
+                // enchia e o fio de carregamento parava (o piano ficava "abrindo")
+                self.piano_b.recebe();
             }
             self.lat_src[0].process(al, ar, self.lat_src_d[0]);
             self.lat_src[1].process(bl, br, self.lat_src_d[1]);
@@ -2486,7 +2496,9 @@ impl KvEngine {
                     l.tolerancia = v.clamp(0.0, 1.0);
                 }
             }
-            x if x >= X_ARP_MAIS => {
+            // faixas fechadas: um parâmetro novo no fim da tabela não cai aqui por engano (cairia
+            // numa camada que não existe e o motor se calava)
+            x if (X_ARP_MAIS..X_ARP_GROUP).contains(&x) => {
                 let (l, k) = ((x - X_ARP_MAIS) / ARP_MAIS_N, (x - X_ARP_MAIS) % ARP_MAIS_N);
                 let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
                 match (k / ARP_N, k % ARP_N) {
@@ -2496,7 +2508,7 @@ impl KvEngine {
                     _ => s.set_arp_mais(k - 3 * ARP_N, v),
                 }
             }
-            x if x >= X_ARP_CAMADA => {
+            x if (X_ARP_CAMADA..X_ARP_MAIS).contains(&x) => {
                 let l = 1 + (x - X_ARP_CAMADA) / 2;
                 if (x - X_ARP_CAMADA) % 2 == 0 {
                     self.arp_ritmo[l] = idx.clamp(-1, i32::from(crate::synth::ARP_DESENHO)) as i8;
@@ -2557,7 +2569,7 @@ impl KvEngine {
                 self.trafo.update();
             }
             P_MASTER_GAIN => self.master_gain = v,
-            x if x >= X_ARP_DES => {
+            x if (X_ARP_DES..X_ARP_CAMADA).contains(&x) => {
                 let (l, k) = ((x - X_ARP_DES) / ARP_DES_N, (x - X_ARP_DES) % ARP_DES_N);
                 let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
                 match (k / ARP_N, k % ARP_N) {
@@ -3506,6 +3518,10 @@ impl KvEngine {
     }
 
     fn aplica_bend(&mut self, value: f32) {
+        // um NaN passaria pelo clamp e iria para a afinação de todas as vozes
+        if !value.is_finite() {
+            return;
+        }
         let c = value.clamp(-1.0, 1.0) * 200.0;
         self.va.bend_cents = c;
         self.fm.bend_semis = c / 100.0;
@@ -3954,7 +3970,10 @@ impl KvEngine {
         }
         self.master_smooth = sm;
         // por último: a soma não passa de 0 dBFS (piano + synth + órgão juntos e forte)
-        self.peak.process(&mut out_l[..n], &mut out_r[..n]);
+        let ruins = self.peak.process(&mut out_l[..n], &mut out_r[..n]);
+        if ruins > 0 {
+            diag::NAO_NUMEROS.fetch_add(ruins as u64, Ordering::Relaxed);
+        }
         if visor >= crate::visores::MODO_SYN {
             let v = &mut self.visores;
             v.secao[3] = v.secao[3].max(crate::visores::pico(&out_l[..n], &out_r[..n]));

@@ -15,7 +15,7 @@
 use crate::nordfile::{Npno, NPNO_RATE};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 
 /// Capacidade dos canais com a thread de áudio: `sync_channel` reserva a fila na criação, e
 /// `try_send` não aloca (o canal sem limite aloca um bloco novo a cada ~31 mensagens).
@@ -997,6 +997,8 @@ pub struct KvPiano {
     ready: Receiver<Arc<Bank>>,
     /// piano novo já aberto, esperando as notas da vaga dele acabarem
     chegou: Option<Arc<Bank>>,
+    /// Banco velho que a fila cheia não aceitou: volta para a fila no próximo bloco.
+    sobra: Option<Arc<Bank>>,
     status: Arc<AtomicI32>,
     // ajustes do painel
     /// 0 LIGHT, 1 MEDIUM, 2 HEAVY
@@ -1186,7 +1188,7 @@ impl KvPiano {
                     match job {
                         Job::Load(p) => {
                             st.store(STATUS_LOADING, Ordering::Release);
-                            match load_bank(&p) {
+                            match crate::guard::tenta("kv-piano-loader", || load_bank(&p)) {
                                 Ok(b) => {
                                     if ready_tx.send(Arc::new(b)).is_err() {
                                         return;
@@ -1212,6 +1214,7 @@ impl KvPiano {
             jobs,
             ready,
             chegou: None,
+            sobra: None,
             status,
             touch: 1,
             timbre: 1,
@@ -1294,7 +1297,24 @@ impl KvPiano {
         self.unison = u.min(3);
     }
 
+    /// Manda o banco para ser liberado fora do áudio; com a fila cheia, guarda para depois.
+    fn solta(&mut self, b: Arc<Bank>) {
+        if let Err(TrySendError::Full(Job::Drop(b))) = self.jobs.try_send(Job::Drop(b)) {
+            if self.sobra.is_none() {
+                self.sobra = Some(b);
+            }
+        }
+    }
+
+    /// Recebe o piano que terminou de abrir sem tocar nada (camada desligada).
+    pub fn recebe(&mut self) {
+        self.poll();
+    }
+
     fn poll(&mut self) {
+        if let Some(b) = self.sobra.take() {
+            self.solta(b);
+        }
         if self.chegou.is_none() {
             self.chegou = self.ready.try_recv().ok();
         }
@@ -1319,7 +1339,7 @@ impl KvPiano {
         if let Some(bank) = self.chegou.take() {
             if let Some(old) = self.banks[next].replace(bank) {
                 // libera fora do áudio
-                let _ = self.jobs.try_send(Job::Drop(old));
+                self.solta(old);
             }
             self.current = next;
         }
