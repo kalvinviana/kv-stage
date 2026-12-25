@@ -9,7 +9,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Carregamento que dá erro não derruba o programa:** o piano de amostras, o IR do gabinete e o IR do reverb abrem em threads separadas; se um arquivo com defeito desse erro numa delas, a thread parava e nada mais carregava até reabrir. Agora o erro é anotado no `diag.txt` e a próxima escolha carrega normalmente. Duas buscas na biblioteca ao mesmo tempo também passam a rodar uma de cada vez.
 - **Piano da camada B desligada:** quando a camada B estava desligada, o piano que terminava de abrir ficava parado na fila. Agora ele é recebido do mesmo jeito.
 - **Sem liberar memória na thread de áudio com a fila cheia:** um IR ou piano trocado vai para a fila de liberação; se a fila estivesse cheia, ele era liberado no meio do áudio (pode estalar). Agora espera o próximo bloco.
-- **Som:** igual bit a bit. As 2761 assinaturas do `kv-golden` são as mesmas do principal; `blocos`, `simd`, `trocas` e `sujeira` passam. 315 testes do motor passam, com 2 novos (núcleos extras copiam o ajuste; NaN e infinito saem como silêncio, e o resto fica igual bit a bit).
+- **Som:** igual bit a bit. As 2775 assinaturas do `kv-golden` são as mesmas do principal (com a FIEL da 0.46.0); `blocos`, `simd`, `trocas` e `sujeira` passam. 315 testes do motor passam, com 2 novos (núcleos extras copiam o ajuste; NaN e infinito saem como silêncio, e o resto fica igual bit a bit).
 - **No PC:** o comando único atualiza o motor. As telas e os parâmetros não mudam, e não precisa recompilar o nó.
 
 ## 0.46.0 (25/12/2026, PR #153, 5d62ba2): qualidade FIEL nos filtros de época
