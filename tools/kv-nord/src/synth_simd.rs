@@ -566,14 +566,21 @@ impl KvSynth {
             Filter::Lp24 if self.filter_on => 4,
             _ => 0,
         };
+        // filtros de época: todas as vozes juntas, como os outros filtros
         let mut lad = [[c(0.0); 8]; 2];
+        let mut ep_xp = [c(0.0); 2];
         let mut svf = [[c(0.0); 2]; 4];
         let mut hp = [[c(0.0); 2]; 2];
-        if escada {
+        if escada || epoca.is_some() {
             for ch in 0..2 {
                 for k in 0..8 {
                     lad[ch][k] = junta(vz, ids, |v| v.s[ch][k]);
                 }
+            }
+        }
+        if epoca.is_some() {
+            for ch in 0..2 {
+                ep_xp[ch] = junta(vz, ids, |v| v.xp[ch]);
             }
         }
         for j in 0..n_svf {
@@ -840,21 +847,12 @@ impl KvSynth {
                         rr = vsvf3(&mut svf[1], rr, &k).2;
                     }
                     _ => {
-                        // filtros de época: uma voz por vez
+                        // filtros de época (vafilter.rs)
                         let m = epoca.unwrap();
                         let hq = self.filter_hq;
-                        let (mut fa, mut la, mut ra) = ([0f32; LMAX], [0f32; LMAX], [0f32; LMAX]);
-                        fc.store(&mut fa);
-                        l.store(&mut la);
-                        rr.store(&mut ra);
-                        for (j, &i) in ids.iter().enumerate() {
-                            let v = &mut vz[i];
-                            let g = vintage_g(fa[j], sr, hq);
-                            la[j] = vintage_run(m, &mut v.s[0], &mut v.xp[0], la[j], g, x.res, hq);
-                            ra[j] = vintage_run(m, &mut v.s[1], &mut v.xp[1], ra[j], g, x.res, hq);
-                        }
-                        l = V::load(&la);
-                        rr = V::load(&ra);
+                        let g = if hq { (c(PI) * fc / c(2.0 * sr)).min(c(1.5)).tan_filter() } else { g.tan_filter() };
+                        l = vepoca_run(m, &mut lad[0], &mut ep_xp[0], l, g, x.res, hq);
+                        rr = vepoca_run(m, &mut lad[1], &mut ep_xp[1], rr, g, x.res, hq);
                     }
                 }
             }
@@ -921,11 +919,16 @@ impl KvSynth {
             solta(banco.tri2, vz, ids, |v, x| v.osc2.tri = x);
             solta(banco.sub_ph, vz, ids, |v, x| v.sub_ph = x);
         }
-        if escada {
+        if escada || epoca.is_some() {
             for ch in 0..2 {
                 for k in 0..8 {
                     solta(lad[ch][k], vz, ids, |v, x| v.s[ch][k] = x);
                 }
+            }
+        }
+        if epoca.is_some() {
+            for ch in 0..2 {
+                solta(ep_xp[ch], vz, ids, |v, x| v.xp[ch] = x);
             }
         }
         for j in 0..n_svf {
@@ -1029,6 +1032,13 @@ mod tests {
             ("esquare com anel", |s| { s.wave = Wave::ESquare; s.osc2_level = 0.6; s.osc2_wave = Osc2Wave::Ring; s.ring_depth = 0.7; s.ring_speed = 90.0; s.ring_env = 0.4; }),
             ("ruido, passa-altas e filtro de epoca", |s| { s.noise_level = 0.4; s.hp_cutoff = 200.0; s.filter = Filter::Ms20; s.drive = 0.5; }),
             ("duo", |s| { s.mono = true; s.duo = true; s.glide = 0.05; }),
+            ("ssm leve com drive", |s| { s.filter = Filter::Ssm; s.drive = 0.6; s.resonance = 0.9; }),
+            ("cem alta", |s| { s.filter = Filter::Cem; s.filter_hq = true; s.resonance = 1.0; }),
+            ("ir3109 leve", |s| { s.filter = Filter::Ir3109; s.filter_env = 0.8; }),
+            ("diodo alta com acento", |s| { s.filter = Filter::Diode; s.filter_hq = true; s.accent = 0.7; s.resonance = 0.95; }),
+            ("arp leve", |s| { s.filter = Filter::Arp; s.lfo_dest = LfoDest::Cutoff; s.lfo_amount = 0.6; }),
+            ("digital alta", |s| { s.filter = Filter::Digital; s.filter_hq = true; }),
+            ("sem e cs80 alta", |s| { s.filter = Filter::Cs80; s.filter_hq = true; }),
         ];
         for (nome, f) in &casos {
             for os in 0..3 {
