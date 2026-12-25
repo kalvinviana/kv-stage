@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.50.0 (25/12/2026, PR #155): proteções do motor, mesmo som |
+| Versão | 0.51.0 (25/12/2026, PR #160): leitura de arquivos mais segura, mesmo som |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 70, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 25/12/2026 às 05:23 (versão 0.50.0) |
+| Planilha | Atualizada em 25/12/2026 às 06:16 (versão 0.51.0) |
 
 <!-- situacao:fim -->
 
@@ -107,7 +107,8 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.50.0 | 25/12/2026 | #155 | — | — | proteções do motor, mesmo som |
+| 0.51.0 | 25/12/2026 | #160 | — | — | leitura de arquivos mais segura, mesmo som |
+| 0.50.0 | 25/12/2026 | #155 | f180d2b | — | proteções do motor, mesmo som |
 | 0.49.0 | 25/12/2026 | — | — | — | cauda e armário com temperamentos, escala .scl, tampa, microfone, novo a velho e nota por nota |
 | 0.48.0 | 25/12/2026 | #157 | d585c1a | — | cauda e armário com cordas que ressoam, duplex, tampo, meio pedal e ruídos |
 | 0.47.0 | 25/12/2026 | #156 | — | — | TOLERÂNCIA DAS VOZES no synth |

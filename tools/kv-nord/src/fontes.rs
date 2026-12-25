@@ -109,6 +109,18 @@ pub fn folder_regions(dir: &Path) -> Vec<Region> {
     out
 }
 
+/// Lê um .sfz ou .dspreset: UTF-8 (sem a marca BOM), ou Latin-1 quando não for UTF-8. Muitas
+/// bibliotecas feitas no Windows gravam os nomes com acento em Latin-1, e o arquivo inteiro era
+/// recusado por causa de uma letra.
+pub fn ler_texto(path: &Path) -> Result<String, String> {
+    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let b = b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&b);
+    Ok(match std::str::from_utf8(b) {
+        Ok(t) => t.to_string(),
+        Err(_) => b.iter().map(|&c| char::from(c)).collect(),
+    })
+}
+
 /// Ordem da camada de força pelo nome (0 = mais fraca).
 fn velocity_layer(name: &str) -> u8 {
     let s = name.to_lowercase();
@@ -119,7 +131,7 @@ fn velocity_layer(name: &str) -> u8 {
         }
     }
     for w in &words {
-        if let Some(n) = w.strip_prefix('v').or_else(|| w.strip_prefix("vel")).and_then(|d| d.parse::<u8>().ok()) {
+        if let Some(n) = w.strip_prefix("vel").or_else(|| w.strip_prefix('v')).and_then(|d| d.parse::<u8>().ok()) {
             return n.min(99);
         }
     }
@@ -494,6 +506,27 @@ pub fn sample_path(dir: &Path, sample: &str) -> PathBuf {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// .sfz gravado em Latin-1 (nome com acento): antes o arquivo inteiro era recusado.
+    #[test]
+    fn texto_em_latin1_e_com_bom_abre() {
+        let dir = std::env::temp_dir().join(format!("kv_latin1_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("a.sfz");
+        std::fs::write(&p, b"<region> sample=Pian\xe9 C4.wav\n").unwrap();
+        assert_eq!(ler_texto(&p).unwrap(), "<region> sample=Pian\u{e9} C4.wav\n");
+        std::fs::write(&p, "\u{feff}<region> sample=Pian\u{e9} C4.wav\n").unwrap();
+        assert_eq!(ler_texto(&p).unwrap(), "<region> sample=Pian\u{e9} C4.wav\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "vel3" era lido como "v" + "el3" e caía na camada 0.
+    #[test]
+    fn camada_vel_com_numero() {
+        assert_eq!(velocity_layer("Piano C4 vel3.wav"), 3);
+        assert_eq!(velocity_layer("Piano C4 v7.wav"), 7);
+        assert!(velocity_layer("Piano_C4_vel12.wav") > velocity_layer("Piano_C4_vel2.wav"));
+    }
 
     #[test]
     fn notas_no_nome() {

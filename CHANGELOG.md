@@ -2,7 +2,17 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.50.0 (25/12/2026, PR #155): proteções do motor, mesmo som
+## 0.51.0 (25/12/2026, PR #160): leitura de arquivos mais segura, mesmo som
+- Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Segunda parte da revisão: os leitores de arquivo (WAV, FLAC, SFZ, Decent Sampler, SoundFont, backups e pacotes da Nord).
+- **Arquivo estragado não trava nem derruba o programa:** um WAV ou FLAC com a taxa de amostragem impossível no cabeçalho, um FLAC que promete mais amostras do que tem, ou um pacote ZIP (.ns4b, .nsmp) que diz ter gigabytes a mais pedia memória sem fim. Agora o arquivo dá erro e o resto continua.
+- **IR longo abre mais rápido:** ao trocar a taxa de um IR de gabinete ou reverb, só a parte que vai ser usada é calculada.
+- **SFZ:** comentários em bloco (`/* ... */`) são ignorados; `vel` não é mais confundido com `v`; um arquivo salvo no Windows antigo (Latin-1, com acento) ou com BOM abre. Uma amostra que falta não impede o instrumento de abrir: ele abre sem ela, e o `diag.txt` conta quantas foram puladas e qual foi a última.
+- **Catálogo da biblioteca:** duas bibliotecas diferentes com um "Piano.sfz" cada agora aparecem as duas (antes só a primeira). Só os timbres da Nord continuam sem repetição.
+- **kv-biblioteca:** lê nomes com acento (Latin-1) e confere os limites dos presets do SoundFont.
+- **Som:** igual bit a bit nas assinaturas do `kv-golden`. Testes novos: leitores recebendo arquivos estragados de vários jeitos sem travar.
+- **No PC:** o comando único atualiza o motor. Não precisa recompilar o nó.
+
+## 0.50.0 (25/12/2026, PR #155, commit f180d2b): proteções do motor, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro por completo e testes de tudo aquilo que estiver desorganizado arrume, tem que estar bem copilado". A revisão achou falhas em seis grupos; esta é a primeira parte: proteções do motor que não mudam o som.
 - **Núcleos extras com o mesmo ajuste de números da thread de áudio:** o motor liga o "zera números minúsculos" (FTZ/DAZ) na thread de áudio, mas os 3 núcleos extras não copiavam esse ajuste. Agora copiam a cada bloco. Isso evita que uma nota sumindo bem devagar fique muito mais pesada só nos núcleos extras.
 - **NaN vira silêncio na saída:** se alguma conta der um número inválido (NaN ou infinito), a proteção de pico troca essa amostra por silêncio em vez de mandar um estouro para a placa de som, e o `diag.txt` conta quantas foram trocadas. Um bend inválido vindo do MIDI é ignorado.

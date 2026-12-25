@@ -533,15 +533,17 @@ fn load_file(kind: IrKind, index: usize, sr: f32) -> Result<Vec<Vec<f32>>, Strin
     let path = list.lock().map_err(|_| "lista")?.get(index.wrapping_sub(1)).map(|e| e.path.clone()).ok_or("IR não existe")?;
     let w = crate::wav::read(&path)?;
     let target = sr.round() as u32;
-    let ch: Vec<Vec<f32>> = w.channels.iter().take(2).map(|c| crate::wav::resample(c, w.sample_rate, target)).collect();
-    if ch.is_empty() || ch[0].is_empty() {
-        return Err("IR vazio".into());
-    }
     let max = match kind {
         IrKind::Leslie => LESLIE_MAX_SECONDS,
         IrKind::Body => BODY_MAX_SECONDS,
         _ => CAB_MAX_SECONDS,
     };
+    // só o pedaço que o `prepare` usa: um arquivo longo não gasta tempo com o resto
+    let n = (max * sr) as usize;
+    let ch: Vec<Vec<f32>> = w.channels.iter().take(2).map(|c| crate::wav::resample_ate(c, w.sample_rate, target, n)).collect();
+    if ch.is_empty() || ch[0].is_empty() {
+        return Err("IR vazio".into());
+    }
     Ok(prepare(ch, sr, max))
 }
 

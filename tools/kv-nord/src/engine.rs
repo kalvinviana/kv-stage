@@ -41,6 +41,10 @@ pub mod diag {
     pub static FAULTS: AtomicU32 = AtomicU32::new(0);
     /// amostras da saída que não eram número (NaN/infinito) e a proteção de pico trocou por silêncio
     pub static NAO_NUMEROS: AtomicU64 = AtomicU64::new(0);
+    /// Amostras de SFZ / Decent Sampler / SoundFont que faltavam ou não abriram: o instrumento
+    /// abre sem elas (fica o nome da última para o diag.txt).
+    pub static AMOSTRAS_PULADAS: AtomicU64 = AtomicU64::new(0);
+    pub static ULTIMA_PULADA: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
     pub static LAST_FAULT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
     /// Tempo que o motor leva em cada bloco de áudio (medido na fronteira com o HISE, em
@@ -209,6 +213,11 @@ pub mod diag {
                     let nn = NAO_NUMEROS.load(Ordering::Relaxed);
                     if nn > 0 {
                         txt.push_str(&format!("amostras sem numero (NaN) trocadas por silencio na saida: {nn}\r\n"));
+                    }
+                    let pul = AMOSTRAS_PULADAS.load(Ordering::Relaxed);
+                    if pul > 0 {
+                        let ult = ULTIMA_PULADA.lock().map(|g| g.clone()).unwrap_or_default();
+                        txt.push_str(&format!("amostras que faltavam ou nao abriram (o instrumento abriu sem elas): {pul} (ultima: {ult})\r\n"));
                     }
                     let _ = std::fs::write(&path, txt);
                 }
