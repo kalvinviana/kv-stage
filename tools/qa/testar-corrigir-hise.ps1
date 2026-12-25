@@ -27,7 +27,11 @@ try {
     foreach ($a in $arquivos) {
         $destino = Join-Path $raiz "hise410/$a"
         New-Item -ItemType Directory -Force (Split-Path $destino) | Out-Null
-        Invoke-WebRequest -UseBasicParsing ($base + $a) -OutFile $destino
+        # o servidor do GitHub às vezes responde 503 (ocupado): tenta de novo até 5 vezes
+        for ($t = 1; ; $t++) {
+            try { Invoke-WebRequest -UseBasicParsing ($base + $a) -OutFile $destino; break }
+            catch { if ($t -ge 5) { throw }; Write-Host "  baixar $a falhou ($t), tentando de novo"; Start-Sleep -Seconds (10 * $t) }
+        }
     }
     $antes = Marcas
     Rodar 'corrigir'
