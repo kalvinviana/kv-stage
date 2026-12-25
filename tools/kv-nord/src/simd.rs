@@ -407,6 +407,33 @@ pub fn vladder<V: Vf>(s: &mut [V; 8], x: V, g: V, res: f32) -> V {
     y * V::s(1.0 + 0.6 * k)
 }
 
+/// `synth::ladder_tap` em todas as pistas: a escada com a saída no 3º (18 dB), 2º (12 dB) ou
+/// 1º estágio (6 dB); as mesmas contas de `vladder`.
+#[inline(always)]
+pub fn vladder_tap<V: Vf>(s: &mut [V; 8], x: V, g: V, res: f32, slope: u8) -> V {
+    let k = 4.0 * res * 0.98;
+    let kv = V::s(k);
+    for _ in 0..2 {
+        let mut t = vtanh(x - kv * s[3]);
+        for i in 0..4 {
+            s[i] = s[i] + g * (t - s[i + 4]);
+            t = vtanh(s[i]);
+            s[i + 4] = t;
+        }
+    }
+    let y = match slope {
+        1 => s[2],
+        2 => s[1],
+        _ => s[0],
+    };
+    for i in 0..4 {
+        let z = vabs(s[i]).lt(V::s(1e-20));
+        s[i] = s[i].sem(z);
+        s[i + 4] = s[i + 4].sem(z);
+    }
+    y * V::s(1.0 + 0.6 * k)
+}
+
 /// `vafilter::tanhc` em todas as pistas.
 #[inline(always)]
 pub fn vtanhc<V: Vf>(z: V) -> V {
