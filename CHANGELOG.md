@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.53.0 (25/12/2026): pianos eletrônicos RMI Electra-Piano, Yamaha CP-30 e Roland EP-30
+## 0.54.0 (25/12/2026): pianos eletrônicos RMI Electra-Piano, Yamaha CP-30 e Roland EP-30
 - Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos" e "todos com ajustes finos e colocar os testes no kv golden". Esta é a família dos eletrônicos, a última das três.
 - **Três modelos novos** em PIANO > MODELO (11 RMI, 12 CP-30, 13 EP-30), calculados por fórmula, sem gravação: ondas quadradas, de pulso e serra em pés diferentes, filtradas como nos circuitos de cada um, com o agudo caindo antes do grave e a nota parando ao soltar a tecla.
 - **RMI Electra-Piano:** não sente a força da tecla (como o original, que só liga e desliga). Vozes PIANO, CRAVO, ALAUDE e CELESTA.
@@ -11,10 +11,19 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Botão novo VOZ** (`PianoElecVoice`) escolhe a voz. DUREZA, LATIDO, CAPTADOR, SUSTAIN, ABAFADOR, GRAVES, AGUDOS e VARIACAO, que já existiam nos elétricos, valem também aqui.
 - **Na tela:** na BOUTIQUE, aba PIANO, os três aparecem na lista de modelos; com um deles escolhido, o bloco PIANO ELETRONICO mostra a VOZ e os ajustes. No STAGE, os três entram na lista de pianos como "Eletronico modelado".
 - **Volume e CPU:** acorde a -24,6 LUFS no RMI e no CP-30 e -24,3 no EP-30 (junto da cauda, -24,0). Cada nota gasta menos que a cauda: 0,054% de um núcleo no RMI, 0,058% no CP-30 e 0,092% no EP-30 (cauda: 0,134%).
-- **Sons antigos:** iguais bit a bit. As 3265 assinaturas do `kv-golden` são as mesmas. O parâmetro novo entrou no fim da tabela (1719 parâmetros) e a faixa do MODELO foi de 0-9 para 0-12, com a tabela congelada `compat/tabela-0.53.0.txt`.
+- **Sons antigos:** iguais bit a bit. As 3265 assinaturas do `kv-golden` são as mesmas. O parâmetro novo entrou no fim da tabela (1719 parâmetros) e a faixa do MODELO foi de 0-9 para 0-12, com a tabela congelada `compat/tabela-0.54.0.txt`.
 - **Testes novos no `kv-golden`:** 75 cenários (645 assinaturas) nos três: todos os roteiros, as 4 vozes de cada um com notas e acordes, DUREZA, LATIDO, ABAFADOR e SUSTAIN no mínimo e no máximo, o CORO do CP-30 e a troca de modelo e de voz com notas soando (`troca_pno_eletronicos`). 0 alertas no `verificar`, mesmo som com qualquer tamanho de bloco (`blocos`, abaixo de -80 dB) e o `ensaio motores` passa nos 7 testes nos três (`piano-rmi`, `piano-cp30`, `piano-ep30`).
 - **Testes novos do motor:** os três afinados, param ao soltar e sem estouro; a força conforme o modelo (o RMI igual em qualquer força); vozes diferentes entre si com o agudo caindo antes; os bancos antigos não mudam. Também o `sem_alocacao` com a VOZ mudando enquanto toca e o `testar-telas` com a aba PIANO dos três modelos (69 telas).
 - **No PC:** precisa recompilar o nó (parâmetro novo e faixa do MODELO maior) e exportar o `.exe` (telas). O comando único faz tudo.
+## 0.53.0 (25/12/2026, PR #162, commit bdfbfab): scripts do PC e do GitHub mais firmes, mesmo som
+- Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Quarta parte da revisão: os scripts do PC (`build\*.ps1`) e os do GitHub.
+- **Atualizar-KV.ps1:** quando o `Corrigir-HISE.ps1` não consegue mudar todos os arquivos do HISE, agora avisa que o `.exe` pode sair sem essas correções (antes seguia calado).
+- **Atualizar-Tudo.ps1:** também olha os arquivos do HISE corrigidos em `hise410\hi_scripting` para saber se o `.exe` precisa ser gerado de novo (antes só olhava `hi_core` e `hi_frontend`).
+- **Testar-KV.ps1 e Medir-Calor.ps1:** usam a pasta do `KV_ROOT` quando ela existe, como os outros scripts (o padrão continua `C:\KV`).
+- **GitHub:** a compilação do Windows para em 90 minutos se travar (antes podia ficar 6 horas); só o main publica o `kv-biblioteca.exe` no ramo "builds"; a conferência do som não quebra quando o `versao.txt` publicado não diz o commit; a conferência dos `.ps1` passa a olhar todas as pastas e a avisar o que só funciona no PowerShell 7 (o PC usa o 5.1).
+- **Som:** igual (o motor não mudou).
+- **No PC:** nada de diferente. O comando único de sempre.
+
 ## 0.52.0 (25/12/2026, PR #161, commit bbeaf3a): telas do HISE mais seguras ao gravar e apagar, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Terceira parte da revisão: os scripts das telas do HISE.
 - **Gravar um programa por cima não perde o antigo:** o programa antigo vira uma cópia (.bak) e só é apagado depois que o novo ficou no disco. Se a gravação falhar (disco cheio, pasta sem permissão), o antigo volta.
