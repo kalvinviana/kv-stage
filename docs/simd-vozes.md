@@ -278,7 +278,7 @@ anotava a temperatura. Desde então o `Testar-KV.ps1` anota.
 - **Synth:** os 21 motores, todas as ondas, OSC 2, sub-oscilador, ruído, passa-altas, anel, unison, DRIVE,
   todos os filtros, envelopes, LFO, vibrato, MORPH e glide, nos 3 modos da SOBREAMOSTRAGEM.
 - **Filtros de época** (SEM, IR3109, MS-20, CS-80, SSM, CEM, DIODO, ARP, DIGITAL), em LEVE e ALTA: todas as
-  vozes juntas desde a 0.42.0 (`vcascade` e `vsvf2` em `simd.rs`). Antes eram uma voz por vez dentro do grupo e
+  vozes juntas desde a 0.43.0 (`vcascade` e `vsvf2` em `simd.rs`). Antes eram uma voz por vez dentro do grupo e
   pesavam mais que a escada; com 12 notas (nuvem, um núcleo) os de 4 polos foram de 8,5% para 3,3% em LEVE e de
   27,6% para 7% em ALTA, e os de 2 polos de 3,4-4,2% para 1,8-2,2%.
 - **Uma voz por vez dentro do grupo:** na ECONÔMICA e na MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP.
