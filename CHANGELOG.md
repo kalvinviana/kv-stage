@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.58.0 (25/12/2026, PR —): instrumento SH-101 no synth (motor VCO SUB)
+## 0.58.0 (25/12/2026, PR #165 + SH-101): correções que mudam o som e instrumento VCO SUB
 - Pedido do Kalvin (25/12): "Fazer os modelos no KV", os modelos da Roland FANTOM EX que o KV ainda não tinha, uma PR por modelo. Este é o primeiro, o SH-101. Feito do jeito que o SH-101 gera o som; nenhuma amostra, som de fábrica ou desenho da Roland.
 - **Motor novo VCO SUB** (motor 21 do synth): um oscilador com serra e pulso na mesma fase, cada um com o seu volume, e o sub tirado do mesmo oscilador, como no SH-101. A FORMA escolhe o sub: 1 oitava abaixo, 2 oitavas, 2 oitavas em pulso estreito, ou dois juntos. OSC CTRL é a largura do pulso (de 50% a 5%), e o envelope e o LFO mexem nela (o PWM do original).
 - **LFO dispara o envelope** (`EnvLfoTrigOn`, o LFO TRIG do SH-101): com a tecla segurada, o envelope começa de novo a cada volta do LFO. Vale em qualquer motor, e fica desligado nos sons que já existiam.
@@ -10,12 +10,12 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **4 sons de fábrica:** 101 Sub Bass, 101 Saw Lead (com portamento), 101 PWM Sweep (o LFO na largura do pulso) e 101 LFO Gate (o LFO disparando o envelope).
 - **Parâmetros novos** no fim da tabela (1755): `VcoSawLevel`, `VcoPulseLevel` e `EnvLfoTrigOn`, nas 4 camadas. A faixa do OSC MODE foi de 0-20 para 0-21, com a tabela congelada `compat/tabela-0.58.0.txt`.
 - **Volume e CPU:** acorde a -14,0 LUFS (ANALOG -12,1, DCO -11,4). Cada nota gasta 0,083% de um núcleo na nuvem (DCO 0,047%, ANALOG 0,043% na mesma rodada, os dois já com as vozes juntas). O VCO SUB toca uma voz de cada vez. Serrilha como o DCO (-37 dB na nota 93 sem SOBREAMOSTRAGEM) e roda a 2x na ECONÔMICA e a 4x na MÁXIMA.
-- **Sons antigos:** iguais bit a bit. As 3949 assinaturas do `kv-golden` do main (3229a0d) são as mesmas.
+- **Correções que mudam o som:** **O som muda** em fita/master, agudos dos elétricos modelos 1 a 3, camada B do Moog e cadeias associadas. Das 3949 assinaturas antigas, 40 mudaram e 3909 continuam iguais bit a bit.
 - **Testes novos no `kv-golden`:** 47 cenários (55 assinaturas): cada modo do sub com a serra, o pulso e o sub em volumes diferentes, a largura do pulso no mínimo e no máximo (à mão, pelo envelope e pelo LFO), as notas agudas nos 3 modos da SOBREAMOSTRAGEM, o REALISMO, as camadas B, C e D, portamento, vibrato, o LFO disparando o envelope (também no ANALOG e no FM 2 op), os 4 sons de fábrica e as trocas de motor, forma, volumes e LFO TRIG com notas soando. 0 alertas no `verificar`, mesmo som no SIMD e com qualquer tamanho de bloco.
 - **Testes novos do motor:** o sub divide o oscilador certo em cada modo; o `sem_alocacao` e o `pilha` com os 22 motores; a SOBREAMOSTRAGEM do VCO SUB fica afinada e sem estouro. `tools/qa/testar-sons-synth.js` confere os 4 sons e o LFO TRIG desligando ao trocar de instrumento. `kv-demos` tem a música 34 (electro anos 80) e o `kv-aliasing` e o `kv-bench` medem o motor novo.
 - **No PC:** precisa recompilar o nó (parâmetros novos) e exportar o `.exe` (telas). O comando único faz tudo.
 
-## 0.57.0 (25/12/2026, PR #168): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
+## 0.57.0 (25/12/2026, PR #168, commit 3229a0d): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
 - Pedido do Kalvin (25/12): "ver se tem a parte tecnica desses synth dos motores e suas caracteristicas deles e colocar tambem, refianmento e fidelidade deles com sons caracteriscos". Terceira das três PRs dos Moogs (as outras foram a 0.42.0 e a 0.56.0).
 - **3º oscilador** (Minimoog, Voyager, Memorymoog): nível, forma (SERRA, PULSO, TRI, SENO), afinação em semitons e fino em cents. Só no motor ANALOG, sempre na nota tocada e no centro.
 - **Inclinação da escada** (Voyager, Sub 37, Moog One): 24 dB (como antes), 18, 12 ou 6 dB. Com menos, passa mais agudo, e a ressonância fica mais mansa, como no circuito.

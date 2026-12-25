@@ -225,10 +225,15 @@ pub fn dspreset_regions(xml: &str) -> Vec<Region> {
                 if let Some(n) = note("hinote") {
                     r.insert("hikey".into(), n.to_string());
                 }
-                for (k, sk) in [("lovel", "lovel"), ("hivel", "hivel"), ("loopstart", "loop_start"), ("loopend", "loop_end")] {
+                for (k, sk) in [("lovel", "lovel"), ("hivel", "hivel"), ("loopstart", "loop_start")] {
                     if let Some(v) = num(k) {
                         r.insert(sk.into(), (v as i64).to_string());
                     }
+                }
+                // o loop_end do SFZ conta o último quadro do loop; o do Decent Sampler fica como
+                // estava (o quadro seguinte)
+                if let Some(v) = num("loopend") {
+                    r.insert("loop_end".into(), (v as i64 - 1).max(0).to_string());
                 }
                 if let Some(t) = num("tuning") {
                     r.insert("tune".into(), (t * 100.0).to_string());
@@ -489,7 +494,8 @@ pub fn sf2_read(b: &[u8], want: usize) -> Result<Sf2, String> {
         let si: usize = r["sample"][4..].parse().unwrap_or(0);
         if let Some((a, b)) = samples[si].looping {
             r.insert("loop_start".into(), a.to_string());
-            r.insert("loop_end".into(), (b + 1).to_string());
+            // como no SFZ: o último quadro do loop
+            r.insert("loop_end".into(), b.to_string());
         }
     }
     Ok(Sf2 { presets, regions, samples })

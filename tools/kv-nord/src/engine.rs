@@ -1205,6 +1205,8 @@ struct Section {
     smooth: f32,
     /// Notas tocadas (com a oitava aplicada) por tecla, para soltar a nota certa.
     held: [i16; 128],
+    /// Canal MIDI de cada tecla segurada (0 = sem canal), para o note-off de outro canal não soltar.
+    held_ch: [u8; 128],
     keys_down: usize,
     quiet_frames: usize,
     sleeping: bool,
@@ -1219,6 +1221,7 @@ impl Section {
             octave: 0,
             smooth: 0.0,
             held: [-1; 128],
+            held_ch: [0; 128],
             keys_down: 0,
             quiet_frames: 0,
             sleeping: true,
@@ -2414,6 +2417,11 @@ impl KvEngine {
                 let n = idx.clamp(1, 16) as usize;
                 self.va.max_voices = n;
                 self.fm.max_voices = n;
+                // as camadas B a D seguem a mesma POLIFONIA (antes ficavam sempre em 12)
+                for l in 0..3 {
+                    self.syn_l[l].max_voices = n;
+                    self.fm_l[l].max_voices = n;
+                }
             }
             E_MIDI_MULTI => self.midi_multi = on,
             P_TRANSPOSE => self.transpose = idx.clamp(-12, 12),
@@ -3338,6 +3346,25 @@ impl KvEngine {
                 self.syn_smp[l].all_notes_off();
             }
             (SEC_ORGAN, 1) => self.b3_b.all_notes_off(),
+            // camada A: só o que ela toca (antes soltava a seção inteira e as camadas B a D
+            // paravam junto)
+            (SEC_PIANO, 0) => {
+                self.piano.all_notes_off();
+                for r in self.ep_rec.iter_mut() {
+                    r.all_notes_off();
+                }
+                for n in 0..128u8 {
+                    self.ep.note_off(n);
+                    self.clav.note_off(n);
+                    self.cp.note_off(n);
+                }
+            }
+            (SEC_SYNTH, 0) => {
+                self.va.all_notes_off();
+                self.fm.all_notes_off();
+                self.syn_smp[0].all_notes_off();
+            }
+            (SEC_ORGAN, 0) => self.b3.all_notes_off(),
             _ => self.all_notes_off(s),
         }
     }
@@ -3412,6 +3439,7 @@ impl KvEngine {
                 self.sec[s].keys_down += 1;
             }
             self.sec[s].held[k] = n as i16;
+            self.sec[s].held_ch[k] = self.event_ch;
             self.sec[s].sleeping = false;
             self.sec[s].quiet_frames = 0;
             let lon = self.layer_on[s];
@@ -3474,7 +3502,10 @@ impl KvEngine {
         let k = key as usize & 127;
         for s in 0..3 {
             let n = self.sec[s].held[k];
-            if n >= 0 {
+            // MIDI por seção: o note-off de outro canal não solta a tecla (a mesma nota pode estar
+            // segura em outro teclado)
+            let ch = self.sec[s].held_ch[k];
+            if n >= 0 && (!self.midi_multi || self.event_ch == 0 || ch == 0 || ch == self.event_ch) {
                 self.sec[s].held[k] = -1;
                 self.sec[s].keys_down = self.sec[s].keys_down.saturating_sub(1);
                 self.section_note_off(s, n as u8);
@@ -3570,11 +3601,9 @@ impl KvEngine {
                     self.fm_l[l].mod_wheel = value as f32 / 127.0;
                 }
             }
-            120 | 123 => {
-                for s in 0..3 {
-                    self.all_notes_off(s);
-                }
-            }
+            // ALL SOUND OFF / ALL NOTES OFF: como o pânico (antes ficavam soando o piano B, as camadas
+            // do synth com KB HOLD ou pedal e o órgão B)
+            120 | 123 => self.panic(),
             _ => {
                 self.piano.controller(number, value);
                 self.ep.controller(number, value);
@@ -4659,6 +4688,29 @@ pub(crate) mod tests {
         render(&mut e, 0.1);
         let ativas = e.va.active_voices();
         assert!(ativas <= 2, "{ativas} vozes tocando com POLIFONIA 2");
+        // as camadas B a D seguem a mesma POLIFONIA
+        for l in 0..3 {
+            assert_eq!(e.syn_l[l].max_voices, 2, "camada {} fora da POLIFONIA", l + 2);
+            assert_eq!(e.fm_l[l].max_voices, 2);
+        }
+    }
+
+    #[test]
+    fn note_off_de_outro_canal_nao_solta() {
+        let mut e = KvEngine::new(SR);
+        for sec in 0..3 {
+            e.set_param(P_SEC_BASE + sec * SEC_STRIDE, 1.0);
+        }
+        e.set_param(E_MIDI_MULTI, 1.0);
+        render(&mut e, 0.01);
+        e.set_channel(2); // canal do synth
+        e.note_on(62, 100);
+        e.set_channel(1); // canal do piano: a mesma tecla solta em outro teclado
+        e.note_off(62);
+        assert_eq!(e.sec[SEC_SYNTH].keys_down, 1, "o note-off do canal 1 soltou a nota do canal 2");
+        e.set_channel(2);
+        e.note_off(62);
+        assert_eq!(e.sec[SEC_SYNTH].keys_down, 0);
     }
 
     #[test]

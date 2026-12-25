@@ -107,8 +107,8 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.58.0 | 25/12/2026 | — | — | — | instrumento SH-101 no synth (motor VCO SUB) |
-| 0.57.0 | 25/12/2026 | #168 | — | — | fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD) |
+| 0.58.0 | 25/12/2026 | #165 + SH-101 | — | — | correções que mudam o som e instrumento SH-101 (VCO SUB) |
+| 0.57.0 | 25/12/2026 | #168 | 3229a0d | — | fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD) |
 | 0.56.1 | 25/12/2026 | #163 | 6350e2e | — | efeitos da camada param e voltam na nota certa, com qualquer bloco |
 | 0.56.0 | 25/12/2026 | #152 | 9c0cfe0 | — | sons do synth em .syx (Juno-106, Prophet-5, DX7) |
 | 0.55.0 | 25/12/2026 | #159 | e13644d | — | pianos eletrônicos RMI Electra-Piano, Yamaha CP-30 e Roland EP-30 |

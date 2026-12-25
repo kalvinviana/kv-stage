@@ -3037,7 +3037,8 @@ impl KvSynth {
                 [svf_run(&mut self.ext_svf[0], l, c).1 * 1.5, svf_run(&mut self.ext_svf[1], r, c).1 * 1.5]
             }
             Filter::HighPass => {
-                let c = svf_coef(svf_g(fc, sr), 0.6 + res * 9.0);
+                // a mesma ressonância do passa-altas das vozes (12)
+                let c = svf_coef(svf_g(fc, sr), 0.6 + res * 12.0);
                 [svf_run(&mut self.ext_svf[0], l, c).2, svf_run(&mut self.ext_svf[1], r, c).2]
             }
         }
