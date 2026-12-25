@@ -4538,21 +4538,83 @@ inline function synImportDone(n, nome)
 	EditPanel.data.info = n > 0 ? fmtNum(n, 0) + (n == 1 ? " som importado" : " sons importados") + " de " + nome + " (em Meus sons)" : "Nenhum som do KV Stage em " + nome;
 	EditPanel.repaint();
 }
+// .syx de outros instrumentos (0.43.0): o motor lê o Juno-106 e o Prophet-5 Rev 4 e grava o
+// Juno-106 e a voz do DX7 (pedidos "SCAN|SYX|", "SCAN|JUNO|", "SCAN|DX7|"; resposta em
+// kvnord\syx.json com o token do pedido). Formatos em docs/syx-formatos.md.
+const var SYX_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/syx.json");
+const var SYX = {token: "", tipo: "", nome: "", wait: 0, msg: ""};
+const var SyxTimer = Engine.createTimerObject();
+inline function syxAsk(tipo, nome, cmd)
+{
+	SYX.token = "x" + Math.randInt(100000, 999999);
+	SYX.tipo = tipo;
+	SYX.nome = nome;
+	SYX.wait = 0;
+	kvSend("SCAN|" + cmd.split("@").join(SYX.token));
+	SyxTimer.startTimer(250);
+}
+// o som da camada em "Nome=valor;Nome=valor" (o motor grava o Juno-106 a partir disso)
+inline function syxValues()
+{
+	local r = [];
+	for (n in SYN_LAYER_P) r.push(n + "=" + kvGet(n));
+	return r.join(";");
+}
+// resposta do motor: importa os sons ou avisa o erro
+inline function syxDone(o)
+{
+	local erro = isDefined(o) && isDefined(o.erro) ? "" + o.erro : "sem resposta do motor";
+	if (SYX.tipo == "ler")
+	{
+		if (erro != "") { EditPanel.data.info = SYX.nome + ": " + erro; EditPanel.repaint(); }
+		else synImportDone(synImportObject(o), SYX.nome);
+		return;
+	}
+	EditPanel.data.info = erro == "" ? SYX.msg : SYX.msg + " (o .syx nao foi: " + erro + ")";
+	EditPanel.repaint();
+}
+SyxTimer.setTimerCallback(function()
+{
+	SYX.wait = SYX.wait + 1;
+	var ok = false;
+	if (isDefined(SYX_FILE) && SYX_FILE.isFile())
+		ok = SYX_FILE.loadAsString().indexOf("\"token\": \"" + SYX.token + "\"") != -1;
+	if (ok)
+	{
+		this.stopTimer();
+		syxDone(SYX_FILE.loadAsObject());
+	}
+	else if (SYX.wait > 40)
+	{
+		// 10 s sem resposta: kv_nord.dll antiga (sem os .syx)
+		this.stopTimer();
+		syxDone({erro: "o motor nao respondeu (atualize a kv_nord.dll)"});
+	}
+});
 inline function onSynExport(component, value)
 {
 	if (value < 0.5) return;
 	local p = synExportSound();
 	EditPanel.data.info = p != "" ? "Exportado: " + p : "Nao gravou o arquivo (pasta Biblioteca\\Synth)";
 	EditPanel.repaint();
+	if (p == "") return;
+	// Juno-106 e DX7: também o .syx, que o instrumento original (ou o DCO-106 / o Dexed) abre
+	local inst = synInstNameNow();
+	local sx = p.substring(0, p.length - 6) + ".syx";
+	SYX.msg = "Exportado: " + p + " e " + sx;
+	if (inst == "JUNO-106") syxAsk("gravar", "", "JUNO|@|" + sx + "|" + syxValues());
+	else if (inst == "DX7") syxAsk("gravar", "", "DX7|@|" + sx + "|" + Math.round(kvGet("FmPatch")));
 }
 SynExport.setControlCallback(onSynExport);
 inline function onSynImport(component, value)
 {
 	if (value < 0.5) return;
-	FileSystem.browse(synLibDir(), false, "*.kvsyn;*.json", function(f)
+	FileSystem.browse(synLibDir(), false, "*.kvsyn;*.json;*.syx", function(f)
 	{
 		if (!isDefined(f) || !f.isFile()) return;
-		synImportDone(synImportObject(f.loadAsObject()), f.toString(1));
+		local fp = f.toString(0);
+		if (fp.substring(fp.length - 4, fp.length).toLowerCase() == ".syx") syxAsk("ler", f.toString(1), "SYX|@|" + fp);
+		else synImportDone(synImportObject(f.loadAsObject()), f.toString(1));
 	});
 }
 SynImport.setControlCallback(onSynImport);

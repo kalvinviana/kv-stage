@@ -317,6 +317,8 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     }}
     // sons de fábrica do synth novos na 0.42.0 (Voyager, Sub 37, Taurus, Memorymoog, Polymoog...)
     for (nome, ps) in FABRICA_042 { add(&mut v, nome.to_string(), only("Synth"), ps); }
+    // 0.43.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
+    for (nome, ps) in crate::syx::cenarios() { add(&mut v, nome, only("Synth"), &ps); }
     v
 }
 
