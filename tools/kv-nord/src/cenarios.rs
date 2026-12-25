@@ -588,6 +588,26 @@ fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
         b.push(rot(7));
         v.push((format!("cob_epoca_{nome}_alta_maxima"), b));
     }
+    // --- qualidade FIEL (0.46.0): os mesmos acordes, com a saturação dentro do laço; mais 3 na
+    // SOBREAMOSTRAGEM MÁXIMA e 2 bem fortes, onde a FIEL mais se afasta da ALTA
+    for (t, nome) in epoca {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 2.0), ("Resonance", 0.85), ("Cutoff", 1400.0), ("FilterEnv", 0.6), ("FilterDrive", 0.5), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_fiel"), b));
+    }
+    for (t, nome) in [(6, "ir3109"), (8, "cs80"), (11, "diodo")] {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 2.0), ("OversampleMode", 2.0), ("Resonance", 0.95), ("Cutoff", 900.0), ("FilterEnv", 0.8), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_fiel_maxima"), b));
+    }
+    for (t, nome) in [(7, "ms20"), (9, "ssm")] {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 2.0), ("Resonance", 1.0), ("Cutoff", 600.0), ("FilterEnv", 0.9), ("FilterDrive", 1.0), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_fiel_forte"), b));
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

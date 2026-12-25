@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.44.0** (25/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.46.0** (25/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -16,8 +16,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
 - **Interface:** scripts do HISE (`hise/Scripts/KVMotor.js` e outros). O projeto de verdade fica no PC,
   em `C:\KV\KVStage`; o repositório guarda uma cópia.
 - **Som:** motor próprio em Rust (`tools/kv-nord`), que vira a `kv_nord.dll` usada pelo HISE.
-  Faz piano (de amostras, ou de cauda e de armário calculados), pianos elétricos (Rhodes, Suitcase,
-  Wurlitzer, CP-70, CP-80 e Pianet T), Clavinet, órgão (B3, Vox,
+  Faz piano, pianos elétricos (Rhodes, Suitcase, Wurlitzer, CP-70, CP-80 e Pianet T), Clavinet, órgão (B3, Vox,
   Farfisa e dois de tubos, com Leslie), synth, efeitos, IRs, vocoder e leitura dos programas e amostras
   do Nord. Rhodes, Wurlitzer e Clavinet têm escolha de ano / modelo
   ([`docs/pianos-variantes.md`](docs/pianos-variantes.md)).
@@ -107,7 +106,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-67 tarefas pendentes (57 no PC, 4 esperando decisão sua, 6 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+70 tarefas pendentes (60 no PC, 4 esperando decisão sua, 6 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -120,7 +119,6 @@ Prioridade alta:
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
-- Ensaio de sons no kv-golden: força, volume, faixa de teclas, soltura, pedais, repetição, timbre, efeitos e IRs, no motor ou em qualquer instrumento que toque MIDI (Em andamento)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)

@@ -44,6 +44,9 @@ pub struct Cascade {
     pub pole: [f32; 4],
     /// peso de cada estágio na saída (y1..y4)
     pub out: [f32; 4],
+    /// só na FIEL: saturação no caminho da ressonância (o buffer da realimentação também
+    /// satura no circuito; 0 = linear)
+    pub fb_sat: f32,
 }
 
 /// Estado variável de 2 polos (SEM, MS-20, CS-80) com amortecimento não-linear.
@@ -58,6 +61,8 @@ pub struct Svf2 {
     pub hp: f32,
     /// saturação na saída (o "grito" do MS-20)
     pub out_sat: f32,
+    /// só na FIEL: saturação dos OTAs na entrada de cada integrador, dentro do laço
+    pub ota: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -70,23 +75,23 @@ const ALL: [f32; 4] = [1.0; 4];
 const Y4: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// Oberheim SEM (OB-X, Four/Eight Voice): estado variável de 12 dB, suave, não auto-oscila.
-pub const SEM: Model = Model::Svf2(Svf2 { drive: 1.0, q: [0.55, 14.0], nl_damp: 0.6, hp: 0.0, out_sat: 0.0 });
+pub const SEM: Model = Model::Svf2(Svf2 { drive: 1.0, q: [0.55, 14.0], nl_damp: 0.6, hp: 0.0, out_sat: 0.0, ota: 0.8 });
 /// Roland IR3109 (Jupiter-8, Juno-60/106, SH-101, JX-8P): 4 polos OTA, limpo e redondo.
-pub const IR3109: Model = Model::Cascade(Cascade { in_sat: 0.8, stage_sat: 0.6, kmax: 4.3, comp: 0.3, pole: ALL, out: Y4 });
+pub const IR3109: Model = Model::Cascade(Cascade { in_sat: 0.8, stage_sat: 0.6, kmax: 4.3, comp: 0.3, pole: ALL, out: Y4, fb_sat: 1.5 });
 /// Korg MS-20 (Sallen-Key de 12 dB): ressonância que grita e distorce.
-pub const MS20: Model = Model::Svf2(Svf2 { drive: 2.2, q: [0.6, 60.0], nl_damp: 0.12, hp: 0.0, out_sat: 1.6 });
+pub const MS20: Model = Model::Svf2(Svf2 { drive: 2.2, q: [0.6, 60.0], nl_damp: 0.12, hp: 0.0, out_sat: 1.6, ota: 1.4 });
 /// Yamaha CS-80: 12 dB com um passa-altas em série, aveludado e largo.
-pub const CS80: Model = Model::Svf2(Svf2 { drive: 1.1, q: [0.6, 11.0], nl_damp: 0.4, hp: 0.12, out_sat: 0.0 });
+pub const CS80: Model = Model::Svf2(Svf2 { drive: 1.1, q: [0.6, 11.0], nl_damp: 0.4, hp: 0.12, out_sat: 0.0, ota: 0.6 });
 /// SSM 2040/2044 (Prophet-5 rev 2, Polysix, Mono/Poly, PPG): 4 polos OTA mais "gordo".
-pub const SSM: Model = Model::Cascade(Cascade { in_sat: 1.1, stage_sat: 1.2, kmax: 4.1, comp: 0.45, pole: ALL, out: Y4 });
+pub const SSM: Model = Model::Cascade(Cascade { in_sat: 1.1, stage_sat: 1.2, kmax: 4.1, comp: 0.45, pole: ALL, out: Y4, fb_sat: 1.5 });
 /// Curtis CEM 3320 (Prophet-5 rev 3, OB-Xa, OB-8, Memorymoog, Jupiter-6): firme, entrada que satura.
-pub const CEM: Model = Model::Cascade(Cascade { in_sat: 1.4, stage_sat: 0.9, kmax: 4.15, comp: 0.5, pole: ALL, out: Y4 });
+pub const CEM: Model = Model::Cascade(Cascade { in_sat: 1.4, stage_sat: 0.9, kmax: 4.15, comp: 0.5, pole: ALL, out: Y4, fb_sat: 1.2 });
 /// Escada de diodos (TB-303, EMS VCS3): polos espalhados, ressonância fina e ácida.
-pub const DIODE: Model = Model::Cascade(Cascade { in_sat: 1.6, stage_sat: 1.6, kmax: 5.2, comp: 0.25, pole: [2.0, 1.0, 1.0, 0.55], out: Y4 });
+pub const DIODE: Model = Model::Cascade(Cascade { in_sat: 1.6, stage_sat: 1.6, kmax: 5.2, comp: 0.25, pole: [2.0, 1.0, 1.0, 0.55], out: Y4, fb_sat: 2.0 });
 /// ARP 4072/4075 (2600, Odyssey): escada que segura mais os graves com ressonância.
-pub const ARP: Model = Model::Cascade(Cascade { in_sat: 1.2, stage_sat: 1.0, kmax: 4.0, comp: 0.65, pole: ALL, out: Y4 });
+pub const ARP: Model = Model::Cascade(Cascade { in_sat: 1.2, stage_sat: 1.0, kmax: 4.0, comp: 0.65, pole: ALL, out: Y4, fb_sat: 1.2 });
 /// Digital (D-50, JD-800, M1, JV, Waldorf): 24 dB limpo, sem saturação, não auto-oscila.
-pub const DIGITAL: Model = Model::Cascade(Cascade { in_sat: 0.0, stage_sat: 0.0, kmax: 3.7, comp: 0.5, pole: ALL, out: Y4 });
+pub const DIGITAL: Model = Model::Cascade(Cascade { in_sat: 0.0, stage_sat: 0.0, kmax: 3.7, comp: 0.5, pole: ALL, out: Y4, fb_sat: 0.0 });
 
 /// Estado de um canal: [integradores | saída anterior de cada estágio (ponto de trabalho)].
 pub type State = [f32; 8];
@@ -95,22 +100,37 @@ pub type State = [f32; 8];
 #[inline]
 pub fn run(m: &Model, st: &mut State, x: f32, g: f32, res: f32, passes: u32) -> f32 {
     match m {
-        Model::Cascade(c) => cascade(c, st, x, g, res, passes),
+        Model::Cascade(c) => cascade(c, st, x, g, res, passes, 0.0),
         Model::Svf2(s) => svf2(s, st, x, g, res),
     }
 }
 
+/// Qualidade FIEL: o mesmo circuito com a saturação que o LEVE e a ALTA deixam de fora. Na
+/// cascata, o caminho da ressonância também satura (`fb_sat`); no filtro de 2 polos, cada OTA
+/// satura na entrada do seu integrador, dentro do laço, e o circuito é resolvido sem atraso
+/// com o mesmo método do pivô (`svf2_ota`). Usada a 2x, com 3 passadas.
 #[inline]
-fn cascade(c: &Cascade, st: &mut State, x: f32, g: f32, res: f32, passes: u32) -> f32 {
+pub fn run_fiel(m: &Model, st: &mut State, x: f32, g: f32, res: f32, passes: u32) -> f32 {
+    match m {
+        Model::Cascade(c) => cascade(c, st, x, g, res, passes, c.fb_sat),
+        Model::Svf2(s) => svf2_ota(s, st, x, g, res, passes),
+    }
+}
+
+#[inline]
+/// `fb` = saturação do caminho da ressonância (0 = linear, como no LEVE e na ALTA).
+fn cascade(c: &Cascade, st: &mut State, x: f32, g: f32, res: f32, passes: u32, fb: f32) -> f32 {
     let k = res.clamp(0.0, 1.0) * c.kmax;
     let gi = [g * c.pole[0], g * c.pole[1], g * c.pole[2], g * c.pole[3]];
     // ponto de trabalho: a saída de cada estágio na amostra anterior
     let mut y = [st[4], st[5], st[6], st[7]];
     let mut u = 0.0;
     // linear (digital): a solução já é exata na primeira passada
-    let passes = if c.in_sat == 0.0 && c.stage_sat == 0.0 { 1 } else { passes.max(1) };
+    let passes = if c.in_sat == 0.0 && c.stage_sat == 0.0 && fb == 0.0 { 1 } else { passes.max(1) };
     for _ in 0..passes {
-        let zin = x - k * y[3];
+        // ressonância: k tanh(fb y4)/fb = k tanhc(fb y4) y4, no ponto de trabalho
+        let kf = if fb > 0.0 { k * tanhc(fb * y[3]) } else { k };
+        let zin = x - kf * y[3];
         let a0 = if c.in_sat > 0.0 { tanhc(zin * c.in_sat) } else { 1.0 };
         // cada estágio: y = (g a x + s) / (1 + g a)  ->  y = G x + B
         let mut gg = [0f32; 4];
@@ -127,8 +147,8 @@ fn cascade(c: &Cascade, st: &mut State, x: f32, g: f32, res: f32, passes: u32) -
         // a cascata inteira: y4 = Gt u + St; com u = a0 (x - k y4), resolvida sem atraso
         let gt = gg[0] * gg[1] * gg[2] * gg[3];
         let s_t = ((bb[0] * gg[1] + bb[1]) * gg[2] + bb[2]) * gg[3] + bb[3];
-        let y3 = (gt * a0 * x + s_t) / (1.0 + k * gt * a0);
-        u = a0 * (x - k * y3);
+        let y3 = (gt * a0 * x + s_t) / (1.0 + kf * gt * a0);
+        u = a0 * (x - kf * y3);
         y[0] = gg[0] * u + bb[0];
         y[1] = gg[1] * y[0] + bb[1];
         y[2] = gg[2] * y[1] + bb[2];
@@ -189,6 +209,47 @@ fn svf2(s: &Svf2, st: &mut State, x: f32, g: f32, res: f32) -> f32 {
     y
 }
 
+/// Filtro de 2 polos da FIEL: o mesmo estado variável, com cada OTA saturando na entrada do seu
+/// integrador (o passa-altas entra no da banda, a banda no do passa-baixas). Cada integrador vira
+/// um ganho `g tanhc(ota u)` no ponto de trabalho, e o laço inteiro é resolvido sem atraso:
+/// hp = (x - (k + g2) s1 - s2) / (1 + g1 (k + g2)). Estado: [s1, s2 | banda | passa-altas |
+/// passa-altas anterior | ...].
+#[inline]
+fn svf2_ota(s: &Svf2, st: &mut State, x: f32, g: f32, res: f32, passes: u32) -> f32 {
+    let q = svf2_q(s, res);
+    let bp_prev = st[2];
+    let k = 1.0 / q + s.nl_damp * bp_prev * bp_prev;
+    let x = if s.drive != 1.0 { (x * s.drive * 0.5).ftanh() * 2.0 / s.drive.max(1.0) } else { x };
+    let (s1, s2) = (st[0], st[1]);
+    let (mut hp, mut bp) = (st[4], bp_prev);
+    let (mut g1, mut g2) = (g, g);
+    for _ in 0..passes.max(1) {
+        g1 = g * tanhc(s.ota * hp);
+        g2 = g * tanhc(s.ota * bp);
+        hp = (x - (k + g2) * s1 - s2) / (1.0 + g1 * (k + g2));
+        bp = g1 * hp + s1;
+    }
+    let lp = g2 * bp + s2;
+    let n1 = bp + g1 * hp;
+    let n2 = lp + g2 * bp;
+    st[0] = if n1.abs() < 1e-20 { 0.0 } else { n1 };
+    st[1] = if n2.abs() < 1e-20 { 0.0 } else { n2 };
+    st[2] = bp;
+    st[4] = if hp.abs() < 1e-20 { 0.0 } else { hp };
+    let mut y = lp;
+    if s.hp > 0.0 {
+        let gh = g * s.hp;
+        let v = (y - st[3]) * gh / (1.0 + gh);
+        let l = v + st[3];
+        st[3] = l + v;
+        y -= l;
+    }
+    if s.out_sat > 0.0 {
+        y = (y * s.out_sat).ftanh() / s.out_sat;
+    }
+    y
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -230,6 +291,72 @@ mod tests {
                 let r = tone(&m, 110.0, 800.0, 1.0, passes);
                 assert!(r < 20.0, "{m:?} {r}");
             }
+        }
+    }
+
+    fn tone_fiel(m: &Model, f: f32, fc: f32, res: f32, amp: f32) -> f32 {
+        tone_q(m, f, fc, res, amp, true)
+    }
+
+    fn tone_q(m: &Model, f: f32, fc: f32, res: f32, amp: f32, fiel: bool) -> f32 {
+        let g = (PI * fc / SR).tan();
+        let mut st = [0f32; 8];
+        let mut acc = 0.0;
+        for i in 0..SR as usize {
+            let x = (TAU * f * i as f32 / SR).sin() * amp;
+            let y = if fiel { run_fiel(m, &mut st, x, g, res, 3) } else { run(m, &mut st, x, g, res, 3) };
+            assert!(y.is_finite());
+            if i > SR as usize / 2 {
+                acc += y * y;
+            }
+        }
+        (acc / (SR / 2.0)).sqrt() / (amp / 2f32.sqrt())
+    }
+
+    #[test]
+    fn fiel_is_low_pass_stable_and_close_when_quiet() {
+        for m in [SEM, IR3109, MS20, CS80, SSM, CEM, DIODE, ARP, DIGITAL] {
+            let pass = tone_fiel(&m, 200.0, 2000.0, 0.0, 0.3);
+            let stop = tone_fiel(&m, 12_000.0, 1000.0, 0.0, 0.3);
+            assert!(stop < pass * 0.2, "{m:?}: {pass} {stop}");
+            assert!(tone_fiel(&m, 110.0, 800.0, 1.0, 1.0) < 20.0, "{m:?}");
+            // baixinho, a saturação quase não age: o ganho fica perto do da ALTA (mesmo circuito)
+            let q = tone_fiel(&m, 300.0, 1500.0, 0.5, 0.01);
+            let r = tone_q(&m, 300.0, 1500.0, 0.5, 0.01, false);
+            assert!((q / r - 1.0).abs() < 0.08, "{m:?}: {q} {r}");
+        }
+    }
+
+    /// diferença entre FIEL e ALTA, relativa à ALTA (energia)
+    fn diff_fiel(m: &Model, fc: f32, res: f32, amp: f32) -> f32 {
+        let g = (PI * fc / SR).tan();
+        let (mut a, mut b) = ([0f32; 8], [0f32; 8]);
+        let (mut e, mut d) = (0.0, 0.0);
+        for i in 0..SR as usize / 2 {
+            let x = (TAU * 110.0 * i as f32 / SR).sin() * amp;
+            let ya = run(m, &mut a, x, g, res, 3);
+            let yf = run_fiel(m, &mut b, x, g, res, 3);
+            e += ya * ya;
+            d += (yf - ya) * (yf - ya);
+        }
+        d / e.max(1e-12)
+    }
+
+    #[test]
+    fn fiel_changes_the_sound_only_when_loud() {
+        for m in [IR3109, SSM, CEM, DIODE, ARP, SEM, MS20, CS80] {
+            let forte = diff_fiel(&m, 160.0, 1.0, 1.0);
+            let baixo = diff_fiel(&m, 160.0, 0.5, 0.01);
+            assert!(forte > 1e-4, "{m:?}: forte {forte}");
+            assert!(baixo < forte * 0.1, "{m:?}: baixo {baixo} forte {forte}");
+        }
+        // digital: sem saturação nenhuma, FIEL igual à ALTA
+        assert!(diff_fiel(&DIGITAL, 700.0, 1.0, 1.0) < 1e-10);
+        // 2 polos: os OTAs seguram o pico da ressonância
+        for m in [SEM, MS20, CS80] {
+            let alta = tone_q(&m, 800.0, 800.0, 0.9, 1.0, false);
+            let fiel = tone_fiel(&m, 800.0, 800.0, 0.9, 1.0);
+            assert!(fiel < alta * 0.95, "{m:?}: {alta} {fiel}");
         }
     }
 
