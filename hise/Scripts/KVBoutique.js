@@ -2517,7 +2517,7 @@ inline function bqPagePiano(g)
 	bqHeader(g, ["A", "B"], LAYER.pno, "pno", "",
 		m == 0 ? "Piano acustico: so os blocos dele. Rhodes, Wurli e CP mostram PIANO ELETRICO; Clavinet mostra o D6." :
 		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." :
-		(m >= 8 ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone, BATIMENTO entre as cordas." :
+		(m >= 8 ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone; RESSONANCIA = cordas soltas e duplex, TAMPO = madeira." :
 		"Piano eletrico modelado: o timbre do martelo, do captador e do sino.")));
 	bl.push(["SECAO", sec, {}, "", 0]);
 	if (m == 0)
@@ -2546,6 +2546,13 @@ inline function bqPagePiano(g)
 		bl.push(["SOLTURA", sol, {}, "", 0]);
 		bl.push(["CALOR", cal, {}, "", 0]);
 		all = [sec, ep, sol, cal];
+		if (m >= 8)
+		{
+			// cauda e armário calculados: cordas soltas que ressoam, duplex, tampo e ruído do pedal
+			local ac = [toq[3], cor[0], cor[1], toq[5]];
+			bl.push(["CORDAS E TAMPO", ac, {}, "", 0]);
+			all = [sec, ep, sol, cal, ac];
+		}
 	}
 	plan = bqPlan(bl, x0, BQG.x1, bqAvail(44), 150, 420);
 	bqVizTouch(g, x0, y, vw, BQG.vz, "CURVA DE TOQUE (TOUCH)");

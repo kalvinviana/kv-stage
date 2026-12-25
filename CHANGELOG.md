@@ -2,15 +2,28 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.48.0 (25/12/2026, PR #155): proteções do motor, mesmo som
+## 0.49.0 (25/12/2026, PR #155): proteções do motor, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro por completo e testes de tudo aquilo que estiver desorganizado arrume, tem que estar bem copilado". A revisão achou falhas em seis grupos; esta é a primeira parte: proteções do motor que não mudam o som.
 - **Núcleos extras com o mesmo ajuste de números da thread de áudio:** o motor liga o "zera números minúsculos" (FTZ/DAZ) na thread de áudio, mas os 3 núcleos extras não copiavam esse ajuste. Agora copiam a cada bloco. Isso evita que uma nota sumindo bem devagar fique muito mais pesada só nos núcleos extras.
 - **NaN vira silêncio na saída:** se alguma conta der um número inválido (NaN ou infinito), a proteção de pico troca essa amostra por silêncio em vez de mandar um estouro para a placa de som, e o `diag.txt` conta quantas foram trocadas. Um bend inválido vindo do MIDI é ignorado.
 - **Carregamento que dá erro não derruba o programa:** o piano de amostras, o IR do gabinete e o IR do reverb abrem em threads separadas; se um arquivo com defeito desse erro numa delas, a thread parava e nada mais carregava até reabrir. Agora o erro é anotado no `diag.txt` e a próxima escolha carrega normalmente. Duas buscas na biblioteca ao mesmo tempo também passam a rodar uma de cada vez.
 - **Piano da camada B desligada:** quando a camada B estava desligada, o piano que terminava de abrir ficava parado na fila. Agora ele é recebido do mesmo jeito.
 - **Sem liberar memória na thread de áudio com a fila cheia:** um IR ou piano trocado vai para a fila de liberação; se a fila estivesse cheia, ele era liberado no meio do áudio (pode estalar). Agora espera o próximo bloco.
-- **Som:** igual bit a bit. As 2785 assinaturas do `kv-golden` são as mesmas do principal (com a TOLERÂNCIA DAS VOZES da 0.47.0); `blocos`, `simd`, `trocas` e `sujeira` passam. Os 320 testes do motor passam, com 2 novos (núcleos extras copiam o ajuste; NaN e infinito saem como silêncio, e o resto fica igual bit a bit).
+- **Som:** igual bit a bit. As 2953 assinaturas do `kv-golden` são as mesmas do principal (com a cauda e o armário da 0.48.0); `blocos`, `simd`, `trocas` e `sujeira` passam. Os 324 testes do motor passam, com 2 novos (núcleos extras copiam o ajuste; NaN e infinito saem como silêncio, e o resto fica igual bit a bit).
 - **No PC:** o comando único atualiza o motor. As telas e os parâmetros não mudam, e não precisa recompilar o nó.
+
+## 0.48.0 (25/12/2026): cauda e armário com cordas que ressoam, duplex, tampo, meio pedal e ruídos
+- Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos" e "todos com ajustes finos e colocar os testes no kv golden". Segunda das três versões dos acústicos. Em 25/12 ele respondeu "Pode mudar a cauda": as melhorias entram no som da cauda e do armário da 0.44.0, em vez de ficar num botão novo desligado.
+- **Cordas que ressoam:** cada tecla do Lá 0 ao Dó 8 tem uma corda que vibra com o som das outras quando o abafador dela está aberto: todas com o pedal de sustain, ou só as teclas abaixadas sem tocar. Com o pedal, um acorde fica mais cheio (cerca de 19% mais forte no primeiro segundo com a RESSONANCIA em 50%); a corda da própria nota não ressoa contra ela.
+- **Duplex:** no agudo sem abafador (do Fá 6 para cima), as cordas soltas respondem ao brilho de tudo que se toca, como o trecho de corda depois da ponte num cauda.
+- **Tampo:** quatro linhas curtas realimentadas fazem a madeira (cerca de 0,2 s), mais curta e mais fechada no armário.
+- **Meio pedal:** o pedal de sustain (CC 64) é contínuo nos dois pianos, como no piano de amostras: com o pedal a meio, as notas soltas caem devagar em vez de parar.
+- **Ruídos:** o pedal faz barulho ao descer e subir (o mesmo do piano de amostras), e a tecla voltando faz um toque curto de madeira.
+- **Botões:** os que o piano de amostras já tinha passam a valer na cauda e no armário: RESS. CORDAS (liga as cordas), RESSONANCIA, TAMPO, RUIDO PEDAL e SOM SOLTURA. Na BOUTIQUE, a aba PIANO mostra o bloco CORDAS E TAMPO quando o modelo é CAUDA ou ARMARIO.
+- **Volume e CPU:** acorde a -24,0 LUFS no cauda e -23,4 no armário (junto do Suitcase); cerca de 0,14% de um núcleo por nota, mais as cordas soltas (só calculadas enquanto soam).
+- **O som muda** só no piano de cauda e no de armário (PIANO > MODELO CAUDA e ARMARIO), como o Kalvin aprovou: das assinaturas antigas, 2359 continuam iguais bit a bit e as 416 dos dois pianos mudaram. 22 cenários novos (168 assinaturas): RESS. CORDAS desligada, RESSONANCIA, TAMPO, RUIDO PEDAL e SOM SOLTURA no mínimo e no máximo, e a RESSONANCIA mudando com as notas soando (`troca_pno_m8_res`, `troca_pno_m9_res`). 0 alertas no `verificar`, mesmo som com qualquer tamanho de bloco (`blocos`, abaixo de -80 dB) e o `ensaio motores` passa nos 9 testes nos dois pianos.
+- **Testes novos do motor:** cordas soltas, duplex e tampo; meio pedal; ruídos do pedal e da tecla; mesmo som com qualquer bloco e nenhum efeito fora dos pianos acústicos.
+- **No PC:** precisa recompilar o nó (o som da cauda mudou) e exportar o `.exe` (tela da BOUTIQUE). O comando único faz tudo.
 
 ## 0.47.0 (25/12/2026, PR #156): TOLERÂNCIA DAS VOZES no synth
 - Pedido do Kalvin (25/12): "faz as 3 mais deixa a opçao pra deixar mais fiel no conceito de qualidade do kv". Esta é a terceira das três partes: a imperfeição de cada voz, como as placas de voz de um synth polifônico de verdade, que nunca saem iguais da fábrica.

@@ -1056,8 +1056,9 @@ pub struct KvPiano {
 
 // ---------------- ruído do pedal ----------------
 
+/// Barulho do pedal de sustentação (também usado pelo piano de cauda e de armário calculados).
 #[derive(Default)]
-struct PedalNoise {
+pub(crate) struct PedalNoise {
     rng: u32,
     n_env: f32,
     n_mul: f32,
@@ -1073,7 +1074,7 @@ struct PedalNoise {
 impl PedalNoise {
     /// `down`: pisou (abafadores sobem: baque surdo e um "sopro" das cordas); senão soltou
     /// (o feltro volta: um "tchf" curto).
-    fn trigger(&mut self, down: bool, level: f32, sr: f32) {
+    pub(crate) fn trigger(&mut self, down: bool, level: f32, sr: f32) {
         if level <= 0.0 {
             return;
         }
@@ -1094,12 +1095,12 @@ impl PedalNoise {
         }
     }
 
-    fn active(&self) -> bool {
+    pub(crate) fn active(&self) -> bool {
         self.n_env > 1e-7 || self.t_env > 1e-7
     }
 
     #[inline]
-    fn next(&mut self) -> f32 {
+    pub(crate) fn next(&mut self) -> f32 {
         self.rng ^= self.rng << 13;
         self.rng ^= self.rng >> 17;
         self.rng ^= self.rng << 5;

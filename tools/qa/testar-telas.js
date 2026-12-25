@@ -20,12 +20,14 @@ for (const p of EDITAR) casos.push([`edit:${p}`, 'normal', {}]);
 for (let aba = 0; aba < 7; aba++) for (const j of Object.keys(JANELAS)) casos.push([`boutique:${aba}`, j, {}]);
 // a aba do synth muda com o motor escolhido
 for (let m = 1; m <= 20; m++) casos.push(['boutique:2', 'normal', { OscMode: m }]);
+// a aba do piano muda com o modelo (o cauda e o armário têm o bloco CORDAS E TAMPO)
+for (const m of [8, 9]) for (const j of Object.keys(JANELAS)) casos.push(['boutique:0', j, { PianoModel: m }]);
 // o editor de arpejo abre por cima da aba do movimento
 for (const j of Object.keys(JANELAS)) casos.push(['boutique:3', j, { ArpMode: 1 }, { arp: 1 }]);
 
 const env = { ...process.env, NODE_PATH: path.join(__dirname, 'node_modules') };
 const abrir = ([tela, janela, vals, bq]) => new Promise((ok) => {
-  const motor = vals.OscMode === undefined ? '' : `-motor${vals.OscMode}`;
+  const motor = vals.OscMode !== undefined ? `-motor${vals.OscMode}` : (vals.PianoModel !== undefined ? `-piano${vals.PianoModel}` : '');
   const nome = `${tela.replace(':', '-')}-${janela}${motor}${bq ? '-arpejo' : ''}`;
   const cfg = JSON.stringify({ tela, janela: JANELAS[janela], vals, bq, juntos: true });
   execFile(process.execPath, [SIM, SCR, path.join(SAIDA, nome + '.png'), cfg], { env }, (erro, out, err) => {
