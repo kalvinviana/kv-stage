@@ -186,8 +186,19 @@ fn nord_archive(root: &Path, p: &Path, formato: &str) -> Item {
     it
 }
 
+/// Texto de um .sfz ou .dspreset: UTF-8, ou Latin-1 (Windows antigo) quando não for UTF-8, para
+/// um nome com acento não esvaziar o arquivo inteiro.
+fn ler_texto(p: &Path) -> String {
+    let b = std::fs::read(p).unwrap_or_default();
+    let b = b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&b);
+    match std::str::from_utf8(b) {
+        Ok(t) => t.to_string(),
+        Err(_) => b.iter().map(|&c| char::from(c)).collect(),
+    }
+}
+
 fn sfz(root: &Path, p: &Path) -> Item {
-    let txt = std::fs::read_to_string(p).unwrap_or_default();
+    let txt = ler_texto(p);
     let regions = txt.matches("<region>").count();
     let mut missing = 0;
     let dir = p.parent().unwrap_or(root);
@@ -212,7 +223,7 @@ fn sf2(root: &Path, p: &Path) -> Item {
     match std::fs::read(p) {
         Ok(b) if b.len() > 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"sfbk" => {
             let mut presets = Vec::new();
-            if let Some(i) = b.windows(4).position(|w| w == b"phdr") {
+            if let Some(i) = b.windows(4).position(|w| w == b"phdr").filter(|&i| i + 8 <= b.len()) {
                 let len = u32::from_le_bytes([b[i + 4], b[i + 5], b[i + 6], b[i + 7]]) as usize;
                 let start = i + 8;
                 let n = len / 38;
@@ -234,7 +245,7 @@ fn sf2(root: &Path, p: &Path) -> Item {
 }
 
 fn dspreset(root: &Path, p: &Path) -> Item {
-    let txt = std::fs::read_to_string(p).unwrap_or_default();
+    let txt = ler_texto(p);
     let n = txt.matches("<sample").count();
     let mut it = base(root, p, "Decent Sampler", guess_dest(&format!("{} {}", stem(p), folder_category(root, p))));
     it.categoria = folder_category(root, p);

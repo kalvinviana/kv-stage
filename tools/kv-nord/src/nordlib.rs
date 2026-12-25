@@ -143,6 +143,12 @@ pub fn read_entry(archive: &Path, e: &ZipEntry, max: Option<usize>) -> Result<Ve
     }
     let mut f = File::open(archive).map_err(|x| x.to_string())?;
     let at = data_start(&mut f, e)?;
+    // o tamanho vem do índice do ZIP: um pacote estragado pode dizer gigabytes a mais do que o
+    // arquivo tem, e reservar isso antes de ler derrubaria o programa
+    let len = f.metadata().map_err(|x| x.to_string())?.len();
+    if at.checked_add(e.size).is_none_or(|fim| fim > len) {
+        return Err(format!("'{}' passa do fim do pacote (pacote incompleto ou estragado)", e.name));
+    }
     let n = max.map_or(e.size, |m| (m as u64).min(e.size)) as usize;
     let mut buf = vec![0u8; n];
     f.seek(SeekFrom::Start(at)).map_err(|x| x.to_string())?;
@@ -1465,7 +1471,14 @@ pub fn scan(root: &Path) -> Catalog {
         // soltos antes dos que estão em backups
         list.sort_by_key(|s| s.path.contains(SEP));
         let mut seen = std::collections::HashSet::new();
-        list.retain(|s| seen.insert(stem_of(split(&s.path).1.unwrap_or(&s.path)).to_lowercase()));
+        // só os timbres da Nord (.npno, .nsmp) repetem de um backup para outro; SFZ e pastas de
+        // amostras de bibliotecas diferentes podem ter o mesmo nome (ex. "Piano.sfz") e ficam todos
+        list.retain(|s| {
+            let nome = split(&s.path).1.unwrap_or(&s.path);
+            let ext = ext_of(nome);
+            let chave = if ext == "npno" || ext.starts_with("nsmp") { stem_of(nome).to_lowercase() } else { s.path.to_lowercase() };
+            seen.insert(chave)
+        });
         list.sort_by(|a, b| (cat_order(&a.cat), a.cat.to_lowercase(), a.nome.to_lowercase()).cmp(&(cat_order(&b.cat), b.cat.to_lowercase(), b.nome.to_lowercase())));
     }
     w.resolve();
@@ -1637,6 +1650,41 @@ pub fn scan_request(req: &str, out_dir: &Path) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// Duas bibliotecas diferentes com um "Piano.sfz" cada: as duas aparecem no catálogo (antes,
+    /// só a primeira, porque a repetição era conferida só pelo nome).
+    #[test]
+    fn sfz_de_bibliotecas_diferentes_com_o_mesmo_nome_aparecem_os_dois() {
+        let dir = std::env::temp_dir().join(format!("kv_scan_sfz_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for lib in ["Grand A", "Grand B"] {
+            std::fs::create_dir_all(dir.join(lib)).unwrap();
+            std::fs::write(dir.join(lib).join("Piano.sfz"), "<region> sample=a.wav\n").unwrap();
+        }
+        let cat = scan(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        let sfz: Vec<&Sound> = cat.pianos.iter().chain(&cat.amostras).filter(|s| s.path.ends_with("Piano.sfz")).collect();
+        assert_eq!(sfz.len(), 2, "{:?}", sfz.iter().map(|s| &s.path).collect::<Vec<_>>());
+    }
+
+    /// O índice do ZIP diz que a entrada tem 4 GB num pacote de poucos bytes: erro, sem tentar
+    /// reservar a memória.
+    #[test]
+    fn entrada_maior_que_o_pacote_da_erro() {
+        let dir = std::env::temp_dir().join(format!("kv_zip_grande_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let arq = dir.join("B.ns4b");
+        std::fs::write(&arq, stored_zip(&[("a.txt", b"oi")])).unwrap();
+        let mut e = zip_entries(&arq).unwrap().remove(0);
+        assert_eq!(read_entry(&arq, &e, None).unwrap(), b"oi");
+        e.size = u64::from(u32::MAX);
+        let erro = read_entry(&arq, &e, None).err().unwrap_or_default();
+        e.size = u64::MAX;
+        let erro2 = read_entry(&arq, &e, None).err().unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(erro.contains("passa do fim"), "{erro}");
+        assert!(erro2.contains("passa do fim"), "{erro2}");
+    }
 
     /// ZIP sem compressão (como os backups da Nord).
     pub fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {

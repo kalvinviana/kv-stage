@@ -1423,7 +1423,9 @@ fn load_ir(index: usize, sr: f32) -> Result<IrKernel, String> {
     let path = IR_LIST.lock().map_err(|_| "lista")?.get(index - 1).cloned().ok_or("IR não existe")?;
     let w = crate::wav::read(&path)?;
     let target = sr.round() as u32;
-    let chans: Vec<Vec<f32>> = w.channels.iter().take(2).map(|c| crate::wav::resample(c, w.sample_rate, target)).collect();
+    // só o pedaço que o `IrKernel::build` usa: um arquivo longo não gasta tempo com o resto
+    let n = (IR_MAX_SECONDS * sr) as usize;
+    let chans: Vec<Vec<f32>> = w.channels.iter().take(2).map(|c| crate::wav::resample_ate(c, w.sample_rate, target, n)).collect();
     if chans.is_empty() || chans[0].is_empty() {
         return Err("IR vazio".into());
     }
