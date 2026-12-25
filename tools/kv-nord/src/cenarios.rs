@@ -342,6 +342,30 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         for (t, x) in [(0.3f64, 1.0f32), (1.1, 0.0), (1.95, 0.6)] { b.push((format!("PianoResonance@{t:.3}"), x)); }
         v.push((format!("troca_pno_m{nm}_res"), b));
     }
+    // Acústicos 3 na cauda e no armário: os temperamentos (e um tom fora do Dó), uma escala do
+    // Scala, a tampa, o microfone, o piano velho e o ajuste nota por nota (volume, afinação e
+    // dureza numa tecla que o roteiro toca; afinação de cordas que ressoam com o pedal)
+    for (m, nm) in [(8.0f32, "8"), (9.0, "9")] {
+        let p = ("PianoModel", m);
+        for t in 1..=6u8 { add(&mut v, format!("pno_m{nm}_temper{t}"), only("Piano"), &[p, ("PianoTemper", f32::from(t)), rot(7)]); }
+        add(&mut v, format!("pno_m{nm}_temper1_tom7"), only("Piano"), &[p, ("PianoTemper", 1.0), ("PianoTemperKey", 7.0), rot(1)]);
+        add(&mut v, format!("pno_m{nm}_scala"), only("Piano"), &[p, ("PianoTemper", 7.0), ("PianoTemperCents1", -10.0), ("PianoTemperCents2", 4.0),
+            ("PianoTemperCents4", -14.0), ("PianoTemperCents6", -12.0), ("PianoTemperCents7", 2.0), ("PianoTemperCents9", -16.0), ("PianoTemperCents11", 10.0), rot(7)]);
+        for x in [0.0f32, 0.5] { add(&mut v, format!("pno_m{nm}_tampa{x}"), only("Piano"), &[p, ("PianoLid", x), rot(3)]); }
+        for x in [1.0f32, 2.0] { add(&mut v, format!("pno_m{nm}_mic{x}"), only("Piano"), &[p, ("PianoMicPos", x), rot(4)]); }
+        for x in [0.5f32, 1.0] { add(&mut v, format!("pno_m{nm}_idade{x}"), only("Piano"), &[p, ("PianoAge", x), rot(1)]); }
+        add(&mut v, format!("pno_m{nm}_nota60"), only("Piano"), &[p, ("PianoNoteDb60", 6.0), ("PianoNoteCents60", 30.0), ("PianoNoteHard60", 1.0), rot(3)]);
+        add(&mut v, format!("pno_m{nm}_nota_cordas"), only("Piano"), &[p, ("PianoNoteCents48", -40.0), ("PianoNoteCents64", 25.0), ("PianoNoteDb36", -6.0), ("PianoNoteHard36", -1.0), rot(1)]);
+        add(&mut v, format!("pno_m{nm}_velho_fechado"), only("Piano"), &[p, ("PianoTemper", 2.0), ("PianoLid", 0.3), ("PianoMicPos", 1.0), ("PianoAge", 0.7), rot(7)]);
+        // temperamento, tampa e idade mudando enquanto o pedal segura as cordas
+        let mut b = only("Piano");
+        b.push(("PianoModel".into(), m));
+        b.push((ROTEIRO.into(), 1.0));
+        for (t, k, x) in [(0.3f64, "PianoTemper", 4.0f32), (0.9, "PianoLid", 0.0), (1.4, "PianoAge", 1.0), (2.1, "PianoTemper", 0.0), (2.2, "PianoMicPos", 2.0)] {
+            b.push((format!("{k}@{t:.3}"), x));
+        }
+        v.push((format!("troca_pno_m{nm}_afinacao"), b));
+    }
     v
 }
 

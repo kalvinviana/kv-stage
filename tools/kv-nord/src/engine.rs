@@ -497,7 +497,33 @@ pub const X_MASTER_MONO: usize = X_ARP_GROUP + 1;
 pub const X_MASTER_GRAVE_MONO: usize = X_MASTER_MONO + 1;
 /// TOLERÂNCIA DAS VOZES do synth, todas as camadas (0.47.0)
 pub const X_SYN_TOLER: usize = X_MASTER_GRAVE_MONO + 1;
-pub const NUM_PARAMS: usize = X_SYN_TOLER + 1;
+/// Acústicos 3 (0.49.0), só no piano de cauda e no de armário: temperamento e tom, os 12 desvios
+/// do temperamento SCALA (cents, Dó a Si a partir do tom), tampa, microfone, novo a velho, a tecla
+/// escolhida no ajuste nota por nota e as três tabelas de 88 teclas (volume, afinação, dureza).
+pub const X_PNO_TEMPER: usize = X_SYN_TOLER + 1;
+pub const X_PNO_TEMPER_TOM: usize = X_PNO_TEMPER + 1;
+pub const X_PNO_TEMPER_CENTS: usize = X_PNO_TEMPER_TOM + 1;
+pub const X_PNO_TAMPA: usize = X_PNO_TEMPER_CENTS + 12;
+pub const X_PNO_MIC: usize = X_PNO_TAMPA + 1;
+pub const X_PNO_IDADE: usize = X_PNO_MIC + 1;
+pub const X_PNO_NOTA_TECLA: usize = X_PNO_IDADE + 1;
+pub const X_PNO_NOTA_DB: usize = X_PNO_NOTA_TECLA + 1;
+pub const X_PNO_NOTA_CENTS: usize = X_PNO_NOTA_DB + 88;
+pub const X_PNO_NOTA_DUREZA: usize = X_PNO_NOTA_CENTS + 88;
+pub const NUM_PARAMS: usize = X_PNO_NOTA_DUREZA + 88;
+
+/// Temperamentos do PIANO > TEMPERAMENTO (cauda e armário): desvio de cada nota, em cents,
+/// contra a afinação igual, de Dó a Si a partir do tom escolhido. O último (SCALA) usa os 12
+/// valores que a tela lê de um arquivo .scl.
+pub const TEMPERAMENTOS: [(&str, [f32; 12]); 7] = [
+    ("IGUAL", [0.0; 12]),
+    ("WERCKMEISTER III", [0.0, -9.78, -7.82, -5.87, -9.78, -1.96, -11.73, -3.91, -7.82, -11.73, -3.91, -7.82]),
+    ("VALLOTTI", [0.0, -5.87, -3.91, -1.96, -7.82, 1.96, -7.82, -1.96, -3.91, -5.87, 0.0, -9.78]),
+    ("KIRNBERGER III", [0.0, -9.78, -6.84, -5.87, -13.69, -1.96, -11.73, -3.42, -7.82, -10.26, -3.91, -11.73]),
+    ("MESOTONICO", [0.0, -23.95, -6.84, 10.26, -13.69, 3.42, -20.53, -3.42, -27.37, -10.26, 6.84, -17.11]),
+    ("JUSTA", [0.0, 11.73, 3.91, 15.64, -13.69, -1.96, -9.78, 1.96, 13.69, -15.64, 17.6, -11.73]),
+    ("PITAGORICA", [0.0, 13.69, 3.91, -5.87, 7.82, -1.96, 11.73, 1.96, 15.64, 5.87, -3.91, 9.78]),
+];
 
 /// Quantos parâmetros de arpejo cada camada tem, sem o RITMO e os PASSOS (que vão por `arp_ritmos`)
 const ARP_CAMADA_N: usize = 4 + ARP_DES_N + ARP_MAIS_N;
@@ -908,6 +934,20 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_SYN_TOLER {
             return Some(("SynthVoiceTolerance".into(), 0.0, 1.0, 0.0));
+        }
+        if i >= X_PNO_TEMPER {
+            return Some(match i {
+                X_PNO_TEMPER => ("PianoTemper".into(), 0.0, TEMPERAMENTOS.len() as f32, 0.0),
+                X_PNO_TEMPER_TOM => ("PianoTemperKey".into(), 0.0, 11.0, 0.0),
+                X_PNO_TAMPA => ("PianoLid".into(), 0.0, 1.0, 1.0),
+                X_PNO_MIC => ("PianoMicPos".into(), 0.0, 2.0, 0.0),
+                X_PNO_IDADE => ("PianoAge".into(), 0.0, 1.0, 0.0),
+                X_PNO_NOTA_TECLA => ("PianoNoteKey".into(), 21.0, 108.0, 60.0),
+                x if x < X_PNO_TAMPA => (format!("PianoTemperCents{}", x - X_PNO_TEMPER_CENTS), -100.0, 100.0, 0.0),
+                x if x < X_PNO_NOTA_CENTS => (format!("PianoNoteDb{}", x - X_PNO_NOTA_DB + 21), -12.0, 12.0, 0.0),
+                x if x < X_PNO_NOTA_DUREZA => (format!("PianoNoteCents{}", x - X_PNO_NOTA_CENTS + 21), -50.0, 50.0, 0.0),
+                x => (format!("PianoNoteHard{}", x - X_PNO_NOTA_DUREZA + 21), -1.0, 1.0, 0.0),
+            });
         }
         if (X_ARP_MAIS..X_ARP_GROUP).contains(&i) {
             use crate::synth as y;
@@ -1665,6 +1705,10 @@ pub struct KvEngine {
     cp: Box<KvCp>,
     /// 0 = amostras (Nord/SFZ); 1.. = piano elétrico modelado
     piano_model: u8,
+    /// Acústicos 3: temperamento, tom e os 12 desvios do SCALA
+    pno_temper: u8,
+    pno_tom: u8,
+    pno_scala: [f32; 12],
     b3: Box<KvOrgan>,
     /// modelo 0 (B3) usa o órgão próprio do KV
     va: Box<KvSynth>,
@@ -1805,6 +1849,9 @@ impl KvEngine {
                 c
             }),
             piano_model: 0,
+            pno_temper: 0,
+            pno_tom: 0,
+            pno_scala: [0.0; 12],
             b3: Box::new(KvOrgan::new(sample_rate)),
             va: Box::new(KvSynth::new(sample_rate)),
             syn_l: [0, 1, 2].map(|_| Box::new(KvSynth::new(sample_rate))),
@@ -2413,6 +2460,34 @@ impl KvEngine {
                 self.arp_grupo = on;
                 self.arp_todas();
             }
+            X_PNO_TEMPER => {
+                self.pno_temper = idx.clamp(0, TEMPERAMENTOS.len() as i32) as u8;
+                self.cp_temper();
+            }
+            X_PNO_TEMPER_TOM => {
+                self.pno_tom = idx.clamp(0, 11) as u8;
+                self.cp_temper();
+            }
+            x if (X_PNO_TEMPER_CENTS..X_PNO_TAMPA).contains(&x) => {
+                self.pno_scala[x - X_PNO_TEMPER_CENTS] = v;
+                if usize::from(self.pno_temper) == TEMPERAMENTOS.len() {
+                    self.cp_temper();
+                }
+            }
+            X_PNO_TAMPA => self.cp.tampa = v.clamp(0.0, 1.0),
+            X_PNO_MIC => self.cp.mic = idx.clamp(0, 2) as u8,
+            X_PNO_IDADE => {
+                self.cp.idade = v.clamp(0.0, 1.0);
+                self.cp.afina_cordas();
+            }
+            X_PNO_NOTA_TECLA => {}
+            x if (X_PNO_NOTA_DB..X_PNO_NOTA_CENTS).contains(&x) => self.cp.nota_db[x - X_PNO_NOTA_DB] = v,
+            x if (X_PNO_NOTA_CENTS..X_PNO_NOTA_DUREZA).contains(&x) => {
+                let k = x - X_PNO_NOTA_CENTS;
+                self.cp.nota_cents[k] = v;
+                self.cp.afina_corda(k);
+            }
+            x if (X_PNO_NOTA_DUREZA..NUM_PARAMS).contains(&x) => self.cp.nota_dureza[x - X_PNO_NOTA_DUREZA] = v,
             X_MASTER_MONO => self.mono.mono = v,
             X_MASTER_GRAVE_MONO => self.mono.grave_hz = v,
             X_SYN_TOLER => {
@@ -3028,6 +3103,19 @@ impl KvEngine {
     /// O piano de cauda e o de armário calculados usam os mesmos botões do piano de amostras:
     /// STR RES e RESONANCE (cordas soltas e duplex), SOUNDBOARD (tampo), ruído do pedal e da
     /// tecla. O meio pedal fica sempre ligado neles.
+    /// Temperamento e tom (Acústicos 3): o desvio de cada nota da oitava vai para a cauda e o armário.
+    fn cp_temper(&mut self) {
+        let t = usize::from(self.pno_temper);
+        let tab = if t < TEMPERAMENTOS.len() { TEMPERAMENTOS[t].1 } else { self.pno_scala };
+        let tom = usize::from(self.pno_tom);
+        let mut d = [0f32; 12];
+        for (pc, x) in d.iter_mut().enumerate() {
+            *x = tab[(pc + 12 - tom) % 12];
+        }
+        self.cp.desvio = d;
+        self.cp.afina_cordas();
+    }
+
     fn cp_acustico2(&mut self) {
         let res = if self.piano.str_res { self.piano.resonance } else { 0.0 };
         self.cp.simpatia = res;
@@ -4779,7 +4867,14 @@ pub(crate) mod tests {
         assert_eq!(idx("ArpGroup"), X_MASTER_MONO - 1);
         assert_eq!(idx("MasterMonoOn"), X_MASTER_MONO);
         assert_eq!(idx("MasterBassMonoHz"), X_SYN_TOLER - 1);
-        assert_eq!(idx("SynthVoiceTolerance"), NUM_PARAMS - 1);
+        assert_eq!(idx("SynthVoiceTolerance"), X_PNO_TEMPER - 1);
+        // Acústicos 3 vem depois, no fim da tabela
+        assert_eq!(idx("PianoTemper"), X_PNO_TEMPER);
+        assert_eq!(idx("PianoTemperCents0"), X_PNO_TEMPER_CENTS);
+        assert_eq!(idx("PianoTemperCents11"), X_PNO_TEMPER_CENTS + 11);
+        assert_eq!(idx("PianoNoteDb21"), X_PNO_NOTA_DB);
+        assert_eq!(idx("PianoNoteCents108"), X_PNO_NOTA_CENTS + 87);
+        assert_eq!(idx("PianoNoteHard108"), NUM_PARAMS - 1);
         // o GROUP leva cada ajuste de arpejo ao mesmo ajuste das outras camadas
         for j in 0..ARP_CAMADA_N {
             let a = param_info(arp_indice(0, j)).unwrap().0;

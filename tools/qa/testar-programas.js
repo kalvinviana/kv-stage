@@ -90,6 +90,19 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
     ok(estado().m == 1, 'STORE guarda o piano modelado e o LOAD devolve');
   }
 
+  // ESCALA .SCL da cauda e do armário: um .scl de 12 notas vira o temperamento SCALA (em cents ou em
+  // razões); um de outro tamanho é recusado e não mexe no que estava
+  app = recomecar();
+  passar(3000);
+  const scl = (nome, notas) => `! ${nome}.scl\n!\n${nome}\n ${notas.length}\n!\n${notas.join('\n')}\n`;
+  const aplica = (txt) => app.eval(`scalaAplica(${JSON.stringify(txt)}, "x.scl")`);
+  const cents = (i) => app.eval(`kvGet("PianoTemperCents${i}")`);
+  ok(aplica(scl('Werckmeister III', ['90.225', '192.18', '294.135', '390.225', '498.045', '588.27', '696.09', '792.18', '888.27', '996.09', '1092.18', '2/1'])) === true && app.eval('kvGet("PianoTemper")') == 7, 'um .scl de 12 notas abre no temperamento SCALA');
+  ok(Math.abs(cents(1) + 9.775) < 0.02 && Math.abs(cents(7) + 3.91) < 0.02 && cents(0) == 0, 'os cents do .scl chegam ao motor');
+  ok(aplica(scl('Justa', ['16/15', '9/8', '6/5', '5/4  terca', '4/3', '45/32', '3/2', '8/5', '5/3', '9/5', '15/8', '2'])) === true && Math.abs(cents(1) - 11.73) < 0.02 && Math.abs(cents(4) + 13.69) < 0.02, 'um .scl em razões também abre');
+  ok(aplica(scl('19 notas', Array.from({ length: 19 }, (_, i) => String(((i + 1) * 1200 / 19).toFixed(3))))) === false && Math.abs(cents(4) + 13.69) < 0.02 && app.eval('BQ.msg').includes('19 notas'), 'um .scl de 19 notas é recusado e não muda nada');
+  ok(aplica(scl('torta', ['100.', '200.', '300.', '400.', '500.', '600.', '700.', '800.', '900.', '1000.', '1100.', '1250.'])) === false, 'um .scl que não fecha na oitava é recusado');
+
   // disco que não grava: a tela avisa e o programa não aparece como gravado
   cfg.discoCheio = true;
   app = recomecar();

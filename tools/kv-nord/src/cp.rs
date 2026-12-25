@@ -328,24 +328,45 @@ fn make_cordas(sr: f32) -> Vec<Corda> {
             let kf = f32::from(k);
             let t = (kf - 21.0) / 87.0;
             let mut c = Corda { buf: Vec::new(), w: 0, len: [0.0; 2], g_open: [0.0; 2], g_closed: [0.0; 2], gin: 0.0, lp: 0.0, level: 0.0, pan: [0.0; 2], parada: true };
-            let mut maior = 0f32;
+            corda_afina(&mut c, k, sr, 0.0);
             for m in 0..2 {
-                let arm = m == 1;
-                let f = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * 2f32.powf(esticada(kf, arm) / 1200.0);
-                // atraso do filtro do laço (~a/(1-a)) descontado para manter a afinação
-                c.len[m] = sr / f - CORDA_LP / (1.0 - CORDA_LP);
-                maior = maior.max(c.len[m]);
-                let t60_open = 9.0 * (1.2f32 / 9.0).powf(t) * if arm { 0.7 } else { 1.0 };
-                let g = |t60: f32| 10f32.powf(-3.0 * (sr / f) / (t60 * sr));
-                c.g_open[m] = g(t60_open);
-                c.g_closed[m] = g(if arm { 0.084 } else { 0.06 });
-                c.pan[m] = ((kf - 64.5) / 43.5) * if arm { 0.25 } else { 0.5 };
+                c.pan[m] = ((kf - 64.5) / 43.5) * if m == 1 { 0.25 } else { 0.5 };
             }
+            let _ = t;
+            // espaço para afinar até CORDA_CENTS abaixo (temperamento, nota por nota, idade)
+            let maior = c.len[0].max(c.len[1]) * 2f32.powf(CORDA_CENTS / 1200.0);
             c.buf = vec![0.0; maior.ceil() as usize + 4];
             c
         })
         .collect()
 }
+
+/// quanto (cents) uma corda solta pode ser afinada para baixo ou para cima
+const CORDA_CENTS: f32 = 190.0;
+
+/// Afina a corda da tecla `k` (atraso e decaimento) com `cents` de desvio da afinação esticada.
+fn corda_afina(c: &mut Corda, k: u8, sr: f32, cents: f32) {
+    let kf = f32::from(k);
+    let t = (kf - 21.0) / 87.0;
+    for m in 0..2 {
+        let arm = m == 1;
+        let f = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * 2f32.powf(esticada(kf, arm) / 1200.0);
+        let f = if cents != 0.0 { f * 2f32.powf(cents.clamp(-CORDA_CENTS, CORDA_CENTS) / 1200.0) } else { f };
+        // atraso do filtro do laço (~a/(1-a)) descontado para manter a afinação
+        c.len[m] = sr / f - CORDA_LP / (1.0 - CORDA_LP);
+        let t60_open = 9.0 * (1.2f32 / 9.0).powf(t) * if arm { 0.7 } else { 1.0 };
+        let g = |t60: f32| 10f32.powf(-3.0 * (sr / f) / (t60 * sr));
+        c.g_open[m] = g(t60_open);
+        c.g_closed[m] = g(if arm { 0.084 } else { 0.06 });
+    }
+}
+
+/// Acústicos 3: NOVO A VELHO no máximo: desafinação de cada tecla (cents) e volume desigual (dB)
+const IDADE_CENTS: f32 = 12.0;
+const IDADE_DB: f32 = 1.5;
+/// TAMPA fechada: corte do agudo (Hz) e quanto dele sai
+const TAMPA_HZ: f32 = 1200.0;
+const TAMPA_CORTE: f32 = 0.65;
 
 /// Linhas do tampo (s): quatro linhas curtas realimentadas, a madeira do de cauda e a do
 /// armário (menor: linhas mais curtas)
@@ -410,6 +431,19 @@ pub struct KvCp {
     pub ruido_pedal: f32,
     pub ruido_tecla: f32,
     pub meio_pedal: bool,
+    /// Acústicos 3 (cauda e armário): desvio de cada nota da oitava (temperamento e tom, cents)
+    pub desvio: [f32; 12],
+    /// ajuste nota por nota, Lá 0 a Dó 8: volume (dB), afinação (cents), dureza do martelo (-1..1)
+    pub nota_db: [f32; 88],
+    pub nota_cents: [f32; 88],
+    pub nota_dureza: [f32; 88],
+    /// TAMPA: 0 fechada, 0,5 meia, 1 aberta (como era)
+    pub tampa: f32,
+    tampa_lp: [f32; 2],
+    /// MICROFONE: 0 de quem toca (como era), 1 da plateia, 2 perto das cordas
+    pub mic: u8,
+    /// NOVO A VELHO: 0 novo (como era) .. 1 velho
+    pub idade: f32,
     /// pedal da direita: 0 solto .. 1 no fundo (com o meio pedal ligado)
     pedal_level: f32,
     keys_held: [bool; 128],
@@ -467,6 +501,14 @@ impl KvCp {
             ruido_pedal: 0.0,
             ruido_tecla: 0.0,
             meio_pedal: false,
+            desvio: [0.0; 12],
+            nota_db: [0.0; 88],
+            nota_cents: [0.0; 88],
+            nota_dureza: [0.0; 88],
+            tampa: 1.0,
+            tampa_lp: [0.0; 2],
+            mic: 0,
+            idade: 0.0,
             pedal_level: 0.0,
             keys_held: [false; 128],
             cordas: make_cordas(sample_rate),
@@ -672,6 +714,9 @@ impl KvCp {
         let e = &b.entries[ei];
         let f_target = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0005 * var * key_rand(k, 1));
         let f_target = if ac { f_target * 2f32.powf(esticada(kf, arm) / 1200.0) } else { f_target };
+        // Acústicos 3: temperamento, afinação da tecla e idade
+        let ct = if ac { self.cents_tecla(k) } else { 0.0 };
+        let f_target = if ct != 0.0 { f_target * 2f32.powf(ct.clamp(-CORDA_CENTS, CORDA_CENTS) / 1200.0) } else { f_target };
         // força: volume contínuo; entre as camadas o brilho também anda (o feltro endurece)
         let level = if banco == 0 {
             (vel / 127.0).powf(2.0) * e.gain * TRIM
@@ -683,11 +728,28 @@ impl KvCp {
             }
         };
         let tilt = (dvel / 30.0) * 0.15 + (self.hardness - 0.5) * 1.4;
+        // Acústicos 3: volume e dureza de cada tecla; o piano velho tem martelos duros e desiguais
+        let (level, tilt) = if ac {
+            let kd = usize::from(k - 21);
+            let mut db = self.nota_db[kd];
+            let mut dt = 0.5 * self.nota_dureza[kd];
+            if self.idade > 0.0 {
+                db += self.idade * IDADE_DB * key_rand(k, 12);
+                dt += self.idade * (0.3 + 0.25 * key_rand(k, 13));
+            }
+            (if db != 0.0 { level * 10f32.powf(db / 20.0) } else { level }, if dt != 0.0 { tilt + dt } else { tilt })
+        } else {
+            (level, tilt)
+        };
         let (level, tilt) = if uc { if arm { (level * 0.8, tilt - 0.12) } else { (level * 0.7, tilt - 0.25) } } else { (level, tilt) };
         // armário: tampo menor, a cauda acaba antes
         let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0) * if cp70 { 0.8 } else if arm { 0.7 } else { 1.0 };
+        // piano velho: tampo cansado, a nota acaba antes
+        let sus = if ac && self.idade > 0.0 { sus * (1.0 - 0.3 * self.idade) } else { sus };
         let (level, tilt) = if self.realismo > 0.0 && banco == 0 { (level * (vel / 127.0).powf(-0.4), tilt + 0.1) } else { (level, tilt) };
         let beat = 2.0 * self.beat * if arm { 1.35 } else { 1.0 } * if uc && !arm { 0.7 } else { 1.0 };
+        // piano velho: as cordas da mesma nota saem do uníssono
+        let beat = if ac && self.idade > 0.0 { beat * (1.0 + 2.0 * self.idade) } else { beat };
         // CP-70: cordas mais curtas, mais duras
         let b70 = if cp70 { e.b * 0.8 } else { 0.0 };
         // armário: cordas bem mais curtas no grave (bordões), um pouco no agudo
@@ -883,8 +945,36 @@ impl KvCp {
             self.tabua_quieta = u32::MAX;
         }
         self.dup_lp = 0.0;
+        self.tampa_lp = [0.0; 2];
         self.ent_buf.fill(0.0);
         self.ruido = crate::piano::PedalNoise::default();
+    }
+
+    /// Desvio (cents) da tecla na cauda e no armário: temperamento, nota por nota e idade.
+    fn cents_tecla(&self, k: u8) -> f32 {
+        let k = k.clamp(21, 108);
+        let mut c = self.desvio[usize::from(k % 12)] + self.nota_cents[usize::from(k - 21)];
+        if self.idade > 0.0 {
+            c += self.idade * IDADE_CENTS * key_rand(k, 11);
+        }
+        c
+    }
+
+    /// Afina as cordas soltas de novo (temperamento, tom ou idade mudou).
+    pub fn afina_cordas(&mut self) {
+        for i in 0..self.cordas.len() {
+            self.afina_corda(i);
+        }
+    }
+
+    /// Afina a corda solta `i` (0 = Lá 0) de novo.
+    pub fn afina_corda(&mut self, i: usize) {
+        let k = 21 + i.min(87) as u8;
+        let cents = self.cents_tecla(k);
+        let sr = self.sr;
+        if let Some(c) = self.cordas.get_mut(i) {
+            corda_afina(c, k, sr, cents);
+        }
     }
 
     /// Ainda soam cordas soltas, tampo ou barulho do pedal (mesmo sem nenhuma nota)?
@@ -1282,6 +1372,11 @@ impl KvCp {
             return;
         }
         let k_dc = 1.0 - TAU * 15.0 / self.sr;
+        let ac = self.model.acustico();
+        let tampa_k = if ac { TAMPA_CORTE * (1.0 - self.tampa.clamp(0.0, 1.0)) } else { 0.0 };
+        let tampa_a = 1.0 - (-TAU * TAMPA_HZ / self.sr).exp();
+        let tampa_g = 1.0 - 0.15 * (1.0 - self.tampa.clamp(0.0, 1.0));
+        let mic = if ac { self.mic } else { 0 };
         let mut done = 0;
         while done < n {
             let m = (n - done).min(256);
@@ -1325,6 +1420,28 @@ impl KvCp {
                         ol = f.run(0, ol);
                         or = f.run(1, or);
                     }
+                }
+                if tampa_k > 0.0 {
+                    // tampa fechando: o agudo fica preso dentro da caixa
+                    self.tampa_lp[0] += (ol - self.tampa_lp[0]) * tampa_a;
+                    self.tampa_lp[1] += (or - self.tampa_lp[1]) * tampa_a;
+                    ol = (ol - tampa_k * (ol - self.tampa_lp[0])) * tampa_g;
+                    or = (or - tampa_k * (or - self.tampa_lp[1])) * tampa_g;
+                }
+                match mic {
+                    // da plateia: o grave fica à direita, e o estéreo mais estreito
+                    1 => {
+                        let (m, s) = (0.5 * (ol + or), 0.5 * (or - ol) * 0.7);
+                        ol = m + s;
+                        or = m - s;
+                    }
+                    // perto das cordas: mais aberto
+                    2 => {
+                        let (m, s) = (0.5 * (ol + or), 0.5 * (ol - or) * 1.35);
+                        ol = m + s;
+                        or = m - s;
+                    }
+                    _ => {}
                 }
                 left[done + i] += ol;
                 right[done + i] += or;
@@ -1891,5 +2008,121 @@ mod tests {
         for m in [CpModel::Cp80, CpModel::Rhodes, CpModel::Wurli, CpModel::Pianet] {
             assert_eq!(toca(m, 480, false), toca(m, 480, true), "{m:?}");
         }
+    }
+
+    #[test]
+    fn acustico3_temperamento_e_nota_por_nota_afinam() {
+        for model in [CpModel::Cauda, CpModel::Armario] {
+            let arm = model == CpModel::Armario;
+            let pico = |desvio: f32, nota: f32, key: u8| {
+                let mut c = KvCp::new(SR);
+                c.set_model(model);
+                c.desvio[usize::from(key % 12)] = desvio;
+                c.nota_cents[usize::from(key - 21)] = nota;
+                c.afina_cordas();
+                c.note_on(key, 90);
+                let (l, r) = render2(&mut c, 24_000);
+                let x = mid(&l, &r);
+                let f0 = 440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0 + esticada(f32::from(key), arm) / 1200.0);
+                let seg = &x[4800..];
+                let em = |c: f32| (1..3).map(|h| mag(seg, h as f32 * f0 * 2f32.powf(c / 1200.0))).sum::<f32>();
+                (em(0.0), em(40.0))
+            };
+            for key in [48u8, 60, 67] {
+                let (a0, a40) = pico(0.0, 0.0, key);
+                assert!(a0 > a40 * 2.0, "{model:?} {key}: {a0} {a40}");
+                let (b0, b40) = pico(25.0, 15.0, key);
+                assert!(b40 > b0 * 2.0, "{model:?} {key}: {b0} {b40}");
+            }
+        }
+    }
+
+    #[test]
+    fn acustico3_volume_da_tecla_e_tampa() {
+        let toca = |f: &dyn Fn(&mut KvCp)| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Cauda);
+            f(&mut c);
+            c.note_on(72, 100);
+            let (l, r) = render2(&mut c, 24_000);
+            let x = mid(&l, &r);
+            let f0 = 440.0 * 2f32.powf(3.0 / 12.0 + esticada(72.0, false) / 1200.0);
+            let seg = &x[2400..14_400];
+            let hi: f32 = (5..10).map(|h| mag(seg, f0 * h as f32)).sum();
+            (rms(seg), hi / mag(seg, f0).max(1e-9))
+        };
+        let (v0, b0) = toca(&|_| {});
+        let (v6, _) = toca(&|c| c.nota_db[72 - 21] = 6.0);
+        assert!((v6 / v0 - 2.0).abs() < 0.2, "{v0} {v6}");
+        let (_, fechada) = toca(&|c| c.tampa = 0.0);
+        assert!(fechada < b0 * 0.8, "{b0} {fechada}");
+        let (_, duro) = toca(&|c| c.nota_dureza[72 - 21] = 1.0);
+        assert!(duro > b0 * 1.1, "{b0} {duro}");
+    }
+
+    #[test]
+    fn acustico3_microfone_da_plateia_inverte_os_lados() {
+        let lados = |mic: u8| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Cauda);
+            c.mic = mic;
+            c.note_on(33, 100);
+            let (l, r) = render2(&mut c, 24_000);
+            (rms(&l[2400..]), rms(&r[2400..]))
+        };
+        let (l0, r0) = lados(0);
+        let (l1, r1) = lados(1);
+        let (l2, r2) = lados(2);
+        assert!(l0 > r0 && r1 > l1, "{l0} {r0} {l1} {r1}");
+        assert!((l2 - r2).abs() > (l0 - r0).abs(), "{l0} {r0} {l2} {r2}");
+    }
+
+    #[test]
+    fn acustico3_neutro_nao_muda_nada_e_so_no_acustico() {
+        // afinar de novo com tudo zerado, e mexer nos controles em outros modelos, não muda nada
+        for model in [CpModel::Cauda, CpModel::Armario, CpModel::Cp80, CpModel::Rhodes] {
+            let toca = |mexe: bool| {
+                let mut c = KvCp::new(SR);
+                c.set_model(model);
+                if mexe {
+                    c.afina_cordas();
+                    if !model.acustico() {
+                        c.desvio = [30.0; 12];
+                        c.nota_db = [6.0; 88];
+                        c.nota_cents = [20.0; 88];
+                        c.nota_dureza = [1.0; 88];
+                        c.tampa = 0.0;
+                        c.mic = 1;
+                        c.idade = 1.0;
+                        c.afina_cordas();
+                    }
+                }
+                c.note_on(60, 90);
+                c.note_on(64, 70);
+                let (l, r) = render2(&mut c, 9600);
+                l.into_iter().chain(r).map(f32::to_bits).collect::<Vec<_>>()
+            };
+            assert_eq!(toca(false), toca(true), "{model:?}");
+        }
+    }
+
+    #[test]
+    fn acustico3_piano_velho_desafina_e_fica_finito() {
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Armario);
+        c.idade = 1.0;
+        c.tampa = 0.0;
+        c.mic = 2;
+        c.afina_cordas();
+        for k in [21u8, 40, 60, 61, 84, 108] {
+            c.note_on(k, 127);
+        }
+        let (l, r) = render2(&mut c, 48_000);
+        assert!(l.iter().chain(&r).all(|v| v.is_finite() && v.abs() < 4.0));
+        // as teclas não desafinam todas para o mesmo lado
+        let mut w = KvCp::new(SR);
+        w.idade = 1.0;
+        let d: Vec<f32> = (21u8..=108).map(|k| w.cents_tecla(k)).collect();
+        assert!(d.iter().any(|x| *x > 3.0) && d.iter().any(|x| *x < -3.0), "{d:?}");
     }
 }

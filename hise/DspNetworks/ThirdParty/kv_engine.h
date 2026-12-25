@@ -8,8 +8,8 @@
 // - Parâmetro 1 "CarregarFM": o script grava a lista de bancos .syx do DX7 (um caminho por linha)
 //   em C:\KV\KVStage\kvnord\fm.txt e muda este parâmetro; os nomes das vozes saem em
 //   C:\KV\KVStage\kvnord\fm-nomes.txt.
-// - Parâmetros 2..1437: os parâmetros do motor, com o valor real (Hz, ms, dB...).
-// - Parâmetro 1438 "Visores": o que a tela quer ver ao vivo (0 nada, 1 luzes do STAGE, 10+ visores da
+// - Parâmetros 2..1719: os parâmetros do motor, com o valor real (Hz, ms, dB...).
+// - Parâmetro 1720 "Visores": o que a tela quer ver ao vivo (0 nada, 1 luzes do STAGE, 10+ visores da
 //   BOUTIQUE; ver tools/kv-nord/src/visores.rs). O motor monta um quadro umas 30 vezes por segundo
 //   e o nó o entrega ao script pelo DisplayBuffer 0.
 // ============================================================================
@@ -60,7 +60,7 @@ struct KvEngineApi
 	bool ok() const
 	{
 		return create && destroy && setParam && loadPiano && noteOn && noteOff && controller && bend && render
-			&& count && loadFm && count() == 1436;
+			&& count && loadFm && count() == 1718;
 	}
 
 	static KvEngineApi& get()
@@ -127,11 +127,11 @@ template <int NV> struct kv_engine : public data::display_buffer_base<true>
 	static constexpr int NumFilters = 0;
 	static constexpr int NumDisplayBuffers = 1;
 	static constexpr int TamVisores = 1024; // um quadro (visores::QUADRO)
-	static constexpr int NumEngineParams = 1436;
+	static constexpr int NumEngineParams = 1718;
 
 	kv_engine()
 	{
-		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 16.0f, 0.0f, 0.3f, 0.3f, 1.0f, 12.0f, 0.0f, 1.0f, 2.0f, 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 120.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 21.0f, 108.0f, 21.0f, 108.0f, 21.0f, 108.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, -1.0f, 0.0f, -1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+		const float d[NumEngineParams] = { 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.5f, 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.83f, 6.7f, 0.5f, 0.5f, 0.5f, 0.3f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.25f, 0.0f, 0.0f, 2.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.3f, 0.0f, 1.0f, 0.0f, 0.25f, 1.0f, 0.0f, 0.3f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 16.0f, 0.0f, 0.3f, 0.3f, 1.0f, 12.0f, 0.0f, 1.0f, 2.0f, 3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 120.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f, 8.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 5.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 20000.0f, 0.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 0.0f, 3.0f, 0.0f, 5.4f, 15.0f, 0.0f, 1.0f, 120.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 21.0f, 108.0f, 21.0f, 108.0f, 21.0f, 108.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.4f, 0.0f, 0.0f, 0.8f, 0.35f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 375.0f, 0.35f, 0.25f, 0.0f, 0.0f, 2.0f, 0.2f, 0.0f, 1000.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12.0f, 0.0f, 0.0f, 45.0f, 1.0f, 0.05f, 0.0f, 0.5f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 30.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, -1.0f, 0.0f, -1.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 81920.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 6578192.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 100.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 60.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 		for (int i = 0; i < NumEngineParams; i++)
 			values[i] = d[i];
 	}
@@ -1670,7 +1670,289 @@ template <int NV> struct kv_engine : public data::display_buffer_base<true>
 		if constexpr (P == 1435) set(1433, v);
 		if constexpr (P == 1436) set(1434, v);
 		if constexpr (P == 1437) set(1435, v);
-		if constexpr (P == 1438)
+		if constexpr (P == 1438) set(1436, v);
+		if constexpr (P == 1439) set(1437, v);
+		if constexpr (P == 1440) set(1438, v);
+		if constexpr (P == 1441) set(1439, v);
+		if constexpr (P == 1442) set(1440, v);
+		if constexpr (P == 1443) set(1441, v);
+		if constexpr (P == 1444) set(1442, v);
+		if constexpr (P == 1445) set(1443, v);
+		if constexpr (P == 1446) set(1444, v);
+		if constexpr (P == 1447) set(1445, v);
+		if constexpr (P == 1448) set(1446, v);
+		if constexpr (P == 1449) set(1447, v);
+		if constexpr (P == 1450) set(1448, v);
+		if constexpr (P == 1451) set(1449, v);
+		if constexpr (P == 1452) set(1450, v);
+		if constexpr (P == 1453) set(1451, v);
+		if constexpr (P == 1454) set(1452, v);
+		if constexpr (P == 1455) set(1453, v);
+		if constexpr (P == 1456) set(1454, v);
+		if constexpr (P == 1457) set(1455, v);
+		if constexpr (P == 1458) set(1456, v);
+		if constexpr (P == 1459) set(1457, v);
+		if constexpr (P == 1460) set(1458, v);
+		if constexpr (P == 1461) set(1459, v);
+		if constexpr (P == 1462) set(1460, v);
+		if constexpr (P == 1463) set(1461, v);
+		if constexpr (P == 1464) set(1462, v);
+		if constexpr (P == 1465) set(1463, v);
+		if constexpr (P == 1466) set(1464, v);
+		if constexpr (P == 1467) set(1465, v);
+		if constexpr (P == 1468) set(1466, v);
+		if constexpr (P == 1469) set(1467, v);
+		if constexpr (P == 1470) set(1468, v);
+		if constexpr (P == 1471) set(1469, v);
+		if constexpr (P == 1472) set(1470, v);
+		if constexpr (P == 1473) set(1471, v);
+		if constexpr (P == 1474) set(1472, v);
+		if constexpr (P == 1475) set(1473, v);
+		if constexpr (P == 1476) set(1474, v);
+		if constexpr (P == 1477) set(1475, v);
+		if constexpr (P == 1478) set(1476, v);
+		if constexpr (P == 1479) set(1477, v);
+		if constexpr (P == 1480) set(1478, v);
+		if constexpr (P == 1481) set(1479, v);
+		if constexpr (P == 1482) set(1480, v);
+		if constexpr (P == 1483) set(1481, v);
+		if constexpr (P == 1484) set(1482, v);
+		if constexpr (P == 1485) set(1483, v);
+		if constexpr (P == 1486) set(1484, v);
+		if constexpr (P == 1487) set(1485, v);
+		if constexpr (P == 1488) set(1486, v);
+		if constexpr (P == 1489) set(1487, v);
+		if constexpr (P == 1490) set(1488, v);
+		if constexpr (P == 1491) set(1489, v);
+		if constexpr (P == 1492) set(1490, v);
+		if constexpr (P == 1493) set(1491, v);
+		if constexpr (P == 1494) set(1492, v);
+		if constexpr (P == 1495) set(1493, v);
+		if constexpr (P == 1496) set(1494, v);
+		if constexpr (P == 1497) set(1495, v);
+		if constexpr (P == 1498) set(1496, v);
+		if constexpr (P == 1499) set(1497, v);
+		if constexpr (P == 1500) set(1498, v);
+		if constexpr (P == 1501) set(1499, v);
+		if constexpr (P == 1502) set(1500, v);
+		if constexpr (P == 1503) set(1501, v);
+		if constexpr (P == 1504) set(1502, v);
+		if constexpr (P == 1505) set(1503, v);
+		if constexpr (P == 1506) set(1504, v);
+		if constexpr (P == 1507) set(1505, v);
+		if constexpr (P == 1508) set(1506, v);
+		if constexpr (P == 1509) set(1507, v);
+		if constexpr (P == 1510) set(1508, v);
+		if constexpr (P == 1511) set(1509, v);
+		if constexpr (P == 1512) set(1510, v);
+		if constexpr (P == 1513) set(1511, v);
+		if constexpr (P == 1514) set(1512, v);
+		if constexpr (P == 1515) set(1513, v);
+		if constexpr (P == 1516) set(1514, v);
+		if constexpr (P == 1517) set(1515, v);
+		if constexpr (P == 1518) set(1516, v);
+		if constexpr (P == 1519) set(1517, v);
+		if constexpr (P == 1520) set(1518, v);
+		if constexpr (P == 1521) set(1519, v);
+		if constexpr (P == 1522) set(1520, v);
+		if constexpr (P == 1523) set(1521, v);
+		if constexpr (P == 1524) set(1522, v);
+		if constexpr (P == 1525) set(1523, v);
+		if constexpr (P == 1526) set(1524, v);
+		if constexpr (P == 1527) set(1525, v);
+		if constexpr (P == 1528) set(1526, v);
+		if constexpr (P == 1529) set(1527, v);
+		if constexpr (P == 1530) set(1528, v);
+		if constexpr (P == 1531) set(1529, v);
+		if constexpr (P == 1532) set(1530, v);
+		if constexpr (P == 1533) set(1531, v);
+		if constexpr (P == 1534) set(1532, v);
+		if constexpr (P == 1535) set(1533, v);
+		if constexpr (P == 1536) set(1534, v);
+		if constexpr (P == 1537) set(1535, v);
+		if constexpr (P == 1538) set(1536, v);
+		if constexpr (P == 1539) set(1537, v);
+		if constexpr (P == 1540) set(1538, v);
+		if constexpr (P == 1541) set(1539, v);
+		if constexpr (P == 1542) set(1540, v);
+		if constexpr (P == 1543) set(1541, v);
+		if constexpr (P == 1544) set(1542, v);
+		if constexpr (P == 1545) set(1543, v);
+		if constexpr (P == 1546) set(1544, v);
+		if constexpr (P == 1547) set(1545, v);
+		if constexpr (P == 1548) set(1546, v);
+		if constexpr (P == 1549) set(1547, v);
+		if constexpr (P == 1550) set(1548, v);
+		if constexpr (P == 1551) set(1549, v);
+		if constexpr (P == 1552) set(1550, v);
+		if constexpr (P == 1553) set(1551, v);
+		if constexpr (P == 1554) set(1552, v);
+		if constexpr (P == 1555) set(1553, v);
+		if constexpr (P == 1556) set(1554, v);
+		if constexpr (P == 1557) set(1555, v);
+		if constexpr (P == 1558) set(1556, v);
+		if constexpr (P == 1559) set(1557, v);
+		if constexpr (P == 1560) set(1558, v);
+		if constexpr (P == 1561) set(1559, v);
+		if constexpr (P == 1562) set(1560, v);
+		if constexpr (P == 1563) set(1561, v);
+		if constexpr (P == 1564) set(1562, v);
+		if constexpr (P == 1565) set(1563, v);
+		if constexpr (P == 1566) set(1564, v);
+		if constexpr (P == 1567) set(1565, v);
+		if constexpr (P == 1568) set(1566, v);
+		if constexpr (P == 1569) set(1567, v);
+		if constexpr (P == 1570) set(1568, v);
+		if constexpr (P == 1571) set(1569, v);
+		if constexpr (P == 1572) set(1570, v);
+		if constexpr (P == 1573) set(1571, v);
+		if constexpr (P == 1574) set(1572, v);
+		if constexpr (P == 1575) set(1573, v);
+		if constexpr (P == 1576) set(1574, v);
+		if constexpr (P == 1577) set(1575, v);
+		if constexpr (P == 1578) set(1576, v);
+		if constexpr (P == 1579) set(1577, v);
+		if constexpr (P == 1580) set(1578, v);
+		if constexpr (P == 1581) set(1579, v);
+		if constexpr (P == 1582) set(1580, v);
+		if constexpr (P == 1583) set(1581, v);
+		if constexpr (P == 1584) set(1582, v);
+		if constexpr (P == 1585) set(1583, v);
+		if constexpr (P == 1586) set(1584, v);
+		if constexpr (P == 1587) set(1585, v);
+		if constexpr (P == 1588) set(1586, v);
+		if constexpr (P == 1589) set(1587, v);
+		if constexpr (P == 1590) set(1588, v);
+		if constexpr (P == 1591) set(1589, v);
+		if constexpr (P == 1592) set(1590, v);
+		if constexpr (P == 1593) set(1591, v);
+		if constexpr (P == 1594) set(1592, v);
+		if constexpr (P == 1595) set(1593, v);
+		if constexpr (P == 1596) set(1594, v);
+		if constexpr (P == 1597) set(1595, v);
+		if constexpr (P == 1598) set(1596, v);
+		if constexpr (P == 1599) set(1597, v);
+		if constexpr (P == 1600) set(1598, v);
+		if constexpr (P == 1601) set(1599, v);
+		if constexpr (P == 1602) set(1600, v);
+		if constexpr (P == 1603) set(1601, v);
+		if constexpr (P == 1604) set(1602, v);
+		if constexpr (P == 1605) set(1603, v);
+		if constexpr (P == 1606) set(1604, v);
+		if constexpr (P == 1607) set(1605, v);
+		if constexpr (P == 1608) set(1606, v);
+		if constexpr (P == 1609) set(1607, v);
+		if constexpr (P == 1610) set(1608, v);
+		if constexpr (P == 1611) set(1609, v);
+		if constexpr (P == 1612) set(1610, v);
+		if constexpr (P == 1613) set(1611, v);
+		if constexpr (P == 1614) set(1612, v);
+		if constexpr (P == 1615) set(1613, v);
+		if constexpr (P == 1616) set(1614, v);
+		if constexpr (P == 1617) set(1615, v);
+		if constexpr (P == 1618) set(1616, v);
+		if constexpr (P == 1619) set(1617, v);
+		if constexpr (P == 1620) set(1618, v);
+		if constexpr (P == 1621) set(1619, v);
+		if constexpr (P == 1622) set(1620, v);
+		if constexpr (P == 1623) set(1621, v);
+		if constexpr (P == 1624) set(1622, v);
+		if constexpr (P == 1625) set(1623, v);
+		if constexpr (P == 1626) set(1624, v);
+		if constexpr (P == 1627) set(1625, v);
+		if constexpr (P == 1628) set(1626, v);
+		if constexpr (P == 1629) set(1627, v);
+		if constexpr (P == 1630) set(1628, v);
+		if constexpr (P == 1631) set(1629, v);
+		if constexpr (P == 1632) set(1630, v);
+		if constexpr (P == 1633) set(1631, v);
+		if constexpr (P == 1634) set(1632, v);
+		if constexpr (P == 1635) set(1633, v);
+		if constexpr (P == 1636) set(1634, v);
+		if constexpr (P == 1637) set(1635, v);
+		if constexpr (P == 1638) set(1636, v);
+		if constexpr (P == 1639) set(1637, v);
+		if constexpr (P == 1640) set(1638, v);
+		if constexpr (P == 1641) set(1639, v);
+		if constexpr (P == 1642) set(1640, v);
+		if constexpr (P == 1643) set(1641, v);
+		if constexpr (P == 1644) set(1642, v);
+		if constexpr (P == 1645) set(1643, v);
+		if constexpr (P == 1646) set(1644, v);
+		if constexpr (P == 1647) set(1645, v);
+		if constexpr (P == 1648) set(1646, v);
+		if constexpr (P == 1649) set(1647, v);
+		if constexpr (P == 1650) set(1648, v);
+		if constexpr (P == 1651) set(1649, v);
+		if constexpr (P == 1652) set(1650, v);
+		if constexpr (P == 1653) set(1651, v);
+		if constexpr (P == 1654) set(1652, v);
+		if constexpr (P == 1655) set(1653, v);
+		if constexpr (P == 1656) set(1654, v);
+		if constexpr (P == 1657) set(1655, v);
+		if constexpr (P == 1658) set(1656, v);
+		if constexpr (P == 1659) set(1657, v);
+		if constexpr (P == 1660) set(1658, v);
+		if constexpr (P == 1661) set(1659, v);
+		if constexpr (P == 1662) set(1660, v);
+		if constexpr (P == 1663) set(1661, v);
+		if constexpr (P == 1664) set(1662, v);
+		if constexpr (P == 1665) set(1663, v);
+		if constexpr (P == 1666) set(1664, v);
+		if constexpr (P == 1667) set(1665, v);
+		if constexpr (P == 1668) set(1666, v);
+		if constexpr (P == 1669) set(1667, v);
+		if constexpr (P == 1670) set(1668, v);
+		if constexpr (P == 1671) set(1669, v);
+		if constexpr (P == 1672) set(1670, v);
+		if constexpr (P == 1673) set(1671, v);
+		if constexpr (P == 1674) set(1672, v);
+		if constexpr (P == 1675) set(1673, v);
+		if constexpr (P == 1676) set(1674, v);
+		if constexpr (P == 1677) set(1675, v);
+		if constexpr (P == 1678) set(1676, v);
+		if constexpr (P == 1679) set(1677, v);
+		if constexpr (P == 1680) set(1678, v);
+		if constexpr (P == 1681) set(1679, v);
+		if constexpr (P == 1682) set(1680, v);
+		if constexpr (P == 1683) set(1681, v);
+		if constexpr (P == 1684) set(1682, v);
+		if constexpr (P == 1685) set(1683, v);
+		if constexpr (P == 1686) set(1684, v);
+		if constexpr (P == 1687) set(1685, v);
+		if constexpr (P == 1688) set(1686, v);
+		if constexpr (P == 1689) set(1687, v);
+		if constexpr (P == 1690) set(1688, v);
+		if constexpr (P == 1691) set(1689, v);
+		if constexpr (P == 1692) set(1690, v);
+		if constexpr (P == 1693) set(1691, v);
+		if constexpr (P == 1694) set(1692, v);
+		if constexpr (P == 1695) set(1693, v);
+		if constexpr (P == 1696) set(1694, v);
+		if constexpr (P == 1697) set(1695, v);
+		if constexpr (P == 1698) set(1696, v);
+		if constexpr (P == 1699) set(1697, v);
+		if constexpr (P == 1700) set(1698, v);
+		if constexpr (P == 1701) set(1699, v);
+		if constexpr (P == 1702) set(1700, v);
+		if constexpr (P == 1703) set(1701, v);
+		if constexpr (P == 1704) set(1702, v);
+		if constexpr (P == 1705) set(1703, v);
+		if constexpr (P == 1706) set(1704, v);
+		if constexpr (P == 1707) set(1705, v);
+		if constexpr (P == 1708) set(1706, v);
+		if constexpr (P == 1709) set(1707, v);
+		if constexpr (P == 1710) set(1708, v);
+		if constexpr (P == 1711) set(1709, v);
+		if constexpr (P == 1712) set(1710, v);
+		if constexpr (P == 1713) set(1711, v);
+		if constexpr (P == 1714) set(1712, v);
+		if constexpr (P == 1715) set(1713, v);
+		if constexpr (P == 1716) set(1714, v);
+		if constexpr (P == 1717) set(1715, v);
+		if constexpr (P == 1718) set(1716, v);
+		if constexpr (P == 1719) set(1717, v);
+		if constexpr (P == 1720)
 			setVisores(v);
 	}
 
@@ -3114,7 +3396,289 @@ template <int NV> struct kv_engine : public data::display_buffer_base<true>
 		{ parameter::data p("MasterMonoOn", { 0.0, 1.0, 1.0 }); registerCallback<1435>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("MasterBassMonoHz", { 0.0, 300.0, 0.0 }); registerCallback<1436>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("SynthVoiceTolerance", { 0.0, 1.0, 0.0 }); registerCallback<1437>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
-		{ parameter::data p("Visores", { 0.0, 99.0, 1.0 }); registerCallback<1438>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemper", { 0.0, 7.0, 0.0 }); registerCallback<1438>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperKey", { 0.0, 11.0, 0.0 }); registerCallback<1439>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents0", { -100.0, 100.0, 0.0 }); registerCallback<1440>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents1", { -100.0, 100.0, 0.0 }); registerCallback<1441>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents2", { -100.0, 100.0, 0.0 }); registerCallback<1442>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents3", { -100.0, 100.0, 0.0 }); registerCallback<1443>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents4", { -100.0, 100.0, 0.0 }); registerCallback<1444>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents5", { -100.0, 100.0, 0.0 }); registerCallback<1445>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents6", { -100.0, 100.0, 0.0 }); registerCallback<1446>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents7", { -100.0, 100.0, 0.0 }); registerCallback<1447>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents8", { -100.0, 100.0, 0.0 }); registerCallback<1448>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents9", { -100.0, 100.0, 0.0 }); registerCallback<1449>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents10", { -100.0, 100.0, 0.0 }); registerCallback<1450>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoTemperCents11", { -100.0, 100.0, 0.0 }); registerCallback<1451>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoLid", { 0.0, 1.0, 0.0 }); registerCallback<1452>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoMicPos", { 0.0, 2.0, 0.0 }); registerCallback<1453>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoAge", { 0.0, 1.0, 0.0 }); registerCallback<1454>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteKey", { 21.0, 108.0, 0.0 }); registerCallback<1455>(p); p.setDefaultValue(60.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb21", { -12.0, 12.0, 0.0 }); registerCallback<1456>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb22", { -12.0, 12.0, 0.0 }); registerCallback<1457>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb23", { -12.0, 12.0, 0.0 }); registerCallback<1458>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb24", { -12.0, 12.0, 0.0 }); registerCallback<1459>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb25", { -12.0, 12.0, 0.0 }); registerCallback<1460>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb26", { -12.0, 12.0, 0.0 }); registerCallback<1461>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb27", { -12.0, 12.0, 0.0 }); registerCallback<1462>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb28", { -12.0, 12.0, 0.0 }); registerCallback<1463>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb29", { -12.0, 12.0, 0.0 }); registerCallback<1464>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb30", { -12.0, 12.0, 0.0 }); registerCallback<1465>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb31", { -12.0, 12.0, 0.0 }); registerCallback<1466>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb32", { -12.0, 12.0, 0.0 }); registerCallback<1467>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb33", { -12.0, 12.0, 0.0 }); registerCallback<1468>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb34", { -12.0, 12.0, 0.0 }); registerCallback<1469>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb35", { -12.0, 12.0, 0.0 }); registerCallback<1470>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb36", { -12.0, 12.0, 0.0 }); registerCallback<1471>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb37", { -12.0, 12.0, 0.0 }); registerCallback<1472>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb38", { -12.0, 12.0, 0.0 }); registerCallback<1473>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb39", { -12.0, 12.0, 0.0 }); registerCallback<1474>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb40", { -12.0, 12.0, 0.0 }); registerCallback<1475>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb41", { -12.0, 12.0, 0.0 }); registerCallback<1476>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb42", { -12.0, 12.0, 0.0 }); registerCallback<1477>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb43", { -12.0, 12.0, 0.0 }); registerCallback<1478>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb44", { -12.0, 12.0, 0.0 }); registerCallback<1479>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb45", { -12.0, 12.0, 0.0 }); registerCallback<1480>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb46", { -12.0, 12.0, 0.0 }); registerCallback<1481>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb47", { -12.0, 12.0, 0.0 }); registerCallback<1482>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb48", { -12.0, 12.0, 0.0 }); registerCallback<1483>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb49", { -12.0, 12.0, 0.0 }); registerCallback<1484>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb50", { -12.0, 12.0, 0.0 }); registerCallback<1485>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb51", { -12.0, 12.0, 0.0 }); registerCallback<1486>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb52", { -12.0, 12.0, 0.0 }); registerCallback<1487>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb53", { -12.0, 12.0, 0.0 }); registerCallback<1488>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb54", { -12.0, 12.0, 0.0 }); registerCallback<1489>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb55", { -12.0, 12.0, 0.0 }); registerCallback<1490>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb56", { -12.0, 12.0, 0.0 }); registerCallback<1491>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb57", { -12.0, 12.0, 0.0 }); registerCallback<1492>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb58", { -12.0, 12.0, 0.0 }); registerCallback<1493>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb59", { -12.0, 12.0, 0.0 }); registerCallback<1494>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb60", { -12.0, 12.0, 0.0 }); registerCallback<1495>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb61", { -12.0, 12.0, 0.0 }); registerCallback<1496>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb62", { -12.0, 12.0, 0.0 }); registerCallback<1497>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb63", { -12.0, 12.0, 0.0 }); registerCallback<1498>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb64", { -12.0, 12.0, 0.0 }); registerCallback<1499>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb65", { -12.0, 12.0, 0.0 }); registerCallback<1500>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb66", { -12.0, 12.0, 0.0 }); registerCallback<1501>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb67", { -12.0, 12.0, 0.0 }); registerCallback<1502>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb68", { -12.0, 12.0, 0.0 }); registerCallback<1503>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb69", { -12.0, 12.0, 0.0 }); registerCallback<1504>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb70", { -12.0, 12.0, 0.0 }); registerCallback<1505>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb71", { -12.0, 12.0, 0.0 }); registerCallback<1506>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb72", { -12.0, 12.0, 0.0 }); registerCallback<1507>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb73", { -12.0, 12.0, 0.0 }); registerCallback<1508>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb74", { -12.0, 12.0, 0.0 }); registerCallback<1509>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb75", { -12.0, 12.0, 0.0 }); registerCallback<1510>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb76", { -12.0, 12.0, 0.0 }); registerCallback<1511>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb77", { -12.0, 12.0, 0.0 }); registerCallback<1512>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb78", { -12.0, 12.0, 0.0 }); registerCallback<1513>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb79", { -12.0, 12.0, 0.0 }); registerCallback<1514>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb80", { -12.0, 12.0, 0.0 }); registerCallback<1515>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb81", { -12.0, 12.0, 0.0 }); registerCallback<1516>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb82", { -12.0, 12.0, 0.0 }); registerCallback<1517>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb83", { -12.0, 12.0, 0.0 }); registerCallback<1518>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb84", { -12.0, 12.0, 0.0 }); registerCallback<1519>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb85", { -12.0, 12.0, 0.0 }); registerCallback<1520>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb86", { -12.0, 12.0, 0.0 }); registerCallback<1521>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb87", { -12.0, 12.0, 0.0 }); registerCallback<1522>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb88", { -12.0, 12.0, 0.0 }); registerCallback<1523>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb89", { -12.0, 12.0, 0.0 }); registerCallback<1524>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb90", { -12.0, 12.0, 0.0 }); registerCallback<1525>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb91", { -12.0, 12.0, 0.0 }); registerCallback<1526>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb92", { -12.0, 12.0, 0.0 }); registerCallback<1527>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb93", { -12.0, 12.0, 0.0 }); registerCallback<1528>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb94", { -12.0, 12.0, 0.0 }); registerCallback<1529>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb95", { -12.0, 12.0, 0.0 }); registerCallback<1530>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb96", { -12.0, 12.0, 0.0 }); registerCallback<1531>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb97", { -12.0, 12.0, 0.0 }); registerCallback<1532>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb98", { -12.0, 12.0, 0.0 }); registerCallback<1533>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb99", { -12.0, 12.0, 0.0 }); registerCallback<1534>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb100", { -12.0, 12.0, 0.0 }); registerCallback<1535>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb101", { -12.0, 12.0, 0.0 }); registerCallback<1536>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb102", { -12.0, 12.0, 0.0 }); registerCallback<1537>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb103", { -12.0, 12.0, 0.0 }); registerCallback<1538>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb104", { -12.0, 12.0, 0.0 }); registerCallback<1539>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb105", { -12.0, 12.0, 0.0 }); registerCallback<1540>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb106", { -12.0, 12.0, 0.0 }); registerCallback<1541>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb107", { -12.0, 12.0, 0.0 }); registerCallback<1542>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteDb108", { -12.0, 12.0, 0.0 }); registerCallback<1543>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents21", { -50.0, 50.0, 0.0 }); registerCallback<1544>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents22", { -50.0, 50.0, 0.0 }); registerCallback<1545>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents23", { -50.0, 50.0, 0.0 }); registerCallback<1546>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents24", { -50.0, 50.0, 0.0 }); registerCallback<1547>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents25", { -50.0, 50.0, 0.0 }); registerCallback<1548>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents26", { -50.0, 50.0, 0.0 }); registerCallback<1549>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents27", { -50.0, 50.0, 0.0 }); registerCallback<1550>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents28", { -50.0, 50.0, 0.0 }); registerCallback<1551>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents29", { -50.0, 50.0, 0.0 }); registerCallback<1552>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents30", { -50.0, 50.0, 0.0 }); registerCallback<1553>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents31", { -50.0, 50.0, 0.0 }); registerCallback<1554>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents32", { -50.0, 50.0, 0.0 }); registerCallback<1555>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents33", { -50.0, 50.0, 0.0 }); registerCallback<1556>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents34", { -50.0, 50.0, 0.0 }); registerCallback<1557>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents35", { -50.0, 50.0, 0.0 }); registerCallback<1558>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents36", { -50.0, 50.0, 0.0 }); registerCallback<1559>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents37", { -50.0, 50.0, 0.0 }); registerCallback<1560>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents38", { -50.0, 50.0, 0.0 }); registerCallback<1561>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents39", { -50.0, 50.0, 0.0 }); registerCallback<1562>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents40", { -50.0, 50.0, 0.0 }); registerCallback<1563>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents41", { -50.0, 50.0, 0.0 }); registerCallback<1564>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents42", { -50.0, 50.0, 0.0 }); registerCallback<1565>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents43", { -50.0, 50.0, 0.0 }); registerCallback<1566>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents44", { -50.0, 50.0, 0.0 }); registerCallback<1567>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents45", { -50.0, 50.0, 0.0 }); registerCallback<1568>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents46", { -50.0, 50.0, 0.0 }); registerCallback<1569>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents47", { -50.0, 50.0, 0.0 }); registerCallback<1570>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents48", { -50.0, 50.0, 0.0 }); registerCallback<1571>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents49", { -50.0, 50.0, 0.0 }); registerCallback<1572>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents50", { -50.0, 50.0, 0.0 }); registerCallback<1573>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents51", { -50.0, 50.0, 0.0 }); registerCallback<1574>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents52", { -50.0, 50.0, 0.0 }); registerCallback<1575>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents53", { -50.0, 50.0, 0.0 }); registerCallback<1576>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents54", { -50.0, 50.0, 0.0 }); registerCallback<1577>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents55", { -50.0, 50.0, 0.0 }); registerCallback<1578>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents56", { -50.0, 50.0, 0.0 }); registerCallback<1579>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents57", { -50.0, 50.0, 0.0 }); registerCallback<1580>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents58", { -50.0, 50.0, 0.0 }); registerCallback<1581>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents59", { -50.0, 50.0, 0.0 }); registerCallback<1582>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents60", { -50.0, 50.0, 0.0 }); registerCallback<1583>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents61", { -50.0, 50.0, 0.0 }); registerCallback<1584>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents62", { -50.0, 50.0, 0.0 }); registerCallback<1585>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents63", { -50.0, 50.0, 0.0 }); registerCallback<1586>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents64", { -50.0, 50.0, 0.0 }); registerCallback<1587>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents65", { -50.0, 50.0, 0.0 }); registerCallback<1588>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents66", { -50.0, 50.0, 0.0 }); registerCallback<1589>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents67", { -50.0, 50.0, 0.0 }); registerCallback<1590>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents68", { -50.0, 50.0, 0.0 }); registerCallback<1591>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents69", { -50.0, 50.0, 0.0 }); registerCallback<1592>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents70", { -50.0, 50.0, 0.0 }); registerCallback<1593>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents71", { -50.0, 50.0, 0.0 }); registerCallback<1594>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents72", { -50.0, 50.0, 0.0 }); registerCallback<1595>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents73", { -50.0, 50.0, 0.0 }); registerCallback<1596>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents74", { -50.0, 50.0, 0.0 }); registerCallback<1597>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents75", { -50.0, 50.0, 0.0 }); registerCallback<1598>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents76", { -50.0, 50.0, 0.0 }); registerCallback<1599>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents77", { -50.0, 50.0, 0.0 }); registerCallback<1600>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents78", { -50.0, 50.0, 0.0 }); registerCallback<1601>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents79", { -50.0, 50.0, 0.0 }); registerCallback<1602>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents80", { -50.0, 50.0, 0.0 }); registerCallback<1603>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents81", { -50.0, 50.0, 0.0 }); registerCallback<1604>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents82", { -50.0, 50.0, 0.0 }); registerCallback<1605>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents83", { -50.0, 50.0, 0.0 }); registerCallback<1606>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents84", { -50.0, 50.0, 0.0 }); registerCallback<1607>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents85", { -50.0, 50.0, 0.0 }); registerCallback<1608>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents86", { -50.0, 50.0, 0.0 }); registerCallback<1609>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents87", { -50.0, 50.0, 0.0 }); registerCallback<1610>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents88", { -50.0, 50.0, 0.0 }); registerCallback<1611>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents89", { -50.0, 50.0, 0.0 }); registerCallback<1612>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents90", { -50.0, 50.0, 0.0 }); registerCallback<1613>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents91", { -50.0, 50.0, 0.0 }); registerCallback<1614>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents92", { -50.0, 50.0, 0.0 }); registerCallback<1615>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents93", { -50.0, 50.0, 0.0 }); registerCallback<1616>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents94", { -50.0, 50.0, 0.0 }); registerCallback<1617>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents95", { -50.0, 50.0, 0.0 }); registerCallback<1618>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents96", { -50.0, 50.0, 0.0 }); registerCallback<1619>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents97", { -50.0, 50.0, 0.0 }); registerCallback<1620>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents98", { -50.0, 50.0, 0.0 }); registerCallback<1621>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents99", { -50.0, 50.0, 0.0 }); registerCallback<1622>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents100", { -50.0, 50.0, 0.0 }); registerCallback<1623>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents101", { -50.0, 50.0, 0.0 }); registerCallback<1624>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents102", { -50.0, 50.0, 0.0 }); registerCallback<1625>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents103", { -50.0, 50.0, 0.0 }); registerCallback<1626>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents104", { -50.0, 50.0, 0.0 }); registerCallback<1627>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents105", { -50.0, 50.0, 0.0 }); registerCallback<1628>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents106", { -50.0, 50.0, 0.0 }); registerCallback<1629>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents107", { -50.0, 50.0, 0.0 }); registerCallback<1630>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteCents108", { -50.0, 50.0, 0.0 }); registerCallback<1631>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard21", { -1.0, 1.0, 0.0 }); registerCallback<1632>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard22", { -1.0, 1.0, 0.0 }); registerCallback<1633>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard23", { -1.0, 1.0, 0.0 }); registerCallback<1634>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard24", { -1.0, 1.0, 0.0 }); registerCallback<1635>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard25", { -1.0, 1.0, 0.0 }); registerCallback<1636>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard26", { -1.0, 1.0, 0.0 }); registerCallback<1637>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard27", { -1.0, 1.0, 0.0 }); registerCallback<1638>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard28", { -1.0, 1.0, 0.0 }); registerCallback<1639>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard29", { -1.0, 1.0, 0.0 }); registerCallback<1640>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard30", { -1.0, 1.0, 0.0 }); registerCallback<1641>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard31", { -1.0, 1.0, 0.0 }); registerCallback<1642>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard32", { -1.0, 1.0, 0.0 }); registerCallback<1643>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard33", { -1.0, 1.0, 0.0 }); registerCallback<1644>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard34", { -1.0, 1.0, 0.0 }); registerCallback<1645>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard35", { -1.0, 1.0, 0.0 }); registerCallback<1646>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard36", { -1.0, 1.0, 0.0 }); registerCallback<1647>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard37", { -1.0, 1.0, 0.0 }); registerCallback<1648>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard38", { -1.0, 1.0, 0.0 }); registerCallback<1649>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard39", { -1.0, 1.0, 0.0 }); registerCallback<1650>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard40", { -1.0, 1.0, 0.0 }); registerCallback<1651>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard41", { -1.0, 1.0, 0.0 }); registerCallback<1652>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard42", { -1.0, 1.0, 0.0 }); registerCallback<1653>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard43", { -1.0, 1.0, 0.0 }); registerCallback<1654>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard44", { -1.0, 1.0, 0.0 }); registerCallback<1655>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard45", { -1.0, 1.0, 0.0 }); registerCallback<1656>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard46", { -1.0, 1.0, 0.0 }); registerCallback<1657>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard47", { -1.0, 1.0, 0.0 }); registerCallback<1658>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard48", { -1.0, 1.0, 0.0 }); registerCallback<1659>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard49", { -1.0, 1.0, 0.0 }); registerCallback<1660>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard50", { -1.0, 1.0, 0.0 }); registerCallback<1661>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard51", { -1.0, 1.0, 0.0 }); registerCallback<1662>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard52", { -1.0, 1.0, 0.0 }); registerCallback<1663>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard53", { -1.0, 1.0, 0.0 }); registerCallback<1664>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard54", { -1.0, 1.0, 0.0 }); registerCallback<1665>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard55", { -1.0, 1.0, 0.0 }); registerCallback<1666>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard56", { -1.0, 1.0, 0.0 }); registerCallback<1667>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard57", { -1.0, 1.0, 0.0 }); registerCallback<1668>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard58", { -1.0, 1.0, 0.0 }); registerCallback<1669>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard59", { -1.0, 1.0, 0.0 }); registerCallback<1670>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard60", { -1.0, 1.0, 0.0 }); registerCallback<1671>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard61", { -1.0, 1.0, 0.0 }); registerCallback<1672>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard62", { -1.0, 1.0, 0.0 }); registerCallback<1673>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard63", { -1.0, 1.0, 0.0 }); registerCallback<1674>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard64", { -1.0, 1.0, 0.0 }); registerCallback<1675>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard65", { -1.0, 1.0, 0.0 }); registerCallback<1676>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard66", { -1.0, 1.0, 0.0 }); registerCallback<1677>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard67", { -1.0, 1.0, 0.0 }); registerCallback<1678>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard68", { -1.0, 1.0, 0.0 }); registerCallback<1679>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard69", { -1.0, 1.0, 0.0 }); registerCallback<1680>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard70", { -1.0, 1.0, 0.0 }); registerCallback<1681>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard71", { -1.0, 1.0, 0.0 }); registerCallback<1682>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard72", { -1.0, 1.0, 0.0 }); registerCallback<1683>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard73", { -1.0, 1.0, 0.0 }); registerCallback<1684>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard74", { -1.0, 1.0, 0.0 }); registerCallback<1685>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard75", { -1.0, 1.0, 0.0 }); registerCallback<1686>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard76", { -1.0, 1.0, 0.0 }); registerCallback<1687>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard77", { -1.0, 1.0, 0.0 }); registerCallback<1688>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard78", { -1.0, 1.0, 0.0 }); registerCallback<1689>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard79", { -1.0, 1.0, 0.0 }); registerCallback<1690>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard80", { -1.0, 1.0, 0.0 }); registerCallback<1691>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard81", { -1.0, 1.0, 0.0 }); registerCallback<1692>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard82", { -1.0, 1.0, 0.0 }); registerCallback<1693>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard83", { -1.0, 1.0, 0.0 }); registerCallback<1694>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard84", { -1.0, 1.0, 0.0 }); registerCallback<1695>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard85", { -1.0, 1.0, 0.0 }); registerCallback<1696>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard86", { -1.0, 1.0, 0.0 }); registerCallback<1697>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard87", { -1.0, 1.0, 0.0 }); registerCallback<1698>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard88", { -1.0, 1.0, 0.0 }); registerCallback<1699>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard89", { -1.0, 1.0, 0.0 }); registerCallback<1700>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard90", { -1.0, 1.0, 0.0 }); registerCallback<1701>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard91", { -1.0, 1.0, 0.0 }); registerCallback<1702>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard92", { -1.0, 1.0, 0.0 }); registerCallback<1703>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard93", { -1.0, 1.0, 0.0 }); registerCallback<1704>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard94", { -1.0, 1.0, 0.0 }); registerCallback<1705>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard95", { -1.0, 1.0, 0.0 }); registerCallback<1706>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard96", { -1.0, 1.0, 0.0 }); registerCallback<1707>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard97", { -1.0, 1.0, 0.0 }); registerCallback<1708>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard98", { -1.0, 1.0, 0.0 }); registerCallback<1709>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard99", { -1.0, 1.0, 0.0 }); registerCallback<1710>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard100", { -1.0, 1.0, 0.0 }); registerCallback<1711>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard101", { -1.0, 1.0, 0.0 }); registerCallback<1712>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard102", { -1.0, 1.0, 0.0 }); registerCallback<1713>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard103", { -1.0, 1.0, 0.0 }); registerCallback<1714>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard104", { -1.0, 1.0, 0.0 }); registerCallback<1715>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard105", { -1.0, 1.0, 0.0 }); registerCallback<1716>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard106", { -1.0, 1.0, 0.0 }); registerCallback<1717>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard107", { -1.0, 1.0, 0.0 }); registerCallback<1718>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("PianoNoteHard108", { -1.0, 1.0, 0.0 }); registerCallback<1719>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("Visores", { 0.0, 99.0, 1.0 }); registerCallback<1720>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 	}
 
 private:

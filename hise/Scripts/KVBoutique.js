@@ -52,7 +52,8 @@ const var BQ = {
 	pnoAcu: -1, busca: "", buscaRes: [], msg: "", msgT: 0, cpu: 0.0,
 	lab: {}, unit: {}, inGrey: false, palco: false, pop: "", popTitle: "", chain: 2,
 	labAll: {}, where: {}, pageParams: [], sum: 0.0, irTop: 0,
-	arp: false, arpAba: 0, arpPasso: -1, arpClip: [], arpG: {}, arpPag: 0, arpGer: 0, arpGro: 0, arpTrava: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], grupo: 0, my: 0, mdbl: false
+	arp: false, arpAba: 0, arpPasso: -1, arpClip: [], arpG: {}, arpPag: 0, arpGer: 0, arpGro: 0, arpTrava: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], grupo: 0, my: 0, mdbl: false,
+	scala: ""
 };
 const var BQ_VERSAO = Engine.getVersion();
 // ---------- ao vivo: o que o motor manda para a tela (o desenho está no fim do arquivo) ----------
@@ -310,7 +311,9 @@ const var BQL = {
 	cab: ["DESL", "SUITCASE", "BRIT 30W", "AMERICANO", "DUO", "COMBO", "PA"],
 	mic: ["LINHA", "DINAMICO", "CONDENS.", "FITA"],
 	revcol: ["NORMAL", "CLARO", "ESCURO", "EXTRA"],
-	onoff: ["OFF", "ON"]
+	onoff: ["OFF", "ON"],
+	temper: ["IGUAL", "WERCKMEISTER III", "VALLOTTI", "KIRNBERGER III", "MESOTONICO", "JUSTA", "PITAGORICA", "SCALA (.SCL)"],
+	pmic: ["DE QUEM TOCA", "DA PLATEIA", "PERTO DAS CORDAS"]
 };
 inline function bqList(name)
 {
@@ -2517,7 +2520,7 @@ inline function bqPagePiano(g)
 	bqHeader(g, ["A", "B"], LAYER.pno, "pno", "",
 		m == 0 ? "Piano acustico: so os blocos dele. Rhodes, Wurli e CP mostram PIANO ELETRICO; Clavinet mostra o D6." :
 		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." :
-		(m >= 8 ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone; RESSONANCIA = cordas soltas e duplex, TAMPO = madeira." :
+		(m >= 8 ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone; RESSONANCIA = cordas soltas e duplex, TAMPO = madeira; abaixo, temperamento, tampa e cada tecla." :
 		"Piano eletrico modelado: o timbre do martelo, do captador e do sino.")));
 	bl.push(["SECAO", sec, {}, "", 0]);
 	if (m == 0)
@@ -2552,6 +2555,18 @@ inline function bqPagePiano(g)
 			local ac = [toq[3], cor[0], cor[1], toq[5]];
 			bl.push(["CORDAS E TAMPO", ac, {}, "", 0]);
 			all = [sec, ep, sol, cal, ac];
+			// temperamento (ou uma escala .scl), tampa, microfone e idade; e a tecla escolhida, nota por nota
+			if (bqHas("PianoTemper"))
+			{
+				local nk = Math.round(bqGet("PianoNoteKey"));
+				local af = [["PianoTemper", "TEMPERAMENTO", "L:temper"], ["PianoTemperKey", "TOM", "L:arptom"], ["PianoLid", "TAMPA", "pct"],
+					["PianoMicPos", "MICROFONE", "L:pmic"], ["PianoAge", "NOVO A VELHO", "pct"]];
+				local nt = [["PianoNoteKey", "TECLA", "nota"], ["PianoNoteDb" + nk, "VOLUME", "dbr"], ["PianoNoteCents" + nk, "AFINACAO", "cent"],
+					["PianoNoteHard" + nk, "DUREZA", "pctb"]];
+				bl.push(["AFINACAO, TAMPA E MICROFONE", af, {}, "", 0]);
+				bl.push(["NOTA POR NOTA", nt, {}, "", 0]);
+				all = [sec, ep, sol, cal, ac, af, nt];
+			}
 		}
 	}
 	plan = bqPlan(bl, x0, BQG.x1, bqAvail(44), 150, 420);
@@ -2560,8 +2575,18 @@ inline function bqPagePiano(g)
 	bqPlanDraw(g, plan, y + BQG.vz + 10);
 	y = BQG.h - 46 - 34;
 	bqBlock(g, x0, y, "CAMADAS A / B (volumes)", [], 0, {collapsed: true, w: 440, key: "pnolay", note: "CLIQUE PARA ABRIR"});
-	bqBlock(g, x0 + 450, y, "MICROFONES E CAMADAS DE FORCA DA AMOSTRA", [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});
-	bqGrey(g, x0 + 450, y, BQG.x1, y + 34, "EM DESENVOLVIMENTO");
+	if (m >= 8 && bqHas("PianoTemper"))
+	{
+		// escala do Scala (.scl, 12 notas): vira o temperamento SCALA
+		bqBlock(g, x0 + 450, y, "ESCALA .SCL: " + (BQ.scala != "" ? BQ.scala : "NENHUMA ABERTA"), [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});
+		local tw = bqTag(g, BQG.x1 - 10, y + 8, "ABRIR .SCL", BQC.acc, true);
+		bqHit(BQG.x1 - 10 - tw, y + 4, BQG.x1 - 10, y + 30, "scala", 0, 0);
+	}
+	else
+	{
+		bqBlock(g, x0 + 450, y, "MICROFONES E CAMADAS DE FORCA DA AMOSTRA", [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});
+		bqGrey(g, x0 + 450, y, BQG.x1, y + 34, "EM DESENVOLVIMENTO");
+	}
 	bqTierPanel(g, "MACROS · PIANO " + ["A", "B"][LAYER.pno] + " (" + bqMacros(all).length + "/8)", bqMacros(all), bqCount(all));
 }
 
@@ -2963,6 +2988,89 @@ inline function bqModelo(p, v, sec)
 	BQ.redo.clear();
 	bqAfterChange();
 }
+// ---------- escala do Scala (.scl) para a cauda e o armário ----------
+// número escrito no .scl ("701.955", "-3.5", "100."): só com parseInt, que o HISE tem
+inline function scalaNum(t)
+{
+	local s = t.trim();
+	local neg = s.indexOf("-") == 0;
+	local p = 0;
+	local a = "";
+	local b = "";
+	local r = 0.0;
+	if (neg || s.indexOf("+") == 0) s = s.substring(1, s.length);
+	p = s.indexOf(".");
+	a = p >= 0 ? s.substring(0, p) : s;
+	b = p >= 0 ? s.substring(p + 1, s.length) : "";
+	r = a.length > 0 ? parseInt(a) : 0;
+	if (b.length > 0) r += parseInt(b) / Math.pow(10, b.length);
+	return neg ? -r : r;
+}
+// lê um .scl: {ok, d} com os 12 desvios (cents, do Dó ao Si, contra o temperamento igual),
+// ou {ok: false, msg} com o motivo de não servir
+inline function scalaLer(txt)
+{
+	local ls = txt.split("\n");
+	local i = 0;
+	local l = "";
+	local k = -1;
+	local n = 0;
+	local c = 0.0;
+	local q = [];
+	local d = [0.0];
+	for (i = 0; i < ls.length; i++)
+	{
+		l = ls[i].trim();
+		if (l.indexOf("!") == 0) continue;
+		k++;
+		if (k == 0) continue;
+		// primeira palavra da linha (o resto pode ser comentário)
+		if (l.indexOf(" ") > 0) l = l.substring(0, l.indexOf(" "));
+		if (l.indexOf("\t") > 0) l = l.substring(0, l.indexOf("\t"));
+		if (k == 1)
+		{
+			n = parseInt(l);
+			if (n != 12) return {ok: false, msg: "o arquivo tem " + n + " notas; so escalas de 12 notas servem no piano"};
+			continue;
+		}
+		if (l == "") continue;
+		if (l.indexOf(".") >= 0) c = scalaNum(l);
+		else
+		{
+			q = l.split("/");
+			if (scalaNum(q[0]) <= 0 || (q.length > 1 && scalaNum(q[1]) <= 0)) return {ok: false, msg: "um intervalo do arquivo nao e um numero"};
+			c = 1200 * Math.log(scalaNum(q[0]) / (q.length > 1 ? scalaNum(q[1]) : 1)) / Math.log(2);
+		}
+		if (d.length < 12) d.push(c - 100 * d.length);
+		else if (Math.abs(c - 1200) > 0.5) return {ok: false, msg: "a escala nao fecha na oitava"};
+	}
+	if (n != 12 || d.length != 12) return {ok: false, msg: "o arquivo tem " + n + " notas; so escalas de 12 notas servem no piano"};
+	for (i = 0; i < 12; i++) if (Math.abs(d[i]) > 100) return {ok: false, msg: "uma nota sai mais de 100 cents do temperamento igual"};
+	return {ok: true, d: d};
+}
+// põe a escala no temperamento SCALA (com desfazer, como qualquer ajuste)
+inline function scalaAplica(txt, nome)
+{
+	local r = scalaLer(txt);
+	local i = 0;
+	if (!r.ok) { bqMsg("ESCALA .SCL: " + r.msg + "."); return false; }
+	for (i = 0; i < 12; i++) bqSet("PianoTemperCents" + i, Math.round(r.d[i] * 100) / 100);
+	bqSet("PianoTemper", 7);
+	BQ.scala = nome.toUpperCase();
+	bqAfterChange();
+	bqMsg("ESCALA .SCL: " + nome + " aberta no temperamento SCALA.");
+	return true;
+}
+inline function bqScalaAbre()
+{
+	FileSystem.browse(FileSystem.getFolder(FileSystem.UserHome), false, "*.scl", function(f)
+	{
+		if (!isDefined(f) || !f.isFile()) return;
+		scalaAplica(f.loadAsString(), f.toString(1));
+		BqPanel.repaint();
+	});
+}
+
 // piano: modelo 0 = o piano da biblioteca (o último acústico, ou o primeiro da lista), 1..6 =
 // modelagens. Vale sempre para a camada A: a B só toca pianos de amostras
 inline function bqPianoModel(m)
@@ -3124,6 +3232,7 @@ inline function bqClick(h, x)
 	if (t.indexOf("ar") == 0 && t.length == 3) { ardClick(t, a, b, x); return; }
 	if (t == "motor") { bqSet("OscMode", a); bqAfterChange(); return; }
 	if (t == "pmodel") { bqPianoModel(a); return; }
+	if (t == "scala") { bqScalaAbre(); return; }
 	if (t == "omodel") { bqModelo("OrganModel", a, "Organ"); return; }
 	if (t == "chain") { BQ.fxChain = a; return; }
 	if (t == "amsec") { BQ.amSec = a; return; }
