@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.51.0 (25/12/2026, PR #PRNUM): leitura de arquivos mais segura, mesmo som
+## 0.51.0 (25/12/2026, PR #160): leitura de arquivos mais segura, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Segunda parte da revisão: os leitores de arquivo (WAV, FLAC, SFZ, Decent Sampler, SoundFont, backups e pacotes da Nord).
 - **Arquivo estragado não trava nem derruba o programa:** um WAV ou FLAC com a taxa de amostragem impossível no cabeçalho, um FLAC que promete mais amostras do que tem, ou um pacote ZIP (.ns4b, .nsmp) que diz ter gigabytes a mais pedia memória sem fim. Agora o arquivo dá erro e o resto continua.
 - **IR longo abre mais rápido:** ao trocar a taxa de um IR de gabinete ou reverb, só a parte que vai ser usada é calculada.
