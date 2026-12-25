@@ -44,6 +44,8 @@ jobs:
         run: node tools/qa/testar-teclado.js
       - name: IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa
         run: node tools/qa/testar-programas.js
+      - name: Sons de fábrica do synth, instrumentos e EXPORTAR / IMPORTAR (.kvsyn)
+        run: node tools/qa/testar-sons-synth.js
       - name: Nenhuma sombra ou brilho dos botões cortado
         run: pip install --quiet --break-system-packages numpy pillow && python3 tools/qa/sombras.py
       - uses: actions/upload-artifact@v6
