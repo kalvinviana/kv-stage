@@ -3267,7 +3267,7 @@ inline function synFmt(it, v)
 	if (f == "table") return om == 1 ? wavetableName(i) : fmtNum(i + 1, 0);
 	if (f == "ctrl") return om == 0 ? SYN_CTRL[Math.round(kvGet("Waveform"))] + " " + fmtTen(v) : fmtTen(v);
 	if (f == "fmpatch") return i < FM_NAMES.length ? FM_NAMES[i] : "Voz " + fmtNum(i + 1, 0);
-	if (f == "fmalg") return fmtNum(i + 1, 0);
+	if (f == "fmalg") return i == 0 ? "DA VOZ" : fmtNum(i, 0); // 0 = o algoritmo da voz; 1..88 = o número
 	return formatValue(it.e, v);
 }
 inline function synVals()

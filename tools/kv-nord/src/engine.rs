@@ -519,7 +519,20 @@ pub const X_PNO_NOTA_TECLA: usize = X_PNO_IDADE + 1;
 pub const X_PNO_NOTA_DB: usize = X_PNO_NOTA_TECLA + 1;
 pub const X_PNO_NOTA_CENTS: usize = X_PNO_NOTA_DB + 88;
 pub const X_PNO_NOTA_DUREZA: usize = X_PNO_NOTA_CENTS + 88;
-pub const NUM_PARAMS: usize = X_PNO_NOTA_DUREZA + 88;
+pub const X_PNO_FIM: usize = X_PNO_NOTA_DUREZA + 88;
+/// FORMAS ESPECTRAIS do FM-X (como as do Montage, `espectro.rs`), um bloco por camada do synth (A
+/// sem prefixo, B/C/D com SynB/SynC/SynD): a forma (0 = a onda da voz, como antes; 1..6 = ALL 1,
+/// ALL 2, ODD 1, ODD 2, RES 1, RES 2), o SKIRT, a RESSONÂNCIA e em que operadores (0 todos,
+/// 1 moduladores, 2 portadoras).
+pub const X_FMX_BASE: usize = X_PNO_FIM;
+pub const FMX_PARAMS: [ParamInfo; 4] = [
+    p("FmxForm", 0.0, crate::espectro::FORMAS as f32, 0.0),
+    p("FmxSkirt", 0.0, (crate::espectro::SKIRTS - 1) as f32, 2.0),
+    p("FmxResonance", 0.0, 1.0, 0.3),
+    p("FmxFormOps", 0.0, 2.0, 0.0),
+];
+pub const FMX_N: usize = FMX_PARAMS.len();
+pub const NUM_PARAMS: usize = X_FMX_BASE + 4 * FMX_N;
 
 /// Temperamentos do PIANO > TEMPERAMENTO (cauda e armário): desvio de cada nota, em cents,
 /// contra a afinação igual, de Dó a Si a partir do tom escolhido. O último (SCALA) usa os 12
@@ -829,7 +842,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("FmPatch", 0.0, 1023.0, 0.0),
     p("FmBright", -24.0, 24.0, 0.0),
     p("FmGrain", 0.0, 1.0, 0.0),
-    p("FmAlgorithm", 0.0, 40.0, 0.0),
+    p("FmAlgorithm", 0.0, crate::fm::ALGORITHMS.len() as f32, 0.0),
     p("PianoTimbre", 0.0, 4.0, 1.0), // Soft, Mid, Bright, Dyno1, Dyno2
     p("PianoDynComp", 0.0, 3.0, 0.0),
     p("PianoTouch", 0.0, 2.0, 1.0), // Light, Medium, Heavy
@@ -943,6 +956,11 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_SYN_TOLER {
             return Some(("SynthVoiceTolerance".into(), 0.0, 1.0, 0.0));
+        }
+        if i >= X_FMX_BASE {
+            let (l, k) = ((i - X_FMX_BASE) / FMX_N, (i - X_FMX_BASE) % FMX_N);
+            let q = &FMX_PARAMS[k];
+            return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
         }
         if i >= X_PNO_TEMPER {
             return Some(match i {
@@ -2179,7 +2197,21 @@ impl KvEngine {
         }
     }
 
+    /// FORMA ESPECTRAL do FM-X da camada `l` (0 = A), com os 4 valores de agora.
+    fn apply_fmx(&mut self, l: usize) {
+        let b = X_FMX_BASE + l * FMX_N;
+        let g = |k: usize| self.shared.get(b + k);
+        let (forma, skirt, res, alvo) = (g(0).round() as u8, g(1).round() as u8, g(2), g(3).round() as u8);
+        let f = if l == 0 { &mut self.fm } else { &mut self.fm_l[l - 1] };
+        f.set_espectro(forma, skirt, res, alvo);
+    }
+
     fn apply_other(&mut self, i: usize, v: f32) {
+        if (X_FMX_BASE..NUM_PARAMS).contains(&i) {
+            let l = (i - X_FMX_BASE) / FMX_N;
+            self.apply_fmx(l);
+            return;
+        }
         if (X_RHODES_VAR..X_OUT_BOOST).contains(&i) {
             self.apply_ep_variant();
             return;
@@ -2496,7 +2528,7 @@ impl KvEngine {
                 self.cp.nota_cents[k] = v;
                 self.cp.afina_corda(k);
             }
-            x if (X_PNO_NOTA_DUREZA..NUM_PARAMS).contains(&x) => self.cp.nota_dureza[x - X_PNO_NOTA_DUREZA] = v,
+            x if (X_PNO_NOTA_DUREZA..X_PNO_FIM).contains(&x) => self.cp.nota_dureza[x - X_PNO_NOTA_DUREZA] = v,
             X_MASTER_MONO => self.mono.mono = v,
             X_MASTER_GRAVE_MONO => self.mono.grave_hz = v,
             X_SYN_TOLER => {
@@ -2894,7 +2926,7 @@ impl KvEngine {
             P_FM_BRIGHT => self.fm.brightness = v,
             P_FM_GRAIN => self.fm.grain = v,
             P_FM_ALGO => {
-                self.fm.algo_override = idx.clamp(0, 40) as u8;
+                self.fm.algo_override = idx.clamp(0, crate::fm::ALGORITHMS.len() as i32) as u8;
                 self.fm.update_algo();
             }
             P_SYN_WARMTH => self.warm[SEC_SYNTH].amount = v,
@@ -4382,6 +4414,44 @@ pub(crate) mod tests {
         e
     }
 
+    #[test]
+    fn forma_espectral_do_fmx_vai_para_a_camada_certa() {
+        for l in 0..4 {
+            let mut e = only(SEC_SYNTH);
+            e.set_param(P_SYN_OSC_MODE, 3.0);
+            let pre = ["", "SynB", "SynC", "SynD"][l];
+            e.set_param(idx(&format!("{pre}FmxForm")), 5.0);
+            e.set_param(idx(&format!("{pre}FmxResonance")), 0.5);
+            render(&mut e, 0.01);
+            for k in 0..4 {
+                let f = if k == 0 { &e.fm } else { &e.fm_l[k - 1] };
+                assert_eq!(f.espectro.ligada(), k == l, "camada {l}: ligou a {k}");
+            }
+            // e desliga de novo com a forma 0
+            e.set_param(idx(&format!("{pre}FmxForm")), 0.0);
+            render(&mut e, 0.01);
+            let f = if l == 0 { &e.fm } else { &e.fm_l[l - 1] };
+            assert!(!f.espectro.ligada());
+        }
+        // a FORMA muda o som do FM-X; o SKIRT sozinho (forma 0) não
+        let toca = |xs: &[(&str, f32)]| {
+            let mut e = only(SEC_SYNTH);
+            e.set_param(P_SYN_OSC_MODE, 3.0);
+            for (n, v) in xs {
+                e.set_param(idx(n), *v);
+            }
+            e.note_on(48, 100);
+            e.note_on(60, 100);
+            render(&mut e, 0.3).0
+        };
+        let antes = toca(&[]);
+        let skirt = toca(&[("FmxSkirt", 7.0), ("FmxResonance", 1.0), ("FmxFormOps", 2.0)]);
+        assert!(antes.iter().zip(&skirt).all(|(a, b)| a.to_bits() == b.to_bits()));
+        let all = toca(&[("FmxForm", 1.0), ("FmxSkirt", 6.0)]);
+        assert!(antes.iter().zip(&all).any(|(a, b)| (a - b).abs() > 1e-3));
+        assert!(all.iter().all(|v| v.is_finite()));
+    }
+
     /// As teclas que soam no FM-X (não soltas).
     fn no_fm(f: &KvFm) -> Vec<u8> {
         let mut v = f.teclas();
@@ -4883,7 +4953,11 @@ pub(crate) mod tests {
         assert_eq!(idx("PianoTemperCents11"), X_PNO_TEMPER_CENTS + 11);
         assert_eq!(idx("PianoNoteDb21"), X_PNO_NOTA_DB);
         assert_eq!(idx("PianoNoteCents108"), X_PNO_NOTA_CENTS + 87);
-        assert_eq!(idx("PianoNoteHard108"), NUM_PARAMS - 1);
+        assert_eq!(idx("PianoNoteHard108"), X_PNO_FIM - 1);
+        // FORMAS ESPECTRAIS do FM-X depois, uma por camada
+        assert_eq!(idx("FmxForm"), X_FMX_BASE);
+        assert_eq!(idx("SynBFmxForm"), X_FMX_BASE + FMX_N);
+        assert_eq!(idx("SynDFmxFormOps"), NUM_PARAMS - 1);
         // o GROUP leva cada ajuste de arpejo ao mesmo ajuste das outras camadas
         for j in 0..ARP_CAMADA_N {
             let a = param_info(arp_indice(0, j)).unwrap().0;

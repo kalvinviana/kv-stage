@@ -194,6 +194,8 @@ if (isDefined(KVP["Fm4Op1Level"]))
 	SYN_LAYER_P["Fm4Feedback"] = 1;
 }
 if (isDefined(KVP["Fm4AntiAlias"])) SYN_LAYER_P["Fm4AntiAlias"] = 1;
+// FM-X: forma espectral dos operadores (como a da Yamaha MONTAGE M), uma por camada
+if (isDefined(KVP["FmxForm"])) for (n in ["FmxForm", "FmxSkirt", "FmxResonance", "FmxFormOps"]) SYN_LAYER_P[n] = 1;
 inline function bqIrName(i)
 {
 	if (i <= 0) return "nenhum (tipo do reverb)";
@@ -294,6 +296,8 @@ const var BQL = {
 	charw: ["VALVULA", "FITA", "TRAFO"],
 	os: ["DESL", "ECO", "MAX"],
 	qual: ["LEVE", "ALTA", "FIEL"],
+	fmxforma: ["DA VOZ", "ALL 1", "ALL 2", "ODD 1", "ODD 2", "RES 1", "RES 2"],
+	fmxops: ["TODOS", "MODULADORES", "PORTADORAS"],
 	vocsrc: ["VOGAIS", "MIC"],
 	micin: ["1+2", "SO 1", "SO 2"],
 	clavp: ["AD", "AC", "BC", "BD"],
@@ -1648,6 +1652,11 @@ inline function bqPageSynthSom(g)
 	// a tabela só muda o som destes motores
 	if (om == 14 || om == 16 || om == 17 || om == 18 || om == 20) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
 	bl.push(["OSCILADOR", osc, {}, "", 0]);
+	// FM-X: a forma de onda de cada operador (DA VOZ = a da voz, como antes); SKIRT abre os
+	// harmônicos, RESSONANCIA leva o pico das formas RES, OPERADORES diz em quais vale
+	if (om == 3 && bqHas("FmxForm"))
+		bl.push(["FORMA ESPECTRAL", [["FmxForm", "FORMA", "L:fmxforma"], ["FmxSkirt", "SKIRT", "int"], ["FmxResonance", "RESSONANCIA", "pct"],
+			["FmxFormOps", "OPERADORES", "L:fmxops"]], {}, "", 0]);
 	if (isAn) bl.push(["OSC 2 / SUB / RUIDO", BQI_OSC2, {}, "", 0]);
 	else bl.push(["RUIDO", [["NoiseLevel", "RUIDO", "pct"], ["EnvOscCtrl", "ENV NO CTRL", "pctb"]], {}, "", 0]);
 	bl.push(["FILTRO 1", BQI_FILT, {}, "", 0]);

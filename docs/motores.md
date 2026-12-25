@@ -27,7 +27,7 @@ números ficam uns 1,2 vez maiores. A tabela completa, com os efeitos, está em 
 | 0 | ANALOG | serra, super serra, pulso, triângulo e seno com polyBLEP; unison até 4 com DETUNE | um modelo de circuito de um synth específico (Minimoog, Prophet...). Desde a 0.26.0 as bordas usam o polyBLEP de 4 pontos; o salto do SYNC ainda não tem correção própria (serrilha mais que a serra) | 0,34% |
 | 1 | WAVETABLE | 64 tabelas geradas pelo KV (8 famílias x 8), 8 quadros cada, sem serrilhado; OSC CTRL percorre os quadros; tabelas do usuário em `Biblioteca\Wavetables` | um editor de wavetables nem um Serum: 8 quadros por tabela, passagem linear entre eles (a cúbica é item da Fase 1) | 0,34% |
 | 2 | FM 2 op | portadora + moduladora em seno; a forma escolhe a razão (1, 2, 3, 0,5 ou 3,5); OSC CTRL = índice | FM com envelopes por operador ou realimentação (é um "FM de um botão") | 0,33% |
-| 3 | FM-X | 8 operadores: os 32 algoritmos do DX7 e 8 do KV; abre os patches de DX7 (`FmPatch`); `FmAlgorithm` troca o algoritmo | o chip do DX7: a opção GRÃO imita o conversor de 12 bits e as tabelas de seno, mas o cálculo é o do KV | 0,34% |
+| 3 | FM-X | 8 operadores: os 32 algoritmos do DX7 e 56 do KV (88, a mesma quantidade do FM-X da Yamaha MONTAGE M, mas desenhados aqui); abre os patches de DX7 (`FmPatch`); `FmAlgorithm` troca o algoritmo. FORMA ESPECTRAL por camada (`FmxForm`, `FmxSkirt`, `FmxResonance`, `FmxFormOps`): ALL 1/2, ODD 1/2 e RES 1/2, a técnica do FM-X da MONTAGE M com ondas calculadas pelo KV, sem serrilhado, em todos os operadores, só nos moduladores ou só nas portadoras | o chip do DX7: a opção GRÃO imita o conversor de 12 bits e as tabelas de seno, mas o cálculo é o do KV | 0,34% |
 | 4 | PHASE DIST | Casio CZ: serra, quadrada, pulso, senoide dupla e ressonante; OSC CTRL = DCW | o CZ com os envelopes de 8 segmentos do DCW e do DCA; o DCW aqui é o OSC CTRL, que o envelope move pelo `EnvOscCtrl`. Desde a 0.24.0 a subida não fica mais curta que 4 amostras e a ressonância para abaixo de 0,4 da taxa (o CZ original serrilha nas notas agudas; o KV não) | 0,31% |
 | 5 | ADITIVO | 32 parciais (todos, ímpares, órgão, sino, coral); OSC CTRL = brilho | síntese aditiva com envelope por parcial (K5, Kawai) nem ressíntese de amostras | 0,62% |
 | 6 | GRANULAR | nuvem de grãos de fontes internas (vozes, vidro, cordas, ar) ou de `kvnord\granular.wav`; OSC CTRL = espalhamento | um granular de estúdio: uns 30 grãos por segundo, de 50 a 150 ms, sem controle de densidade nem de tamanho | 0,38% |
@@ -84,5 +84,6 @@ do som é serrilhado, em dB abaixo do sinal (mais negativo = melhor; -80 dB ou m
 
 Cada mudança de som é uma PR só, com o `kv-golden` acusando a diferença de propósito, o `kv-aliasing`
 e o `kv-bench` medidos antes e depois, e o Kalvin ouvindo no PC antes de juntar. Desde a 0.19.1 o
-`kv-golden` tem um cenário por algoritmo do FM-X (40) e do FM 4 op (8), mais os 7 conjuntos de formas
-do FM 4 op, para uma mudança no FM não alterar outro algoritmo sem querer.
+`kv-golden` tem um cenário por algoritmo do FM-X (40, e os 88 desde a 0.54.0, com as formas
+espectrais) e do FM 4 op (8), mais os 7 conjuntos de formas do FM 4 op, para uma mudança no FM não
+alterar outro algoritmo sem querer.

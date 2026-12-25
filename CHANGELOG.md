@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.55.0 (25/12/2026, PR #NUMERO): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos
+- Pedido do Kalvin (25/12): "MOTORES DA YAMAHA MONTAGE X". A Yamaha não tem um "Montage X"; o mais novo é a MONTAGE M, com três motores: AWM2 (amostras), FM-X (8 operadores) e AN-X (analógico virtual). Esta é a primeira parte: o que faltava no FM-X. Só a técnica: nenhuma amostra, timbre, lista ou desenho da Yamaha.
+- **FORMA ESPECTRAL (BOUTIQUE > SYNTH · SOM, motor FM-X 8 OP):** cada operador pode trocar o seno por ALL 1 ou ALL 2 (todos os harmônicos), ODD 1 ou ODD 2 (só os ímpares), RES 1 ou RES 2 (um pico de harmônicos, como uma ressonância). SKIRT (0 a 7) abre os harmônicos; RESSONANCIA leva o pico das formas RES para o agudo; OPERADORES escolhe se a forma vale em todos, só nos moduladores ou só nas portadoras. As ondas são calculadas pelo KV, sem serrilhado no agudo. Uma por camada (A a D). DA VOZ, o padrão, é o som de antes.
+- **88 algoritmos:** os 32 do DX7, os 8 do KV e 48 novos desenhados aqui (pilhas com portadoras soltas, duas e três pilhas, vários moduladores numa portadora, um modulador em várias, diamantes e quase aditivo). É a mesma quantidade da MONTAGE M, sem copiar a lista da Yamaha.
+- **EDITAR > FM-X:** o ALGORITMO mostra DA VOZ no 0 e o número certo nos outros (antes mostrava um a mais).
+- **Som:** os 3265 sons antigos iguais bit a bit; 101 cenários novos no kv-golden (os 48 algoritmos, cada forma em cada grupo de operadores, SKIRT, RESSONANCIA, algoritmos com forma, camadas B, C e D, e trocas com o som tocando). As vozes juntas (SIMD) dão o mesmo som de uma por vez, bit a bit.
+- **No PC:** precisa recompilar o nó (16 parâmetros novos e a faixa do ALGORITMO cresceu de 40 para 88) e exportar o `.exe`. O comando único faz tudo.
+
 ## 0.54.0 (25/12/2026, PR #164): pastas organizadas, mesmo som
 - Pedido do Kalvin (25/12): "aquilo que estiver desorganizado arrume". Quinta parte da revisão: o que não é mais usado foi para `arquivo/`.
 - **Para o `arquivo/`:** o gerador antigo do painel (`tools/layout-gen`), o protótipo dos macros do pacote V4 (`layout/macros-v4`) e a cópia da pasta `kvnord` do PC de 22/12 (estava na raiz e o programa não lê dali). O `arquivo/LEIA-ME.md` diz o que é cada um.

@@ -266,7 +266,7 @@ const fn algo(links: &[(u8, u8)], carriers: &[u8], fb: (u8, u8)) -> Algo {
     Algo { mods, carriers: b(carriers), fb: (fb.0 - 1, fb.1 - 1) }
 }
 
-pub const ALGORITHMS: [Algo; 40] = [
+pub const ALGORITHMS: [Algo; 88] = [
     // ---- DX7 (1..32) ----
     algo(&[(2, 1), (4, 3), (5, 4), (6, 5)], &[1, 3], (6, 6)),
     algo(&[(2, 1), (4, 3), (5, 4), (6, 5)], &[1, 3], (2, 2)),
@@ -317,6 +317,105 @@ pub const ALGORITHMS: [Algo; 40] = [
     algo(&[], &[1, 2, 3, 4, 5, 6, 7, 8], (8, 8)),
     // 40: duas pilhas de 3 + dois de ataque
     algo(&[(2, 1), (3, 2), (5, 4), (6, 5), (8, 7)], &[1, 4, 7], (3, 3)),
+    // ---- KV, 8 operadores (41..88): o FM-X do Montage tem 88; estes são desenhados aqui, em famílias
+    // (pilhas, pilhas com portadoras soltas, vários modulam um, um modula vários, galhos e quase
+    // aditivos), sem copiar a lista da Yamaha. Todo modulador tem número maior que o modulado.
+    // 41: pilha de 2 + 6 portadoras soltas
+    algo(&[(2, 1)], &[1, 3, 4, 5, 6, 7, 8], (2, 2)),
+    // 42: pilha de 3 + 5 portadoras soltas
+    algo(&[(2, 1), (3, 2)], &[1, 4, 5, 6, 7, 8], (3, 3)),
+    // 43: pilha de 4 + 4 portadoras soltas
+    algo(&[(2, 1), (3, 2), (4, 3)], &[1, 5, 6, 7, 8], (4, 4)),
+    // 44: pilha de 5 + 3 portadoras soltas
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 4)], &[1, 6, 7, 8], (5, 5)),
+    // 45: pilha de 6 + 2 portadoras soltas
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 4), (6, 5)], &[1, 7, 8], (6, 6)),
+    // 46: pilha de 7 + 1 portadoras soltas
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 4), (6, 5), (7, 6)], &[1, 8], (7, 7)),
+    // 47: pilha de 5 e pilha de 3
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 4), (7, 6), (8, 7)], &[1, 6], (5, 5)),
+    // 48: pilha de 6 e par
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 4), (6, 5), (8, 7)], &[1, 7], (6, 6)),
+    // 49: duas pilhas de 3 + 2 portadoras
+    algo(&[(2, 1), (3, 2), (5, 4), (6, 5)], &[1, 4, 7, 8], (6, 6)),
+    // 50: três pares + 2 portadoras
+    algo(&[(2, 1), (4, 3), (6, 5)], &[1, 3, 5, 7, 8], (6, 6)),
+    // 51: pilha de 4 e dois pares
+    algo(&[(2, 1), (3, 2), (4, 3), (6, 5), (8, 7)], &[1, 5, 7], (4, 4)),
+    // 52: pilha de 4, pilha de 3 + 1
+    algo(&[(2, 1), (3, 2), (4, 3), (6, 5), (7, 6)], &[1, 5, 8], (7, 7)),
+    // 53: pilha de 5, par + 1
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 4), (7, 6)], &[1, 6, 8], (5, 5)),
+    // 54: dois modulam um + 5 portadoras
+    algo(&[(2, 1), (3, 1)], &[1, 4, 5, 6, 7, 8], (3, 3)),
+    // 55: três modulam um + 4 portadoras
+    algo(&[(2, 1), (3, 1), (4, 1)], &[1, 5, 6, 7, 8], (4, 4)),
+    // 56: quatro modulam um + 3 portadoras
+    algo(&[(2, 1), (3, 1), (4, 1), (5, 1)], &[1, 6, 7, 8], (5, 5)),
+    // 57: sete modulam um
+    algo(&[(2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (7, 1), (8, 1)], &[1], (8, 8)),
+    // 58: dois modulam um, três vezes
+    algo(&[(2, 1), (3, 1), (5, 4), (6, 4), (8, 7)], &[1, 4, 7], (3, 3)),
+    // 59: um modula duas + 5 portadoras
+    algo(&[(3, 1), (3, 2)], &[1, 2, 4, 5, 6, 7, 8], (3, 3)),
+    // 60: um modula três + 4 portadoras
+    algo(&[(4, 1), (4, 2), (4, 3)], &[1, 2, 3, 5, 6, 7, 8], (4, 4)),
+    // 61: pilha de 4 modula quatro
+    algo(&[(5, 1), (5, 2), (5, 3), (5, 4), (6, 5), (7, 6), (8, 7)], &[1, 2, 3, 4], (8, 8)),
+    // 62: um modula sete
+    algo(&[(8, 1), (8, 2), (8, 3), (8, 4), (8, 5), (8, 6), (8, 7)], &[1, 2, 3, 4, 5, 6, 7], (8, 8)),
+    // 63: dois modulam três cada
+    algo(&[(4, 1), (4, 2), (4, 3), (8, 5), (8, 6), (8, 7)], &[1, 2, 3, 5, 6, 7], (4, 4)),
+    // 64: pilha de 3 com dois no topo + 3 portadoras
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 3)], &[1, 6, 7, 8], (5, 5)),
+    // 65: losango + 4 portadoras
+    algo(&[(2, 1), (3, 1), (4, 2), (4, 3)], &[1, 5, 6, 7, 8], (4, 4)),
+    // 66: dois losangos
+    algo(&[(2, 1), (3, 1), (4, 2), (4, 3), (6, 5), (7, 5), (8, 6), (8, 7)], &[1, 5], (8, 8)),
+    // 67: losango com pilha em cima
+    algo(&[(2, 1), (3, 1), (4, 2), (4, 3), (5, 4), (6, 5), (7, 6), (8, 7)], &[1], (8, 8)),
+    // 68: pilha de 4 com um em cada degrau
+    algo(&[(2, 1), (3, 2), (4, 3), (5, 1), (6, 2), (7, 3)], &[1, 8], (4, 4)),
+    // 69: árvore
+    algo(&[(2, 1), (3, 1), (4, 2), (5, 2), (6, 3), (7, 3)], &[1, 8], (7, 7)),
+    // 70: um modula duas e tem pilha
+    algo(&[(3, 1), (3, 2), (4, 3), (5, 4)], &[1, 2, 6, 7, 8], (5, 5)),
+    // 71: um modula dois degraus + 4 portadoras
+    algo(&[(2, 1), (3, 2), (3, 1)], &[1, 4, 5, 6, 7, 8], (3, 3)),
+    // 72: pilha de 3, o do topo também na portadora
+    algo(&[(2, 1), (3, 2), (4, 3), (4, 1)], &[1, 5, 6, 7, 8], (4, 4)),
+    // 73: três pares com um em cima de todos
+    algo(&[(2, 1), (4, 3), (6, 5), (7, 2), (7, 4), (7, 6)], &[1, 3, 5, 8], (7, 7)),
+    // 74: pilha de 6 modula duas
+    algo(&[(3, 1), (3, 2), (4, 3), (5, 4), (6, 5), (7, 6), (8, 7)], &[1, 2], (8, 8)),
+    // 75: três modulam um, pilha de 4
+    algo(&[(2, 1), (3, 1), (4, 1), (6, 5), (7, 6), (8, 7)], &[1, 5], (8, 8)),
+    // 76: par modula três portadoras e par solto
+    algo(&[(5, 1), (5, 2), (5, 3), (6, 5), (8, 7)], &[1, 2, 3, 4, 7], (6, 6)),
+    // 77: duas pilhas de 2 modulam a mesma + 3 portadoras
+    algo(&[(2, 1), (3, 2), (4, 1), (5, 4)], &[1, 6, 7, 8], (3, 3)),
+    // 78: pilha de 3, dois pares e uma solta
+    algo(&[(2, 1), (3, 2), (5, 4), (7, 6)], &[1, 4, 6, 8], (3, 3)),
+    // 79: pilha que se divide em duas + 2 portadoras
+    algo(&[(3, 1), (4, 2), (5, 3), (5, 4), (6, 5)], &[1, 2, 7, 8], (6, 6)),
+    // 80: par, pilha de 4 e duas soltas
+    algo(&[(2, 1), (4, 3), (5, 4), (6, 5)], &[1, 3, 7, 8], (6, 6)),
+    // 81: duas soltas e pilha de 6
+    algo(&[(4, 3), (5, 4), (6, 5), (7, 6), (8, 7)], &[1, 2, 3], (8, 8)),
+    // 82: pilha de 5 modula três
+    algo(&[(4, 1), (4, 2), (4, 3), (5, 4), (6, 5), (7, 6), (8, 7)], &[1, 2, 3], (8, 8)),
+    // 83: 7 portadoras, uma com modulador
+    algo(&[(8, 1)], &[1, 2, 3, 4, 5, 6, 7], (8, 8)),
+    // 84: 6 portadoras, duas com modulador
+    algo(&[(7, 1), (8, 2)], &[1, 2, 3, 4, 5, 6], (8, 8)),
+    // 85: 5 portadoras, três com modulador
+    algo(&[(6, 1), (7, 2), (8, 3)], &[1, 2, 3, 4, 5], (8, 8)),
+    // 86: 4 portadoras, uma com pilha de 4
+    algo(&[(5, 1), (6, 5), (7, 6), (8, 7)], &[1, 2, 3, 4], (8, 8)),
+    // 87: 3 portadoras com pilhas de 2, 2 e 1
+    algo(&[(4, 1), (5, 4), (6, 2), (7, 6), (8, 3)], &[1, 2, 3], (7, 7)),
+    // 88: 2 portadoras com pilhas de 3
+    algo(&[(3, 1), (4, 3), (5, 4), (6, 2), (7, 6), (8, 7)], &[1, 2], (5, 5)),
 ];
 
 // ---------------- tabelas do DX7 ----------------
@@ -532,7 +631,7 @@ pub struct KvFm {
     pub brightness: f32,
     /// 0 = limpo; 1 = conversor de 12 bits e seno de baixa resolução, como o DX7
     pub grain: f32,
-    /// 0 = do patch; 1..40 = troca o algoritmo
+    /// 0 = do patch; 1..88 = troca o algoritmo
     pub algo_override: u8,
     pub sustain: bool,
     sustained: [bool; MAX_VOICES],
@@ -542,6 +641,11 @@ pub struct KvFm {
     /// SOBREAMOSTRAGEM: 1 ou 2 quadros internos por quadro de saída
     os: u8,
     down2: crate::oversample::Down2,
+    /// FORMA ESPECTRAL (como as do FM-X do Montage, `espectro.rs`): desligada = a onda da voz
+    pub(crate) espectro: crate::espectro::Escolha,
+    /// em que operadores: 0 = todos, 1 = só os moduladores, 2 = só as portadoras
+    espectro_alvo: u8,
+    tab_esp: &'static [f32],
 }
 
 impl KvFm {
@@ -570,6 +674,28 @@ impl KvFm {
             base_sr: sample_rate,
             os: 1,
             down2: Default::default(),
+            espectro: Default::default(),
+            espectro_alvo: 0,
+            tab_esp: crate::espectro::tabelas(),
+        }
+    }
+
+    /// FORMA ESPECTRAL: `forma` 0 = a onda da voz (como antes), 1..=6 = ALL 1, ALL 2, ODD 1, ODD 2,
+    /// RES 1, RES 2; `skirt` 0..7; `res` 0..1; `alvo` 0 = todos, 1 = moduladores, 2 = portadoras.
+    pub fn set_espectro(&mut self, forma: u8, skirt: u8, res: f32, alvo: u8) {
+        self.espectro = crate::espectro::Escolha::nova(forma, skirt, res);
+        self.espectro_alvo = alvo.min(2);
+    }
+
+    /// Operadores que leem a forma espectral (máscara de bits).
+    fn espectro_ops(&self) -> u8 {
+        if !self.espectro.ligada() {
+            return 0;
+        }
+        match self.espectro_alvo {
+            1 => !self.algo.carriers,
+            2 => self.algo.carriers,
+            _ => 0xFF,
         }
     }
 
@@ -825,6 +951,7 @@ impl KvFm {
         let bright = self.brightness;
         let n_car = algo.carriers.count_ones().max(1) as f32;
         let car_gain = 0.14 / n_car.sqrt();
+        let (esp, esp_ops, tab) = (self.espectro, self.espectro_ops(), self.tab_esp);
         let mut sum = 0.0f32;
         for v in self.voices.iter_mut() {
             if !v.active {
@@ -870,7 +997,7 @@ impl KvFm {
                 if i == algo.fb.1 as usize && fb_amt > 0.0 {
                     m += fb_amt * (v.fb_hist[0] + v.fb_hist[1]) * 0.5 / TAU;
                 }
-                let mut s = wave(op.wave, ph + m);
+                let mut s = if esp_ops >> i & 1 == 1 { crate::espectro::onda(tab, &esp, ph + m, inc) } else { wave(op.wave, ph + m) };
                 if grain > 0.0 {
                     // seno do DX7: tabela de 12 bits na fase e saída de ~14 bits
                     let q = (s * 8192.0).round() / 8192.0;
@@ -1051,10 +1178,79 @@ mod tests {
     }
 
     #[test]
+    fn algoritmos_todos_diferentes_e_sem_operador_perdido() {
+        assert_eq!(ALGORITHMS.len(), 88);
+        for (i, a) in ALGORITHMS.iter().enumerate() {
+            for (j, b) in ALGORITHMS[..i].iter().enumerate() {
+                let igual = a.mods == b.mods && a.carriers == b.carriers && a.fb == b.fb;
+                assert!(!igual, "algoritmos {} e {} iguais", j + 1, i + 1);
+            }
+            assert!(a.carriers != 0, "algoritmo {} sem portadora", i + 1);
+            if i >= 40 {
+                // os novos: cada operador sai no som ou modula outro, e modulador > modulado
+                let moduladores = a.mods.iter().fold(0u8, |m, x| m | x);
+                assert_eq!(moduladores | a.carriers, 0xFF, "algoritmo {}", i + 1);
+                for (t, &m) in a.mods.iter().enumerate() {
+                    assert!(m & ((2u8 << t) - 1) == 0, "algoritmo {}: modulador abaixo do operador {}", i + 1, t + 1);
+                }
+            }
+        }
+    }
+
+    /// Um acorde de 2 segundos com a forma espectral `forma`.
+    fn com_espectro(forma: u8, skirt: u8, res: f32, alvo: u8, alg: u8) -> Vec<f32> {
+        let mut fm = KvFm::new(48_000.0);
+        fm.set_patch(presets()[1]);
+        fm.algo_override = alg;
+        fm.update_algo();
+        fm.set_espectro(forma, skirt, res, alvo);
+        for n in [48, 55, 64] {
+            fm.note_on(n, 100);
+        }
+        render(&mut fm, 48_000)
+    }
+
+    #[test]
+    fn forma_espectral_desligada_e_o_som_de_antes() {
+        let antes = com_espectro(0, 0, 0.0, 0, 0);
+        for (sk, res, alvo) in [(7, 1.0, 0), (3, 0.4, 1), (0, 0.0, 2)] {
+            let x = com_espectro(0, sk, res, alvo, 0);
+            assert!(x.iter().zip(&antes).all(|(a, b)| a.to_bits() == b.to_bits()));
+        }
+    }
+
+    #[test]
+    fn formas_espectrais_mudam_o_som_e_ficam_finitas() {
+        let antes = com_espectro(0, 0, 0.0, 0, 0);
+        for forma in 1..=6u8 {
+            for alvo in 0..3u8 {
+                let x = com_espectro(forma, 4, 0.5, alvo, 0);
+                assert!(x.iter().all(|v| v.is_finite() && v.abs() < 4.0), "forma {forma} alvo {alvo}");
+                let dif: f32 = x.iter().zip(&antes).map(|(a, b)| (a - b).abs()).sum();
+                assert!(dif > 1.0, "forma {forma} alvo {alvo} não mudou o som");
+            }
+        }
+        // nos 88 algoritmos, com todas as formas
+        for alg in 1..=88u8 {
+            let x = com_espectro(1 + alg % 6, alg % 8, (alg % 5) as f32 / 4.0, alg % 3, alg);
+            assert!(x.iter().all(|v| v.is_finite() && v.abs() < 4.0), "algoritmo {alg}");
+        }
+    }
+
+    #[test]
+    fn all_na_portadora_soa_mais_brilhante_que_o_seno() {
+        // só portadoras (algoritmo 39, aditivo): ALL 1 com saia aberta tem mais agudos
+        let seno = com_espectro(0, 0, 0.0, 0, 39);
+        let all = com_espectro(1, 7, 0.0, 2, 39);
+        let agudo = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f32>() / x.iter().map(|v| v.abs()).sum::<f32>();
+        assert!(agudo(&all[4800..]) > 1.5 * agudo(&seno[4800..]));
+    }
+
+    #[test]
     fn all_presets_and_algorithms_are_finite_and_release() {
         let mut fm = KvFm::new(48_000.0);
         for p in presets() {
-            for a in 0..40u8 {
+            for a in 0..ALGORITHMS.len() as u8 {
                 fm.set_patch(p);
                 fm.algo_override = a + 1;
                 fm.update_algo();

@@ -366,6 +366,36 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         }
         v.push((format!("troca_pno_m{nm}_afinacao"), b));
     }
+    // FM-X como o da Yamaha MONTAGE M (técnica, sem copiar timbre): os 48 algoritmos novos (41-88)
+    // e as formas espectrais (ALL 1/2, ODD 1/2, RES 1/2) com SKIRT e RESONANCE, em todos os
+    // operadores, só nos moduladores e só nas portadoras, em algoritmos diferentes, nas camadas
+    // B, C e D e trocando com o som tocando
+    let fmx = ("OscMode", 3.0f32);
+    for a in 41..89 { add(&mut v, format!("syn_fmx_alg{a}"), only("Synth"), &[fmx, ("FmAlgorithm", a as f32)]); }
+    for f in 1..7u8 { for alvo in 0..3u8 {
+        add(&mut v, format!("syn_fmx_forma{f}_ops{alvo}"), only("Synth"), &[fmx, ("FmxForm", f32::from(f)), ("FmxFormOps", f32::from(alvo)), rot(7)]);
+    }}
+    for (f, s) in [(1u8, 0u8), (1, 7), (2, 0), (2, 7), (3, 5), (4, 6), (5, 0), (5, 7), (6, 4)] {
+        add(&mut v, format!("syn_fmx_forma{f}_skirt{s}"), only("Synth"), &[fmx, ("FmxForm", f32::from(f)), ("FmxSkirt", f32::from(s)), rot(3)]);
+    }
+    for f in [5u8, 6] { for r in [0.0f32, 0.5, 1.0] {
+        add(&mut v, format!("syn_fmx_forma{f}_res{r}"), only("Synth"), &[fmx, ("FmxForm", f32::from(f)), ("FmxResonance", r), rot(7)]);
+    }}
+    for a in [1u8, 5, 32, 39, 47, 63, 80, 88] {
+        add(&mut v, format!("syn_fmx_alg{a}_forma2"), only("Synth"), &[fmx, ("FmAlgorithm", f32::from(a)), ("FmxForm", 2.0), ("FmxFormOps", 1.0), rot(7)]);
+    }
+    // nas camadas B, C e D (cada uma sozinha): a RESONANCE só vale nas formas RES
+    for (c, f, r) in [("B", 5.0f32, Some(0.8f32)), ("C", 4.0, None), ("D", 6.0, Some(1.0))] {
+        let mut b = only("Synth");
+        for (k, x) in [("SynthLayerAOn".to_string(), 0.0), (format!("SynthLayer{c}On"), 1.0), (format!("Syn{c}OscMode"), 3.0), (format!("Syn{c}FmAlgorithm"), 60.0),
+            (format!("Syn{c}FmxForm"), f), (format!("Syn{c}FmxSkirt"), 5.0), (format!("Syn{c}FmxFormOps"), 1.0)] { b.push((k, x)); }
+        if let Some(r) = r { b.push((format!("Syn{c}FmxResonance"), r)); }
+        b.push((ROTEIRO.into(), 7.0));
+        v.push((format!("syn_fmx_camada{}_forma{f}", c.to_lowercase()), b));
+    }
+    troca(&mut v, "fmx_formas", &[fmx, rot(7)], &fila("FmxForm", &[0, 1, 3, 5, 2, 4, 6, 0], 0.3));
+    troca(&mut v, "fmx_skirt_res", &[fmx, ("FmxForm", 5.0), rot(7)], &[("FmxSkirt", 0.3, 7.0), ("FmxResonance", 0.7, 1.0), ("FmxFormOps", 1.1, 2.0), ("FmxSkirt", 1.5, 0.0), ("FmxResonance", 1.9, 0.0)]);
+    troca(&mut v, "fmx_algoritmos_novos", &[fmx, ("FmxForm", 1.0), rot(7)], &fila("FmAlgorithm", &[41, 52, 64, 70, 77, 85, 88, 3], 0.28));
     v
 }
 
