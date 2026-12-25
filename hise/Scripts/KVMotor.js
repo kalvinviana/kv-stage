@@ -4609,7 +4609,7 @@ inline function synImportDone(n, nome)
 	EditPanel.data.info = n > 0 ? fmtNum(n, 0) + (n == 1 ? " som importado" : " sons importados") + " de " + nome + " (em Meus sons)" : "Nenhum som do KV Stage em " + nome;
 	EditPanel.repaint();
 }
-// .syx de outros instrumentos (0.53.0): o motor lê o Juno-106 e o Prophet-5 Rev 4 e grava o
+// .syx de outros instrumentos (0.54.0): o motor lê o Juno-106 e o Prophet-5 Rev 4 e grava o
 // Juno-106 e a voz do DX7 (pedidos "SCAN|SYX|", "SCAN|JUNO|", "SCAN|DX7|"; resposta em
 // kvnord\syx.json com o token do pedido). Formatos em docs/syx-formatos.md.
 const var SYX_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/syx.json");

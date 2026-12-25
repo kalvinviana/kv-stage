@@ -116,7 +116,7 @@ module.exports = async ({ cfg, disco, recomecar, passar }) => {
   // nome com barra vira nome de arquivo
   ok(app.eval('synFileName("Mono/Poly: A")') == 'Mono-Poly- A', 'nome de arquivo sem caracteres proibidos');
 
-  // .syx (0.53.0): IMPORTAR pede ao motor, que responde em kvnord\\syx.json com o token
+  // .syx (0.54.0): IMPORTAR pede ao motor, que responde em kvnord\\syx.json com o token
   const PEDIDO = 'C:/KV/KVStage/kvnord/piano.txt', RESP = 'C:/KV/KVStage/kvnord/syx.json';
   const resposta = fs.readFileSync(path.join(__dirname, 'dados/syx-resposta.json'), 'utf8');
   const nu2 = app.eval('SOUND_USER.syn.length');
