@@ -563,7 +563,7 @@ fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
         b.push(rot(7));
         v.push((format!("cob_epoca_{nome}_alta_maxima"), b));
     }
-    // --- qualidade FIEL (0.44.0): os mesmos acordes, com a saturação dentro do laço; mais 3 na
+    // --- qualidade FIEL (0.46.0): os mesmos acordes, com a saturação dentro do laço; mais 3 na
     // SOBREAMOSTRAGEM MÁXIMA e 2 bem fortes, onde a FIEL mais se afasta da ALTA
     for (t, nome) in epoca {
         let mut b = so("Synth");

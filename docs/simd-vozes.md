@@ -280,7 +280,7 @@ anotava a temperatura. Desde então o `Testar-KV.ps1` anota.
 - **Filtros de época** (SEM, IR3109, MS-20, CS-80, SSM, CEM, DIODO, ARP, DIGITAL), em LEVE e ALTA: todas as
   vozes juntas desde a 0.43.0 (`vcascade` e `vsvf2` em `simd.rs`). Antes eram uma voz por vez dentro do grupo e
   pesavam mais que a escada; com 12 notas (nuvem, um núcleo) os de 4 polos foram de 8,5% para 3,3% em LEVE e de
-  27,6% para 7% em ALTA, e os de 2 polos de 3,4-4,2% para 1,8-2,2%. A FIEL (0.44.0, `vepoca_fiel` e `vsvf2_ota`)
+  27,6% para 7% em ALTA, e os de 2 polos de 3,4-4,2% para 1,8-2,2%. A FIEL (0.46.0, `vepoca_fiel` e `vsvf2_ota`)
   também vai com todas as vozes juntas: 7,4% nos de 4 polos e 4,0-4,2% nos de 2 polos.
 - **Uma voz por vez dentro do grupo:** na ECONÔMICA e na MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP.
 - **De fora:** uma nota sozinha, arpejo (no FM-X, só enquanto uma nota desliza) e amostras Nord no synth, piano e órgão.
