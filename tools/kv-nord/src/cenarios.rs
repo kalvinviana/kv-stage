@@ -393,6 +393,8 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         b.push((format!("{k}@{t:.3}"), x));
     }
     v.push(("troca_pno_eletronicos".into(), b));
+    // 0.56.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
+    for (nome, ps) in crate::syx::cenarios() { add(&mut v, nome, only("Synth"), &ps); }
     // tarefa 148 (25/12/2026): os efeitos dormiam e acordavam no fim do bloco, e com o staccato ou
     // o pedal o LFO do MOD 1 e do MOD 2 voltava num ponto que dependia do tamanho do bloco (até
     // -25 dB do sinal). Agora param e voltam na amostra exata; estes conferem no `blocos`.

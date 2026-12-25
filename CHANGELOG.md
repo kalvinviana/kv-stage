@@ -2,14 +2,24 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.55.1 (25/12/2026, PR #163): efeitos da camada param e voltam na nota certa, com qualquer bloco
+## 0.56.1 (25/12/2026, PR #163): efeitos da camada param e voltam na nota certa, com qualquer bloco
 - Tarefa 148, achada pelo `kv-golden blocos` (PR #147): com o staccato ou o pedal, os efeitos da camada (AMP, MOD 1 e MOD 2) dormiam e acordavam no fim do bloco. O LFO do MOD 2 voltava num ponto que dependia do tamanho do bloco, e o som do piano B mudava com o bloco de 480 contra o de 256 (o MOD 2 até -55 dB do sinal, o AMP perto de -80 dB).
 - **Agora** os efeitos param e voltam na amostra exata em que o som some ou volta, em qualquer tamanho de bloco (`KvFx::process_block`, em `kvfx.rs`). Nenhum trabalho a mais: o trecho em silêncio continua sem conta.
 - **O som muda, muito pouco:** 20 assinaturas do `kv-golden` mudam (AMP, MOD 1, MOD 2 e COMP dos efeitos do piano e do synth). A diferença fica abaixo de -208 dBFS, muito abaixo do que se ouve: é o resto da cauda, menor que 1e-7, que antes passava sem conta no fim do bloco. O Kalvin disse sim a juntar mesmo assim (25/12). Os outros sons ficam iguais bit a bit.
 - **Testes novos no `kv-golden`:** 15 cenários `blc_` (piano B com cada tipo do MOD 2 no staccato, MOD 1 e MOD 2 no pedal e no staccato, camada A e synth). O `blocos` passa em todos: a maior diferença entre blocos fica em -81 dB do sinal.
 - **No PC:** o comando único atualiza o nó; não precisa exportar o `.exe` (as telas não mudaram).
 
-## 0.55.0 (25/12/2026): pianos eletrônicos RMI Electra-Piano, Yamaha CP-30 e Roland EP-30
+## 0.56.0 (25/12/2026, PR #152): sons do synth em .syx (Juno-106, Prophet-5, DX7)
+- Pedido do Kalvin (25/12): "forma de importar e exportar esses timbres, veja se tem arquivos oficiais ou vst que tambem imitam eles e que seja compativeis". Segunda das três PRs (a primeira foi a 0.42.0; a próxima é a fidelidade dos Moogs). Feita como 0.43.0 e renumerada para 0.56.0: entrou depois das outras PRs do dia.
+- **IMPORTAR SONS abre `.syx`:** sons do **Roland Juno-106** (também os do DCO-106 e de outros que gravam o mesmo formato; um ou vários no arquivo) e programas do **Sequential Prophet-5 Rev 4** (programa ou edição). Cada som vira um som em Meus sons, com o nome do arquivo e o número do programa, e abre a página do JUNO-106 ou do PROPHET-5. O primeiro toca na hora.
+- **EXPORTAR SOM grava também `.syx`:** no JUNO-106, um som do Juno-106 (o aparelho e o DCO-106 abrem); no DX7, a voz do FM da camada como voz única do DX7 (o Dexed abre). As vozes de 8 operadores do KV não vão, e a página avisa.
+- **Como cada controle vira ajuste do KV, e o que fica de fora** (coro do Juno, que no KV é da seção; LFO com um destino só; parte do POLY MOD do Prophet): `docs/syx-formatos.md`. Arquivo de outro instrumento (ou banco do DX7, que abre em FM > CARREGAR FM) só dá um aviso.
+- **Nenhum som de fábrica vem junto:** quem tem os arquivos (do aparelho, de um banco comprado ou de um VST compatível) abre os dele.
+- **O som do motor não muda; o nó do HISE também não** (os pedidos novos usam o caminho da leitura da pasta NORD). A `kv_nord.dll` nova precisa entrar (o comando de sempre faz isso); com a antiga, IMPORTAR de `.syx` avisa em 10 s para atualizar.
+- **`kv-golden`: 7 cenários novos** (`syx_juno_*`, `syx_p5_*`, no fim da lista), feitos dos sons de teste lidos pelo motor. Passam no `verificar` (0 alertas), no `blocos` (42 comparações, pior -181,7 dB) e no `simd` (21 casos iguais bit a bit). As assinaturas antigas continuam as mesmas.
+- **Testes novos:** 13 no `cargo test` (`syx.rs`: leitura, ida e volta do Juno, GATE e envelope negativo, faixas com valores extremos, empacotamento da Sequential, sync, DX7 que volta igual pelo leitor do FM, pedidos e a resposta usada no simulador). `tools/qa/testar-sons-synth.js` ganhou 13 conferências (57 no total) (IMPORTAR com `.syx`, resposta de outro pedido, erro, motor antigo, EXPORTAR no JUNO-106, no DX7 e nos outros).
+
+## 0.55.0 (25/12/2026, PR #159, commit e13644d): pianos eletrônicos RMI Electra-Piano, Yamaha CP-30 e Roland EP-30
 - Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos" e "todos com ajustes finos e colocar os testes no kv golden". Esta é a família dos eletrônicos, a última das três.
 - **Três modelos novos** em PIANO > MODELO (11 RMI, 12 CP-30, 13 EP-30), calculados por fórmula, sem gravação: ondas quadradas, de pulso e serra em pés diferentes, filtradas como nos circuitos de cada um, com o agudo caindo antes do grave e a nota parando ao soltar a tecla.
 - **RMI Electra-Piano:** não sente a força da tecla (como o original, que só liga e desliga). Vozes PIANO, CRAVO, ALAUDE e CELESTA.
@@ -22,6 +32,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Testes novos no `kv-golden`:** 75 cenários (645 assinaturas) nos três: todos os roteiros, as 4 vozes de cada um com notas e acordes, DUREZA, LATIDO, ABAFADOR e SUSTAIN no mínimo e no máximo, o CORO do CP-30 e a troca de modelo e de voz com notas soando (`troca_pno_eletronicos`). 0 alertas no `verificar`, mesmo som com qualquer tamanho de bloco (`blocos`, abaixo de -80 dB) e o `ensaio motores` passa nos 7 testes nos três (`piano-rmi`, `piano-cp30`, `piano-ep30`).
 - **Testes novos do motor:** os três afinados, param ao soltar e sem estouro; a força conforme o modelo (o RMI igual em qualquer força); vozes diferentes entre si com o agudo caindo antes; os bancos antigos não mudam. Também o `sem_alocacao` com a VOZ mudando enquanto toca e o `testar-telas` com a aba PIANO dos três modelos (69 telas).
 - **No PC:** precisa recompilar o nó (parâmetro novo e faixa do MODELO maior) e exportar o `.exe` (telas). O comando único faz tudo.
+
 ## 0.54.0 (25/12/2026, PR #164, commit 7fd55b2): pastas organizadas, mesmo som
 - Pedido do Kalvin (25/12): "aquilo que estiver desorganizado arrume". Quinta parte da revisão: o que não é mais usado foi para `arquivo/`.
 - **Para o `arquivo/`:** o gerador antigo do painel (`tools/layout-gen`), o protótipo dos macros do pacote V4 (`layout/macros-v4`) e a cópia da pasta `kvnord` do PC de 22/12 (estava na raiz e o programa não lê dali). O `arquivo/LEIA-ME.md` diz o que é cada um.
