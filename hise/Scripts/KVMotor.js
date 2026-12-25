@@ -207,7 +207,7 @@ inline function kvGet(name)
 
 // ---------- IR por motor (memória da última escolha; o resto fica junto do EDITAR) ----------
 // motor de cada modelo (PianoModel / OrganModel): chave da memória de IR
-const var PIANO_ENGINE = ["piano", "rhodes", "suitcase", "wurli", "clav", "cp70", "cp80, "pianet"];
+const var PIANO_ENGINE = ["piano", "rhodes", "suitcase", "wurli", "clav", "cp70", "cp80", "pianet"];
 const var ORGAN_ENGINE = ["b3", "vox", "farfisa", "tubos", "tubos"];
 const var IR_MEM_FILE = FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/ir-por-motor.json");
 reg irMem = {};
