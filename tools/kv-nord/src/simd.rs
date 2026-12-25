@@ -407,6 +407,110 @@ pub fn vladder<V: Vf>(s: &mut [V; 8], x: V, g: V, res: f32) -> V {
     y * V::s(1.0 + 0.6 * k)
 }
 
+/// `vafilter::tanhc` em todas as pistas.
+#[inline(always)]
+pub fn vtanhc<V: Vf>(z: V) -> V {
+    let c = V::s;
+    let z2 = z * z;
+    let perto = (c(27.0) + z2) / (c(27.0) + c(9.0) * z2);
+    z2.lt(c(9.0)).sel(perto, c(1.0) / vabs(z))
+}
+
+/// `vafilter::cascade` em todas as pistas (filtros de época de 4 polos: IR3109, SSM, CEM, diodos,
+/// ARP, digital), com as mesmas contas na mesma ordem: sai igual bit a bit.
+#[inline(always)]
+pub fn vcascade<V: Vf>(m: &crate::vafilter::Cascade, st: &mut [V; 8], x: V, g: V, res: f32, passes: u32) -> V {
+    let c = V::s;
+    let k = res.clamp(0.0, 1.0) * m.kmax;
+    let kv = c(k);
+    let gi = [g * c(m.pole[0]), g * c(m.pole[1]), g * c(m.pole[2]), g * c(m.pole[3])];
+    let mut y = [st[4], st[5], st[6], st[7]];
+    let passes = if m.in_sat == 0.0 && m.stage_sat == 0.0 { 1 } else { passes.max(1) };
+    for _ in 0..passes {
+        let zin = x - kv * y[3];
+        let a0 = if m.in_sat > 0.0 { vtanhc(zin * c(m.in_sat)) } else { c(1.0) };
+        let mut gg = [c(0.0); 4];
+        let mut bb = [c(0.0); 4];
+        let mut prev = a0 * zin;
+        for i in 0..4 {
+            let a = if m.stage_sat > 0.0 { vtanhc((prev - y[i]) * c(m.stage_sat)) } else { c(1.0) };
+            let ga = gi[i] * a;
+            let den = c(1.0) / (c(1.0) + ga);
+            gg[i] = ga * den;
+            bb[i] = st[i] * den;
+            prev = y[i];
+        }
+        let gt = gg[0] * gg[1] * gg[2] * gg[3];
+        let s_t = ((bb[0] * gg[1] + bb[1]) * gg[2] + bb[2]) * gg[3] + bb[3];
+        let y3 = (gt * a0 * x + s_t) / (c(1.0) + kv * gt * a0);
+        let u = a0 * (x - kv * y3);
+        y[0] = gg[0] * u + bb[0];
+        y[1] = gg[1] * y[0] + bb[1];
+        y[2] = gg[2] * y[1] + bb[2];
+        y[3] = gg[3] * y[2] + bb[3];
+    }
+    for i in 0..4 {
+        st[i] = limpa(c(2.0) * y[i] - st[i]);
+        st[i + 4] = limpa(y[i]);
+    }
+    let out = c(m.out[0]) * y[0] + c(m.out[1]) * y[1] + c(m.out[2]) * y[2] + c(m.out[3]) * y[3];
+    out * c(1.0 + m.comp * k)
+}
+
+/// `vafilter::svf2` em todas as pistas (SEM, MS-20, CS-80). `q` = Q do botão RESONANCE
+/// (`vafilter::svf2_q`), uma conta para todas as vozes em vez de uma por voz.
+#[inline(always)]
+pub fn vsvf2<V: Vf>(m: &crate::vafilter::Svf2, st: &mut [V; 8], x: V, g: V, q: f32) -> V {
+    let c = V::s;
+    let bp_prev = st[2];
+    let k = c(1.0 / q) + c(m.nl_damp) * bp_prev * bp_prev;
+    let x = if m.drive != 1.0 { vtanh(x * c(m.drive) * c(0.5)) * c(2.0) / c(m.drive.max(1.0)) } else { x };
+    let a1 = c(1.0) / (c(1.0) + g * (g + k));
+    let a2 = g * a1;
+    let a3 = g * a2;
+    let v3 = x - st[1];
+    let v1 = a1 * st[0] + a2 * v3;
+    let v2 = st[1] + a2 * st[0] + a3 * v3;
+    st[0] = limpa(c(2.0) * v1 - st[0]);
+    st[1] = limpa(c(2.0) * v2 - st[1]);
+    st[2] = v1;
+    let mut y = v2;
+    if m.hp > 0.0 {
+        let gh = g * c(m.hp);
+        let v = (y - st[3]) * gh / (c(1.0) + gh);
+        let lp = v + st[3];
+        st[3] = lp + v;
+        y = y - lp;
+    }
+    if m.out_sat > 0.0 {
+        y = vtanh(y * c(m.out_sat)) / c(m.out_sat);
+    }
+    y
+}
+
+/// `vafilter::run` em todas as pistas.
+#[inline(always)]
+pub fn vepoca<V: Vf>(m: &crate::vafilter::Model, st: &mut [V; 8], x: V, g: V, res: f32, passes: u32) -> V {
+    match m {
+        crate::vafilter::Model::Cascade(k) => vcascade(k, st, x, g, res, passes),
+        crate::vafilter::Model::Svf2(s) => vsvf2(s, st, x, g, crate::vafilter::svf2_q(s, res)),
+    }
+}
+
+/// `synth::vintage_run`: LEVE = 2 passadas a 1x; ALTA = 3 passadas a 2x.
+#[inline(always)]
+pub fn vepoca_run<V: Vf>(m: &crate::vafilter::Model, st: &mut [V; 8], xp: &mut V, x: V, g: V, res: f32, hq: bool) -> V {
+    if hq {
+        let a = vepoca(m, st, V::s(0.5) * (*xp + x), g, res, 3);
+        let b = vepoca(m, st, x, g, res, 3);
+        *xp = x;
+        V::s(0.5) * (a + b)
+    } else {
+        *xp = x;
+        vepoca(m, st, x, g, res, 2)
+    }
+}
+
 /// Uma função comum em cada pista (as da biblioteca C, para o resultado sair igual).
 #[inline(always)]
 pub fn mapa<V: Vf>(x: V, f: impl Fn(f32) -> f32) -> V {

@@ -500,6 +500,24 @@ fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
     let mut b = synth_fx(); b.extend(kv(&[("TapeOn", 1.0), ("TapeDrive", 6.0), ("TapeSpeedMode", 1.0), ("TapeMix", 0.5)])); v.push(("cob_fita".into(), b));
     let voc = |xs: &[(&str, f32)]| { let mut b = so("Synth"); b.extend(kv(&[("VocOn", 1.0), ("VocBands", 20.0)])); b.extend(kv(xs)); b };
     v.push(("cob_vocoder_vogais".into(), voc(&[("VocVowel", 0.8), ("VocFormant", 0.5), ("VocMix", 0.6)])));
+
+    // --- filtros de época com acordes cheios (0.41.0: todas as vozes juntas em SIMD), em LEVE e ALTA,
+    // com ressonância alta e DRIVE, e alguns na SOBREAMOSTRAGEM MÁXIMA
+    let epoca = [(5, "sem"), (6, "ir3109"), (7, "ms20"), (8, "cs80"), (9, "ssm"), (10, "cem"), (11, "diodo"), (12, "arp"), (13, "digital")];
+    for (t, nome) in epoca {
+        for (q, qn) in [(0.0, "leve"), (1.0, "alta")] {
+            let mut b = so("Synth");
+            b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", q), ("Resonance", 0.85), ("Cutoff", 1400.0), ("FilterEnv", 0.6), ("FilterDrive", 0.5), ("SynthPolyphony", 16.0)]));
+            b.push(rot(7));
+            v.push((format!("cob_epoca_{nome}_{qn}"), b));
+        }
+    }
+    for (t, nome) in [(6, "ir3109"), (8, "cs80"), (11, "diodo")] {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 1.0), ("OversampleMode", 2.0), ("Resonance", 0.95), ("Cutoff", 900.0), ("FilterEnv", 0.8), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_alta_maxima"), b));
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
