@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.57.0 (25/12/2026, PR #PRN): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
+## 0.57.0 (25/12/2026, PR #168): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
 - Pedido do Kalvin (25/12): "ver se tem a parte tecnica desses synth dos motores e suas caracteristicas deles e colocar tambem, refianmento e fidelidade deles com sons caracteriscos". Terceira das três PRs dos Moogs (as outras foram a 0.42.0 e a 0.56.0).
 - **3º oscilador** (Minimoog, Voyager, Memorymoog): nível, forma (SERRA, PULSO, TRI, SENO), afinação em semitons e fino em cents. Só no motor ANALOG, sempre na nota tocada e no centro.
 - **Inclinação da escada** (Voyager, Sub 37, Moog One): 24 dB (como antes), 18, 12 ou 6 dB. Com menos, passa mais agudo, e a ressonância fica mais mansa, como no circuito.
