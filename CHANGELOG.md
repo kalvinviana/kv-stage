@@ -2,7 +2,18 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.51.0 (25/12/2026, PR #160): leitura de arquivos mais segura, mesmo som
+## 0.52.0 (25/12/2026, PR #PRNUM): telas do HISE mais seguras ao gravar e apagar, mesmo som
+- Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Terceira parte da revisão: os scripts das telas do HISE.
+- **Gravar um programa por cima não perde o antigo:** o programa antigo vira uma cópia (.bak) e só é apagado depois que o novo ficou no disco. Se a gravação falhar (disco cheio, pasta sem permissão), o antigo volta.
+- **Disco que não grava avisa:** ao gravar um som, um AMP do usuário, um nome de programa ou apagar um som, a tela escreve "NAO GRAVOU: confira o disco" em vez de fingir que gravou. Um pedido ao motor que não gravou (antivírus segurando o arquivo) é tentado de novo a cada 80 ms, por até 2 segundos.
+- **APAGAR SOM pede confirmação:** o primeiro toque pergunta o nome, o segundo (em até 4 segundos, no mesmo som) apaga.
+- **Depois de gravar ou apagar um som**, cada camada acha o seu som de novo pelo nome (antes podia pular para o vizinho), e o "Meu synth N" novo não repete um número que já existe.
+- **DESFAZER da BOUTIQUE** guarda as últimas 200 mexidas também nas mudanças em grupo (antes crescia sem fim).
+- **Pequenos:** um wavetables.txt com mais de 64 nomes não passa do limite do motor; o LED da Leslie segue o botão sozinho; o texto do SETTINGS manda rodar o Atualizar-Tudo.ps1; `KVPolifonia.js` (sem uso) saiu; o cabeçalho do `KVInterface.js` diz que ele é editado à mão.
+- **Som:** igual (o motor não mudou). Testes novos no simulador das telas: disco que não grava, programa gravado por cima e apagar com confirmação.
+- **No PC:** precisa exportar o `.exe` (o comando único faz). Não precisa recompilar o nó.
+
+## 0.51.0 (25/12/2026, PR #160, commit 497df79): leitura de arquivos mais segura, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Segunda parte da revisão: os leitores de arquivo (WAV, FLAC, SFZ, Decent Sampler, SoundFont, backups e pacotes da Nord).
 - **Arquivo estragado não trava nem derruba o programa:** um WAV ou FLAC com a taxa de amostragem impossível no cabeçalho, um FLAC que promete mais amostras do que tem, ou um pacote ZIP (.ns4b, .nsmp) que diz ter gigabytes a mais pedia memória sem fim. Agora o arquivo dá erro e o resto continua.
 - **IR longo abre mais rápido:** ao trocar a taxa de um IR de gabinete ou reverb, só a parte que vai ser usada é calculada.
