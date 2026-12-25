@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.41.0 (25/12/2026, PR #149): Moogs novos, sons de fábrica por synth, exportar e importar sons
+## 0.42.0 (25/12/2026, PR #149): Moogs novos, sons de fábrica por synth, exportar e importar sons
 - Pedido do Kalvin (25/12): colocar os Moogs que faltavam, cada synth com os sons originais dele na lista do motor, e um jeito de importar e exportar esses timbres. É a primeira de três PRs (as outras: ler `.syx` do Juno-106 e do Prophet-5, e a fidelidade dos Moogs).
 - **Instrumentos novos no EDITAR do synth:** VOYAGER, SUB 37, TAURUS, MEMORYMOOG e POLYMOOG, com os blocos e os nomes do painel de cada um (ex. Voyager: DUAL FILTER, MOD BUSSES; Sub 37: GLIDE / DUO; Taurus: VCO 2 (BEAT), LOUDNESS CONTOUR). Entram no fim da lista, para os programas antigos continuarem abrindo no mesmo instrumento. Taurus e Memorymoog vêm sem força da nota, como os originais; Voyager, Sub 37 e Taurus com prioridade da nota grave.
 - **Sons de fábrica do synth:** 37 sons novos (113 no total), agrupados por marca no seletor de sons. Todo instrumento tem pelo menos 3 (Voyager Lead, Sub 37 Bass, Taurus Beat Bass, Memory Poly Brass, Polymoog Strings, Solina Ensemble, Odyssey Bass, 303 Slide Bass, D-50 Choir Pad...). Os sons são recriados no KV com nomes próprios: os bancos de fábrica dos aparelhos e dos VSTs não podem ser copiados para cá.
@@ -10,7 +10,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **EXPORTAR SOM e IMPORTAR SONS** nas páginas do synth: exporta o som da camada para `C:\KV\Biblioteca\Synth\<nome>.kvsyn`; importa `.kvsyn` ou `.json` com um ou vários sons. Ajuste que o synth não tem é ignorado e valor fora da faixa é limitado. Nome repetido ganha número.
 - **Os 76 sons de fábrica antigos têm os mesmos valores.** A lista mudou de ordem (grupos), então programas e sons gravados acham o som pelo nome ao abrir. Um programa antigo com "Polymoog Vox" e sem instrumento escolhido agora abre na página do POLYMOOG (o som é o mesmo).
 - **Correção:** nas páginas do synth, o botão VOLTAR ficava por cima de GRAVAR SOM.
-- **O som do motor não muda** (nem o nó do HISE); os 2133 sons de teste do `kv-golden` continuam os mesmos.
+- **O som do motor não muda** (nem o nó do HISE); os sons de teste do `kv-golden` continuam os mesmos.
 - **Teste novo:** `tools/qa/testar-sons-synth.js` (31 conferências: parâmetros e faixas, nomes, grupos, instrumento de cada som, 3 sons por instrumento, ordem dos instrumentos antigos, página em até 3 fileiras, exportar/importar ida e volta, limites e chaves desconhecidas, GRAVAR SOM com instrumento, reencontrar pelo nome). Entrou no QA do GitHub.
 
 ## Sem versão nova (24/12/2026, PR #147): kv-golden cobre quase todos os parâmetros
@@ -22,6 +22,17 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Ficam sem cenário (39):** os IRs (abrem arquivo em outra thread), o banco de patches do FM-X, o microfone do vocoder (sibilância, resposta e fonte), os canais MIDI, o PANIC, a vaga e a troca de vaga do arpejo (quem guarda é a tela) e `OrganLayerC`, que não existe no motor.
 - **Achado:** o piano B com AMP ou MOD 2, nos roteiros do pedal e do staccato, muda com o tamanho do bloco (até -55 dB do sinal no MOD 2, com bloco de 480), acima do que o `kv-golden blocos` aceita. Os cenários novos do piano B usam o arpejo; a correção ficou como tarefa 148.
 - **Testes:** os novos passam no `blocos`, no `simd` (iguais bit a bit com 4 e 8 vozes juntas) e no `verificar` (sem NaN, mudo ou pico). O teste de alocação toca também os cenários com `Controles`.
+
+## 0.41.0 (25/12/2026, PR #148): pianos elétricos, Hohner Pianet T novo
+- Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos", depois "todos com ajustes finos e colocar os testes no kv golden". Uma versão por família; esta é a dos elétricos. Os acústicos e os eletrônicos vêm nas próximas.
+- **PIANO > MODELO > PIANET (Hohner Pianet T):** instrumento novo. Palheta de aço puxada por uma almofada e solta, com captador magnético. Cada tecla é refeita das 31 gravações livres do Greg Sullivan (camadas fraca e forte, a cada 4 semitons do Fá 1 ao Mi 6): os parciais e o decaimento de cada um medidos, mais o começo da gravação, como o CP-80 e o Wurlitzer com o REALISMO (`pianet_data.bin`, feito pelo `ep_analise.py pianet`). Afinação medida: até 7 cents da nota.
+- **Como no instrumento:** a almofada cala a palheta ao soltar a tecla, em todas as teclas (não há notas livres no agudo); o pedal de sustain segura. O EDITAR (dureza, rosnado, sino, abafador) vale para ele como para o CP. O ANO / MODELO e o IR DO CORPO não aparecem.
+- **Volume:** casado com os outros elétricos (acorde a -23,6 LUFS, entre o Suitcase e o CP-70).
+- **CPU:** cerca de 0,15% de um núcleo por nota, igual ao CP-80.
+- **Sons de teste:** os 2133 sons antigos continuam iguais bit a bit; 154 novos do Pianet (cada roteiro, REALISMO, EDITAR no mínimo e no máximo, nas várias taxas, blocos e sobreamostragens). O `kv-golden ensaio motores` ganhou o `piano-pianet`, que passa nos 7 testes (força, faixa, volume entre teclas, afinação, soltura, sustain e nota repetida).
+- **Teste novo do motor:** o Pianet fica afinado do grave ao agudo, brilha mais tocado forte, cala ao soltar e não passa do limite com 12 notas fortes.
+- Os outros elétricos não mudam: o Rhodes, o Suitcase e o Wurlitzer já tocam medidos de gravações reais com o REALISMO ligado.
+- **Precisa recompilar o nó no HISE** (a faixa do MODELO do piano cresceu: Export > Compile DSP networks as dll) e exportar o `.exe`.
 
 ## 0.40.0 (24/12/2026, PR #146): abafadores e pedais como nos instrumentos reais
 - Pedido do Kalvin (24/12): "verifica o funcionamento do pedal de piano de cauda, piano de armário, Rhodes, CP-70 e Wurlitzer e faz a mesma coisa com KV", na internet. Fecha as tarefas 146 e 147. **O som muda** no agudo do Rhodes e da Wurlitzer e com os pedais do meio e da esquerda: ouvir no PC antes de juntar.

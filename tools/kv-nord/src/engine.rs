@@ -795,7 +795,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("PianoUnison", 0.0, 3.0, 0.0),
     p("PianoPedalNoise", 0.0, 1.0, 0.5),
     p("PianoResonance", 0.0, 1.0, 0.5),
-    p("PianoModel", 0.0, 6.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet, Yamaha CP-70, CP-80
+    p("PianoModel", 0.0, 7.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet, Yamaha CP-70, CP-80, Hohner Pianet T
     p("Transpose", -12.0, 12.0, 0.0),  // TRANSPOSE geral (semitons)
     p("SoloMask", 0.0, 7.0, 0.0),      // SOLO: bit 0 piano, 1 synth, 2 órgão (0 = ninguém em solo)
     p("MasterFxOn", 0.0, 1.0, 1.0),    // M. EFX: efeitos do master
@@ -2737,7 +2737,7 @@ impl KvEngine {
                 self.apply_ep_voicing();
             }
             P_PNO_MODEL => {
-                self.piano_model = idx.clamp(0, 6) as u8;
+                self.piano_model = idx.clamp(0, 7) as u8;
                 self.apply_cp_model();
                 self.ep.set_model(match self.piano_model {
                     2 => EpModel::RhodesSuitcase,
@@ -2976,6 +2976,7 @@ impl KvEngine {
     fn apply_cp_model(&mut self) {
         self.cp.set_model(match self.piano_model {
             5 => CpModel::Cp70,
+            7 => CpModel::Pianet,
             1 if self.realismo > 0.0 => CpModel::Rhodes,
             2 if self.realismo > 0.0 => CpModel::Suitcase,
             3 if self.realismo > 0.0 => CpModel::Wurli,

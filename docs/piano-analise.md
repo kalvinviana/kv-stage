@@ -96,7 +96,7 @@ Custo de CPU em % de um núcleo por nota, estimado a partir dos números atuais 
 | M4 | **Captador radial Φ(u) do estudo** no Rhodes e **lei de capacitância** (arctan, em tabela) no Wurlitzer | o "rosnado" (bark) nasce no lugar certo; posição do captador vira ajuste físico | +0,02 | médio | M | sim |
 | M5 | **Calibração por tecla contra gravações**: o mesmo jeito do `cp_analise.py` (medir parciais e decaimentos de gravações livres) gerando uma tabela por tecla para o modelo | cada tecla soa como a do instrumento, não como uma fórmula | 0 em tempo real | baixo | M | **sim**, é o que fez o CP deixar de soar "sintético" |
 | M6 | Tremolo do Wurlitzer **dentro do pré** (muda o timbre) e Vari-Pan do Suitcase | tremolo/vibrato de verdade | ~0 | baixo | P | sim |
-| M7 | Pianet T (palheta + almofada, captador magnético) | instrumento novo; os dados já existem (PIANET na ressíntese) | 0,03 | baixo | M | opcional |
+| M7 | Pianet T (palheta + almofada, captador magnético) | instrumento novo; os dados já existem (PIANET na ressíntese) | 0,03 | baixo | M | **feito na 0.41.0** (PIANO > MODELO PIANET, medido nas 31 gravações do Greg Sullivan, `pianet_data.bin`) |
 
 ### 4.3 Híbridos
 

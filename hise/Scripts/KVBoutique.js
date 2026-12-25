@@ -281,7 +281,7 @@ inline function bqFmt(v, u)
 }
 // listas dos seletores: as do painel (LISTS) e as daqui
 const var BQL = {
-	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80"],
+	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET"],
 	osc2: ["SERRA", "PULSO", "TRI", "SENO", "ANEL"],
 	prio: ["ULTIMA", "GRAVE", "AGUDA"],
 	glide: ["SEMPRE", "LIGADO"],
@@ -2487,7 +2487,8 @@ inline function bqPageSaida(g)
 
 // ---------- PIANO ----------
 const var BQ_PMODELS = [["PIANO", "acustico"], ["RHODES", "piano eletrico"], ["SUITCASE", "piano eletrico"], ["WURLI", "piano eletrico"],
-	["CLAVINET", "blocos do D6"], ["CP-70", "piano eletrico"], ["CP-80", "piano eletrico"]];
+	["CLAVINET", "blocos do D6"], ["CP-70", "piano eletrico"], ["CP-80", "piano eletrico"],
+	["PIANET", "palhetas do T"]];
 inline function bqPagePiano(g)
 {
 	local m = Math.round(bqGet("PianoModel"));
