@@ -136,8 +136,10 @@ const arquivo = (p = '') => new Proxy({
   isFile: () => limpo(p) in disco, isDirectory: () => Object.keys(disco).some((k) => k.startsWith(limpo(p) + '/')),
   loadAsString: () => String(disco[limpo(p)] === undefined ? '' : disco[limpo(p)]), loadAsObject: () => limpo(p) in disco ? JSON.parse(disco[limpo(p)]) : undefined,
   toString: (f) => f === 1 ? path.basename(limpo(p)).replace(/\.[^.]*$/, '') : limpo(p), getChildFile: (n) => arquivo(limpo(p) + '/' + n), createDirectory: (n) => arquivo(limpo(p) + '/' + n),
-  writeString: (t) => { disco[limpo(p)] = String(t); return true; }, writeObject: (o) => { disco[limpo(p)] = JSON.stringify(o); return true; },
+  writeString: (t) => { if (cfg.gravarFalha) return false; disco[limpo(p)] = String(t); return true; }, writeObject: (o) => { if (cfg.gravarFalha) return false; disco[limpo(p)] = JSON.stringify(o); return true; },
   deleteFileOrDirectory: () => delete disco[limpo(p)],
+  getParentDirectory: () => arquivo(path.dirname(limpo(p))),
+  move: (alvo) => { const a = limpo(alvo.toString(0)); if (!(limpo(p) in disco) || cfg.moverFalha) return false; disco[a] = disco[limpo(p)]; delete disco[limpo(p)]; return true; },
 }, semNada);
 Math.range = (v, a, b) => Math.min(b, Math.max(a, v)); Math.randInt = (a) => a;
 Array.prototype.clear = function () { this.length = 0; };

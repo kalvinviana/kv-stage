@@ -109,6 +109,18 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
   passar(3000);
   app.eval('progSave(0, 2, "Perdido")');
   ok(app.eval('KV_TELA_RAW["Screen_1_L6"]').includes('NAO GRAVOU') && app.eval('PROG_NAMES.o["A03"]') === undefined, 'a tela avisa quando não gravou');
+  // gravar por cima com o disco cheio: o programa antigo continua lá, igual
+  cfg.discoCheio = false;
+  app.eval('progSave(0, 5, "Velho")');
+  const velho = app.eval('progFile(0, 5).loadAsString()');
+  cfg.discoCheio = true;
+  app.eval('progSave(0, 5, "Novo")');
+  ok(app.eval('progFile(0, 5).isFile()') && app.eval('progFile(0, 5).loadAsString()') === velho && app.eval('PROG_NAMES.o["A06"]') === 'Velho', 'gravar por cima sem conseguir deixa o programa antigo');
+  ok(!app.eval('progFile(0, 5).getParentDirectory().getChildFile("A06.preset.bak").isFile()'), 'a cópia .bak não fica sobrando');
+  cfg.discoCheio = false;
+  app.eval('progSave(0, 5, "Novo")');
+  ok(app.eval('PROG_NAMES.o["A06"]') === 'Novo' && !app.eval('progFile(0, 5).getParentDirectory().getChildFile("A06.preset.bak").isFile()'), 'gravar por cima com o disco bom troca o programa e não deixa .bak');
+  cfg.discoCheio = true;
   importar(app, progs.length);
   ok(app.eval('KV_TELA_RAW["Screen_1_L6"]').includes('NAO foram gravados'), 'a importação avisa quando não gravou');
 
