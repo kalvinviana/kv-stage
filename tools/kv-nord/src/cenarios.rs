@@ -501,7 +501,7 @@ fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
     let voc = |xs: &[(&str, f32)]| { let mut b = so("Synth"); b.extend(kv(&[("VocOn", 1.0), ("VocBands", 20.0)])); b.extend(kv(xs)); b };
     v.push(("cob_vocoder_vogais".into(), voc(&[("VocVowel", 0.8), ("VocFormant", 0.5), ("VocMix", 0.6)])));
 
-    // --- filtros de época com acordes cheios (0.41.0: todas as vozes juntas em SIMD), em LEVE e ALTA,
+    // --- filtros de época com acordes cheios (0.42.0: todas as vozes juntas em SIMD), em LEVE e ALTA,
     // com ressonância alta e DRIVE, e alguns na SOBREAMOSTRAGEM MÁXIMA
     let epoca = [(5, "sem"), (6, "ir3109"), (7, "ms20"), (8, "cs80"), (9, "ssm"), (10, "cem"), (11, "diodo"), (12, "arp"), (13, "digital")];
     for (t, nome) in epoca {
