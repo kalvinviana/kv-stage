@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.52.0 (25/12/2026, PR #PRNUM): telas do HISE mais seguras ao gravar e apagar, mesmo som
+## 0.52.0 (25/12/2026, PR #161): telas do HISE mais seguras ao gravar e apagar, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Terceira parte da revisão: os scripts das telas do HISE.
 - **Gravar um programa por cima não perde o antigo:** o programa antigo vira uma cópia (.bak) e só é apagado depois que o novo ficou no disco. Se a gravação falhar (disco cheio, pasta sem permissão), o antigo volta.
 - **Disco que não grava avisa:** ao gravar um som, um AMP do usuário, um nome de programa ou apagar um som, a tela escreve "NAO GRAVOU: confira o disco" em vez de fingir que gravou. Um pedido ao motor que não gravou (antivírus segurando o arquivo) é tentado de novo a cada 80 ms, por até 2 segundos.
