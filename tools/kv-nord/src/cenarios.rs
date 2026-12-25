@@ -366,8 +366,39 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         }
         v.push((format!("troca_pno_m{nm}_afinacao"), b));
     }
+    // VPM (motor 21, MOD-7 do Kronos): cada modelador com razões e ondas do modulador diferentes,
+    // OSC CTRL no mínimo e no máximo, o envelope abrindo, as notas agudas com e sem
+    // SOBREAMOSTRAGEM, o REALISMO, a camada B e as trocas com notas soando
+    for w in 0..5 { for t in [0, 9, 18, 27] {
+        add(&mut v, format!("syn_vpm_w{w}_t{t}"), only("Synth"), &[("OscMode", 21.0), ("Waveform", w as f32), ("Wavetable", t as f32), ("OscCtrl", 0.6), rot(7)]);
+    }}
+    for w in 0..5 { for c in [0.0f32, 1.0] {
+        add(&mut v, format!("syn_vpm_w{w}_c{c}"), only("Synth"), &[("OscMode", 21.0), ("Waveform", w as f32), ("Wavetable", 5.0), ("OscCtrl", c), rot(3)]);
+    }}
+    for w in [0, 2] { add(&mut v, format!("syn_vpm_w{w}_env"), only("Synth"), &[("OscMode", 21.0), ("Waveform", w as f32), ("Wavetable", 1.0), ("OscCtrl", 0.2), ("EnvOscCtrl", 0.8), ("FEnvOn", 1.0), ("FEnvDecay", 0.6), ("FEnvSustain", 0.2), rot(3)]); }
+    for o in [0.0f32, 1.0, 2.0] { for w in [1, 2] {
+        add(&mut v, format!("syn_vpm_agudo_w{w}_os{o}"), only("Synth"), &[("OscMode", 21.0), ("Waveform", w as f32), ("Wavetable", 31.0), ("OscCtrl", 1.0), ("SynthOctave", 2.0), ("OversampleMode", o), rot(4)]);
+    }}
+    add(&mut v, "real_syn21".into(), only("Synth"), &[("OscMode", 21.0), ("Realism", 1.0), rot(7)]);
+    add(&mut v, "syn_vpm_camadaB".into(), only("Synth"), &[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", 21.0), ("SynBWaveform", 3.0), ("SynBWavetable", 12.0), ("SynBOscCtrl", 0.7), rot(7)]);
+    for t in [2, 22] {
+        add(&mut v, format!("syn_vpm_glide_t{t}"), only("Synth"), &[("OscMode", 21.0), ("Wavetable", t as f32), ("OscCtrl", 1.0), ("Glide", 0.6)]);
+        add(&mut v, format!("syn_vpm_vib_t{t}"), only("Synth"), &[("OscMode", 21.0), ("Wavetable", t as f32), ("OscCtrl", 0.5), ("VibMode", 1.0), ("VibDepth", 100.0), ("VibRate", 6.0)]);
+    }
+    troca(&mut v, "vpm_motores", &[rot(7)], &[("OscMode", 0.05, 21.0), ("OscMode", 0.5, 2.0), ("OscMode", 0.9, 21.0), ("OscMode", 1.3, 8.0), ("OscMode", 1.7, 21.0)]);
+    troca(&mut v, "vpm_formas", &[("OscMode", 21.0), ("OscCtrl", 0.7), rot(7)], &[("Waveform", 0.4, 1.0), ("Waveform", 0.8, 2.0), ("Waveform", 1.2, 3.0), ("Waveform", 1.6, 4.0), ("Wavetable", 1.9, 26.0)]);
+    troca(&mut v, "vpm_ctrl", &[("OscMode", 21.0), ("Waveform", 2.0), ("OscCtrl", 0.0), rot(4)], &[("OscCtrl", 0.4, 1.0), ("Bend", 1.1, 1.0), ("OscCtrl", 1.4, 0.0)]);
+    for (nome, ps) in FABRICA_VPM { add(&mut v, nome.to_string(), only("Synth"), ps); }
     v
 }
+
+/// Sons de fábrica do VPM (motor 21), como em `SYN_FACTORY` (KVMotor.js); o
+/// `tools/qa/testar-sons-synth.js` confere que são os mesmos de lá.
+pub const FABRICA_VPM: &[(&str, &[(&str, f32)])] = &[
+        ("fab_vpm_bell", &[("OscMode", 21.0), ("Waveform", 0.0), ("Wavetable", 6.0), ("OscCtrl", 0.55), ("FilterType", 1.0), ("Cutoff", 8000.0), ("Decay", 2.5), ("Sustain", 0.15), ("Release", 1.6)]),
+        ("fab_vpm_fold_bass", &[("OscMode", 21.0), ("Waveform", 2.0), ("Wavetable", 0.0), ("OscCtrl", 0.6), ("FilterType", 2.0), ("Cutoff", 900.0), ("Resonance", 0.2), ("FilterEnv", 0.4), ("Decay", 0.35), ("Sustain", 0.4), ("Release", 0.08), ("VoiceMode", 1.0), ("Pitch", -12.0), ("FEnvOn", 1.0), ("FEnvDecay", 0.3), ("FEnvSustain", 0.2), ("FEnvRelease", 0.08)]),
+        ("fab_vpm_ring_lead", &[("OscMode", 21.0), ("Waveform", 4.0), ("Wavetable", 9.0), ("OscCtrl", 0.5), ("FilterType", 13.0), ("Cutoff", 5000.0), ("Sustain", 0.8), ("Release", 0.2), ("VoiceMode", 2.0), ("Glide", 0.04), ("VibMode", 2.0), ("VibRate", 5.5), ("VibDepth", 10.0)]),
+];
 
 /// Sons de fábrica do synth acrescentados na 0.42.0 (Moogs novos e os que faltavam para cada
 /// instrumento ter pelo menos 3): os valores de `SYN_FACTORY` (KVMotor.js) na camada A, como o

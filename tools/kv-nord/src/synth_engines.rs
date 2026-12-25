@@ -64,13 +64,19 @@ pub enum Engine {
     /// 8, harmônico (razões inteiras) ou congelado; OSC CTRL = tempo mais lento (até 4x) ou,
     /// no congelado, o ponto do som que fica parado
     Resynth,
+    /// VPM (modulação de fase variável, como no Prophecy, no Z1 e no MOD-7): um modulador mexe
+    /// na fase de uma portadora senoidal e o resultado passa por um modelador de onda. Forma =
+    /// modelador (seno, Chebyshev, dobra, corte ou anel); tabela = razão do modulador (t % 8) e
+    /// a onda dele (t / 8: seno, triângulo, serra, quadrada); OSC CTRL = profundidade da
+    /// modulação e força do modelador (com o envelope)
+    Vpm,
 }
 
 impl Engine {
     /// Motores cujo som serrilha nas notas agudas e que rodam a 4x com a SOBREAMOSTRAGEM ligada
     /// (FM e distorções de fase; os de serra/pulso polyBLEP, que deixam resto no agudo).
     pub fn aliases(self) -> bool {
-        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble | Engine::Coupled)
+        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble | Engine::Coupled | Engine::Vpm)
     }
 }
 
@@ -900,6 +906,9 @@ const WAVESET: [[u8; 4]; 8] = [
     [7, 3, 1, 2],
 ];
 
+/// VPM: razões do modulador (tabela % 8)
+const VPM_RATIO: [f32; 8] = [1.0, 2.0, 3.0, 0.5, 4.0, 1.5, 3.5, 7.0];
+
 const BELL: [f32; 8] = [1.0, 2.76, 5.40, 8.93, 13.34, 18.64, 24.84, 31.87];
 const MARIMBA: [f32; 4] = [1.0, 3.99, 10.65, 20.3];
 
@@ -1374,7 +1383,65 @@ impl ExtVoice {
             Engine::Coupled => self.coupled(sub, table, dt, ctrl),
             Engine::Noise => self.noise(sub, f, ctrl, sr),
             Engine::Resynth => self.resynth(sub, table, f, ctrl, sr),
+            Engine::Vpm => self.vpm(sub, table, f, dt, ctrl, env, sr),
         }
+    }
+
+    /// VPM: portadora senoidal com a fase mexida pelo modulador, depois o modelador de onda.
+    /// O índice e a força do modelador abrem menos acima do dó 5 (como no FM), senão as bandas
+    /// passam da metade da taxa e voltam como chiado.
+    #[allow(clippy::too_many_arguments)]
+    fn vpm(&mut self, sub: u8, table: usize, f: f32, dt: f32, ctrl: f32, env: f32, sr: f32) -> f32 {
+        let c = ctrl.clamp(0.0, 1.0);
+        let r = VPM_RATIO[table % 8];
+        let ks = fm_key_scale(f);
+        let pm = self.op_ph[1];
+        let dm = (dt * r).min(0.45);
+        let onda = (table / 8) % 4;
+        let m = match onda {
+            1 => 1.0 - 4.0 * (pm - 0.5).abs(),
+            2 | 3 => {
+                // serra e quadrada têm degraus, e um degrau na fase espalha bandas até muito
+                // acima: um passa-baixa de 6 kHz (em Hz, igual em qualquer taxa) arredonda o degrau
+                let d = if onda == 2 { saw_blep(pm, dm) } else { pulse_blep(pm, dm, 0.5) };
+                self.op_fb[0] += (d - self.op_fb[0]) * (1.0 - (-TAU * 6_000.0 / sr).exp());
+                self.op_fb[0]
+            }
+            _ => crate::fastmath::sin_turns(pm),
+        };
+        // serra e quadrada: no agudo modulam ainda menos
+        let ki = if onda >= 2 { ks * ks } else { ks };
+        let idx = c * 3.0 * (0.3 + 0.7 * env) * ki;
+        let x = crate::fastmath::sin_turns(self.op_ph[0] + idx * m * (1.0 / TAU));
+        // força do modelador: 1 (quase nada) a 4 (muitos harmônicos); no agudo cai mais depressa
+        let g = 1.0 + 3.0 * c * (0.5 + 0.5 * env) * ks * ks;
+        let y = match sub {
+            // Chebyshev: harmônicos 2 a 5 somados à onda, mais fortes com a força
+            1 => {
+                let t2 = 2.0 * x * x - 1.0;
+                let t3 = 2.0 * x * t2 - x;
+                let t4 = 2.0 * x * t3 - t2;
+                let t5 = 2.0 * x * t4 - t3;
+                let a = (g - 1.0) * (1.0 / 3.0);
+                (x + a * (0.7 * t2 + 0.5 * t3 + 0.35 * t4 + 0.25 * t5)) / (1.0 + 1.8 * a)
+            }
+            // dobra em triângulo (wavefolder) com as pontas arredondadas (sem quina, menos
+            // harmônicos altos)
+            2 => {
+                let v = (g * x + 1.0) * 0.25;
+                let d = 1.0 - 4.0 * (v - v.floor() - 0.5).abs();
+                d * (1.5 - 0.5 * d * d)
+            }
+            // corte suave
+            3 => (g * x).ftanh() / g.ftanh(),
+            // anel: a onda modelada vezes o modulador
+            4 => crate::fastmath::sin_turns(0.25 * g * x) * (0.35 + 0.65 * m),
+            // seno: a curva de modelagem clássica do VPM
+            _ => crate::fastmath::sin_turns(0.25 * g * x),
+        };
+        self.op_ph[0] = (self.op_ph[0] + dt).fract();
+        self.op_ph[1] = (pm + dm).fract();
+        y * 0.9
     }
 
     /// FM 4 op: o maior β (rad) com que a banda do som ainda não dobra. Banda de cada operador, em
@@ -2017,7 +2084,7 @@ mod tests {
         let engines = [
             Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm, Engine::Dco,
             Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant, Engine::FilterBank, Engine::Coupled, Engine::Noise,
-            Engine::Resynth,
+            Engine::Resynth, Engine::Vpm,
         ];
         for e in engines {
             for sub in 0..5u8 {

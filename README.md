@@ -20,9 +20,10 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   Farfisa e dois de tubos, com Leslie), synth, efeitos, IRs, vocoder e leitura dos programas e amostras
   do Nord. Rhodes, Wurlitzer e Clavinet têm escolha de ano / modelo
   ([`docs/pianos-variantes.md`](docs/pianos-variantes.md)).
-- **Synth, 21 motores:** ANALOG, WAVETABLE, FM 2 OP, FM-X (8 operadores, abre patches de DX7), PHASE DIST,
+- **Synth, 22 motores:** ANALOG, WAVETABLE, FM 2 OP, FM-X (8 operadores, abre patches de DX7), PHASE DIST,
   ADITIVO, GRANULAR, FÍSICO, FM 4 OP, RING/AM, DCO, PPG, VETOR, LA, iPD, ENSEMBLE, FORMANTES, BANCO DE
-  FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)). Todos
+  FILTROS, ACOPLADOS, RUÍDO, RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)) e VPM (fase variável
+  com modelador, no estilo do MOD-7 do Korg Kronos). Todos
   estão explicados em [`docs/motores.md`](docs/motores.md).
 - **Telas:** STAGE (o painel de tocar), EDITAR (ajustes finos de cada seção) e BOUTIQUE (todos os ajustes
   do motor, em 7 abas; abre pelo botão ABRIR BOUTIQUE no rodapé do EDITAR).
@@ -77,6 +78,7 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] PROGRAM 1 respondendo no primeiro clique, tela principal sem nome de seção desligada e BOUTIQUE sem luzes por cima (0.38.3)
 - [ ] Listas das telas pretas abrindo com os itens (e a busca pelo teclado), botões do SETTINGS bem visíveis e as luzes sem passar por cima do EDITAR (0.38.2)
 - [ ] BOUTIQUE com cada fileira de blocos no seu lugar, sem uma tapar a outra (0.38.1)
+- [ ] Motor VPM (estilo MOD-7 do Kronos) e os sons VPM Bell, VPM Fold Bass e VPM Ring Lead (0.53.0); precisa recompilar o nó
 - [ ] Abrir um SFZ ou Decent Sampler com round robin e ouvir as gravações se revezando, a subida e a soltura do arquivo (0.38.0)
 - [ ] Trocar de programa e de timbre no painel e ouvir o piano, as amostras e os ajustes certos, sem importar a pasta de novo (0.36.3)
 - [ ] Trocar de piano tocando sem o som sumir, e IMPORTAR TUDO, STORE e SAVE PROG gravando de verdade (0.36.2)
@@ -262,7 +264,7 @@ casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem ig
 dois casos que escapavam, corrigidos na 0.32.4: o ENSEMBLE logo depois do SPIN e notas roubadas com o REALISMO.
 O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
 
-**O que ele cobre.** Os 21 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
+**O que ele cobre.** Os 22 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
 da tabela abaixo. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
 usam.
 
@@ -437,7 +439,7 @@ ramo `builds` (o atualizador baixa para `C:\KV\ferramentas`), junto com o `kv-en
 CPU do motor sem o HISE e grava 4 sons para ouvir. O programa também escreve um `diag.txt` com a versão do
 motor, a taxa, o tamanho do bloco, o tempo que o motor leva em cada bloco de áudio e quantos núcleos ele usa.
 
-Para ouvir, `kv-demos` grava uma música curta por motor (33: os 21 do synth, 7 pianos e 5 órgãos), com
+Para ouvir, `kv-demos` grava uma música curta por motor (34: os 22 do synth, 7 pianos e 5 órgãos), com
 efeitos e arpejador, tocada pelo próprio motor. Só para teste; os áudios não vão para o git
 (`KV_REALISMO=0` grava com o som antigo):
 

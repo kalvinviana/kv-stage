@@ -2648,7 +2648,7 @@ fn corpo_motor(e: Engine, sub: u8) -> (f32, f32) {
             4 => (1.0, 0.25),
             _ => (7.0, 0.7),
         },
-        Engine::Fm => (4.0, 0.6),
+        Engine::Fm | Engine::Vpm => (4.0, 0.6),
         Engine::Fm4 => (4.5, 0.6),
         Engine::RingAm => (3.5, 0.5),
         Engine::Ipd => (5.0, 0.6),

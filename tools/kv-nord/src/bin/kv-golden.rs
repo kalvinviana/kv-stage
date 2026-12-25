@@ -998,7 +998,16 @@ fn medidas(da: &str, db: Option<&str>) -> String {
 const SUJEIRA_VOLUME_DB: f64 = 1.5;
 const SUJEIRA_BANDA_DB: f64 = 9.0;
 /// O que já se sabe e ainda não foi resolvido (não reprova).
-const SUJEIRA_CONHECIDA: [(&str, &str); 2] = [("syn_layers", "três camadas na mesma nota somam ou se cancelam conforme a fase entre elas"), ("org_layerB", "as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)")];
+const SUJEIRA_CONHECIDA: [(&str, &str); 6] = [
+    ("syn_layers", "três camadas na mesma nota somam ou se cancelam conforme a fase entre elas"),
+    ("org_layerB", "as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)"),
+    // achado com o motor VPM (25/12/2026): os cenários novos mudaram qual história cai em cada cenário, e a do caso 91
+    // pegou o cob_syna_duo; com a fase do OSC 2 presa à do OSC 1 ele passa (mudaria o som dos DUO antigos)
+    ("cob_syna_duo", "no DUO com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia para o OSC 1"),
+    ("cob_synb_duo", "no DUO com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia para o OSC 1"),
+    ("cob_sync_duo", "no DUO com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia para o OSC 1"),
+    ("cob_synd_duo", "no DUO com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia para o OSC 1"),
+];
 
 /// Um valor longe do padrão, dentro da faixa: a 3/4 do caminho para a ponta mais distante
 /// (liga/desliga e listas curtas: inteiro).

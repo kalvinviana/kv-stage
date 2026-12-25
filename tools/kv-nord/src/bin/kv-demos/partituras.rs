@@ -373,6 +373,21 @@ fn synth_c() -> Vec<Demo> {
     d.caixa(-4.0, "....x.......x...", 2, 12);
     d.chimbal(-14.0, "x.x.x.x.x.x.x.xo", 2, 12);
     v.push(d);
+
+    // ------------------------------------------------------------------ 34 (o motor 21, que entrou depois dos órgãos)
+    let mut d = Demo::nova("34-vpm", "VPM", "Synthpop digital", 116.0, 4.0, 0.0, 13.0,
+        "fase variável com modelador, no estilo do MOD-7: sino de seno com razão 3,5, baixo de dobra com o envelope abrindo, lead em anel com vibrato e pad de Chebyshev");
+    let t = d.tempo;
+    let p = "Em9 | Cmaj7 | G6 | D/F#";
+    d.syn("sino", -7.0, "OscMode=21 Waveform=0 Wavetable=6 OscCtrl=0.55 FilterType=1 Cutoff=8000 Decay=2.5 Sustain=0.15 Release=1.6 delay:0.75:0.35:0.25:1 hall:0.3", vec![t.acordes(p, "x-----x---x-----", 64, 80, 0.02, 0, 12), t.acordes(p, SEG, 64, 70, 0.05, 12, 13)]);
+    d.syn("pad", -12.0, "OscMode=21 Waveform=1 Wavetable=1 OscCtrl=0.3 FilterType=1 Cutoff=3000 Attack=0.6 Sustain=0.9 Release=1.4 ensemble:0.4:0.4 hall:0.35", vec![t.segura(p, 55, 75, 2, 13)]);
+    d.syn("baixo", -3.0, "OscMode=21 Waveform=2 Wavetable=0 OscCtrl=0.6 FilterType=2 Cutoff=900 Resonance=0.2 FilterEnv=0.4 Decay=0.35 Sustain=0.4 Release=0.08 VoiceMode=1 FEnvOn=1 FEnvDecay=0.3 FEnvSustain=0.2 comp:0.6", vec![t.baixo(p, "R-.R-.R-..R-5-r-", 40, 105, 2, 12), t.baixo(p, RR, 40, 95, 12, 13)]);
+    d.syn("lead", -4.0, "OscMode=21 Waveform=4 Wavetable=9 OscCtrl=0.5 FilterType=13 Cutoff=5000 Sustain=0.8 Release=0.2 VoiceMode=2 Glide=0.04 VibMode=2 VibRate=5.5 VibDepth=10 delay:0.75:0.3:0.2:1 hall:0.25", vec![t.melodia(
+        "-:4 | -:4 | B5:1.5 A5:.5 G5:1 E5:1 | F#5:1 G5:1 A5:2 | B5:1.5 D6:.5 B5:1 G5:1 | E5:1.5 G5:.5 F#5:2 | E5:1 G5:1 B5:1 A5:1 | G5:1 F#5:1 D5:2 | E5:4", 95, 4)]);
+    d.bumbo(0.0, "x...x...x...x...", 2, 12);
+    d.caixa(-4.0, "....x.......x...", 2, 12);
+    d.chimbal(-13.0, "..x...x...x...xo", 2, 12);
+    v.push(d);
     v
 }
 

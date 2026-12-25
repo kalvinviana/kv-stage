@@ -1088,10 +1088,10 @@ mod tests {
         }
     }
 
-    const MOTORES: [Engine; 19] = [
+    const MOTORES: [Engine; 20] = [
         Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4,
         Engine::RingAm, Engine::Dco, Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant,
-        Engine::FilterBank, Engine::Coupled, Engine::Noise, Engine::Resynth,
+        Engine::FilterBank, Engine::Coupled, Engine::Noise, Engine::Resynth, Engine::Vpm,
     ];
 
     #[test]
