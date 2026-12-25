@@ -521,12 +521,24 @@ pub const X_PNO_NOTA_CENTS: usize = X_PNO_NOTA_DB + 88;
 pub const X_PNO_NOTA_DUREZA: usize = X_PNO_NOTA_CENTS + 88;
 /// VOZ dos pianos eletrônicos (RMI, CP-30, EP-30)
 pub const X_PNO_ELET_VOZ: usize = X_PNO_NOTA_DUREZA + 88;
-pub const X_PNO_FIM: usize = X_PNO_ELET_VOZ + 1;
-/// FORMAS ESPECTRAIS do FM-X (como as do Montage, `espectro.rs`), um bloco por camada do synth (A
-/// sem prefixo, B/C/D com SynB/SynC/SynD): a forma (0 = a onda da voz, como antes; 1..6 = ALL 1,
-/// ALL 2, ODD 1, ODD 2, RES 1, RES 2), o SKIRT, a RESSONÂNCIA e em que operadores (0 todos,
-/// 1 moduladores, 2 portadoras).
-pub const X_FMX_BASE: usize = X_PNO_FIM;
+/// FIDELIDADE MOOG (0.57.0), um bloco por camada do synth (A sem prefixo, B/C/D com SynB/SynC/SynD):
+/// 3º oscilador (nível, forma, semitons, cents), inclinação da ESCADA (0 = 24 dB, como antes) e
+/// OVERLOAD (a saída do filtro de volta na entrada). Os padrões dão o som de antes, bit a bit.
+pub const X_MOOG_BASE: usize = X_PNO_ELET_VOZ + 1;
+pub const MOOG_PARAMS: [ParamInfo; 6] = [
+    p("Osc3Level", 0.0, 1.0, 0.0),
+    p("Osc3Waveform", 0.0, 3.0, 0.0), // Saw, Pulse, Triangle, Sine
+    p("Osc3Pitch", -24.0, 24.0, 0.0),
+    p("Osc3Detune", -50.0, 50.0, 0.0),
+    p("LadderSlopeMode", 0.0, 3.0, 0.0), // 24, 18, 12, 6 dB
+    p("FilterOverload", 0.0, 1.0, 0.0),
+];
+pub const MOOG_N: usize = MOOG_PARAMS.len();
+/// FORMAS ESPECTRAIS do FM-X (0.58.0, como as do Montage, `espectro.rs`), um bloco por camada do
+/// synth (A sem prefixo, B/C/D com SynB/SynC/SynD): a forma (0 = a onda da voz, como antes;
+/// 1..6 = ALL 1, ALL 2, ODD 1, ODD 2, RES 1, RES 2), o SKIRT, a RESSONÂNCIA e em que operadores
+/// (0 todos, 1 moduladores, 2 portadoras).
+pub const X_FMX_BASE: usize = X_MOOG_BASE + 4 * MOOG_N;
 pub const FMX_PARAMS: [ParamInfo; 4] = [
     p("FmxForm", 0.0, crate::espectro::FORMAS as f32, 0.0),
     p("FmxSkirt", 0.0, (crate::espectro::SKIRTS - 1) as f32, 2.0),
@@ -962,6 +974,11 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         if i >= X_FMX_BASE {
             let (l, k) = ((i - X_FMX_BASE) / FMX_N, (i - X_FMX_BASE) % FMX_N);
             let q = &FMX_PARAMS[k];
+            return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
+        }
+        if i >= X_MOOG_BASE {
+            let (l, k) = ((i - X_MOOG_BASE) / MOOG_N, (i - X_MOOG_BASE) % MOOG_N);
+            let q = &MOOG_PARAMS[k];
             return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
         }
         if i >= X_PNO_TEMPER {
@@ -2533,6 +2550,25 @@ impl KvEngine {
             }
             x if (X_PNO_NOTA_DUREZA..X_PNO_ELET_VOZ).contains(&x) => self.cp.nota_dureza[x - X_PNO_NOTA_DUREZA] = v,
             X_PNO_ELET_VOZ => self.cp.voz_elet = idx.clamp(0, crate::cp::ELET_VOZES as i32 - 1) as u8,
+            x if (X_MOOG_BASE..X_FMX_BASE).contains(&x) => {
+                let (l, k) = ((x - X_MOOG_BASE) / MOOG_N, (x - X_MOOG_BASE) % MOOG_N);
+                let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+                match k {
+                    0 => s.osc3_level = v.clamp(0.0, 1.0),
+                    1 => {
+                        s.osc3_wave = match v.round() as i32 {
+                            1 => ksyn::Osc2Wave::Pulse,
+                            2 => ksyn::Osc2Wave::Triangle,
+                            3 => ksyn::Osc2Wave::Sine,
+                            _ => ksyn::Osc2Wave::Saw,
+                        }
+                    }
+                    2 => s.osc3_semis = v.clamp(-24.0, 24.0),
+                    3 => s.osc3_cents = v.clamp(-50.0, 50.0),
+                    4 => s.ladder_slope = v.round().clamp(0.0, 3.0) as u8,
+                    _ => s.overload = v.clamp(0.0, 1.0),
+                }
+            }
             X_MASTER_MONO => self.mono.mono = v,
             X_MASTER_GRAVE_MONO => self.mono.grave_hz = v,
             X_SYN_TOLER => {
@@ -4961,8 +4997,12 @@ pub(crate) mod tests {
         assert_eq!(idx("PianoNoteDb21"), X_PNO_NOTA_DB);
         assert_eq!(idx("PianoNoteCents108"), X_PNO_NOTA_CENTS + 87);
         assert_eq!(idx("PianoNoteHard108"), X_PNO_ELET_VOZ - 1);
-        assert_eq!(idx("PianoElecVoice"), X_PNO_FIM - 1);
-        // FORMAS ESPECTRAIS do FM-X depois, uma por camada
+        assert_eq!(idx("PianoElecVoice"), X_MOOG_BASE - 1);
+        // FIDELIDADE MOOG (0.57.0), um bloco por camada
+        assert_eq!(idx("Osc3Level"), X_MOOG_BASE);
+        assert_eq!(idx("SynBOsc3Level"), X_MOOG_BASE + MOOG_N);
+        assert_eq!(idx("SynDFilterOverload"), X_FMX_BASE - 1);
+        // FORMAS ESPECTRAIS do FM-X (0.58.0) no fim, uma por camada
         assert_eq!(idx("FmxForm"), X_FMX_BASE);
         assert_eq!(idx("SynBFmxForm"), X_FMX_BASE + FMX_N);
         assert_eq!(idx("SynDFmxFormOps"), NUM_PARAMS - 1);
