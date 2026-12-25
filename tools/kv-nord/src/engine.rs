@@ -1783,7 +1783,17 @@ impl KvEngine {
             ep_tone: Box::new(EpTone::new(sample_rate)),
             ep_buf: [vec![0.0; 4096], vec![0.0; 4096]],
             clav: Box::new(KvClav::new(sample_rate)),
-            cp: Box::new(KvCp::new(sample_rate)),
+            cp: Box::new({
+                // Acústicos 2 na cauda e no armário com os botões do piano de amostras (padrões)
+                let mut c = KvCp::new(sample_rate);
+                c.simpatia = 0.5;
+                c.duplex = 0.5;
+                c.tampo = 0.3;
+                c.ruido_pedal = 0.5;
+                c.ruido_tecla = 0.5;
+                c.meio_pedal = true;
+                c
+            }),
             piano_model: 0,
             b3: Box::new(KvOrgan::new(sample_rate)),
             va: Box::new(KvSynth::new(sample_rate)),
@@ -2763,11 +2773,20 @@ impl KvEngine {
             }
             P_PNO_DYNCOMP => self.piano.dyn_comp = idx.clamp(0, 3) as u8,
             P_PNO_TOUCH => self.piano.touch = idx.clamp(0, 2) as u8,
-            P_PNO_STRRES => self.piano.str_res = on,
+            P_PNO_STRRES => {
+                self.piano.str_res = on;
+                self.cp_acustico2();
+            }
             P_PNO_SOFTREL => self.piano.soft_release = on,
             P_PNO_UNISON => self.piano.set_unison(idx.clamp(0, 3) as u8),
-            P_PNO_PEDALNOISE => self.piano.pedal_noise = v,
-            P_PNO_RESONANCE => self.piano.resonance = v,
+            P_PNO_PEDALNOISE => {
+                self.piano.pedal_noise = v;
+                self.cp_acustico2();
+            }
+            P_PNO_RESONANCE => {
+                self.piano.resonance = v;
+                self.cp_acustico2();
+            }
             P_FM_PATCH => match self.shared.fm_bank.try_lock() {
                 Ok(g) => {
                     if let Some(p) = g.get(idx.max(0) as usize).or_else(|| g.first()) {
@@ -2784,10 +2803,16 @@ impl KvEngine {
             }
             P_SYN_WARMTH => self.warm[SEC_SYNTH].amount = v,
             E_PNO_RELEASE => self.piano.release = v,
-            E_PNO_REL_NOISE => self.piano.release_noise = v,
+            E_PNO_REL_NOISE => {
+                self.piano.release_noise = v;
+                self.cp_acustico2();
+            }
             E_PNO_SUSTAIN => self.piano.sustain = v,
             E_PNO_WIDTH => self.piano.width = v,
-            E_PNO_BOARD => self.piano.soundboard = v,
+            E_PNO_BOARD => {
+                self.piano.soundboard = v;
+                self.cp_acustico2();
+            }
             E_CLAV_PICKUP => self.clav.pickup = idx.clamp(0, 3) as u8,
             E_CLAV_BRILLIANT => self.clav.tone[0] = on,
             E_CLAV_TREBLE => self.clav.tone[1] = on,
@@ -2988,6 +3013,18 @@ impl KvEngine {
     }
 
     /// O modelo que o `cp.rs` toca: CP-70/80 e, com o REALISMO, o Rhodes e o Wurlitzer medidos.
+    /// O piano de cauda e o de armário calculados usam os mesmos botões do piano de amostras:
+    /// STR RES e RESONANCE (cordas soltas e duplex), SOUNDBOARD (tampo), ruído do pedal e da
+    /// tecla. O meio pedal fica sempre ligado neles.
+    fn cp_acustico2(&mut self) {
+        let res = if self.piano.str_res { self.piano.resonance } else { 0.0 };
+        self.cp.simpatia = res;
+        self.cp.duplex = res;
+        self.cp.tampo = self.piano.soundboard;
+        self.cp.ruido_pedal = self.piano.pedal_noise;
+        self.cp.ruido_tecla = self.piano.release_noise;
+    }
+
     fn apply_cp_model(&mut self) {
         self.cp.set_model(match self.piano_model {
             5 => CpModel::Cp70,
