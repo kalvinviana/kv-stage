@@ -17,7 +17,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Som:** os 3265 sons antigos iguais bit a bit; `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
 - **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
 
-## 0.54.0 (25/12/2026, PR #164): pastas organizadas, mesmo som
+## 0.54.0 (25/12/2026, PR #164, commit 7fd55b2): pastas organizadas, mesmo som
 - Pedido do Kalvin (25/12): "aquilo que estiver desorganizado arrume". Quinta parte da revisão: o que não é mais usado foi para `arquivo/`.
 - **Para o `arquivo/`:** o gerador antigo do painel (`tools/layout-gen`), o protótipo dos macros do pacote V4 (`layout/macros-v4`) e a cópia da pasta `kvnord` do PC de 22/12 (estava na raiz e o programa não lê dali). O `arquivo/LEIA-ME.md` diz o que é cada um.
 - **README:** a tabela de pastas está certa; o passo do Atualizar-KV diz que o comando único já faz ele; o Corrigir-HISE muda doze arquivos (dizia onze).
