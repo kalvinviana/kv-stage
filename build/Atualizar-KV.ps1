@@ -324,7 +324,11 @@ $corrigir = Join-Path $PSScriptRoot 'Corrigir-HISE.ps1'
 if (-not (Test-Path $corrigir)) {
     Aviso "nao achei $corrigir"
 } else {
-    try { & $corrigir -Raiz $Raiz } catch { Aviso "nao consegui corrigir ($($_.Exception.Message))" }
+    $global:LASTEXITCODE = 0
+    try {
+        & $corrigir -Raiz $Raiz
+        if ($LASTEXITCODE -ne 0) { Aviso 'o Corrigir-HISE.ps1 nao conseguiu mudar todos os arquivos do HISE (veja as linhas acima); o .exe pode sair sem essas correcoes' }
+    } catch { Aviso "nao consegui corrigir ($($_.Exception.Message))" }
 }
 
 # 5. Ferramentas de teste
