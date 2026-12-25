@@ -636,6 +636,11 @@ pub struct KvSynth {
     pub table: usize,
     /// ajustes por operador do FM 4 op desta camada
     pub fm4: crate::synth_engines::Fm4Op,
+    /// mixer do VCO SUB desta camada (serra e pulso; o sub vem do SUB OSC, `sub_level`)
+    pub vco: crate::synth_engines::VcoMix,
+    /// ENV PELO LFO (como o ENV TRIG em LFO do SH-101): com a tecla segura, cada volta do LFO
+    /// dispara os envelopes de novo e a metade de baixo solta (o LFO vira o gate)
+    pub env_lfo_trig: bool,
     clock: u64,
     rng: u32,
     pub wave: Wave,
@@ -761,6 +766,8 @@ pub struct KvSynth {
     pub smp_gain: f32,
     lfo_ph: f32,
     lfo_sh: f32,
+    /// a volta do LFO nesta amostra: 1 = começou uma volta, 2 = passou da metade, 0 = nada
+    lfo_volta: u8,
     dc: [f32; 4],
     ext_svf: [[f32; 2]; 4],
     ext_ladder: [[f32; 8]; 2],
@@ -879,6 +886,8 @@ impl KvSynth {
             engine: Engine::Analog,
             table: 0,
             fm4: crate::synth_engines::Fm4Op::default(),
+            vco: crate::synth_engines::VcoMix::default(),
+            env_lfo_trig: false,
             clock: 0,
             rng: 0x5EED_1234,
             wave: Wave::Saw,
@@ -964,6 +973,7 @@ impl KvSynth {
             smp_gain: 1.0,
             lfo_ph: 0.0,
             lfo_sh: 0.0,
+            lfo_volta: 0,
             dc: [0.0; 4],
             ext_svf: [[0.0; 2]; 4],
             ext_ladder: [[0.0; 8]; 2],
@@ -2195,6 +2205,7 @@ impl KvSynth {
         let prev = self.lfo_ph;
         self.lfo_ph = (self.lfo_ph + self.lfo_rate / self.sr).fract();
         let p = self.lfo_ph;
+        self.lfo_volta = if p < prev { 1 } else if prev < 0.5 && p >= 0.5 { 2 } else { 0 };
         match self.lfo_shape {
             LfoShape::Triangle => {
                 if p < 0.5 {
@@ -2272,11 +2283,25 @@ impl KvSynth {
         (3, pan_g, uni_det)
     }
 
+    /// ENV PELO LFO: na volta do LFO as vozes com a tecla segura atacam de novo (do ponto em que
+    /// estão, sem estalo); na metade, soltam. Tecla solta segue a soltura de sempre.
+    fn env_pelo_lfo(&mut self) {
+        let ataca = self.lfo_volta == 1;
+        for v in self.voices.iter_mut().filter(|v| v.active && v.gate) {
+            let st = if ataca { 1 } else { 3 };
+            v.amp.stage = st;
+            v.fenv.stage = st;
+        }
+    }
+
     /// Uma amostra estéreo.
     pub fn render_frame(&mut self) -> [f32; 2] {
         self.arp_tick();
         let sr = self.sr;
         let lfo = self.lfo();
+        if self.env_lfo_trig && self.lfo_volta != 0 {
+            self.env_pelo_lfo();
+        }
         self.vib_ph = (self.vib_ph + self.vib_rate / sr).fract();
         let vib_wave = (self.vib_ph * TAU).sin();
         let (mut out_l, mut out_r) = (0f32, 0f32);
@@ -2353,6 +2378,7 @@ impl KvSynth {
         let (uni, pan_g, uni_det) = self.osciladores(uni, smp_bank.is_none());
         // TOLERÂNCIA das vozes: cada placa com seus tempos, corte e volume
         let tol = self.tolerancia > 0.0;
+        let lfo_gate = self.env_lfo_trig;
         for vi in 0..MAX_VOICES {
             if !self.voices[vi].active {
                 continue;
@@ -2363,7 +2389,8 @@ impl KvSynth {
             } else {
                 (v.amp.run(&amp_k), v.fenv.run(&fenv_k))
             };
-            if v.amp.stage == 0 {
+            // ENV PELO LFO: com a tecla segura a voz espera a próxima volta do LFO, em silêncio
+            if v.amp.stage == 0 && !(lfo_gate && v.gate) {
                 v.active = false;
                 continue;
             }
@@ -2428,6 +2455,9 @@ impl KvSynth {
                 if self.engine == Engine::Fm4 {
                     ex.fm4 = self.fm4;
                 }
+                if self.engine == Engine::VcoSub {
+                    ex.vco = crate::synth_engines::VcoMix { sub: self.sub_level, ..self.vco };
+                }
                 let env = fe.max(amp * 0.5);
                 ex.os_fator = if !self.engine.aliases() { 1.0 } else if self.oversample >= 2 { 4.0 } else if self.oversample == 1 { 2.0 } else { 1.0 };
                 let y = if self.oversample >= 2 && self.engine.aliases() {
@@ -2460,6 +2490,9 @@ impl KvSynth {
                         ex.wt_half = self.oversample >= 1;
                         if self.engine == Engine::Fm4 {
                             ex.fm4 = self.fm4;
+                        }
+                        if self.engine == Engine::VcoSub {
+                            ex.vco = crate::synth_engines::VcoMix { sub: self.sub_level, ..self.vco };
                         }
                         let fk = f * if k == 0 { 1.0 - abre } else { 1.0 + abre * 0.83 };
                         // as cópias rodam na mesma sobreamostragem do centro, para saírem juntas
@@ -2705,7 +2738,7 @@ fn corpo_motor(e: Engine, sub: u8) -> (f32, f32) {
         Engine::Noise => (0.0, 0.8),
         Engine::Granular | Engine::Formant => (9.0, 0.8),
         Engine::Ensemble | Engine::La => (6.5, 0.7),
-        Engine::Analog | Engine::Wavetable | Engine::Dco | Engine::Ppg | Engine::Vector => (8.0, 0.75),
+        Engine::Analog | Engine::Wavetable | Engine::Dco | Engine::Ppg | Engine::Vector | Engine::VcoSub => (8.0, 0.75),
     }
 }
 
@@ -3837,7 +3870,7 @@ mod tests {
 
     #[test]
     fn sobreamostragem_motores_fm_e_pd_finitos_e_no_tom() {
-        for eng in [Engine::Fm, Engine::Fm4, Engine::PhaseDist, Engine::RingAm, Engine::Ipd, Engine::Dco, Engine::La, Engine::Ensemble] {
+        for eng in [Engine::Fm, Engine::Fm4, Engine::PhaseDist, Engine::RingAm, Engine::Ipd, Engine::Dco, Engine::La, Engine::Ensemble, Engine::VcoSub] {
             for os in [0u8, 1, 2] {
                 let mut s = KvSynth::new(SR);
                 s.engine = eng;

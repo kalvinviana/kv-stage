@@ -534,7 +534,18 @@ pub const MOOG_PARAMS: [ParamInfo; 6] = [
     p("FilterOverload", 0.0, 1.0, 0.0),
 ];
 pub const MOOG_N: usize = MOOG_PARAMS.len();
-pub const NUM_PARAMS: usize = X_MOOG_BASE + 4 * MOOG_N;
+/// VCO SUB (motor 21, estilo do SH-101, 0.58.0), um bloco por camada do synth (A sem prefixo, B/C/D com
+/// SynB/SynC/SynD): volume da serra e do pulso no mixer (o sub é o SUB OSC da camada) e o
+/// ENV PELO LFO (o LFO dispara e solta os envelopes, como o ENV TRIG em LFO). Os padrões dão o som
+/// de antes, bit a bit: os volumes só valem no VCO SUB e o ENV PELO LFO nasce desligado.
+pub const X_VCO_BASE: usize = X_MOOG_BASE + 4 * MOOG_N;
+pub const VCO_PARAMS: [ParamInfo; 3] = [
+    p("VcoSawLevel", 0.0, 1.0, 1.0),
+    p("VcoPulseLevel", 0.0, 1.0, 0.0),
+    p("EnvLfoTrigOn", 0.0, 1.0, 0.0),
+];
+pub const VCO_N: usize = VCO_PARAMS.len();
+pub const NUM_PARAMS: usize = X_VCO_BASE + 4 * VCO_N;
 
 /// Temperamentos do PIANO > TEMPERAMENTO (cauda e armário): desvio de cada nota, em cents,
 /// contra a afinação igual, de Dó a Si a partir do tom escolhido. O último (SCALA) usa os 12
@@ -807,7 +818,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("RotaryOn", 0.0, 1.0, 1.0),
     p("RotaryFast", 0.0, 1.0, 0.0),
     p("RotaryDrive", 0.0, 1.0, 0.2),
-    p("OscMode", 0.0, 20.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM, DCO, PPG, Vetor, LA, iPD, Ensemble, Formantes, Banco de filtros, Acoplados, Ruído, Ressíntese
+    p("OscMode", 0.0, 21.0, 0.0), // Analog, Wavetable, FM 2 op, FM-X 8 op, Phase Dist, Aditivo, Granular, Físico, FM 4 op, Ring/AM, DCO, PPG, Vetor, LA, iPD, Ensemble, Formantes, Banco de filtros, Acoplados, Ruído, Ressíntese, VCO SUB
     p("Waveform", 0.0, 6.0, 0.0), // Saw, SuperSaw, Pulse, Triangle, Sine, ESaw, ESquare (MISC)
     p("Wavetable", 0.0, 127.0, 0.0), // 1-64 do KV, 65+ do usuário (C:\\KV\\Biblioteca\\Wavetables)
     p("OscCtrl", 0.0, 1.0, 0.0),
@@ -958,6 +969,11 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
         }
         if i == X_SYN_TOLER {
             return Some(("SynthVoiceTolerance".into(), 0.0, 1.0, 0.0));
+        }
+        if i >= X_VCO_BASE {
+            let (l, k) = ((i - X_VCO_BASE) / VCO_N, (i - X_VCO_BASE) % VCO_N);
+            let q = &VCO_PARAMS[k];
+            return Some((format!("{}{}", ["", "SynB", "SynC", "SynD"][l], q.name), q.min, q.max, q.def));
         }
         if i >= X_MOOG_BASE {
             let (l, k) = ((i - X_MOOG_BASE) / MOOG_N, (i - X_MOOG_BASE) % MOOG_N);
@@ -2519,7 +2535,16 @@ impl KvEngine {
             }
             x if (X_PNO_NOTA_DUREZA..X_PNO_ELET_VOZ).contains(&x) => self.cp.nota_dureza[x - X_PNO_NOTA_DUREZA] = v,
             X_PNO_ELET_VOZ => self.cp.voz_elet = idx.clamp(0, crate::cp::ELET_VOZES as i32 - 1) as u8,
-            x if (X_MOOG_BASE..NUM_PARAMS).contains(&x) => {
+            x if (X_VCO_BASE..NUM_PARAMS).contains(&x) => {
+                let (l, k) = ((x - X_VCO_BASE) / VCO_N, (x - X_VCO_BASE) % VCO_N);
+                let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
+                match k {
+                    0 => s.vco.saw = v.clamp(0.0, 1.0),
+                    1 => s.vco.pulse = v.clamp(0.0, 1.0),
+                    _ => s.env_lfo_trig = v >= 0.5,
+                }
+            }
+            x if (X_MOOG_BASE..X_VCO_BASE).contains(&x) => {
                 let (l, k) = ((x - X_MOOG_BASE) / MOOG_N, (x - X_MOOG_BASE) % MOOG_N);
                 let s = if l == 0 { &mut self.va } else { &mut self.syn_l[l - 1] };
                 match k {
@@ -2756,6 +2781,7 @@ impl KvEngine {
                     18 => ksyn::Engine::Coupled,
                     19 => ksyn::Engine::Noise,
                     20 => ksyn::Engine::Resynth,
+                    21 => ksyn::Engine::VcoSub,
                     _ => ksyn::Engine::Analog,
                 };
                 if eng != self.va.engine {
@@ -4932,7 +4958,11 @@ pub(crate) mod tests {
         // FIDELIDADE MOOG (0.57.0) no fim, um bloco por camada
         assert_eq!(idx("Osc3Level"), X_MOOG_BASE);
         assert_eq!(idx("SynBOsc3Level"), X_MOOG_BASE + MOOG_N);
-        assert_eq!(idx("SynDFilterOverload"), NUM_PARAMS - 1);
+        assert_eq!(idx("SynDFilterOverload"), X_VCO_BASE - 1);
+        // VCO SUB (motor 21, 0.58.0) depois, um bloco por camada
+        assert_eq!(idx("VcoSawLevel"), X_VCO_BASE);
+        assert_eq!(idx("SynBVcoSawLevel"), X_VCO_BASE + VCO_N);
+        assert_eq!(idx("SynDEnvLfoTrigOn"), NUM_PARAMS - 1);
         // o GROUP leva cada ajuste de arpejo ao mesmo ajuste das outras camadas
         for j in 0..ARP_CAMADA_N {
             let a = param_info(arp_indice(0, j)).unwrap().0;

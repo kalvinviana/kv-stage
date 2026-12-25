@@ -5,7 +5,7 @@
 //! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
 //! KV_NUCLEOS_FIXOS=1 prende cada núcleo extra num núcleo físico diferente (só no Windows).
 //! `kv-bench simd [vozes|motores|efeitos] [filtro]` simula SIMD: vozes do synth calculadas juntas (4 ou
-//! 8 por vez), nos 21 motores e nos 3 modos da SOBREAMOSTRAGEM, e as contas dos efeitos, contra o
+//! 8 por vez), nos 22 motores e nos 3 modos da SOBREAMOSTRAGEM, e as contas dos efeitos, contra o
 //! jeito como o KV Stage toca: tempo e diferença no som. KV_SIMD=4|8 (e KV_SIMD_RAPIDO=1) liga a
 //! mesma simulação em qualquer outro cenário. Cada linha se repete até ficar firme e traz a margem medida (o
 //! método está em `src/medida.rs`); KV_BENCH_CSV=arquivo grava a tabela, KV_BENCH_VOLTAS=n muda o limite de voltas.
@@ -134,7 +134,7 @@ fn ficha() {
         println!("{nome:55} 1 voz {um:5.2}%  12 vozes {doze:5.2}%  por voz {:5.3}", (doze - um) / 11.0);
     };
     for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE",
-        "FORMANTES", "BANCO DE FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE"].iter().enumerate() {
+        "FORMANTES", "BANCO DE FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE", "VCO SUB"].iter().enumerate() {
         voz(format!("VOZ synth {m:2} {n}"), &|e| { on(e, "OscMode", m as f32); on(e, "OscCtrl", 0.5); });
     }
     voz("VOZ synth ANALOG, unison máximo".into(), &|e| on(e, "Unison", 3.0));
@@ -158,9 +158,9 @@ fn ficha() {
 }
 
 /// Motores do synth na ordem do OscMode.
-const MOTORES: [&str; 21] = [
+const MOTORES: [&str; 22] = [
     "ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO",
-    "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE",
+    "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE", "VCO SUB",
 ];
 
 /// O que uma passada devolve: o tempo de cada bloco, em % da duração do trecho inteiro, e o som.
@@ -517,7 +517,7 @@ fn main() {
     run("OS: synth FM 4 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); }, 12);
     run("OS: synth FM 4 op, 12 vozes, máxima", &|e| { sec(e, false, true, false); on(e, "OscMode", 8.0); os(e); }, 12);
     // ficha por motor: custo de cada motor do synth com 12 vozes (sem efeitos)
-    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE"].iter().enumerate() {
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE", "VCO SUB"].iter().enumerate() {
         run(&format!("MOTOR {m:2} {n}, 12 vozes"), &|e| { sec(e, false, true, false); on(e, "OscMode", m as f32); on(e, "OscCtrl", 0.5); }, 12);
     }
     run("OS: synth FM-X 8 op, 12 vozes", &|e| { sec(e, false, true, false); on(e, "OscMode", 3.0); }, 12);

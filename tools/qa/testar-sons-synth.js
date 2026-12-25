@@ -181,16 +181,26 @@ module.exports = async ({ cfg, disco, recomecar, passar }) => {
   ok(app.eval('NAMES.synIdx[2]') == 5 && app.eval('NAMES.orgIdx[0]') == 7, 'som que não existe mais fica no número gravado');
 
   // os sons novos da 0.42.0 também estão no kv-golden, com os mesmos valores (src/cenarios.rs)
+  // (e os do VCO SUB, estilo SH-101, em FABRICA_SH101)
   const rs = rs0();
-  const bloco = rs.slice(rs.indexOf('pub const FABRICA_042'), rs.indexOf('];', rs.indexOf('pub const FABRICA_042')));
-  const golden = {};
-  for (const m of bloco.matchAll(/\("(fab_[a-z0-9_]+)", &\[(.*?)\]\)/g)) {
-    golden[m[1]] = {};
-    for (const p of m[2].matchAll(/\("(\w+)", (-?[0-9.]+)\)/g)) golden[m[1]][p[1]] = parseFloat(p[2]);
-  }
   const slug = (s) => 'fab_' + s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  const difGolden = Object.keys(golden).filter((g) => { const f = fab.find((x) => slug(x.nome) == g); return !f || JSON.stringify(Object.entries(f.v).map(([k, x]) => [k, +x])) != JSON.stringify(Object.entries(golden[g])); });
-  ok(Object.keys(golden).length == 37 && difGolden.length == 0, `sons novos no kv-golden com os mesmos valores (${Object.keys(golden).length}; diferentes: ${difGolden.join(', ')})`);
+  for (const [lista, quantos] of [['FABRICA_042', 37], ['FABRICA_SH101', 4]]) {
+    const bloco = rs.slice(rs.indexOf('pub const ' + lista), rs.indexOf('];', rs.indexOf('pub const ' + lista)));
+    const golden = {};
+    for (const m of bloco.matchAll(/\("(fab_[a-z0-9_]+)", &\[(.*?)\]\)/g)) {
+      golden[m[1]] = {};
+      for (const p of m[2].matchAll(/\("(\w+)", (-?[0-9.]+)\)/g)) golden[m[1]][p[1]] = parseFloat(p[2]);
+    }
+    const difGolden = Object.keys(golden).filter((g) => { const f = fab.find((x) => slug(x.nome) == g); return !f || JSON.stringify(Object.entries(f.v).map(([k, x]) => [k, +x])) != JSON.stringify(Object.entries(golden[g])); });
+    ok(Object.keys(golden).length == quantos && difGolden.length == 0, `${lista}: sons novos no kv-golden com os mesmos valores (${Object.keys(golden).length}; diferentes: ${difGolden.join(', ')})`);
+  }
+  // VCO SUB (SH-101): o som abre o instrumento com o LFO TRIG; um instrumento sem o ajuste o desliga
+  app.eval(`selectLayer("Synth", 0); applySound("syn", ${idx('101 LFO Gate')})`);
+  ok(app.eval('SYN_INST[SYN_ED.inst[0]].n') == 'SH-101' && app.eval('kvGet("OscMode")') == 21 && app.eval('kvGet("EnvLfoTrigOn")') == 1, '101 LFO Gate abre o SH-101 com o LFO TRIG ligado');
+  app.eval(`synSetInst(${inst.findIndex((c) => c.n == 'MINIMOOG')})`);
+  ok(app.eval('kvGet("EnvLfoTrigOn")') == 0 && app.eval('kvGet("OscMode")') == 0, 'trocar para o MINIMOOG desliga o LFO TRIG');
+  app.eval(`applySound("syn", ${idx('Mini Bass')})`);
+  ok(app.eval('kvGet("EnvLfoTrigOn")') == 0 && app.eval('kvGet("VcoSawLevel")') == 1, 'um som antigo volta o VCO SUB ao padrão');
 
   console.log(`${casos} conferências dos sons do synth (${fab.length} de fábrica, ${inst.length} instrumentos), ${erros} problema(s)`);
   if (erros) process.exitCode = 1;

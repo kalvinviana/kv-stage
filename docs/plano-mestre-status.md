@@ -32,7 +32,7 @@ detalhe. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.
 - **A tela BOUTIQUE existe** (0.27.0), com DESFAZER / REFAZER, A / B, COPIAR / COLAR e BUSCAR. A matriz de
   modulação, o LFO 2, os envelopes extras e o MIDI learn aparecem em cinza ("em desenvolvimento"). MPE,
   Scala e setlist ainda não existem.
-- **Motor de hoje:** 21 motores no synth, 1435 parâmetros, várias notas calculadas juntas (SIMD, 0.30.0),
+- **Motor de hoje:** 22 motores no synth, 1435 parâmetros, várias notas calculadas juntas (SIMD, 0.30.0),
   MONO e GRAVE MONO no master (0.36.0) e o SFZ com round robin, envelope e pan (0.38.0).
 
 ## Números do documento conferidos

@@ -151,7 +151,7 @@ fn gravar(d: &Demo, pasta: &Path, piano: Option<&Path>) -> String {
 fn cobertura(ds: &[Demo]) {
     let listas = [("Mod1Type", 7, "Mod1On"), ("Mod2Type", 7, "Mod2On"), ("AmpType", 7, "AmpOn"), ("ReverbType", 6, "ReverbOn"), ("ReverbColor", 4, "ReverbOn"),
         ("RigPreType", 7, "RigOn"), ("RigAmpType", 7, "RigOn"), ("RigMicType", 4, "RigOn"), ("FilterType", 14, ""), ("ArpMode", 7, ""), ("ArpPattern", 9, "ArpMode"),
-        ("LfoDest", 4, "LfoAmount"), ("LfoShape", 5, "LfoAmount"), ("VoiceMode", 4, ""), ("VibMode", 6, ""), ("Unison", 4, ""), ("OscMode", 21, ""), ("PianoModel", 7, ""), ("OrganModel", 5, "")];
+        ("LfoDest", 4, "LfoAmount"), ("LfoShape", 5, "LfoAmount"), ("VoiceMode", 4, ""), ("VibMode", 6, ""), ("Unison", 4, ""), ("OscMode", 22, ""), ("PianoModel", 7, ""), ("OrganModel", 5, "")];
     for (suf, n, liga) in listas {
         let mut usa = vec![0; n];
         for t in ds.iter().flat_map(|d| &d.pistas) {

@@ -410,8 +410,65 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         // synth: phaser com notas curtas
         add(&mut v, format!("blc_syn_mod2_{nome}"), only("Synth"), &[("SynthMod2On", 1.0), ("SynthMod2Type", 2.0), ("SynthMod2Rate", 1.2), ("Release", 0.05), rot(r)]);
     }
+    // VCO SUB (motor 21, estilo SH-101 da Roland): cada modo do sub com a serra, o pulso e o sub em
+    // volumes diferentes, a largura do pulso no mínimo e no máximo (à mão, pelo envelope e pelo LFO),
+    // as notas agudas com e sem SOBREAMOSTRAGEM, o REALISMO, a camada B, o envelope disparado pelo
+    // LFO (LFO TRIG) e as trocas com notas soando
+    const VCO: f32 = 21.0;
+    for w in 0..5 { for (sa, pu, su) in [(1.0f32, 0.0f32, 0.6f32), (0.0, 1.0, 0.8), (0.7, 0.7, 1.0)] {
+        add(&mut v, format!("syn_vco_w{w}_s{sa}_p{pu}_u{su}"), only("Synth"), &[("OscMode", VCO), ("Waveform", w as f32), ("VcoSawLevel", sa), ("VcoPulseLevel", pu), ("SubLevel", su), ("OscCtrl", 0.3), ("FilterType", 6.0), ("Cutoff", 2500.0), ("Resonance", 0.3), rot(7)]);
+    }}
+    for c in [0.0f32, 1.0] {
+        add(&mut v, format!("syn_vco_pwm_c{c}"), only("Synth"), &[("OscMode", VCO), ("VcoSawLevel", 0.0), ("VcoPulseLevel", 1.0), ("OscCtrl", c), rot(3)]);
+    }
+    add(&mut v, "syn_vco_pwm_env".into(), only("Synth"), &[("OscMode", VCO), ("VcoSawLevel", 0.0), ("VcoPulseLevel", 1.0), ("OscCtrl", 0.1), ("EnvOscCtrl", 0.8), ("FEnvOn", 1.0), ("FEnvDecay", 0.6), ("FEnvSustain", 0.2), rot(3)]);
+    add(&mut v, "syn_vco_pwm_lfo".into(), only("Synth"), &[("OscMode", VCO), ("VcoSawLevel", 0.0), ("VcoPulseLevel", 1.0), ("OscCtrl", 0.3), ("LfoDest", 2.0), ("LfoRate", 0.8), ("LfoAmount", 0.6), rot(7)]);
+    add(&mut v, "syn_vco_ruido".into(), only("Synth"), &[("OscMode", VCO), ("VcoSawLevel", 0.5), ("SubLevel", 0.5), ("NoiseLevel", 0.6), ("FilterType", 6.0), ("Cutoff", 1500.0), rot(4)]);
+    for o in [0.0f32, 1.0, 2.0] { for w in [0, 4] {
+        add(&mut v, format!("syn_vco_agudo_w{w}_os{o}"), only("Synth"), &[("OscMode", VCO), ("Waveform", w as f32), ("VcoPulseLevel", 1.0), ("SubLevel", 1.0), ("OscCtrl", 1.0), ("SynthOctave", 2.0), ("OversampleMode", o), rot(4)]);
+    }}
+    add(&mut v, "real_syn21".into(), only("Synth"), &[("OscMode", VCO), ("SubLevel", 0.6), ("Realism", 1.0), rot(7)]);
+    add(&mut v, "syn_vco_camadaB".into(), only("Synth"), &[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", VCO), ("SynBWaveform", 1.0), ("SynBVcoSawLevel", 0.4), ("SynBVcoPulseLevel", 0.9), ("SynBSubLevel", 0.8), ("SynBOscCtrl", 0.6), rot(7)]);
+    add(&mut v, "syn_vco_glide".into(), only("Synth"), &[("OscMode", VCO), ("SubLevel", 0.7), ("VoiceMode", 2.0), ("Glide", 0.3), ("GlideMode", 1.0), rot(4)]);
+    add(&mut v, "syn_vco_vib".into(), only("Synth"), &[("OscMode", VCO), ("VcoPulseLevel", 0.6), ("SubLevel", 0.5), ("VibMode", 1.0), ("VibDepth", 100.0), ("VibRate", 6.0)]);
+    // LFO TRIG: o LFO dispara o envelope (ataque na volta, solta no meio), em POLY, em MONO, na
+    // camada B e com o envelope do filtro próprio
+    for (m, r) in [(0.0f32, 6.0f32), (1.0, 3.0), (0.0, 12.0)] {
+        add(&mut v, format!("syn_vco_lfotrig_m{m}_r{r}"), only("Synth"), &[("OscMode", VCO), ("SubLevel", 0.6), ("EnvLfoTrigOn", 1.0), ("LfoRate", r), ("LfoDest", 3.0), ("Decay", 0.12), ("Sustain", 0.0), ("Release", 0.05), ("VoiceMode", m), ("FilterType", 6.0), ("Cutoff", 900.0), ("Resonance", 0.5), ("FilterEnv", 0.6), rot(4)]);
+    }
+    add(&mut v, "syn_vco_lfotrig_fenv".into(), only("Synth"), &[("OscMode", VCO), ("EnvLfoTrigOn", 1.0), ("LfoRate", 5.0), ("LfoShape", 2.0), ("LfoDest", 0.0), ("LfoAmount", 0.2), ("Sustain", 1.0), ("FEnvOn", 1.0), ("FEnvDecay", 0.1), ("FEnvSustain", 0.0), ("FilterEnv", 0.7), ("Cutoff", 500.0), rot(7)]);
+    add(&mut v, "syn_vco_lfotrig_camadaB".into(), only("Synth"), &[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOscMode", VCO), ("SynBEnvLfoTrigOn", 1.0), ("SynBLfoRate", 7.0), ("SynBLfoDest", 3.0), ("SynBDecay", 0.1), ("SynBSustain", 0.0), rot(4)]);
+    // LFO TRIG também vale nos outros motores (ANALOG e FM 2 op)
+    for m in [0.0f32, 2.0] {
+        add(&mut v, format!("syn_lfotrig_motor{m}"), only("Synth"), &[("OscMode", m), ("EnvLfoTrigOn", 1.0), ("LfoRate", 4.0), ("LfoDest", 3.0), ("Decay", 0.15), ("Sustain", 0.1), rot(7)]);
+    }
+    troca(&mut v, "vco_motores", &[rot(7)], &[("OscMode", 0.05, VCO), ("OscMode", 0.5, 10.0), ("OscMode", 0.9, VCO), ("OscMode", 1.3, 0.0), ("OscMode", 1.7, VCO)]);
+    troca(&mut v, "vco_formas", &[("OscMode", VCO), ("SubLevel", 0.8), ("VcoPulseLevel", 0.5), ("OscCtrl", 0.4), rot(7)], &[("Waveform", 0.4, 1.0), ("Waveform", 0.8, 2.0), ("Waveform", 1.2, 3.0), ("Waveform", 1.6, 4.0)]);
+    troca(&mut v, "vco_mix", &[("OscMode", VCO), rot(4)], &[("VcoSawLevel", 0.4, 0.0), ("VcoPulseLevel", 0.6, 1.0), ("SubLevel", 0.9, 1.0), ("OscCtrl", 1.1, 1.0), ("VcoSawLevel", 1.4, 1.0), ("OscCtrl", 1.6, 0.0)]);
+    troca(&mut v, "vco_lfotrig", &[("OscMode", VCO), ("SubLevel", 0.5), ("LfoRate", 6.0), ("LfoDest", 3.0), ("Decay", 0.12), ("Sustain", 0.2), rot(7)], &[("EnvLfoTrigOn", 0.5, 1.0), ("EnvLfoTrigOn", 1.2, 0.0), ("EnvLfoTrigOn", 1.6, 1.0)]);
+    // os ajustes novos também nas camadas C e D (cada uma sozinha)
+    for l in ['C', 'D'] {
+        let mut b = only("Synth");
+        b.push(("SynthLayerAOn".into(), 0.0));
+        b.push((format!("SynthLayer{l}On"), 1.0));
+        for (k, x) in [("OscMode", VCO), ("Waveform", 4.0), ("VcoSawLevel", 0.5), ("VcoPulseLevel", 0.8), ("SubLevel", 0.6), ("OscCtrl", 0.5), ("EnvLfoTrigOn", 1.0), ("LfoRate", 5.0), ("LfoDest", 3.0), ("Decay", 0.15), ("Sustain", 0.1)] {
+            b.push((format!("Syn{l}{k}"), x));
+        }
+        b.push((ROTEIRO.to_string(), 4.0));
+        v.push((format!("syn_vco_camada{l}"), b));
+    }
+    for (nome, ps) in FABRICA_SH101 { add(&mut v, nome.to_string(), only("Synth"), ps); }
     v
 }
+
+/// Sons de fábrica do VCO SUB (motor 21, estilo SH-101), como em `SYN_FACTORY` (KVMotor.js); o
+/// `tools/qa/testar-sons-synth.js` confere que são os mesmos de lá.
+pub const FABRICA_SH101: &[(&str, &[(&str, f32)])] = &[
+        ("fab_101_sub_bass", &[("OscMode", 21.0), ("Waveform", 0.0), ("VcoSawLevel", 0.0), ("VcoPulseLevel", 0.8), ("SubLevel", 0.7), ("OscCtrl", 0.2), ("FilterType", 6.0), ("Cutoff", 600.0), ("Resonance", 0.35), ("FilterEnv", 0.5), ("Decay", 0.3), ("Sustain", 0.3), ("Release", 0.06), ("VoiceMode", 1.0), ("Pitch", -12.0), ("Analog", 0.3), ("VelAmp", 0.0), ("VelFilter", 0.0)]),
+        ("fab_101_saw_lead", &[("OscMode", 21.0), ("Waveform", 0.0), ("VcoSawLevel", 1.0), ("SubLevel", 0.3), ("FilterType", 6.0), ("Cutoff", 2200.0), ("Resonance", 0.4), ("FilterEnv", 0.35), ("Decay", 0.6), ("Sustain", 0.6), ("Release", 0.15), ("VoiceMode", 2.0), ("Glide", 0.06), ("GlideMode", 1.0), ("Analog", 0.3), ("VelAmp", 0.0), ("VelFilter", 0.0)]),
+        ("fab_101_pwm_sweep", &[("OscMode", 21.0), ("Waveform", 1.0), ("VcoSawLevel", 0.0), ("VcoPulseLevel", 1.0), ("SubLevel", 0.4), ("OscCtrl", 0.3), ("LfoDest", 2.0), ("LfoRate", 0.8), ("LfoAmount", 0.5), ("FilterType", 6.0), ("Cutoff", 3000.0), ("Resonance", 0.2), ("Attack", 0.2), ("Sustain", 0.9), ("Release", 0.5), ("VoiceMode", 1.0), ("Analog", 0.3), ("VelAmp", 0.0), ("VelFilter", 0.0)]),
+        ("fab_101_lfo_gate", &[("OscMode", 21.0), ("Waveform", 3.0), ("VcoSawLevel", 1.0), ("SubLevel", 0.5), ("EnvLfoTrigOn", 1.0), ("LfoDest", 3.0), ("LfoRate", 6.0), ("FilterType", 6.0), ("Cutoff", 900.0), ("Resonance", 0.5), ("FilterEnv", 0.6), ("Decay", 0.12), ("Sustain", 0.0), ("Release", 0.05), ("VoiceMode", 1.0), ("Analog", 0.3), ("VelAmp", 0.0), ("VelFilter", 0.0)]),
+];
 
 /// Sons de fábrica do synth acrescentados na 0.42.0 (Moogs novos e os que faltavam para cada
 /// instrumento ter pelo menos 3): os valores de `SYN_FACTORY` (KVMotor.js) na camada A, como o

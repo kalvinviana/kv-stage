@@ -64,13 +64,19 @@ pub enum Engine {
     /// 8, harmônico (razões inteiras) ou congelado; OSC CTRL = tempo mais lento (até 4x) ou,
     /// no congelado, o ponto do som que fica parado
     Resynth,
+    /// VCO SUB (estilo do Roland SH-101): um VCO só, de onde saem juntos a serra, o pulso e o
+    /// sub-oscilador (divisores do mesmo núcleo, na mesma fase), cada um com o seu volume no
+    /// mixer. Forma = sub (quadrada 1 oitava abaixo, quadrada 2 oitavas abaixo, pulso estreito
+    /// 2 oitavas abaixo, ou as duas oitavas juntas); OSC CTRL = largura do pulso (PWM, com o LFO ou o envelope no OSC CTRL);
+    /// volumes em `VcoMix` (SERRA, PULSO e o SUB OSC da camada)
+    VcoSub,
 }
 
 impl Engine {
     /// Motores cujo som serrilha nas notas agudas e que rodam a 4x com a SOBREAMOSTRAGEM ligada
     /// (FM e distorções de fase; os de serra/pulso polyBLEP, que deixam resto no agudo).
     pub fn aliases(self) -> bool {
-        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble | Engine::Coupled)
+        matches!(self, Engine::Fm | Engine::Fm4 | Engine::PhaseDist | Engine::RingAm | Engine::Ipd | Engine::Dco | Engine::La | Engine::Ensemble | Engine::Coupled | Engine::VcoSub)
     }
 }
 
@@ -683,6 +689,8 @@ pub struct ExtVoice {
     op_fb: [f32; 2],
     /// ajustes por operador do FM 4 op (o synth copia os da camada antes de cada amostra)
     pub fm4: Fm4Op,
+    /// mixer do VCO SUB (o synth copia o da camada antes de cada amostra)
+    pub vco: VcoMix,
     /// quantas vezes a taxa de saída o motor está rodando (1, 2 ou 4: SOBREAMOSTRAGEM)
     pub os_fator: f32,
     /// ENSEMBLE: os dois polos do filtro dos chips BBD
@@ -757,6 +765,7 @@ impl Default for ExtVoice {
             op_ph: [0.0; 4],
             op_fb: [0.0; 2],
             fm4: Fm4Op::default(),
+            vco: VcoMix::default(),
             os_fator: 1.0,
             bbd: [0.0; 2],
             fm4_cap: (0.0, [u32::MAX; 7], 0.0),
@@ -814,6 +823,22 @@ pub struct Fm4Op {
     pub feedback: f32,
     /// ANTI-SERRILHADO: teto no índice para o som não dobrar no Nyquist (tira brilho do agudo)
     pub anti_alias: bool,
+}
+
+/// Mixer do VCO SUB (o synth copia os da camada antes de cada amostra). O padrão é a serra
+/// sozinha, no volume cheio.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VcoMix {
+    /// volume da serra, do pulso e do sub (0..1)
+    pub saw: f32,
+    pub pulse: f32,
+    pub sub: f32,
+}
+
+impl Default for VcoMix {
+    fn default() -> Self {
+        Self { saw: 1.0, pulse: 0.0, sub: 0.0 }
+    }
 }
 
 impl Default for Fm4Op {
@@ -982,6 +1007,13 @@ impl ExtVoice {
                 self.grains = [Grain::default(); 12];
                 self.gclock = 1.0;
                 self.gscan = self.rnd().abs() * 0.5;
+            }
+            Engine::VcoSub => {
+                // VCO livre: o núcleo começa em qualquer ponto; os divisores do sub, do começo
+                self.ph = (self.rnd() * 0.5 + 0.5).fract();
+                self.ph2 = 0.0;
+                self.vph[0] = 0.0;
+                let _ = vel;
             }
             Engine::Ensemble | Engine::La | Engine::Vector | Engine::Dco => {
                 // fases livres (cada cópia do ensemble começa num lugar), LFOs espalhados
@@ -1374,6 +1406,7 @@ impl ExtVoice {
             Engine::Coupled => self.coupled(sub, table, dt, ctrl),
             Engine::Noise => self.noise(sub, f, ctrl, sr),
             Engine::Resynth => self.resynth(sub, table, f, ctrl, sr),
+            Engine::VcoSub => self.vco_sub(sub, dt, ctrl),
         }
     }
 
@@ -1423,6 +1456,48 @@ impl ExtVoice {
         };
         self.fm4_cap = (dt, key, b);
         b
+    }
+
+    /// VCO SUB: serra e pulso do mesmo núcleo e o sub dos divisores dele (cada volta do núcleo
+    /// conta no divisor, então as bordas do sub caem junto com as da serra). O pulso vai de 50%
+    /// (OSC CTRL 0) a 5% (OSC CTRL 1). Os volumes somam como no mixer; acima de um volume cheio
+    /// o total baixa aos poucos, para três no máximo não estourarem o filtro.
+    fn vco_sub(&mut self, sub: u8, dt: f32, ctrl: f32) -> f32 {
+        let m = self.vco;
+        let ph = self.ph;
+        let pw = 0.5 - 0.45 * ctrl.clamp(0.0, 1.0);
+        let mut y = 0.0;
+        if m.saw > 0.0 {
+            y += m.saw * saw_blep4(ph, dt);
+        }
+        if m.pulse > 0.0 {
+            y += m.pulse * pulse_blep4(ph, dt, pw);
+        }
+        // divisores do núcleo: por 2 (1 oitava) e por 4 (2 oitavas); o pulso de 25% fica alto numa
+        // volta de 4. As formas 3 e 4 somam os dois divisores (não estão no SH-101: saem do mesmo
+        // circuito e enchem o grave)
+        if m.sub > 0.0 {
+            let (s2, s4) = (((self.vph[0] % 2.0) + ph) * 0.5, (self.vph[0] + ph) * 0.25);
+            let (d2, d4) = (dt * 0.5, dt * 0.25);
+            let z = match sub {
+                0 => pulse_blep4(s2, d2, 0.5),
+                1 => pulse_blep4(s4, d4, 0.5),
+                2 => pulse_blep4(s4, d4, 0.25),
+                3 => 0.6 * (pulse_blep4(s2, d2, 0.5) + pulse_blep4(s4, d4, 0.5)),
+                _ => 0.6 * (pulse_blep4(s2, d2, 0.5) + pulse_blep4(s4, d4, 0.25)),
+            };
+            y += m.sub * z;
+        }
+        self.ph += dt;
+        if self.ph >= 1.0 {
+            self.ph -= 1.0;
+            self.vph[0] += 1.0;
+            if self.vph[0] >= 4.0 {
+                self.vph[0] = 0.0;
+            }
+        }
+        let total = m.saw + m.pulse + m.sub;
+        y * (0.75 / (0.5 + 0.5 * total).max(1.0))
     }
 
     /// DCO: serra, pulso e sub (quadrada uma oitava abaixo) do mesmo contador, estável.
@@ -2017,7 +2092,7 @@ mod tests {
         let engines = [
             Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4, Engine::RingAm, Engine::Dco,
             Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant, Engine::FilterBank, Engine::Coupled, Engine::Noise,
-            Engine::Resynth,
+            Engine::Resynth, Engine::VcoSub,
         ];
         for e in engines {
             for sub in 0..5u8 {
@@ -2248,5 +2323,55 @@ mod testes_blep4 {
             let melhor = (-60..=60).map(|c| c as f32 * 5.0).max_by(|a, b| mag(f * 2f32.powf(a / 1200.0)).total_cmp(&mag(f * 2f32.powf(b / 1200.0)))).unwrap();
             assert!(melhor.abs() <= 15.0, "nota {k}: {melhor} cents");
         }
+    }
+}
+
+#[cfg(test)]
+mod testes_vco_sub {
+    use super::*;
+    const SR: f32 = 48_000.0;
+
+    fn mag(x: &[f32], f: f32) -> f32 {
+        let (mut a, mut b) = (0f32, 0f32);
+        for (i, v) in x.iter().enumerate() {
+            let p = TAU * f * i as f32 / SR;
+            a += v * p.sin();
+            b += v * p.cos();
+        }
+        (a * a + b * b).sqrt() * 2.0 / x.len() as f32
+    }
+
+    #[test]
+    fn vco_sub_divide_o_nucleo_e_mistura() {
+        // a serra sozinha (padrão) é a mesma em qualquer forma; com o sub, a onda repete a cada 2
+        // ou 4 voltas do núcleo (o sub não escorrega da serra) e tem a fundamental 1 ou 2 oitavas abaixo
+        let f = 187.5; // 256 amostras por volta a 48 kHz: as voltas caem na amostra exata
+        let toca = |sub: u8, m: VcoMix, ctrl: f32| {
+            let mut v = ExtVoice::default();
+            v.start(Engine::VcoSub, sub, f, 0.9, SR, 5);
+            v.vco = m;
+            (0..48_000).map(|_| v.tick(Engine::VcoSub, sub, 0, f, ctrl, 0.7, SR)).collect::<Vec<f32>>()
+        };
+        let so_serra = toca(0, VcoMix::default(), 0.0);
+        assert_eq!(so_serra, toca(3, VcoMix::default(), 0.0));
+        for (sub, n) in [(0u8, 2usize), (1, 4), (2, 4), (3, 4), (4, 4)] {
+            let x = toca(sub, VcoMix { saw: 1.0, pulse: 0.0, sub: 1.0 }, 0.0);
+            assert!(x.iter().all(|s| s.is_finite() && s.abs() < 1.5), "sub {sub}");
+            let p = 256 * n;
+            let dif = (4800..4800 + p).map(|k| (x[k] - x[k + p]).abs()).fold(0f32, f32::max);
+            assert!(dif < 1e-3, "sub {sub}: repete a cada {n} voltas ({dif})");
+            let baixo = f / n as f32;
+            let seg = &x[4800..];
+            assert!(mag(seg, baixo) > 0.05, "sub {sub}: {} Hz", baixo);
+        }
+        // pulso: o OSC CTRL estreita (menos fundamental, a onda fica mais tempo embaixo)
+        let largo = toca(0, VcoMix { saw: 0.0, pulse: 1.0, sub: 0.0 }, 0.0);
+        let estreito = toca(0, VcoMix { saw: 0.0, pulse: 1.0, sub: 0.0 }, 1.0);
+        let media = |x: &[f32]| x[4800..].iter().sum::<f32>() / (x.len() - 4800) as f32;
+        assert!(media(&largo).abs() < 0.02 && media(&estreito) < -0.4, "{} {}", media(&largo), media(&estreito));
+        // os três no máximo não passam do dobro de um só
+        let tudo = toca(1, VcoMix { saw: 1.0, pulse: 1.0, sub: 1.0 }, 0.3);
+        let pk = |x: &[f32]| x.iter().fold(0f32, |a, s| a.max(s.abs()));
+        assert!(pk(&tudo) < 2.0 * pk(&so_serra), "{} {}", pk(&tudo), pk(&so_serra));
     }
 }

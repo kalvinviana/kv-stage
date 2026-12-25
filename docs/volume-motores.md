@@ -2,7 +2,7 @@
 
 Medido com `kv-volume` (`tools/kv-nord/src/bin/kv-volume.rs`): acorde de 4 notas com força 100, fader da
 camada no máximo e MASTER onde ele nasce no painel (-3,2 dB). Pico em dBFS; volume em LUFS (os 400 ms mais
-fortes; mais perto de 0 é mais alto); "prot" é quanto a proteção de pico abaixa o som, em dB.
+fortes; mais perto de 0 é mais alto); "prot" é quanto a proteção de pico abaixa o som, em dB. O VCO SUB (motor 21) entrou na 0.58.0 e foi medido do mesmo jeito em 25/12/2026.
 
 | Motor | pico em 0 dB | volume em 0 dB | volume em +6 | prot em +6 | volume em +9 | prot em +9 | volume em +12 | prot em +12 |
 |---|---|---|---|---|---|---|---|---|
@@ -33,6 +33,7 @@ fortes; mais perto de 0 é mais alto); "prot" é quanto a proteção de pico aba
 | ACOPLADOS | -9,6 | -14,4 | -8,4 | 0,0 | -5,4 | 0,0 | -4,0 | 1,6 |
 | RUIDO | -8,2 | -13,8 | -7,8 | 0,0 | -4,8 | 0,0 | -2,8 | 1,0 |
 | RESSINTESE | -8,2 | -18,4 | -12,4 | 0,0 | -9,6 | 0,2 | -7,8 | 1,4 |
+| VCO SUB | -7,3 | -14,0 | -8,0 | 0,0 | -5,6 | 0,6 | -4,6 | 2,5 |
 | B3 | -1,6 | -7,8 | -4,8 | 3,0 | -4,4 | 5,7 | -4,2 | 8,4 |
 | VOX | -0,2 | -6,6 | -4,5 | 3,9 | -4,2 | 6,7 | -4,0 | 9,5 |
 | FARFISA | -1,5 | -9,4 | -5,4 | 2,0 | -4,8 | 4,4 | -4,4 | 7,0 |

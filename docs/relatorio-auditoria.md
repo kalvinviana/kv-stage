@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.57.0 (25/12/2026, PR #168): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD) |
+| Versão | 0.58.0 (25/12/2026, PR —): instrumento SH-101 no synth (motor VCO SUB) |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 69, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 25/12/2026 às 11:14 (versão 0.57.0) |
+| Planilha | Atualizada em 25/12/2026 às 12:04 (versão 0.58.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.58.0 | 25/12/2026 | — | — | — | instrumento SH-101 no synth (motor VCO SUB) |
 | 0.57.0 | 25/12/2026 | #168 | — | — | fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD) |
 | 0.56.1 | 25/12/2026 | #163 | 6350e2e | — | efeitos da camada param e voltam na nota certa, com qualquer bloco |
 | 0.56.0 | 25/12/2026 | #152 | 9c0cfe0 | — | sons do synth em .syx (Juno-106, Prophet-5, DX7) |

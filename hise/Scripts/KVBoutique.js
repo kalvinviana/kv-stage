@@ -1123,7 +1123,7 @@ inline function bqVizLive(g, x, y, w, h, title)
 // ---------- páginas do SYNTH ----------
 const var BQ_MOTOR_NOTES = ["subtrativo classico", "tabelas de onda", "FM simples", "vozes do DX7 (6 op.)", "fase, estilo CZ",
 	"harmonicos", "graos de som", "corda, arco, sopro", "4 op., estilo TX81Z", "anel e AM", "Juno-106", "PPG Wave", "Prophet VS",
-	"Roland D-50", "Casio VZ", "Solina, cordas", "vozes, vogais", "banco de filtros", "osciladores acoplados", "ruido afinado", "ressintese"];
+	"Roland D-50", "Casio VZ", "Solina, cordas", "vozes, vogais", "banco de filtros", "osciladores acoplados", "ruido afinado", "ressintese", "VCO + sub, estilo SH-101"];
 inline function bqMotors()
 {
 	local a = [];
@@ -1166,6 +1166,9 @@ const var BQI_OSC2 = [["Osc2Level", "OSC 2 NIVEL", "pct"], ["Osc2Waveform", "OSC
 // FIDELIDADE MOOG (0.57.0): 3º oscilador (só no ANALOG), inclinação da escada e OVERLOAD
 const var BQI_MOOG = [["Osc3Level", "OSC 3 NIVEL", "pct"], ["Osc3Waveform", "OSC 3 FORMA", "L:osc3"], ["Osc3Pitch", "OSC 3 SEMITONS", "semi"],
 	["Osc3Detune", "OSC 3 FINO", "cent"], ["LadderSlopeMode", "ESCADA", "L:slope"], ["FilterOverload", "OVERLOAD", "pct"]];
+// VCO SUB (motor 21, estilo SH-101): serra, pulso e sub da mesma fase, cada um com volume
+const var BQI_VCO = [["VcoSawLevel", "SERRA", "pct"], ["VcoPulseLevel", "PULSO", "pct"], ["SubLevel", "SUB OSC", "pct"],
+	["NoiseLevel", "RUIDO", "pct"], ["EnvOscCtrl", "ENV NO PULSO", "pctb"], ["EnvLfoTrigOn", "LFO DISPARA ENV", "b"]];
 const var BQI_RING = [["RingDepth", "ANEL", "pct"], ["RingSpeed", "VELOCIDADE", "hz"], ["RingEnv", "ENV NO ANEL", "pctb"]];
 
 // roteamento dos filtros (o motor ainda tem um filtro só): desenho cinza
@@ -1647,7 +1650,7 @@ inline function bqPageSynthSom(g)
 	if (om == 8) { bqPageFm4(g); return; }
 	if (om == 1 || om == 11 || om == 12) { bqPageWave(g); return; }
 	bqSynthHead(g, isAn ? "Motor ANALOG. O que o motor ainda nao faz aparece em cinza e nao responde." :
-		"Motor " + LISTS.osc[om] + ": " + BQ_MOTOR_NOTES[om] + ". FORMA e OSC CTRL mudam de sentido com o motor. OSC 2 e SUB sao so do ANALOG. Em cinza: ainda nao toca.");
+		"Motor " + LISTS.osc[om] + ": " + BQ_MOTOR_NOTES[om] + ". FORMA e OSC CTRL mudam de sentido com o motor. OSC 2 e SUB sao so do ANALOG (o VCO SUB tem o SUB dele). Em cinza: ainda nao toca.");
 	if (om == 3)
 		osc = [["OscMode", "MOTOR", "L:osc"], ["FmPatch", "VOZ DX7", "FMV"], ["FmAlgorithm", "ALGORITMO", "FMA"], ["FmBright", "BRILHO", "semi"],
 			["FmGrain", "GRAO", "pct"], ["OscCtrl", "OSC CTRL", "pct"], ["Pitch", "AFINACAO", "semi"], ["FineTune", "AFINACAO FINA", "cent"]];
@@ -1659,6 +1662,7 @@ inline function bqPageSynthSom(g)
 	bl.push(["OSCILADOR", osc, {}, "", 0]);
 	if (isAn) bl.push(["OSC 2 / SUB / RUIDO", BQI_OSC2, {}, "", 0]);
 	if (isAn && bqHas("Osc3Level")) bl.push(["OSC 3 / ESCADA MOOG", BQI_MOOG, {}, "", 0]);
+	else if (om == 21 && bqHas("VcoSawLevel")) bl.push(["VCO SUB (SH-101)", BQI_VCO, {}, "", 0]);
 	else bl.push(["RUIDO", [["NoiseLevel", "RUIDO", "pct"], ["EnvOscCtrl", "ENV NO CTRL", "pctb"]], {}, "", 0]);
 	bl.push(["FILTRO 1", BQI_FILT, {}, "", 0]);
 	bl.push(["ENVELOPE DO VOLUME", BQI_ENV, {}, "", 0]);
@@ -1673,7 +1677,7 @@ inline function bqPageSynthSom(g)
 	bqVizEnv(g, x0 + 2 * (vw + 10), y, vw, BQG.vz, "ENVELOPES");
 	bqVizSpec(g, x0 + 3 * (vw + 10), y, vw, BQG.vz, "ESPECTRO (calculado)");
 	bqPlanDraw(g, plan, y + BQG.vz + 10);
-	all = [osc, BQI_OSC2, BQI_FILT, BQI_ENV, BQI_FENV, BQI_VOZ];
+	all = [osc, om == 21 && bqHas("VcoSawLevel") ? BQI_VCO : BQI_OSC2, BQI_FILT, BQI_ENV, BQI_FENV, BQI_VOZ];
 	bqTierPanel(g, "MACROS DO STAGE · SYNTH " + LAYER_ABC[LAYER.syn] + " (" + bqMacros(all).length + "/8)", bqMacros(all), bqCount(all));
 }
 
