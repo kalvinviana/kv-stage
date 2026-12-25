@@ -129,7 +129,8 @@ pub fn zip_entries(path: &Path) -> Result<Vec<String>, String> {
     f.seek(SeekFrom::Start(dir_off)).map_err(|e| e.to_string())?;
     let mut d = vec![0u8; dir_size as usize];
     f.read_exact(&mut d).map_err(|e| e.to_string())?;
-    let mut names = Vec::with_capacity(count);
+    // o número vem do arquivo: um ZIP estragado não pode pedir memória sem fim
+    let mut names = Vec::with_capacity(count.min(100_000));
     let mut p = 0;
     while p + 46 <= d.len() && &d[p..p + 4] == b"PK\x01\x02" {
         let n = le16(&d, p + 28);

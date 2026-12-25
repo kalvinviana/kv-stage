@@ -18,13 +18,17 @@ const var KV = Synth.getEffect("HardcodedMasterFX1");
 // Nord na camada n do synth; "SCAN|token|pasta" lê a pasta NORD (catálogo em kvnord\catalogo.json).
 // Pedidos seguidos (um programa Nord abre piano, camada B e amostras de uma vez) saem em fila,
 // um a cada 80 ms, para nenhum ser trocado no arquivo antes de o motor ler.
-const var KV_CMD = {n: 0, q: []};
+// Se o arquivo não gravar (antivírus ou outro programa segurando), o parâmetro não muda: senão o
+// motor leria o pedido anterior de novo. O pedido fica na fila e é tentado de novo a cada 80 ms,
+// por até 2 segundos.
+const var KV_CMD = {n: 0, q: [], tentativas: 0};
 const var KvCmdTimer = Engine.createTimerObject();
 inline function kvSendNow(cmd)
 {
-	FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/piano.txt").writeString(cmd);
+	if (!FileSystem.fromAbsolutePath(KV_ROOT + "/KVStage/kvnord/piano.txt").writeString(cmd)) return false;
 	KV_CMD.n = (KV_CMD.n % 999) + 1;
 	KV.setAttribute(0, KV_CMD.n);
+	return true;
 }
 // durante IMPORTAR TUDO os programas só são montados e gravados: nada é aberto no motor
 const var NORD_IMPORT = {on: false, i: 0, falhas: 0};
@@ -33,7 +37,7 @@ inline function kvSend(cmd)
 	if (NORD_IMPORT.on) return;
 	if (KV_CMD.q.length == 0 && !KvCmdTimer.isTimerRunning())
 	{
-		kvSendNow(cmd);
+		if (!kvSendNow(cmd)) { KV_CMD.q.push(cmd); KV_CMD.tentativas = 1; }
 		KvCmdTimer.startTimer(80);
 	}
 	else KV_CMD.q.push(cmd);
@@ -41,8 +45,12 @@ inline function kvSend(cmd)
 KvCmdTimer.setTimerCallback(function()
 {
 	if (KV_CMD.q.length == 0) { this.stopTimer(); return; }
-	kvSendNow(KV_CMD.q[0]);
-	KV_CMD.q.removeElement(0);
+	if (kvSendNow(KV_CMD.q[0]) || KV_CMD.tentativas >= 25)
+	{
+		KV_CMD.q.removeElement(0);
+		KV_CMD.tentativas = 0;
+	}
+	else KV_CMD.tentativas += 1;
 });
 const var KV_N = KVP_RANGE.length - KVP_OFFSET; // parâmetros do motor
 const var kvValues = [];
@@ -584,7 +592,8 @@ inline function stepDisp(id, dir)
 			else if (kvGet("OscMode") == 1)
 			{
 				if (WT_NAMES.length == 0) loadWtNames();
-				local nt = 64 + WT_NAMES.length;
+				// o motor tem no máximo 64 do usuário (0-127): um wavetables.txt maior não passa disso
+				local nt = Math.min(64 + WT_NAMES.length, 128);
 				kvSet("Wavetable", (kvGet("Wavetable") + dir + nt) % nt);
 			}
 			else
@@ -1050,11 +1059,6 @@ inline function synSample(l, path)
 	kvSend("SL" + (l + 1) + "|" + path);
 }
 
-inline function setBtnRaw(id, v)
-{
-	Content.getComponent(id).setValue(v);
-	if (isDefined(LED_OF[id])) Content.getComponent(LED_OF[id]).setValue(v);
-}
 inline function setBtn(id, v)
 {
 	Content.getComponent(id).setValue(v);
@@ -1156,32 +1160,68 @@ inline function soundStep(t, dir)
 	applySound(t, (cur + dir + n) % n);
 }
 // GRAVAR SOM / APAGAR SOM (no EDITAR do synth e do órgão)
+// a lista dos sons mudou de tamanho: cada camada acha o seu som de novo pelo nome (as amostras
+// Nord e os sons depois do que foi apagado mudam de posição)
+inline function soundReindex(t)
+{
+	local l = 0;
+	if (t == "syn") for (l = 0; l < NAMES.synIdx.length && l < NAMES.syn.length; l++) NAMES.synIdx[l] = soundFind("syn", NAMES.syn[l], NAMES.synIdx[l]);
+	else for (l = 0; l < NAMES.orgIdx.length && l < NAMES.org.length; l++) NAMES.orgIdx[l] = soundFind("org", NAMES.org[l], NAMES.orgIdx[l]);
+}
+// "Meu synth N" com o primeiro N que ninguém usa (depois de apagar um, o número não repete)
+inline function userSoundName(t)
+{
+	local base = t == "syn" ? "Meu synth " : "Meu orgao ";
+	local n = SOUND_USER[t].length + 1;
+	local usado = true;
+	while (usado)
+	{
+		usado = false;
+		for (x in SOUND_USER[t]) if (x.nome == base + fmtNum(n, 0)) usado = true;
+		if (usado) n += 1;
+	}
+	return base + fmtNum(n, 0);
+}
+// devolve false se o arquivo não gravou (o som fica fora da lista, como estava)
 inline function saveUserSound(t)
 {
 	local keys = t == "syn" ? SYN_LAYER_P : ORG_LAYER_P;
 	local v = {};
 	for (n in keys) v[n] = kvGet(n);
-	local nome = (t == "syn" ? "Meu synth " : "Meu orgao ") + fmtNum(SOUND_USER[t].length + 1, 0);
+	local nome = userSoundName(t);
 	local snd = {nome: nome, v: v};
 	// o instrumento do EDITAR vai junto (volta na mesma página ao escolher o som)
 	if (t == "syn" && isDefined(HOOK.synInstName) && HOOK.synInstName() != "") snd.i = HOOK.synInstName();
 	SOUND_USER[t].push(snd);
-	SOUND_FILE[t].writeObject({lista: SOUND_USER[t]});
+	if (!SOUND_FILE[t].writeObject({lista: SOUND_USER[t]}))
+	{
+		SOUND_USER[t].removeElement(SOUND_USER[t].length - 1);
+		return false;
+	}
+	soundReindex(t);
 	local i = soundList(t).length + SOUND_USER[t].length - 1;
 	if (t == "syn") { synSample(LAYER.syn, ""); NAMES.syn[LAYER.syn] = nome; NAMES.synIdx[LAYER.syn] = i; }
 	else { NAMES.org[LAYER.org] = nome; NAMES.orgIdx[LAYER.org] = i; }
 	saveNames();
 	updateScreens();
+	return true;
 }
+// "apagou", "fabrica" (sons de fábrica e amostras Nord não se apagam) ou "disco" (não gravou)
 inline function deleteUserSound(t)
 {
 	local cur = t == "syn" ? NAMES.synIdx[LAYER.syn] : NAMES.orgIdx[LAYER.org];
 	local u = cur - soundList(t).length;
-	if (u < 0 || u >= SOUND_USER[t].length) return false; // sons de fábrica e amostras Nord não se apagam
+	if (u < 0 || u >= SOUND_USER[t].length) return "fabrica";
+	local tirado = SOUND_USER[t][u];
 	SOUND_USER[t].removeElement(u);
-	SOUND_FILE[t].writeObject({lista: SOUND_USER[t]});
+	if (!SOUND_FILE[t].writeObject({lista: SOUND_USER[t]}))
+	{
+		SOUND_USER[t].insert(u, tirado);
+		return "disco";
+	}
+	soundReindex(t);
 	applySound(t, 0);
-	return true;
+	return "apagou";
 }
 
 inline function layerGain(s, l, v) { kvSet(s + "Layer" + LAYER_ABC[l] + "Gain", v * 1.4); }
@@ -1302,13 +1342,12 @@ CONTROL["Drawbar_8"] = function(v) { kvSet("Drawbar8", v); };
 CONTROL["Drawbar_9"] = function(v) { kvSet("Drawbar9", v); };
 CONTROL["Btn_23"] = function(v) { kvSet("PercOn", v); };
 CONTROL["Btn_24"] = function(v) { kvSet("VibOn", v); };
-CONTROL["Btn_25"] = function(v) { kvSet("RotaryOn", v); Content.getComponent("Led_32").setValue(v); };
+CONTROL["Btn_25"] = function(v) { kvSet("RotaryOn", v); };
 CONTROL["Btn_26"] = function(v)
 {
 	kvSet("RotaryFast", v);
 	Content.getComponent("Led_33").setValue(1 - v);
 	Content.getComponent("Led_34").setValue(v);
-	Content.getComponent("Led_32").setValue(kvGet("RotaryOn")); // o LED de liga da Leslie
 };
 
 // synth
@@ -1752,7 +1791,6 @@ inline function syncPainel()
 	setBtn("Btn_26", kvGet("RotaryFast"));
 	Content.getComponent("Led_33").setValue(1 - kvGet("RotaryFast"));
 	Content.getComponent("Led_34").setValue(kvGet("RotaryFast"));
-	Content.getComponent("Led_32").setValue(kvGet("RotaryOn"));
 	Content.getComponent("MasterLevel").setValue(kvGet("MasterGain") / 1.5);
 	showTranspose();
 	syncSynthPanel();
@@ -3564,7 +3602,13 @@ inline function onAmpSave(component, value)
 	local v = [];
 	for (f in AMP_FIELDS) v.push(kvGet(s + f[0]));
 	AMP_USER.push({nome: "Meu preset " + (AMP_USER.length + 1), v: v});
-	AMP_USER_FILE.writeObject({lista: AMP_USER});
+	if (!AMP_USER_FILE.writeObject({lista: AMP_USER}))
+	{
+		AMP_USER.removeElement(AMP_USER.length - 1);
+		EditPanel.data.info = "NAO GRAVOU: confira o disco";
+		EditPanel.repaint();
+		return;
+	}
 	ampPresetIndex = ampPresetCount() - 1;
 	ampInfo();
 	EditPanel.repaint();
@@ -4190,7 +4234,7 @@ inline function onEditKnob(component, value)
 	// os visores do painel que ficam à vista também mostram o resultado
 	refreshDisplays();
 }
-for (k in EDIT_KNOBS) k.setControlCallback(onEditKnob);
+// os botões ganham a função mais abaixo (onEditKnobSet, depois do settings.json)
 
 // RESTAURAR ORIGINAL: os ajustes finos da página (o AMP volta pelo preset "Desligado" ou pelos < >)
 inline function onEditRestore(component, value)
@@ -4202,7 +4246,7 @@ inline function onEditRestore(component, value)
 		for (e in ["ClavPickup", "ClavBrilliant", "ClavTreble", "ClavMedium", "ClavSoft", "ClavMute"]) kvSet(e, KVP_RANGE[KVP[e]][2]);
 	editOpen(editPage);
 }
-EditRestore.setControlCallback(onEditRestore);
+// o botão ganha a função mais abaixo (onEditRestoreSet, depois do settings.json)
 inline function onEditClose(component, value)
 {
 	if (value < 0.5) return;
@@ -4274,7 +4318,7 @@ inline function versaoMotorTexto()
 		local partes = KV_VER.motor.split(" ");
 		local vm = partes.length > 1 ? partes[1] : "";
 		if (vm != "" && verMaisNova(vm, KV_VER.programa)) return KV_VER.motor + "   (o programa e o velho: gere o .exe de novo no HISE)";
-		return KV_VER.motor + "   (o motor e o velho: rode o build\\Atualizar-KV.ps1)";
+		return KV_VER.motor + "   (o motor e o velho: rode o build\\Atualizar-Tudo.ps1)";
 	}
 	return KV_VER.motor;
 }
@@ -4456,16 +4500,34 @@ inline function onSoundSave(component, value)
 {
 	if (value < 0.5) return;
 	local t = (editPage == "synth" || editPage == "synthx" || editPage == "synthc" || editPage == "synthm") ? "syn" : "org";
-	saveUserSound(t);
-	EditPanel.data.info = "Gravado como \"" + (t == "syn" ? NAMES.syn[LAYER.syn] : NAMES.org[LAYER.org]) + "\" (camada " + LAYER_ABC[t == "syn" ? LAYER.syn : LAYER.org] + ")";
+	if (saveUserSound(t)) EditPanel.data.info = "Gravado como \"" + (t == "syn" ? NAMES.syn[LAYER.syn] : NAMES.org[LAYER.org]) + "\" (camada " + LAYER_ABC[t == "syn" ? LAYER.syn : LAYER.org] + ")";
+	else EditPanel.data.info = "NAO GRAVOU: confira o disco";
 	EditPanel.repaint();
 }
 SoundSave.setControlCallback(onSoundSave);
+const var SOUND_DEL = {t: "", i: -1, ate: 0};
 inline function onSoundDel(component, value)
 {
 	if (value < 0.5) return;
 	local t = (editPage == "synth" || editPage == "synthx" || editPage == "synthc" || editPage == "synthm") ? "syn" : "org";
-	EditPanel.data.info = deleteUserSound(t) ? "Som apagado" : "Sons de fabrica nao podem ser apagados";
+	// apagar não tem volta: o primeiro toque pede confirmação, o segundo (em até 4 s, no mesmo
+	// som) apaga
+	local cur = t == "syn" ? NAMES.synIdx[LAYER.syn] : NAMES.orgIdx[LAYER.org];
+	local u = cur - soundList(t).length;
+	if (u < 0 || u >= SOUND_USER[t].length) { SOUND_DEL.ate = 0; EditPanel.data.info = "Sons de fabrica nao podem ser apagados"; EditPanel.repaint(); return; }
+	local agora = Engine.getUptime();
+	if (SOUND_DEL.ate < agora || SOUND_DEL.t != t || SOUND_DEL.i != cur)
+	{
+		SOUND_DEL.t = t;
+		SOUND_DEL.i = cur;
+		SOUND_DEL.ate = agora + 4;
+		EditPanel.data.info = "Apagar \"" + soundAt(t, cur).nome + "\"? Toque APAGAR SOM de novo";
+		EditPanel.repaint();
+		return;
+	}
+	SOUND_DEL.ate = 0;
+	local r = deleteUserSound(t);
+	EditPanel.data.info = r == "apagou" ? "Som apagado" : (r == "disco" ? "NAO APAGOU: confira o disco" : "Sons de fabrica nao podem ser apagados");
 	EditPanel.repaint();
 }
 SoundDel.setControlCallback(onSoundDel);
@@ -4695,12 +4757,27 @@ inline function progCancel(msg)
 // Grava o estado atual no arquivo f, na hora, e diz se o arquivo ficou mesmo no disco.
 // Com um nome em vez do arquivo, o HISE espera 300 ms e grava ao lado do último programa aberto: sem
 // nenhum aberto o arquivo se perdia, e no IMPORTAR TUDO já era o som de outro programa. O arquivo
-// antigo sai antes, senão o HISE abre uma janela perguntando (a tela do KV já perguntou).
+// antigo sai antes, senão o HISE abre uma janela perguntando (a tela do KV já perguntou). Ele
+// sai como cópia (.bak) e só é apagado depois que o novo ficou no disco: se a gravação falhar
+// (disco cheio, pasta sem permissão), o programa antigo volta, em vez de sumir.
 inline function presetGrava(f)
 {
-	if (f.isFile()) f.deleteFileOrDirectory();
+	local bak = f.getParentDirectory().getChildFile(f.toString(1) + ".preset.bak");
+	local guardou = false;
+	if (f.isFile())
+	{
+		if (bak.isFile()) bak.deleteFileOrDirectory();
+		guardou = f.move(bak);
+		if (!guardou) f.deleteFileOrDirectory();
+	}
 	Engine.saveUserPreset(f);
-	return f.isFile();
+	local ok = f.isFile();
+	if (guardou)
+	{
+		if (ok) bak.deleteFileOrDirectory();
+		else bak.move(f);
+	}
+	return ok;
 }
 inline function progSave(b, n, name)
 {
@@ -4713,11 +4790,11 @@ inline function progSave(b, n, name)
 		return;
 	}
 	PROG_NAMES.o[k] = name != "" ? name : progAutoName();
-	PROG_NAMES_FILE.writeObject({nomes: PROG_NAMES.o});
+	local nomeOk = PROG_NAMES_FILE.writeObject({nomes: PROG_NAMES.o});
 	bank = b;
 	program = n;
 	mkStart();
-	progCancel("gravado em " + k);
+	progCancel(nomeOk ? "gravado em " + k : "gravado em " + k + ", mas o nome nao gravou: confira o disco");
 }
 // STORE / SAVE PROG / YES confirmando: grava se há um lugar escolhido
 inline function progConfirm()
@@ -5805,7 +5882,7 @@ inline function applyNordProgram(p, arm)
 	}
 	// os programas Nord têm 3 camadas de synth: a D fica desligada
 	kvSet("SynthLayerDOn", 0);
-	setBtnRaw("Btn_ON_OFF_8", 0);
+	setBtn("Btn_ON_OFF_8", 0);
 	selectLayer("Synth", 0);
 	// órgão (só programas do Stage 4)
 	if (has)

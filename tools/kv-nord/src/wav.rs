@@ -72,6 +72,7 @@ pub fn parse(b: &[u8]) -> Result<Wav, String> {
     }
     let (tag, nch, sr, bits) = fmt.ok_or("WAV sem bloco fmt")?;
     let data = data.ok_or("WAV sem dados")?;
+    taxa_valida(sr)?;
     let nch = nch.max(1) as usize;
     let bps = (bits as usize).div_ceil(8);
     if bps == 0 {
@@ -95,7 +96,17 @@ pub fn parse(b: &[u8]) -> Result<Wav, String> {
             ch.push(if v.is_finite() { v } else { 0.0 });
         }
     }
-    Ok(Wav { sample_rate: sr.max(1), channels, looping })
+    Ok(Wav { sample_rate: sr, channels, looping })
+}
+
+/// Taxa de amostragem que um arquivo de áudio de verdade pode ter. Fora disso o cabeçalho está
+/// estragado, e reamostrar a partir dele pediria memória e tempo sem fim.
+fn taxa_valida(sr: u32) -> Result<(), String> {
+    if (1000..=768_000).contains(&sr) {
+        Ok(())
+    } else {
+        Err(format!("taxa de amostragem inválida ({sr} Hz)"))
+    }
 }
 
 /// Grava um WAV de 32 bits em ponto flutuante (para testes e ferramentas).
@@ -168,11 +179,17 @@ pub fn write_pcm(path: &Path, sr: u32, bits: u16, channels: &[&[f32]], looping: 
 
 /// Reamostra um sinal com sinc janelado (para IRs: qualidade alta, fora do áudio).
 pub fn resample(x: &[f32], from: u32, to: u32) -> Vec<f32> {
-    if from == to || x.is_empty() {
-        return x.to_vec();
+    resample_ate(x, from, to, usize::MAX)
+}
+
+/// Como `resample`, mas calcula só as primeiras `max` amostras da saída (as mesmas, bit a bit).
+/// Para IRs que vão ser cortados depois: um arquivo longo não gasta tempo com o que é jogado fora.
+pub fn resample_ate(x: &[f32], from: u32, to: u32, max: usize) -> Vec<f32> {
+    if from == to || x.is_empty() || from == 0 || to == 0 {
+        return x[..x.len().min(max)].to_vec();
     }
     let ratio = f64::from(to) / f64::from(from);
-    let n = ((x.len() as f64) * ratio).ceil() as usize;
+    let n = (((x.len() as f64) * ratio).ceil() as usize).min(max);
     let cutoff = ratio.min(1.0) * 0.94;
     let half = 24i64;
     let scale = (half as f64 / cutoff).ceil() as i64;
@@ -245,9 +262,13 @@ mod tests {
 pub fn parse_flac(b: &[u8]) -> Result<Wav, String> {
     let mut r = claxon::FlacReader::new(std::io::Cursor::new(b)).map_err(|e| format!("FLAC: {e}"))?;
     let info = r.streaminfo();
-    let ch = info.channels as usize;
-    let scale = 1.0 / (1u64 << (info.bits_per_sample - 1)) as f32;
-    let mut channels = vec![Vec::with_capacity(info.samples.unwrap_or(0) as usize); ch];
+    taxa_valida(info.sample_rate)?;
+    let ch = (info.channels as usize).max(1);
+    let scale = 1.0 / (1u64 << (info.bits_per_sample.clamp(1, 32) - 1)) as f32;
+    // o cabeçalho pode prometer mais amostras do que o arquivo tem: reservar só o que cabe nele
+    // (o FLAC comprime, então a reserva é só um começo e o vetor cresce se precisar)
+    let cabe = (b.len() as u64).saturating_mul(2) / ch as u64;
+    let mut channels = vec![Vec::with_capacity(info.samples.unwrap_or(0).min(cabe) as usize); ch];
     for (i, s) in r.samples().enumerate() {
         let s = s.map_err(|e| format!("FLAC: {e}"))?;
         channels[i % ch].push(s as f32 * scale);

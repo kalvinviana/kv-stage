@@ -214,6 +214,12 @@ inline function bqTier(p)
 	if (!bqHas(p) || !isDefined(KVP_TIER)) return 2;
 	return KVP_TIER[KVP[layerName(p)]];
 }
+// guarda uma mexida para DESFAZER; as mais velhas saem depois de 200 (não cresce sem fim)
+inline function bqUndoAdd(e)
+{
+	BQ.undo.push(e);
+	while (BQ.undo.length > 200) BQ.undo.removeElement(0);
+}
 // muda um ajuste guardando para DESFAZER (o nome completo, com a camada)
 inline function bqSet(p, v)
 {
@@ -221,8 +227,7 @@ inline function bqSet(p, v)
 	local old = kvGet(p);
 	if (!isDefined(KVP[full])) return;
 	if (old == v) return;
-	BQ.undo.push([full, old, v]);
-	if (BQ.undo.length > 200) BQ.undo.remove(BQ.undo[0]);
+	bqUndoAdd([full, old, v]);
 	BQ.redo.clear();
 	kvSet(p, v);
 	// MONO e GRAVE MONO: valem para todos os programas e voltam ao abrir (settings.json)
@@ -1866,7 +1871,7 @@ inline function ardGuarda(foto)
 	for (i = 0; i < foto.length; i++)
 	{
 		n = ardNome(i);
-		if (kvGet(n) != foto[i]) BQ.undo.push([layerName(n), foto[i], kvGet(n), BQ.grupo]);
+		if (kvGet(n) != foto[i]) bqUndoAdd([layerName(n), foto[i], kvGet(n), BQ.grupo]);
 	}
 	BQ.redo.clear();
 	KVState.setValue(kvValues);
@@ -3001,7 +3006,7 @@ inline function bqModelo(p, v, sec)
 	kvSet(p, v);
 	if (sec == "Piano" || LAYER.org == 0) irRecall(sec);
 	for (i = 0; i < 3; i++)
-		if (kvGet(ps[i]) != o[i]) BQ.undo.push([layerName(ps[i]), o[i], kvGet(ps[i]), BQ.grupo]);
+		if (kvGet(ps[i]) != o[i]) bqUndoAdd([layerName(ps[i]), o[i], kvGet(ps[i]), BQ.grupo]);
 	BQ.redo.clear();
 	bqAfterChange();
 }
@@ -3283,8 +3288,8 @@ inline function bqClick(h, x)
 	if (t == "def") { if (bqHas(BQ.sel.p)) { bqSet(BQ.sel.p, bqRange(BQ.sel.p)[2]); bqAfterChange(); } return; }
 	if (t == "save")
 	{
-		if (BQ.tab >= 2 && BQ.tab <= 4) { saveUserSound("syn"); bqMsg("Gravado como " + NAMES.syn[LAYER.syn] + "."); }
-		else if (BQ.tab == 1) { saveUserSound("org"); bqMsg("Gravado como " + NAMES.org[LAYER.org] + "."); }
+		if (BQ.tab >= 2 && BQ.tab <= 4) { if (saveUserSound("syn")) bqMsg("Gravado como " + NAMES.syn[LAYER.syn] + "."); else bqMsg("Nao gravou: confira o disco."); }
+		else if (BQ.tab == 1) { if (saveUserSound("org")) bqMsg("Gravado como " + NAMES.org[LAYER.org] + "."); else bqMsg("Nao gravou: confira o disco."); }
 		else bqMsg("Gravar som: so no synth e no orgao. Para o resto, SALVAR NO PROGRAMA.");
 		return;
 	}
@@ -3388,7 +3393,7 @@ BqPanel.setMouseCallback(function(event)
 		if (d.p != "" && bqGet(d.p) != d.v0)
 		{
 			full = layerName(d.p);
-			BQ.undo.push([full, d.v0, bqGet(d.p)]);
+			bqUndoAdd([full, d.v0, bqGet(d.p)]);
 			BQ.redo.clear();
 			bqAfterChange();
 		}

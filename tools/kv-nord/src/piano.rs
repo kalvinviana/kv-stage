@@ -341,7 +341,7 @@ fn abre_banco(path: &Path) -> Result<Bank, String> {
         "nsmp4" | "nsmp3" | "nsmp" => Bank::from_nsmp_bytes(&crate::nordlib::read_source(path)?),
         "sfz" => Bank::from_sfz(path),
         "dspreset" => {
-            let xml = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+            let xml = crate::fontes::ler_texto(path)?;
             let regions = crate::fontes::dspreset_regions(&xml);
             Bank::from_regions(stem(path), &regions, path.parent().unwrap_or(Path::new(".")), &|p| crate::wav::read(p))
         }
@@ -373,7 +373,7 @@ fn abre_banco(path: &Path) -> Result<Bank, String> {
 // ---------------- SFZ ----------------
 
 #[derive(Clone, Default)]
-struct SfzRegion {
+pub(crate) struct SfzRegion {
     op: std::collections::HashMap<String, String>,
 }
 
@@ -409,12 +409,22 @@ fn note_number(v: &str) -> Option<u8> {
 
 /// Lê o texto SFZ e devolve as regiões com os opcodes herdados (<control>, <global>,
 /// <master>, <group>).
-fn parse_sfz(text: &str) -> Vec<SfzRegion> {
+pub(crate) fn parse_sfz(text: &str) -> Vec<SfzRegion> {
     use std::collections::HashMap;
     // tira comentários e aplica os #define ($NOME valor), como no SFZ v2 / ARIA
     let mut clean = String::with_capacity(text.len());
     let mut defines: Vec<(String, String)> = Vec::new();
-    for line in text.lines() {
+    // comentário de bloco /* ... */ (pode ocupar várias linhas): some, ficam só as quebras de linha
+    let mut sem_bloco = String::with_capacity(text.len());
+    let mut resto = text;
+    while let Some(a) = resto.find("/*") {
+        sem_bloco.push_str(&resto[..a]);
+        let fim = resto[a + 2..].find("*/").map_or(resto.len(), |e| a + 2 + e + 2);
+        sem_bloco.extend(resto[a..fim].chars().filter(|&c| c == '\n'));
+        resto = &resto[fim..];
+    }
+    sem_bloco.push_str(resto);
+    for line in sem_bloco.lines() {
         let l = match line.find("//") {
             Some(i) => &line[..i],
             None => line,
@@ -553,7 +563,7 @@ fn stem(path: &Path) -> String {
 
 impl Bank {
     pub fn from_sfz(path: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let text = crate::fontes::ler_texto(path)?;
         let regions: Vec<crate::fontes::Region> = parse_sfz(&text).into_iter().map(|r| r.op).collect();
         if regions.is_empty() {
             return Err("SFZ sem regiões".into());
@@ -662,15 +672,36 @@ impl Bank {
                 });
             }
         });
-        let wavs: Vec<crate::wav::Wav> = wavs.into_iter().map(|w| w.unwrap()).collect::<Result<_, _>>()?;
+        let wavs: Vec<Result<crate::wav::Wav, String>> = wavs
+            .into_iter()
+            .map(|w| match w {
+                Some(Ok(w)) if w.frames() < 8 => Err("amostra vazia".to_string()),
+                Some(w) => w,
+                None => Err("não lida".to_string()),
+            })
+            .collect();
+        // uma amostra que falta ou não abre não derruba o instrumento: as regiões dela ficam de
+        // fora (anotadas no diag.txt); só sem nenhuma amostra boa é erro
+        let mut primeiro_erro = None;
+        for (f, w) in files.iter().zip(&wavs) {
+            if let Err(e) = w {
+                let msg = if e.contains(&*f.to_string_lossy()) { e.clone() } else { format!("{}: {e}", f.display()) };
+                primeiro_erro.get_or_insert_with(|| msg.clone());
+                crate::engine::diag::AMOSTRAS_PULADAS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if let Ok(mut g) = crate::engine::diag::ULTIMA_PULADA.lock() {
+                    *g = msg;
+                }
+            }
+        }
+        list.retain(|r| wavs[files.binary_search(&r.file).unwrap()].is_ok());
+        if list.is_empty() {
+            return Err(primeiro_erro.unwrap_or_else(|| "SFZ sem amostras".into()));
+        }
         let mut strokes = Vec::with_capacity(list.len());
         for r in &list {
             let fi = files.binary_search(&r.file).unwrap();
-            let w = &wavs[fi];
+            let Ok(w) = &wavs[fi] else { unreachable!() };
             let frames = w.frames();
-            if frames < 8 {
-                return Err(format!("{}: amostra vazia", r.file.display()));
-            }
             let l = &w.channels[0];
             let rr = w.channels.get(1).unwrap_or(l);
             let mut pcm = vec![0i16; (frames + PAD) * 2];
@@ -2039,6 +2070,33 @@ impl KvPiano {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Uma amostra que falta no SFZ não derruba o instrumento: as outras abrem, e só sem nenhuma
+    /// boa é erro.
+    #[test]
+    fn comentario_de_bloco_no_sfz_e_ignorado() {
+        let r = parse_sfz("<region> sample=a.wav key=60\n/* <region> sample=b.wav\n key=61 */\n<region> sample=c.wav /* x */ key=62\n/* sem fim <region> sample=d.wav");
+        let s: Vec<&str> = r.iter().filter_map(|r| r.op.get("sample").map(String::as_str)).collect();
+        assert_eq!(s, ["a.wav", "c.wav"]);
+        assert_eq!(r[1].op.get("key").map(String::as_str), Some("62"));
+    }
+
+    #[test]
+    fn amostra_que_falta_nao_derruba_o_instrumento() {
+        let reg = |s: &str, k: &str| -> crate::fontes::Region { [("sample", s), ("key", k)].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() };
+        let load = |p: &Path| -> Result<crate::wav::Wav, String> {
+            if p.to_string_lossy().contains("falta") {
+                return Err(format!("{}: não existe", p.display()));
+            }
+            Ok(crate::wav::Wav { sample_rate: 48_000, channels: vec![(0..4800).map(|i| (i as f32 * 0.05).sin() * 0.5).collect()], looping: None })
+        };
+        let antes = crate::engine::diag::AMOSTRAS_PULADAS.load(std::sync::atomic::Ordering::Relaxed);
+        let b = Bank::from_regions("t".into(), &[reg("boa.wav", "60"), reg("falta.wav", "62")], Path::new("/x"), &load).unwrap();
+        assert_eq!(b.strokes.len(), 1);
+        assert!(crate::engine::diag::AMOSTRAS_PULADAS.load(std::sync::atomic::Ordering::Relaxed) > antes);
+        let e = Bank::from_regions("t".into(), &[reg("falta.wav", "62")], Path::new("/x"), &load).err().unwrap_or_default();
+        assert!(e.contains("falta.wav"), "{e}");
+    }
 
     #[test]
     fn silent_until_loaded() {
