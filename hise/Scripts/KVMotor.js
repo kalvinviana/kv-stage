@@ -802,85 +802,123 @@ for (i = 0; i < 4; i++)
 // ---------- sons do synth e do órgão (SAVE/+ e DEL/– de cada seção) ----------
 // fábrica + os do usuário (GRAVAR SOM no EDITAR), em kvnord\synth-sons.json / orgao-sons.json
 const var SYN_FACTORY = [
-	{nome: "Synth Init", v: {}},
-	{nome: "Saw Lead", v: {Waveform: 0, Cutoff: 6000, Resonance: 0.25, FilterEnv: 0.3, Decay: 0.6, Sustain: 0.7, Release: 0.15, VoiceMode: 1, Glide: 0.08, VibMode: 1, Unison: 1, UniDetune: 8}},
-	{nome: "Soft Pad", v: {Waveform: 1, Cutoff: 2500, Attack: 1.2, Decay: 3.0, Sustain: 0.8, Release: 2.0, Unison: 2, LfoDest: 0, LfoRate: 0.4, LfoAmount: 0.2, UniDetune: 10}},
-	{nome: "Brass", v: {Waveform: 0, Cutoff: 1800, FilterEnv: 0.55, Attack: 0.06, Decay: 0.5, Sustain: 0.75, Release: 0.2, Unison: 1, FEnvOn: 1, FEnvAttack: 0.08, FEnvDecay: 0.6, FEnvSustain: 0.45, FEnvRelease: 0.25, UniDetune: 10}},
-	{nome: "Sub Bass", v: {Waveform: 2, OscCtrl: 0.5, Cutoff: 900, Resonance: 0.15, FilterEnv: 0.25, Decay: 0.4, Sustain: 0.6, Release: 0.08, VoiceMode: 1, Pitch: -12}},
-	{nome: "Pluck", v: {Waveform: 0, Cutoff: 1200, FilterEnv: 0.7, Decay: 0.35, Sustain: 0.0, Release: 0.3}},
-	{nome: "Strings", v: {Waveform: 1, Cutoff: 4500, Attack: 0.35, Decay: 2.0, Sustain: 0.85, Release: 0.8, Unison: 3, VibMode: 2, UniDetune: 15}},
-	{nome: "FM Bell", v: {OscMode: 2, OscCtrl: 0.6, Decay: 4.0, Sustain: 0.0, Release: 2.0}},
-	{nome: "Wavetable Pad", v: {OscMode: 1, Wavetable: 12, Cutoff: 3500, Attack: 0.8, Sustain: 0.8, Release: 1.5, Unison: 2}},
-	// clássicos dos anos 70-90 (inspirados: modelo de filtro, motor e envelope de cada um).
-	// Chorus/ensemble do Juno, Polysix e Jupiter: ligar o MOD 2 (CHORUS/ENSEMBLE) da seção.
-	{nome: "Mini Lead 70", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 1800, Resonance: 0.35, FilterEnv: 0.45, Decay: 0.5, Sustain: 0.6, Release: 0.12, VoiceMode: 2, Glide: 0.06, Unison: 1, Analog: 0.7, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, UniDetune: 8}},
-	{nome: "Mini Bass", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 500, Resonance: 0.3, FilterEnv: 0.55, Decay: 0.35, Sustain: 0.3, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0.15, FEnvRelease: 0.08}},
-	{nome: "Modular Sweep", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 2, Cutoff: 400, Resonance: 0.75, LfoDest: 0, LfoShape: 0, LfoRate: 0.2, LfoAmount: 0.5, Attack: 0.3, Sustain: 0.9, Release: 1.5, Analog: 0.8}},
-	{nome: "Taurus Pedal", v: {OscMode: 0, Waveform: 0, Unison: 1, Pitch: -24, FilterType: 2, Cutoff: 350, Resonance: 0.4, FilterEnv: 0.5, Decay: 0.8, Sustain: 0.5, Release: 0.2, VoiceMode: 1, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, UniDetune: 10}},
-	{nome: "Polymoog Vox", v: {OscMode: 15, Waveform: 4, OscCtrl: 0.8, FilterType: 2, Cutoff: 2500, Resonance: 0.2, Attack: 0.2, Sustain: 0.9, Release: 0.8}},
-	{nome: "Memory Brass", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 10, Cutoff: 1200, FilterEnv: 0.55, Attack: 0.08, Decay: 0.6, Sustain: 0.7, Release: 0.25, Analog: 0.5, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.09, FEnvDecay: 0.7, FEnvSustain: 0.45, FEnvRelease: 0.3, UniDetune: 10}},
-	{nome: "2600 Sync Lead", v: {OscMode: 0, Waveform: 0, OscCtrl: 0.4, FilterType: 12, Cutoff: 2200, Resonance: 0.45, FilterEnv: 0.4, Decay: 0.6, Sustain: 0.6, Release: 0.15, VoiceMode: 1, Glide: 0.04, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1}},
-	{nome: "Odyssey Duo", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, FilterType: 12, Cutoff: 1500, Resonance: 0.55, FilterEnv: 0.5, Decay: 0.4, Sustain: 0.5, Release: 0.12, VoiceMode: 3, Glide: 0.05, Analog: 0.6, Osc2Level: 0.8, Osc2Waveform: 0, Osc2Detune: 4, VelAmp: 0, VelFilter: 0, HpCutoff: 60}},
-	{nome: "Solina Strings", v: {OscMode: 15, Waveform: 0, OscCtrl: 0.9, FilterType: 0, Cutoff: 6000, Attack: 0.35, Sustain: 1.0, Release: 1.2}},
-	{nome: "Omni Cellos", v: {OscMode: 15, Waveform: 2, OscCtrl: 0.8, FilterType: 1, Cutoff: 4000, Attack: 0.25, Sustain: 1.0, Release: 1.0}},
-	{nome: "Quadra Bass", v: {OscMode: 0, Waveform: 0, FilterType: 12, Cutoff: 600, Resonance: 0.25, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0.1, FEnvRelease: 0.08}},
-	{nome: "P5 Brass", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 9, Cutoff: 1100, FilterEnv: 0.5, Attack: 0.05, Decay: 0.5, Sustain: 0.7, Release: 0.3, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.08, FEnvDecay: 0.6, FEnvSustain: 0.45, FEnvRelease: 0.3, UniDetune: 9}},
-	{nome: "P5 Sync Lead", v: {OscMode: 0, Waveform: 0, OscCtrl: 0.15, EnvOscCtrl: 0.6, FEnvOn: 1, FEnvAttack: 0.01, FEnvDecay: 0.9, FEnvSustain: 0.15, FEnvRelease: 0.2, FilterType: 10, Cutoff: 4000, Resonance: 0.2, Sustain: 0.8, Release: 0.2, VoiceMode: 1, Analog: 0.5, VelAmp: 0, VelFilter: 0}},
-	{nome: "Pro-One Bass", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.25, FilterType: 10, Cutoff: 700, Resonance: 0.3, FilterEnv: 0.6, Decay: 0.25, Sustain: 0.2, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.5, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, FEnvOn: 1, FEnvDecay: 0.22, FEnvSustain: 0.05, FEnvRelease: 0.06}},
-	{nome: "P600 Pad", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 10, Cutoff: 2000, LfoDest: 0, LfoRate: 0.25, LfoAmount: 0.15, Attack: 0.6, Sustain: 0.8, Release: 1.2, Analog: 0.6, VelAmp: 0, VelFilter: 0, UniDetune: 8}},
-	{nome: "VS Vector Pad", v: {OscMode: 12, Waveform: 1, Wavetable: 9, OscCtrl: 0.3, FilterType: 10, Cutoff: 5000, Attack: 0.4, Sustain: 0.9, Release: 1.5}},
-	{nome: "OB Brass", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 5, Cutoff: 1300, Resonance: 0.2, FilterEnv: 0.55, Attack: 0.06, Decay: 0.6, Sustain: 0.75, Release: 0.3, Analog: 0.7, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.09, FEnvDecay: 0.7, FEnvSustain: 0.5, FEnvRelease: 0.3, UniDetune: 12}},
-	{nome: "OB-X Stab", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 5, Cutoff: 2600, Resonance: 0.15, Decay: 1.0, Sustain: 0.8, Release: 0.4, Analog: 0.7, VelAmp: 0, VelFilter: 0, UniDetune: 12}},
-	{nome: "SEM Bass", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, FilterType: 5, Cutoff: 600, Resonance: 0.45, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.28, FEnvSustain: 0.1, FEnvRelease: 0.08}},
-	{nome: "Matrix Pad", v: {OscMode: 0, Waveform: 1, OscCtrl: 0.4, FilterType: 10, Cutoff: 1800, LfoDest: 0, LfoRate: 0.3, LfoAmount: 0.3, Attack: 0.9, Sustain: 0.85, Release: 2.0}},
-	{nome: "Xpander Pluck", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.5, FilterType: 10, Cutoff: 900, Resonance: 0.3, FilterEnv: 0.7, Decay: 0.4, Sustain: 0.0, Release: 0.4}},
-	{nome: "SH Bass", v: {OscMode: 10, Waveform: 1, OscCtrl: 0.3, FilterType: 6, Cutoff: 500, Resonance: 0.35, FilterEnv: 0.55, Decay: 0.3, Sustain: 0.2, Release: 0.06, VoiceMode: 1, Analog: 0.1, VelAmp: 0, VelFilter: 0, SubLevel: 0.5, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0.1, FEnvRelease: 0.06}},
-	{nome: "Jupiter Pad", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 6, Cutoff: 2500, Attack: 0.7, Sustain: 0.85, Release: 1.8, Analog: 0.5, VelAmp: 0, VelFilter: 0, UniDetune: 10, HpCutoff: 80}},
-	{nome: "Jupiter Brass", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 6, Cutoff: 1100, FilterEnv: 0.55, Attack: 0.07, Decay: 0.5, Sustain: 0.7, Release: 0.25, Analog: 0.5, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.08, FEnvDecay: 0.6, FEnvSustain: 0.45, FEnvRelease: 0.25, UniDetune: 10}},
-	{nome: "Juno Pad", v: {OscMode: 10, Waveform: 3, OscCtrl: 0.4, LfoDest: 2, LfoRate: 0.6, LfoAmount: 0.4, FilterType: 6, Cutoff: 3000, Attack: 0.5, Sustain: 0.9, Release: 1.5, Analog: 0.1, VelAmp: 0, VelFilter: 0, HpCutoff: 90}},
-	{nome: "Juno Bass", v: {OscMode: 10, Waveform: 0, FilterType: 6, Cutoff: 700, Resonance: 0.3, FilterEnv: 0.5, Decay: 0.35, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, Analog: 0.1, VelAmp: 0, VelFilter: 0, SubLevel: 0.5, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0.15, FEnvRelease: 0.08}},
-	{nome: "JX Strings", v: {OscMode: 10, Waveform: 2, Unison: 1, FilterType: 6, Cutoff: 3500, Attack: 0.45, Sustain: 1.0, Release: 1.2, Analog: 0.2}},
-	{nome: "303 Acid", v: {OscMode: 0, Waveform: 0, FilterType: 11, Cutoff: 500, Resonance: 0.85, FilterEnv: 0.7, Decay: 0.2, Sustain: 0.0, Release: 0.05, VoiceMode: 2, Glide: 0.05, Analog: 0.2, Accent: 0.7, GlideMode: 1, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.2, FEnvSustain: 0, FEnvRelease: 0.05}},
-	{nome: "303 Square", v: {OscMode: 0, Waveform: 2, FilterType: 11, Cutoff: 600, Resonance: 0.8, FilterEnv: 0.6, Decay: 0.25, Sustain: 0.0, Release: 0.05, VoiceMode: 2, Glide: 0.05, Analog: 0.2, Accent: 0.7, GlideMode: 1, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0, FEnvRelease: 0.05}},
-	{nome: "D-50 Fantasia", v: {OscMode: 13, Waveform: 4, OscCtrl: 0.7, FilterType: 13, Cutoff: 8000, Decay: 2.0, Sustain: 0.6, Release: 2.5, Analog: 0.1}},
-	{nome: "LA Breath Pad", v: {OscMode: 13, Waveform: 0, OscCtrl: 0.6, FilterType: 13, Cutoff: 4000, Attack: 0.3, Sustain: 0.9, Release: 2.0, Analog: 0.1}},
-	{nome: "JD Bell Piano", v: {OscMode: 13, Waveform: 1, OscCtrl: 0.8, FilterType: 13, Cutoff: 9000, Decay: 3.0, Sustain: 0.2, Release: 1.2, Analog: 0.1}},
-	{nome: "JV Strings", v: {OscMode: 0, Waveform: 1, OscCtrl: 0.5, FilterType: 13, Cutoff: 6000, Attack: 0.4, Sustain: 1.0, Release: 1.2, Analog: 0.2}},
-	{nome: "CS-80 Blade", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 8, Cutoff: 1500, Resonance: 0.5, FilterEnv: 0.4, Attack: 0.25, Decay: 2.0, Sustain: 0.8, Release: 2.5, VibMode: 4, VibDepth: 30, Analog: 0.7, HpCutoff: 120, HpRes: 0.15, UniDetune: 8}},
-	{nome: "CS Brass", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 8, Cutoff: 1000, FilterEnv: 0.6, Attack: 0.1, Decay: 0.7, Sustain: 0.7, Release: 0.4, Analog: 0.6, HpCutoff: 120, HpRes: 0.15, FEnvOn: 1, FEnvAttack: 0.12, FEnvDecay: 0.8, FEnvSustain: 0.5, FEnvRelease: 0.4, UniDetune: 8}},
-	{nome: "DX Tine EP", v: {OscMode: 3, FmPatch: 0, FmGrain: 1}},
-	{nome: "DX Solid Bass", v: {OscMode: 3, FmPatch: 1, FmGrain: 1}},
-	{nome: "DX Glass Bell", v: {OscMode: 3, FmPatch: 2, FmGrain: 1}},
-	{nome: "TX FM Bass", v: {OscMode: 8, Waveform: 0, Wavetable: 8, OscCtrl: 0.5, Decay: 0.4, Sustain: 0.3, Release: 0.1, VoiceMode: 1, Pitch: -12}},
-	{nome: "SY Wave Pad", v: {OscMode: 1, Wavetable: 20, OscCtrl: 0.4, FilterType: 13, Cutoff: 7000, Attack: 0.8, Sustain: 0.9, Release: 2.0}},
-	{nome: "MS-20 Lead", v: {OscMode: 0, Waveform: 0, FilterType: 7, Cutoff: 1500, Resonance: 0.8, FilterEnv: 0.4, Decay: 0.5, Sustain: 0.6, Release: 0.1, VoiceMode: 1, Analog: 0.6, VelAmp: 0, VelFilter: 0, HpCutoff: 150, HpRes: 0.3}},
-	{nome: "MS-20 Bass", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.2, FilterType: 7, Cutoff: 450, Resonance: 0.6, FilterEnv: 0.6, Decay: 0.3, Sustain: 0.3, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0.1, FEnvRelease: 0.06}},
-	{nome: "Polysix Pad", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, LfoDest: 2, LfoRate: 0.5, LfoAmount: 0.3, FilterType: 9, Cutoff: 2200, Attack: 0.5, Sustain: 0.9, Release: 1.3, Analog: 0.4, VelAmp: 0, VelFilter: 0}},
-	{nome: "Mono/Poly Unison", v: {OscMode: 0, Waveform: 0, Unison: 3, FilterType: 9, Cutoff: 1300, Resonance: 0.4, FilterEnv: 0.5, Decay: 0.6, Sustain: 0.6, Release: 0.15, VoiceMode: 1, Analog: 0.6, VelAmp: 0, VelFilter: 0, UniDetune: 15}},
-	{nome: "DW Digital Bell", v: {OscMode: 11, Waveform: 0, Wavetable: 40, OscCtrl: 0.5, FilterType: 9, Cutoff: 5000, Decay: 2.0, Sustain: 0.3, Release: 1.5, Analog: 0.2}},
-	{nome: "Wavestation Seq", v: {OscMode: 12, Waveform: 4, Wavetable: 33, OscCtrl: 0.5, FilterType: 13, Cutoff: 6000, Attack: 0.3, Sustain: 0.9, Release: 2.0}},
-	{nome: "VCS3 Drone", v: {OscMode: 9, Waveform: 0, OscCtrl: 0.35, FilterType: 11, Cutoff: 1200, Resonance: 0.6, LfoDest: 0, LfoRate: 0.15, LfoAmount: 0.4, Attack: 1.0, Sustain: 1.0, Release: 3.0}},
-	{nome: "PPG Wave", v: {OscMode: 11, Waveform: 1, Wavetable: 17, OscCtrl: 0.1, FilterType: 9, Cutoff: 3500, Resonance: 0.3, Decay: 1.5, Sustain: 0.5, Release: 1.0}},
-	{nome: "PPG Glass", v: {OscMode: 11, Waveform: 2, Wavetable: 40, OscCtrl: 0.9, FilterType: 9, Cutoff: 5000, Decay: 2.0, Sustain: 0.3, Release: 1.5}},
-	{nome: "Microwave Sweep", v: {OscMode: 11, Waveform: 4, Wavetable: 49, LfoDest: 2, LfoRate: 0.2, LfoAmount: 0.4, FilterType: 10, Cutoff: 3000, Attack: 0.3, Sustain: 0.9, Release: 1.5}},
-	{nome: "Synthex Lead", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.4, Unison: 1, FilterType: 9, Cutoff: 2500, Resonance: 0.4, Sustain: 0.8, Release: 0.2, VoiceMode: 1, Glide: 0.03, Analog: 0.6, UniDetune: 8}},
-	{nome: "Crumar Strings", v: {OscMode: 15, Waveform: 0, OscCtrl: 0.7, FilterType: 0, Cutoff: 3500, Attack: 0.3, Sustain: 1.0, Release: 1.0}},
-	{nome: "ESQ Digi Pad", v: {OscMode: 1, Wavetable: 33, OscCtrl: 0.4, FilterType: 10, Cutoff: 2500, Attack: 0.6, Sustain: 0.9, Release: 1.5}},
-	{nome: "VFX Choir", v: {OscMode: 5, Waveform: 4, OscCtrl: 0.5, FilterType: 13, Cutoff: 6000, Attack: 0.5, Sustain: 1.0, Release: 1.5}},
-	{nome: "Mirage Keys", v: {OscMode: 11, Waveform: 0, Wavetable: 9, OscCtrl: 0.3, FilterType: 9, Cutoff: 1800, Decay: 1.5, Sustain: 0.4, Release: 0.6}},
-	{nome: "K5 Additive Bell", v: {OscMode: 5, Waveform: 3, OscCtrl: 0.6, FilterOn: 0, Decay: 3.0, Sustain: 0.0, Release: 2.0}},
-	{nome: "K1 Vector Pad", v: {OscMode: 12, Waveform: 2, Wavetable: 24, OscCtrl: 0.6, FilterType: 13, Cutoff: 7000, Attack: 0.5, Sustain: 0.9, Release: 2.0}},
-	{nome: "CZ Bass", v: {OscMode: 4, Waveform: 0, OscCtrl: 0.6, FilterOn: 0, Decay: 0.3, Sustain: 0.3, Release: 0.08, VoiceMode: 1, Pitch: -12}},
-	{nome: "CZ Reso", v: {OscMode: 4, Waveform: 4, OscCtrl: 0.5, LfoDest: 2, LfoRate: 0.3, LfoAmount: 0.3, FilterOn: 0, Sustain: 0.8, Release: 0.4}},
-	{nome: "VZ Metal", v: {OscMode: 14, Waveform: 1, Wavetable: 4, OscCtrl: 0.6, FilterOn: 0, Decay: 2.0, Sustain: 0.2, Release: 1.5}},
-	{nome: "VZ Organ", v: {OscMode: 14, Waveform: 4, Wavetable: 0, OscCtrl: 0.4, FilterOn: 0, Sustain: 1.0, Release: 0.1}},
-	{nome: "Fairlight Choir", v: {OscMode: 6, Waveform: 0, OscCtrl: 0.3, FilterType: 13, Cutoff: 5000, Attack: 0.3, Sustain: 1.0, Release: 1.5}},
-	{nome: "Emulator Flute", v: {OscMode: 7, Waveform: 2, OscCtrl: 0.4, FilterOn: 0, Attack: 0.05, Sustain: 1.0, Release: 0.3}},
-	{nome: "Synclavier Bell", v: {OscMode: 2, Waveform: 4, OscCtrl: 0.5, FilterOn: 0, Decay: 3.0, Sustain: 0.0, Release: 2.0}},
-	{nome: "Lead Classic 95", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 1, Cutoff: 3000, Resonance: 0.25, FilterEnv: 0.3, Sustain: 0.8, Release: 0.15, VoiceMode: 2, Glide: 0.03, Analog: 0.3}},
-	{nome: "Lead Pulse Bass", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.4, FilterType: 1, Cutoff: 600, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.3, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.3}},
-	// anel do CS-80: o modulador em anel depois do filtro, com a velocidade caindo pelo envelope
-	{nome: "CS-80 Ring", v: {OscMode: 0, Waveform: 0, Unison: 1, UniDetune: 8, FilterType: 8, Cutoff: 2500, Resonance: 0.3, FilterEnv: 0.3, Attack: 0.01, Decay: 1.8, Sustain: 0.35, Release: 1.5, FEnvOn: 1, FEnvDecay: 1.2, FEnvSustain: 0.0, FEnvRelease: 1.0, RingDepth: 0.7, RingSpeed: 220, RingEnv: 0.5, HpCutoff: 120, VibMode: 4, VibDepth: 20, Analog: 0.6}}
+	// g = grupo da lista (o fabricante), i = instrumento do EDITAR que abre junto (só quando o motor
+	// e o filtro do som são os do instrumento). Os sons são recriados no KV, com nomes nossos: não
+	// são cópias dos bancos de fábrica. Chorus/ensemble do Juno, Polysix e Jupiter: ligar o MOD 2.
+	// Os grupos ficam juntos na lista (o < > do grupo pula de um para o outro).
+	{nome: "Synth Init", g: "Básicos", v: {}},
+	{nome: "Saw Lead", g: "Básicos", v: {Waveform: 0, Cutoff: 6000, Resonance: 0.25, FilterEnv: 0.3, Decay: 0.6, Sustain: 0.7, Release: 0.15, VoiceMode: 1, Glide: 0.08, VibMode: 1, Unison: 1, UniDetune: 8}},
+	{nome: "Soft Pad", g: "Básicos", v: {Waveform: 1, Cutoff: 2500, Attack: 1.2, Decay: 3.0, Sustain: 0.8, Release: 2.0, Unison: 2, LfoDest: 0, LfoRate: 0.4, LfoAmount: 0.2, UniDetune: 10}},
+	{nome: "Brass", g: "Básicos", v: {Waveform: 0, Cutoff: 1800, FilterEnv: 0.55, Attack: 0.06, Decay: 0.5, Sustain: 0.75, Release: 0.2, Unison: 1, FEnvOn: 1, FEnvAttack: 0.08, FEnvDecay: 0.6, FEnvSustain: 0.45, FEnvRelease: 0.25, UniDetune: 10}},
+	{nome: "Sub Bass", g: "Básicos", v: {Waveform: 2, OscCtrl: 0.5, Cutoff: 900, Resonance: 0.15, FilterEnv: 0.25, Decay: 0.4, Sustain: 0.6, Release: 0.08, VoiceMode: 1, Pitch: -12}},
+	{nome: "Pluck", g: "Básicos", v: {Waveform: 0, Cutoff: 1200, FilterEnv: 0.7, Decay: 0.35, Sustain: 0.0, Release: 0.3}},
+	{nome: "Strings", g: "Básicos", v: {Waveform: 1, Cutoff: 4500, Attack: 0.35, Decay: 2.0, Sustain: 0.85, Release: 0.8, Unison: 3, VibMode: 2, UniDetune: 15}},
+	{nome: "FM Bell", g: "Básicos", v: {OscMode: 2, OscCtrl: 0.6, Decay: 4.0, Sustain: 0.0, Release: 2.0}},
+	{nome: "Wavetable Pad", g: "Básicos", v: {OscMode: 1, Wavetable: 12, Cutoff: 3500, Attack: 0.8, Sustain: 0.8, Release: 1.5, Unison: 2}},
+	{nome: "Mini Lead 70", g: "Moog", i: "MINIMOOG", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 1800, Resonance: 0.35, FilterEnv: 0.45, Decay: 0.5, Sustain: 0.6, Release: 0.12, VoiceMode: 2, Glide: 0.06, Unison: 1, Analog: 0.7, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, UniDetune: 8}},
+	{nome: "Mini Bass", g: "Moog", i: "MINIMOOG", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 500, Resonance: 0.3, FilterEnv: 0.55, Decay: 0.35, Sustain: 0.3, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0.15, FEnvRelease: 0.08}},
+	{nome: "Modular Sweep", g: "Moog", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 2, Cutoff: 400, Resonance: 0.75, LfoDest: 0, LfoShape: 0, LfoRate: 0.2, LfoAmount: 0.5, Attack: 0.3, Sustain: 0.9, Release: 1.5, Analog: 0.8}},
+	{nome: "Taurus Pedal", g: "Moog", i: "TAURUS", v: {OscMode: 0, Waveform: 0, Unison: 1, Pitch: -24, FilterType: 2, Cutoff: 350, Resonance: 0.4, FilterEnv: 0.5, Decay: 0.8, Sustain: 0.5, Release: 0.2, VoiceMode: 1, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, UniDetune: 10}},
+	{nome: "Polymoog Vox", g: "Moog", i: "POLYMOOG", v: {OscMode: 15, Waveform: 4, OscCtrl: 0.8, FilterType: 2, Cutoff: 2500, Resonance: 0.2, Attack: 0.2, Sustain: 0.9, Release: 0.8}},
+	{nome: "Memory Brass", g: "Moog", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 10, Cutoff: 1200, FilterEnv: 0.55, Attack: 0.08, Decay: 0.6, Sustain: 0.7, Release: 0.25, Analog: 0.5, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.09, FEnvDecay: 0.7, FEnvSustain: 0.45, FEnvRelease: 0.3, UniDetune: 10}},
+	{nome: "Mini Fat Bass", g: "Moog", i: "MINIMOOG", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 380, Resonance: 0.15, FilterEnv: 0.45, Decay: 0.4, Sustain: 0.5, Release: 0.08, VoiceMode: 1, Pitch: -12, Osc2Level: 0.9, Osc2Waveform: 0, Osc2Detune: 6, SubLevel: 0.5, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, FEnvOn: 1, FEnvDecay: 0.35, FEnvSustain: 0.2, FEnvRelease: 0.08}},
+	{nome: "Mini Flute Lead", g: "Moog", i: "MINIMOOG", v: {OscMode: 0, Waveform: 3, FilterType: 2, Cutoff: 2500, Resonance: 0.1, FilterEnv: 0.2, Attack: 0.05, Sustain: 0.9, Release: 0.15, VoiceMode: 2, Glide: 0.05, VibMode: 2, VibRate: 5.5, VibDepth: 12, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1}},
+	{nome: "Mini Square Funk", g: "Moog", i: "MINIMOOG", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.5, FilterType: 2, Cutoff: 700, Resonance: 0.45, FilterEnv: 0.6, Decay: 0.25, Sustain: 0.2, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, FEnvOn: 1, FEnvDecay: 0.22, FEnvSustain: 0.05, FEnvRelease: 0.06}},
+	{nome: "Voyager Lead", g: "Moog", i: "VOYAGER", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 2200, Resonance: 0.3, FilterEnv: 0.4, Decay: 0.7, Sustain: 0.7, Release: 0.2, VoiceMode: 2, Glide: 0.05, Osc2Level: 0.8, Osc2Waveform: 0, Osc2Detune: 7, Analog: 0.5, NotePrioMode: 1, VelAmp: 0.3, VelFilter: 0.5, FEnvOn: 1, FEnvAttack: 0.01, FEnvDecay: 0.6, FEnvSustain: 0.4, FEnvRelease: 0.2}},
+	{nome: "Voyager Bass", g: "Moog", i: "VOYAGER", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.35, FilterType: 2, Cutoff: 550, Resonance: 0.25, FilterEnv: 0.55, Decay: 0.3, Sustain: 0.3, Release: 0.07, VoiceMode: 1, Pitch: -12, Osc2Level: 0.8, Osc2Waveform: 0, Osc2Pitch: -12, Osc2Detune: 3, NoiseLevel: 0.05, Analog: 0.5, NotePrioMode: 1, VelAmp: 0.4, VelFilter: 0.6, FEnvOn: 1, FEnvDecay: 0.28, FEnvSustain: 0.1, FEnvRelease: 0.07}},
+	{nome: "Voyager Sweep", g: "Moog", i: "VOYAGER", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 600, Resonance: 0.65, LfoDest: 0, LfoShape: 0, LfoRate: 0.3, LfoAmount: 0.35, Attack: 0.4, Sustain: 0.9, Release: 1.2, VoiceMode: 1, Osc2Level: 0.7, Osc2Waveform: 1, Osc2Pitch: 12, Osc2Detune: 5, Analog: 0.6, HpCutoff: 120, NotePrioMode: 1}},
+	{nome: "Voyager Sync Lead", g: "Moog", i: "VOYAGER", v: {OscMode: 0, Waveform: 0, OscCtrl: 0.2, EnvOscCtrl: 0.5, FilterType: 2, Cutoff: 3500, Resonance: 0.2, Sustain: 0.8, Release: 0.2, VoiceMode: 2, Glide: 0.03, Analog: 0.5, NotePrioMode: 1, FEnvOn: 1, FEnvAttack: 0.01, FEnvDecay: 0.8, FEnvSustain: 0.2, FEnvRelease: 0.2}},
+	{nome: "Sub 37 Bass", g: "Moog", i: "SUB 37", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 450, Resonance: 0.35, FilterEnv: 0.6, Decay: 0.3, Sustain: 0.25, Release: 0.06, VoiceMode: 1, Pitch: -12, Osc2Level: 0.7, Osc2Waveform: 1, Osc2Detune: 4, SubLevel: 0.6, FilterDrive: 0.4, Analog: 0.5, NotePrioMode: 1, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0.1, FEnvRelease: 0.06}},
+	{nome: "Sub 37 Duo Lead", g: "Moog", i: "SUB 37", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 2500, Resonance: 0.35, FilterEnv: 0.35, Decay: 0.6, Sustain: 0.7, Release: 0.15, VoiceMode: 3, Glide: 0.06, GlideMode: 1, Osc2Level: 0.8, Osc2Waveform: 1, Osc2Pitch: 7, Osc2Detune: 2, Analog: 0.5}},
+	{nome: "Sub 37 Wobble", g: "Moog", i: "SUB 37", v: {OscMode: 0, Waveform: 0, FilterType: 2, Cutoff: 500, Resonance: 0.5, LfoDest: 0, LfoShape: 0, LfoRate: 4, LfoAmount: 0.6, Sustain: 1.0, Release: 0.1, VoiceMode: 1, Pitch: -12, SubLevel: 0.5, FilterDrive: 0.3, Analog: 0.4, NotePrioMode: 1}},
+	{nome: "Sub 37 Pluck", g: "Moog", i: "SUB 37", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.4, FilterType: 2, Cutoff: 800, Resonance: 0.4, FilterEnv: 0.7, Decay: 0.25, Sustain: 0.0, Release: 0.2, VoiceMode: 1, Osc2Level: 0.6, Osc2Waveform: 0, Osc2Pitch: 12, Analog: 0.4, NotePrioMode: 1}},
+	{nome: "Taurus Beat Bass", g: "Moog", i: "TAURUS", v: {OscMode: 0, Waveform: 0, Pitch: -24, FilterType: 2, Cutoff: 400, Resonance: 0.35, FilterEnv: 0.45, Decay: 1.0, Sustain: 0.6, Release: 0.3, VoiceMode: 1, Glide: 0.08, Osc2Level: 0.9, Osc2Waveform: 0, Osc2Detune: 8, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1}},
+	{nome: "Taurus Tuba", g: "Moog", i: "TAURUS", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, Pitch: -24, FilterType: 2, Cutoff: 300, Resonance: 0.2, FilterEnv: 0.6, Attack: 0.05, Decay: 0.6, Sustain: 0.7, Release: 0.25, VoiceMode: 1, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, FEnvOn: 1, FEnvAttack: 0.06, FEnvDecay: 0.5, FEnvSustain: 0.4, FEnvRelease: 0.25}},
+	{nome: "Memory Poly Brass", g: "Moog", i: "MEMORYMOOG", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 2, Cutoff: 1000, Resonance: 0.15, FilterEnv: 0.55, Attack: 0.07, Decay: 0.6, Sustain: 0.75, Release: 0.3, Osc2Level: 0.8, Osc2Waveform: 0, Osc2Detune: 6, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.1, FEnvDecay: 0.7, FEnvSustain: 0.5, FEnvRelease: 0.3, UniDetune: 8}},
+	{nome: "Memory Unison Lead", g: "Moog", i: "MEMORYMOOG", v: {OscMode: 0, Waveform: 0, Unison: 3, UniDetune: 12, FilterType: 2, Cutoff: 1800, Resonance: 0.3, FilterEnv: 0.4, Decay: 0.6, Sustain: 0.7, Release: 0.15, VoiceMode: 1, Glide: 0.04, Osc2Level: 0.8, Osc2Waveform: 1, Osc2Detune: 5, Analog: 0.7, VelAmp: 0, VelFilter: 0}},
+	{nome: "Memory Strings", g: "Moog", i: "MEMORYMOOG", v: {OscMode: 0, Waveform: 0, Unison: 2, UniDetune: 10, FilterType: 2, Cutoff: 3000, Resonance: 0.1, Attack: 0.5, Decay: 2.0, Sustain: 0.85, Release: 1.5, Osc2Level: 0.7, Osc2Waveform: 0, Osc2Pitch: 12, Osc2Detune: 8, LfoDest: 1, LfoRate: 5, LfoAmount: 0.05, Analog: 0.6, VelAmp: 0, VelFilter: 0}},
+	{nome: "Polymoog Strings", g: "Moog", i: "POLYMOOG", v: {OscMode: 15, Waveform: 0, OscCtrl: 0.85, FilterType: 2, Cutoff: 3500, Resonance: 0.1, Attack: 0.3, Sustain: 1.0, Release: 1.2}},
+	{nome: "Polymoog Funk", g: "Moog", i: "POLYMOOG", v: {OscMode: 15, Waveform: 4, OscCtrl: 0.5, FilterType: 2, Cutoff: 900, Resonance: 0.45, FilterEnv: 0.6, Decay: 0.4, Sustain: 0.2, Release: 0.2, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0, FEnvRelease: 0.2}},
+	{nome: "Polymoog Cello Pad", g: "Moog", i: "POLYMOOG", v: {OscMode: 15, Waveform: 2, OscCtrl: 0.7, FilterType: 2, Cutoff: 2200, Resonance: 0.15, Attack: 0.5, Sustain: 1.0, Release: 1.6}},
+	{nome: "2600 Sync Lead", g: "ARP", v: {OscMode: 0, Waveform: 0, OscCtrl: 0.4, FilterType: 12, Cutoff: 2200, Resonance: 0.45, FilterEnv: 0.4, Decay: 0.6, Sustain: 0.6, Release: 0.15, VoiceMode: 1, Glide: 0.04, Analog: 0.6, VelAmp: 0, VelFilter: 0, NotePrioMode: 1}},
+	{nome: "Odyssey Duo", g: "ARP", i: "ARP ODYSSEY", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, FilterType: 12, Cutoff: 1500, Resonance: 0.55, FilterEnv: 0.5, Decay: 0.4, Sustain: 0.5, Release: 0.12, VoiceMode: 3, Glide: 0.05, Analog: 0.6, Osc2Level: 0.8, Osc2Waveform: 0, Osc2Detune: 4, VelAmp: 0, VelFilter: 0, HpCutoff: 60}},
+	{nome: "Solina Strings", g: "ARP", v: {OscMode: 15, Waveform: 0, OscCtrl: 0.9, FilterType: 0, Cutoff: 6000, Attack: 0.35, Sustain: 1.0, Release: 1.2}},
+	{nome: "Omni Cellos", g: "ARP", v: {OscMode: 15, Waveform: 2, OscCtrl: 0.8, FilterType: 1, Cutoff: 4000, Attack: 0.25, Sustain: 1.0, Release: 1.0}},
+	{nome: "Quadra Bass", g: "ARP", v: {OscMode: 0, Waveform: 0, FilterType: 12, Cutoff: 600, Resonance: 0.25, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0.1, FEnvRelease: 0.08}},
+	{nome: "Odyssey Bass", g: "ARP", i: "ARP ODYSSEY", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, FilterType: 12, Cutoff: 550, Resonance: 0.4, FilterEnv: 0.6, Decay: 0.25, Sustain: 0.2, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, HpCutoff: 40, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0, FEnvRelease: 0.06}},
+	{nome: "Odyssey Sync Lead", g: "ARP", i: "ARP ODYSSEY", v: {OscMode: 0, Waveform: 0, OscCtrl: 0.2, EnvOscCtrl: 0.5, FilterType: 12, Cutoff: 3000, Resonance: 0.3, Sustain: 0.8, Release: 0.15, VoiceMode: 1, Glide: 0.03, Analog: 0.6, VelAmp: 0, VelFilter: 0, HpCutoff: 40, FEnvOn: 1, FEnvAttack: 0.01, FEnvDecay: 0.7, FEnvSustain: 0.2, FEnvRelease: 0.15}},
+	{nome: "Solina Ensemble", g: "ARP", i: "SOLINA", v: {OscMode: 15, Waveform: 0, OscCtrl: 0.9, FilterType: 1, Cutoff: 5000, Attack: 0.4, Sustain: 1.0, Release: 1.3, VelAmp: 0, VelFilter: 0}},
+	{nome: "Solina Viola", g: "ARP", i: "SOLINA", v: {OscMode: 15, Waveform: 1, OscCtrl: 0.8, FilterType: 1, Cutoff: 3500, Attack: 0.3, Sustain: 1.0, Release: 1.1, VelAmp: 0, VelFilter: 0}},
+	{nome: "Solina Cello", g: "ARP", i: "SOLINA", v: {OscMode: 15, Waveform: 2, OscCtrl: 0.8, FilterType: 1, Cutoff: 2500, Attack: 0.25, Sustain: 1.0, Release: 1.0, VelAmp: 0, VelFilter: 0}},
+	{nome: "P5 Brass", g: "Sequential", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 9, Cutoff: 1100, FilterEnv: 0.5, Attack: 0.05, Decay: 0.5, Sustain: 0.7, Release: 0.3, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.08, FEnvDecay: 0.6, FEnvSustain: 0.45, FEnvRelease: 0.3, UniDetune: 9}},
+	{nome: "P5 Sync Lead", g: "Sequential", i: "PROPHET-5", v: {OscMode: 0, Waveform: 0, OscCtrl: 0.15, EnvOscCtrl: 0.6, FEnvOn: 1, FEnvAttack: 0.01, FEnvDecay: 0.9, FEnvSustain: 0.15, FEnvRelease: 0.2, FilterType: 10, Cutoff: 4000, Resonance: 0.2, Sustain: 0.8, Release: 0.2, VoiceMode: 1, Analog: 0.5, VelAmp: 0, VelFilter: 0}},
+	{nome: "Pro-One Bass", g: "Sequential", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.25, FilterType: 10, Cutoff: 700, Resonance: 0.3, FilterEnv: 0.6, Decay: 0.25, Sustain: 0.2, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.5, VelAmp: 0, VelFilter: 0, NotePrioMode: 1, FEnvOn: 1, FEnvDecay: 0.22, FEnvSustain: 0.05, FEnvRelease: 0.06}},
+	{nome: "P600 Pad", g: "Sequential", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 10, Cutoff: 2000, LfoDest: 0, LfoRate: 0.25, LfoAmount: 0.15, Attack: 0.6, Sustain: 0.8, Release: 1.2, Analog: 0.6, VelAmp: 0, VelFilter: 0, UniDetune: 8}},
+	{nome: "VS Vector Pad", g: "Sequential", i: "PROPHET VS", v: {OscMode: 12, Waveform: 1, Wavetable: 9, OscCtrl: 0.3, FilterType: 10, Cutoff: 5000, Attack: 0.4, Sustain: 0.9, Release: 1.5}},
+	{nome: "P5 Poly Strings", g: "Sequential", i: "PROPHET-5", v: {OscMode: 0, Waveform: 0, FilterType: 10, Cutoff: 2800, Resonance: 0.1, Attack: 0.4, Decay: 1.5, Sustain: 0.85, Release: 1.0, Osc2Level: 0.8, Osc2Waveform: 0, Osc2Detune: 7, LfoDest: 1, LfoRate: 5, LfoAmount: 0.04, Analog: 0.6, VelAmp: 0, VelFilter: 0}},
+	{nome: "P5 Brass Rev3", g: "Sequential", i: "PROPHET-5", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 10, Cutoff: 1100, FilterEnv: 0.5, Attack: 0.05, Decay: 0.5, Sustain: 0.7, Release: 0.3, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.08, FEnvDecay: 0.6, FEnvSustain: 0.45, FEnvRelease: 0.3, UniDetune: 9}},
+	{nome: "VS Digital Bell", g: "Sequential", i: "PROPHET VS", v: {OscMode: 12, Waveform: 3, Wavetable: 40, OscCtrl: 0.5, FilterType: 10, Cutoff: 6000, Decay: 2.5, Sustain: 0.2, Release: 1.5}},
+	{nome: "VS Glass Pad", g: "Sequential", i: "PROPHET VS", v: {OscMode: 12, Waveform: 1, Wavetable: 18, OscCtrl: 0.6, FilterType: 10, Cutoff: 4000, Resonance: 0.15, Attack: 0.7, Sustain: 0.9, Release: 2.0, LfoDest: 2, LfoRate: 0.2, LfoAmount: 0.25}},
+	{nome: "OB Brass", g: "Oberheim", i: "OB-X", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 5, Cutoff: 1300, Resonance: 0.2, FilterEnv: 0.55, Attack: 0.06, Decay: 0.6, Sustain: 0.75, Release: 0.3, Analog: 0.7, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.09, FEnvDecay: 0.7, FEnvSustain: 0.5, FEnvRelease: 0.3, UniDetune: 12}},
+	{nome: "OB-X Stab", g: "Oberheim", i: "OB-X", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 5, Cutoff: 2600, Resonance: 0.15, Decay: 1.0, Sustain: 0.8, Release: 0.4, Analog: 0.7, VelAmp: 0, VelFilter: 0, UniDetune: 12}},
+	{nome: "SEM Bass", g: "Oberheim", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, FilterType: 5, Cutoff: 600, Resonance: 0.45, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.28, FEnvSustain: 0.1, FEnvRelease: 0.08}},
+	{nome: "Matrix Pad", g: "Oberheim", v: {OscMode: 0, Waveform: 1, OscCtrl: 0.4, FilterType: 10, Cutoff: 1800, LfoDest: 0, LfoRate: 0.3, LfoAmount: 0.3, Attack: 0.9, Sustain: 0.85, Release: 2.0}},
+	{nome: "Xpander Pluck", g: "Oberheim", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.5, FilterType: 10, Cutoff: 900, Resonance: 0.3, FilterEnv: 0.7, Decay: 0.4, Sustain: 0.0, Release: 0.4}},
+	{nome: "OB Bright Poly", g: "Oberheim", i: "OB-X", v: {OscMode: 0, Waveform: 0, Unison: 2, UniDetune: 14, FilterType: 5, Cutoff: 3200, Resonance: 0.1, Decay: 1.2, Sustain: 0.85, Release: 0.3, Osc2Level: 0.9, Osc2Waveform: 0, Osc2Detune: 8, Analog: 0.7, VelAmp: 0, VelFilter: 0}},
+	{nome: "SH Bass", g: "Roland", v: {OscMode: 10, Waveform: 1, OscCtrl: 0.3, FilterType: 6, Cutoff: 500, Resonance: 0.35, FilterEnv: 0.55, Decay: 0.3, Sustain: 0.2, Release: 0.06, VoiceMode: 1, Analog: 0.1, VelAmp: 0, VelFilter: 0, SubLevel: 0.5, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0.1, FEnvRelease: 0.06}},
+	{nome: "Jupiter Pad", g: "Roland", i: "JUPITER-8", v: {OscMode: 0, Waveform: 0, Unison: 2, FilterType: 6, Cutoff: 2500, Attack: 0.7, Sustain: 0.85, Release: 1.8, Analog: 0.5, VelAmp: 0, VelFilter: 0, UniDetune: 10, HpCutoff: 80}},
+	{nome: "Jupiter Brass", g: "Roland", i: "JUPITER-8", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 6, Cutoff: 1100, FilterEnv: 0.55, Attack: 0.07, Decay: 0.5, Sustain: 0.7, Release: 0.25, Analog: 0.5, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvAttack: 0.08, FEnvDecay: 0.6, FEnvSustain: 0.45, FEnvRelease: 0.25, UniDetune: 10}},
+	{nome: "Juno Pad", g: "Roland", i: "JUNO-106", v: {OscMode: 10, Waveform: 3, OscCtrl: 0.4, LfoDest: 2, LfoRate: 0.6, LfoAmount: 0.4, FilterType: 6, Cutoff: 3000, Attack: 0.5, Sustain: 0.9, Release: 1.5, Analog: 0.1, VelAmp: 0, VelFilter: 0, HpCutoff: 90}},
+	{nome: "Juno Bass", g: "Roland", i: "JUNO-106", v: {OscMode: 10, Waveform: 0, FilterType: 6, Cutoff: 700, Resonance: 0.3, FilterEnv: 0.5, Decay: 0.35, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, Analog: 0.1, VelAmp: 0, VelFilter: 0, SubLevel: 0.5, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0.15, FEnvRelease: 0.08}},
+	{nome: "JX Strings", g: "Roland", v: {OscMode: 10, Waveform: 2, Unison: 1, FilterType: 6, Cutoff: 3500, Attack: 0.45, Sustain: 1.0, Release: 1.2, Analog: 0.2}},
+	{nome: "303 Acid", g: "Roland", i: "TB-303", v: {OscMode: 0, Waveform: 0, FilterType: 11, Cutoff: 500, Resonance: 0.85, FilterEnv: 0.7, Decay: 0.2, Sustain: 0.0, Release: 0.05, VoiceMode: 2, Glide: 0.05, Analog: 0.2, Accent: 0.7, GlideMode: 1, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.2, FEnvSustain: 0, FEnvRelease: 0.05}},
+	{nome: "303 Square", g: "Roland", i: "TB-303", v: {OscMode: 0, Waveform: 2, FilterType: 11, Cutoff: 600, Resonance: 0.8, FilterEnv: 0.6, Decay: 0.25, Sustain: 0.0, Release: 0.05, VoiceMode: 2, Glide: 0.05, Analog: 0.2, Accent: 0.7, GlideMode: 1, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0, FEnvRelease: 0.05}},
+	{nome: "D-50 Fantasia", g: "Roland", i: "D-50", v: {OscMode: 13, Waveform: 4, OscCtrl: 0.7, FilterType: 13, Cutoff: 8000, Decay: 2.0, Sustain: 0.6, Release: 2.5, Analog: 0.1}},
+	{nome: "LA Breath Pad", g: "Roland", i: "D-50", v: {OscMode: 13, Waveform: 0, OscCtrl: 0.6, FilterType: 13, Cutoff: 4000, Attack: 0.3, Sustain: 0.9, Release: 2.0, Analog: 0.1}},
+	{nome: "JD Bell Piano", g: "Roland", v: {OscMode: 13, Waveform: 1, OscCtrl: 0.8, FilterType: 13, Cutoff: 9000, Decay: 3.0, Sustain: 0.2, Release: 1.2, Analog: 0.1}},
+	{nome: "JV Strings", g: "Roland", v: {OscMode: 0, Waveform: 1, OscCtrl: 0.5, FilterType: 13, Cutoff: 6000, Attack: 0.4, Sustain: 1.0, Release: 1.2, Analog: 0.2}},
+	{nome: "Jupiter Pluck", g: "Roland", i: "JUPITER-8", v: {OscMode: 0, Waveform: 0, Unison: 1, UniDetune: 6, FilterType: 6, Cutoff: 900, Resonance: 0.35, FilterEnv: 0.6, Decay: 0.3, Sustain: 0.0, Release: 0.3, Analog: 0.4, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0, FEnvRelease: 0.3}},
+	{nome: "Juno Brass", g: "Roland", i: "JUNO-106", v: {OscMode: 10, Waveform: 0, FilterType: 6, Cutoff: 900, FilterEnv: 0.55, Attack: 0.08, Decay: 0.6, Sustain: 0.7, Release: 0.3, Analog: 0.1, VelAmp: 0, VelFilter: 0, SubLevel: 0.3, HpCutoff: 40}},
+	{nome: "303 Slide Bass", g: "Roland", i: "TB-303", v: {OscMode: 0, Waveform: 0, FilterType: 11, Cutoff: 350, Resonance: 0.6, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.0, Release: 0.05, VoiceMode: 2, Glide: 0.07, Analog: 0.2, Accent: 0.5, GlideMode: 1, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0, FEnvRelease: 0.05}},
+	{nome: "D-50 Choir Pad", g: "Roland", i: "D-50", v: {OscMode: 13, Waveform: 0, OscCtrl: 0.5, FilterType: 13, Cutoff: 5000, Attack: 0.6, Sustain: 0.9, Release: 2.5, Analog: 0.1, VibMode: 2, VibRate: 5, VibDepth: 10}},
+	{nome: "CS-80 Blade", g: "Yamaha", i: "CS-80", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 8, Cutoff: 1500, Resonance: 0.5, FilterEnv: 0.4, Attack: 0.25, Decay: 2.0, Sustain: 0.8, Release: 2.5, VibMode: 4, VibDepth: 30, Analog: 0.7, HpCutoff: 120, HpRes: 0.15, UniDetune: 8}},
+	{nome: "CS Brass", g: "Yamaha", i: "CS-80", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 8, Cutoff: 1000, FilterEnv: 0.6, Attack: 0.1, Decay: 0.7, Sustain: 0.7, Release: 0.4, Analog: 0.6, HpCutoff: 120, HpRes: 0.15, FEnvOn: 1, FEnvAttack: 0.12, FEnvDecay: 0.8, FEnvSustain: 0.5, FEnvRelease: 0.4, UniDetune: 8}},
+	{nome: "CS-80 Ring", g: "Yamaha", i: "CS-80", v: {OscMode: 0, Waveform: 0, Unison: 1, UniDetune: 8, FilterType: 8, Cutoff: 2500, Resonance: 0.3, FilterEnv: 0.3, Attack: 0.01, Decay: 1.8, Sustain: 0.35, Release: 1.5, FEnvOn: 1, FEnvDecay: 1.2, FEnvSustain: 0.0, FEnvRelease: 1.0, RingDepth: 0.7, RingSpeed: 220, RingEnv: 0.5, HpCutoff: 120, VibMode: 4, VibDepth: 20, Analog: 0.6}},
+	{nome: "DX Tine EP", g: "Yamaha", i: "DX7", v: {OscMode: 3, FmPatch: 0, FmGrain: 1}},
+	{nome: "DX Solid Bass", g: "Yamaha", i: "DX7", v: {OscMode: 3, FmPatch: 1, FmGrain: 1}},
+	{nome: "DX Glass Bell", g: "Yamaha", i: "DX7", v: {OscMode: 3, FmPatch: 2, FmGrain: 1}},
+	{nome: "TX FM Bass", g: "Yamaha", v: {OscMode: 8, Waveform: 0, Wavetable: 8, OscCtrl: 0.5, Decay: 0.4, Sustain: 0.3, Release: 0.1, VoiceMode: 1, Pitch: -12}},
+	{nome: "SY Wave Pad", g: "Yamaha", v: {OscMode: 1, Wavetable: 20, OscCtrl: 0.4, FilterType: 13, Cutoff: 7000, Attack: 0.8, Sustain: 0.9, Release: 2.0}},
+	{nome: "MS-20 Lead", g: "Korg", i: "MS-20", v: {OscMode: 0, Waveform: 0, FilterType: 7, Cutoff: 1500, Resonance: 0.8, FilterEnv: 0.4, Decay: 0.5, Sustain: 0.6, Release: 0.1, VoiceMode: 1, Analog: 0.6, VelAmp: 0, VelFilter: 0, HpCutoff: 150, HpRes: 0.3}},
+	{nome: "MS-20 Bass", g: "Korg", i: "MS-20", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.2, FilterType: 7, Cutoff: 450, Resonance: 0.6, FilterEnv: 0.6, Decay: 0.3, Sustain: 0.3, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.6, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.25, FEnvSustain: 0.1, FEnvRelease: 0.06}},
+	{nome: "Polysix Pad", g: "Korg", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.3, LfoDest: 2, LfoRate: 0.5, LfoAmount: 0.3, FilterType: 9, Cutoff: 2200, Attack: 0.5, Sustain: 0.9, Release: 1.3, Analog: 0.4, VelAmp: 0, VelFilter: 0}},
+	{nome: "Mono/Poly Unison", g: "Korg", v: {OscMode: 0, Waveform: 0, Unison: 3, FilterType: 9, Cutoff: 1300, Resonance: 0.4, FilterEnv: 0.5, Decay: 0.6, Sustain: 0.6, Release: 0.15, VoiceMode: 1, Analog: 0.6, VelAmp: 0, VelFilter: 0, UniDetune: 15}},
+	{nome: "DW Digital Bell", g: "Korg", v: {OscMode: 11, Waveform: 0, Wavetable: 40, OscCtrl: 0.5, FilterType: 9, Cutoff: 5000, Decay: 2.0, Sustain: 0.3, Release: 1.5, Analog: 0.2}},
+	{nome: "Wavestation Seq", g: "Korg", v: {OscMode: 12, Waveform: 4, Wavetable: 33, OscCtrl: 0.5, FilterType: 13, Cutoff: 6000, Attack: 0.3, Sustain: 0.9, Release: 2.0}},
+	{nome: "MS-20 Scream", g: "Korg", i: "MS-20", v: {OscMode: 0, Waveform: 0, FilterType: 7, Cutoff: 900, Resonance: 0.9, FilterEnv: 0.5, Decay: 0.8, Sustain: 0.5, Release: 0.2, VoiceMode: 1, Osc2Level: 0.6, Osc2Waveform: 1, Osc2Pitch: 7, Analog: 0.6, VelAmp: 0, VelFilter: 0, HpCutoff: 300, HpRes: 0.5}},
+	{nome: "PPG Wave", g: "PPG / Waldorf", i: "PPG WAVE", v: {OscMode: 11, Waveform: 1, Wavetable: 17, OscCtrl: 0.1, FilterType: 9, Cutoff: 3500, Resonance: 0.3, Decay: 1.5, Sustain: 0.5, Release: 1.0}},
+	{nome: "PPG Glass", g: "PPG / Waldorf", i: "PPG WAVE", v: {OscMode: 11, Waveform: 2, Wavetable: 40, OscCtrl: 0.9, FilterType: 9, Cutoff: 5000, Decay: 2.0, Sustain: 0.3, Release: 1.5}},
+	{nome: "Microwave Sweep", g: "PPG / Waldorf", v: {OscMode: 11, Waveform: 4, Wavetable: 49, LfoDest: 2, LfoRate: 0.2, LfoAmount: 0.4, FilterType: 10, Cutoff: 3000, Attack: 0.3, Sustain: 0.9, Release: 1.5}},
+	{nome: "PPG Pad", g: "PPG / Waldorf", i: "PPG WAVE", v: {OscMode: 11, Waveform: 1, Wavetable: 25, OscCtrl: 0.4, FilterType: 9, Cutoff: 3000, Resonance: 0.2, Attack: 0.6, Sustain: 0.9, Release: 1.8, LfoDest: 2, LfoRate: 0.3, LfoAmount: 0.2}},
+	{nome: "CZ Bass", g: "Casio", i: "CASIO CZ", v: {OscMode: 4, Waveform: 0, OscCtrl: 0.6, FilterOn: 0, Decay: 0.3, Sustain: 0.3, Release: 0.08, VoiceMode: 1, Pitch: -12}},
+	{nome: "CZ Reso", g: "Casio", i: "CASIO CZ", v: {OscMode: 4, Waveform: 4, OscCtrl: 0.5, LfoDest: 2, LfoRate: 0.3, LfoAmount: 0.3, FilterOn: 0, Sustain: 0.8, Release: 0.4}},
+	{nome: "VZ Metal", g: "Casio", i: "CASIO VZ", v: {OscMode: 14, Waveform: 1, Wavetable: 4, OscCtrl: 0.6, FilterOn: 0, Decay: 2.0, Sustain: 0.2, Release: 1.5}},
+	{nome: "VZ Organ", g: "Casio", i: "CASIO VZ", v: {OscMode: 14, Waveform: 4, Wavetable: 0, OscCtrl: 0.4, FilterOn: 0, Sustain: 1.0, Release: 0.1}},
+	{nome: "CZ Brass", g: "Casio", i: "CASIO CZ", v: {OscMode: 4, Waveform: 0, OscCtrl: 0.5, OscEnvAmount: 0.4, FilterOn: 0, Attack: 0.06, Decay: 0.6, Sustain: 0.7, Release: 0.25}},
+	{nome: "VZ Bell", g: "Casio", i: "CASIO VZ", v: {OscMode: 14, Waveform: 0, Wavetable: 7, OscCtrl: 0.5, FilterOn: 0, Decay: 3.0, Sustain: 0.0, Release: 2.0}},
+	{nome: "Lead Classic 95", g: "Clavia", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 1, Cutoff: 3000, Resonance: 0.25, FilterEnv: 0.3, Sustain: 0.8, Release: 0.15, VoiceMode: 2, Glide: 0.03, Analog: 0.3}},
+	{nome: "Lead Pulse Bass", g: "Clavia", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.4, FilterType: 1, Cutoff: 600, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.3, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.3}},
+	{nome: "VCS3 Drone", g: "Outros", v: {OscMode: 9, Waveform: 0, OscCtrl: 0.35, FilterType: 11, Cutoff: 1200, Resonance: 0.6, LfoDest: 0, LfoRate: 0.15, LfoAmount: 0.4, Attack: 1.0, Sustain: 1.0, Release: 3.0}},
+	{nome: "Synthex Lead", g: "Outros", v: {OscMode: 0, Waveform: 2, OscCtrl: 0.4, Unison: 1, FilterType: 9, Cutoff: 2500, Resonance: 0.4, Sustain: 0.8, Release: 0.2, VoiceMode: 1, Glide: 0.03, Analog: 0.6, UniDetune: 8}},
+	{nome: "Crumar Strings", g: "Outros", v: {OscMode: 15, Waveform: 0, OscCtrl: 0.7, FilterType: 0, Cutoff: 3500, Attack: 0.3, Sustain: 1.0, Release: 1.0}},
+	{nome: "ESQ Digi Pad", g: "Outros", v: {OscMode: 1, Wavetable: 33, OscCtrl: 0.4, FilterType: 10, Cutoff: 2500, Attack: 0.6, Sustain: 0.9, Release: 1.5}},
+	{nome: "VFX Choir", g: "Outros", v: {OscMode: 5, Waveform: 4, OscCtrl: 0.5, FilterType: 13, Cutoff: 6000, Attack: 0.5, Sustain: 1.0, Release: 1.5}},
+	{nome: "Mirage Keys", g: "Outros", v: {OscMode: 11, Waveform: 0, Wavetable: 9, OscCtrl: 0.3, FilterType: 9, Cutoff: 1800, Decay: 1.5, Sustain: 0.4, Release: 0.6}},
+	{nome: "K5 Additive Bell", g: "Outros", v: {OscMode: 5, Waveform: 3, OscCtrl: 0.6, FilterOn: 0, Decay: 3.0, Sustain: 0.0, Release: 2.0}},
+	{nome: "K1 Vector Pad", g: "Outros", v: {OscMode: 12, Waveform: 2, Wavetable: 24, OscCtrl: 0.6, FilterType: 13, Cutoff: 7000, Attack: 0.5, Sustain: 0.9, Release: 2.0}},
+	{nome: "Fairlight Choir", g: "Outros", v: {OscMode: 6, Waveform: 0, OscCtrl: 0.3, FilterType: 13, Cutoff: 5000, Attack: 0.3, Sustain: 1.0, Release: 1.5}},
+	{nome: "Emulator Flute", g: "Outros", v: {OscMode: 7, Waveform: 2, OscCtrl: 0.4, FilterOn: 0, Attack: 0.05, Sustain: 1.0, Release: 0.3}},
+	{nome: "Synclavier Bell", g: "Outros", v: {OscMode: 2, Waveform: 4, OscCtrl: 0.5, FilterOn: 0, Decay: 3.0, Sustain: 0.0, Release: 2.0}}
 ];
 const var ORG_FACTORY = [
 	{nome: "Organ Init", v: {}},
@@ -986,10 +1024,22 @@ inline function soundGroup(t, i)
 {
 	local nf = soundList(t).length;
 	local nu = SOUND_USER[t].length;
-	if (i < nf) return "Fábrica";
+	if (i < nf) return isDefined(soundList(t)[i].g) ? soundList(t)[i].g : "Fábrica";
 	if (i < nf + nu) return "Meus sons";
 	local c = NORD_SMP[i - nf - nu].cat;
 	return (isDefined(c) && c != "") ? "Nord " + c : "Nord";
+}
+// posição do som "nome" na lista (cur se ele ainda está lá; senão procura pelo nome; com cur -1,
+// -1 quando não tem). A lista de
+// fábrica cresce com as versões, então o número gravado num programa antigo pode ter mudado.
+inline function soundFind(t, nome, cur)
+{
+	local n = soundCount(t);
+	local i = 0;
+	if (cur >= 0 && cur < n && soundAt(t, cur).nome == nome) return cur;
+	for (i = 0; i < n; i++) if (soundAt(t, i).nome == nome) return i;
+	if (cur < 0) return -1; // só procurando: não achou
+	return cur < n ? cur : 0;
 }
 // amostra Nord na camada l do synth ("" = volta para o motor do synth)
 inline function synSample(l, path)
@@ -1091,6 +1141,8 @@ inline function applySound(t, i)
 	if (t == "syn")
 	{
 		synSample(LAYER.syn, isDefined(snd.nord) ? snd.nord : "");
+		// o som de um instrumento (i) abre o EDITAR na página dele (Voyager, Sub 37...)
+		if (isDefined(snd.i) && isDefined(HOOK.synInst)) HOOK.synInst(snd.i);
 		NAMES.syn[LAYER.syn] = snd.nome; NAMES.synIdx[LAYER.syn] = i; syncSynthPanel();
 	}
 	else { NAMES.org[LAYER.org] = snd.nome; NAMES.orgIdx[LAYER.org] = i; syncOrganPanel(); }
@@ -1110,7 +1162,10 @@ inline function saveUserSound(t)
 	local v = {};
 	for (n in keys) v[n] = kvGet(n);
 	local nome = (t == "syn" ? "Meu synth " : "Meu orgao ") + fmtNum(SOUND_USER[t].length + 1, 0);
-	SOUND_USER[t].push({nome: nome, v: v});
+	local snd = {nome: nome, v: v};
+	// o instrumento do EDITAR vai junto (volta na mesma página ao escolher o som)
+	if (t == "syn" && isDefined(HOOK.synInstName) && HOOK.synInstName() != "") snd.i = HOOK.synInstName();
+	SOUND_USER[t].push(snd);
 	SOUND_FILE[t].writeObject({lista: SOUND_USER[t]});
 	local i = soundList(t).length + SOUND_USER[t].length - 1;
 	if (t == "syn") { synSample(LAYER.syn, ""); NAMES.syn[LAYER.syn] = nome; NAMES.synIdx[LAYER.syn] = i; }
@@ -1918,6 +1973,9 @@ inline function onNames(component, value)
 	while (NAMES.syn.length < 4) NAMES.syn.push("Synth Init");
 	while (NAMES.synIdx.length < 4) NAMES.synIdx.push(0);
 	local l = 0;
+	// a posição gravada pode ter mudado (lista de fábrica maior): acha o som pelo nome
+	for (l = 0; l < 4; l++) NAMES.synIdx[l] = soundFind("syn", NAMES.syn[l], NAMES.synIdx[l]);
+	for (l = 0; l < NAMES.org.length && l < NAMES.orgIdx.length; l++) NAMES.orgIdx[l] = soundFind("org", NAMES.org[l], NAMES.orgIdx[l]);
 	for (l = 0; l < 4; l++)
 	{
 		NAMES.synSmp[l] = ABERTO.smp[l];
@@ -2525,6 +2583,11 @@ const var PianoDirBtn = makeEditButtonIn("PianoDirBtn", "PASTA NORD", 170, 642, 
 // sons do synth / órgão: grava a camada em edição como som do usuário, ou apaga o som do usuário
 const var SoundSave = makeEditButtonIn("SoundSave", "GRAVAR SOM", 170, 642, 160, 36);
 const var SoundDel = makeEditButtonIn("SoundDel", "APAGAR SOM", 342, 642, 160, 36);
+// sons do synth em arquivo (.kvsyn): EXPORTAR grava o som da camada em C:\KV\Biblioteca\Synth,
+// IMPORTAR põe os sons de um .kvsyn (ou de um synth-sons.json de outro PC) em Meus sons.
+// Ficam nas páginas SAIDA, CLASSICOS e MORPH do synth (a página do instrumento já tem 8 botões).
+const var SynExport = makeEditButtonIn("SynExport", "EXPORTAR SOM", 384, 642, 160, 36);
+const var SynImport = makeEditButtonIn("SynImport", "IMPORTAR SONS", 554, 642, 160, 36);
 const var EditRestore = makeEditButtonIn("EditRestore", "RESTAURAR ORIGINAL", 812, 642, 180, 36);
 const var EditClose = makeEditButtonIn("EditClose", "FECHAR", 1004, 642, 138, 36);
 // AMP: preset < > e SALVAR, na linha do título do bloco
@@ -2628,7 +2691,11 @@ const var SYN_INST_DEF = {
 	"MS-20": {VelAmp: 0, VelFilter: 0},
 	"ARP ODYSSEY": {VelAmp: 0, VelFilter: 0},
 	"TB-303": {GlideMode: 1, VelAmp: 0, VelFilter: 0},
-	"SOLINA": {VelAmp: 0, VelFilter: 0}
+	"SOLINA": {VelAmp: 0, VelFilter: 0},
+	"VOYAGER": {NotePrioMode: 1},
+	"SUB 37": {NotePrioMode: 1},
+	"TAURUS": {NotePrioMode: 1, VelAmp: 0, VelFilter: 0},
+	"MEMORYMOOG": {VelAmp: 0, VelFilter: 0}
 };
 // o bloco do filtro com os nomes de cada modelo: [título, CUTOFF, RESONANCE, ENV]
 const var FILTER_MODEL = [
@@ -2784,7 +2851,50 @@ const var SYN_INST = [
 		["ENSEMBLE", [["wave", "VOICES"], ["ctrl", "OSC CTRL"], ["pitch", "TUNE"]], "osc"],
 		["@F", [["cut", "@C"], ["res", "@R"]], "flt"],
 		["ENVELOPE", [["att", "CRESCENDO"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
-		["VIBRATO", [["vib", "MODE"], ["vrate", "RATE"], ["vdepth", "DEPTH"]], "vib"]]}
+		["VIBRATO", [["vib", "MODE"], ["vrate", "RATE"], ["vdepth", "DEPTH"]], "vib"]]},
+	// os Moogs que faltavam (0.41.0). Ficam no fim da lista: o programa guarda o número do
+	// instrumento, então os de antes não podem mudar de lugar. Mesmo motor e filtro do Minimoog:
+	// quem abre um som sem instrumento escolhido continua vendo o MINIMOOG (o primeiro que bate).
+	{n: "VOYAGER", e: 0, f: 2, flt: 1, b: [
+		["OSCILLATORS", [["wave", "WAVE"], ["ctrl", "WAVE MOD"], ["pitch", "OCTAVE"], ["oenv", "PITCH ENV"], ["analog", "DRIFT"]], "osc"],
+		["MIXER (OSC 2 / NOISE)", [["o2lvl", "OSC 2"], ["o2wave", "OSC 2 WAVE"], ["o2pitch", "OSC 2 OCT"], ["o2det", "OSC 2 FREQ"], ["noise", "NOISE"]], "osc2"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KB CONTROL"]], "flt"],
+		["DUAL FILTER (HP)", [["hpc", "HP CUTOFF"]], "hpf"],
+		["FILTER ENVELOPE", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["AMPLITUDE ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["MOD BUSSES (LFO)", [["lshape", "SOURCE"], ["lrate", "LFO RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
+		["GLIDE / KEYBOARD", [["glide", "GLIDE"], ["voice", "MODE"], ["prio", "PRIORITY"]], "voz"],
+		["VELOCITY", [["velf", "FILTER"], ["vela", "AMP"]], "toque"]]},
+	{n: "SUB 37", e: 0, f: 2, flt: 1, b: [
+		["OSCILLATORS", [["wave", "WAVE"], ["ctrl", "WAVE MOD"], ["pitch", "OCTAVE"], ["oenv", "PITCH EG"], ["analog", "DRIFT"]], "osc"],
+		["MIXER", [["o2lvl", "OSC 2"], ["o2wave", "OSC 2 WAVE"], ["o2pitch", "OSC 2 OCT"], ["o2det", "OSC 2 BEAT"], ["sub", "SUB OSC"], ["noise", "NOISE"]], "osc2"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KB AMT"]], "flt"],
+		["FILTER EG", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["AMP EG", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["LFO", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
+		["GLIDE / DUO", [["glide", "GLIDE"], ["gmode", "LEGATO"], ["voice", "MODE"], ["prio", "PRIORITY"]], "voz"]]},
+	{n: "TAURUS", e: 0, f: 2, flt: 1, b: [
+		["VCO 1", [["wave", "WAVEFORM"], ["pitch", "OCTAVE"], ["analog", "DRIFT"]], "osc"],
+		["VCO 2 (BEAT)", [["o2lvl", "VCO 2"], ["o2pitch", "VCO 2 TUNE"], ["o2det", "BEAT"]], "osc2"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KBD TRACK"]], "flt"],
+		["FILTER CONTOUR", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"]], "fenv"],
+		["LOUDNESS CONTOUR", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["GLIDE", [["glide", "GLIDE"], ["voice", "MODE"]], "voz"]]},
+	{n: "MEMORYMOOG", e: 0, f: 2, flt: 1, b: [
+		["OSCILLATORS", [["wave", "WAVE"], ["ctrl", "PW / SYNC"], ["pitch", "OCTAVE"], ["oenv", "POLY MOD"], ["analog", "DRIFT"]], "osc"],
+		["MIXER (OSC 2 / NOISE)", [["o2lvl", "OSC 2"], ["o2wave", "OSC 2 WAVE"], ["o2pitch", "OSC 2 OCT"], ["o2det", "OSC 2 FREQ"], ["noise", "NOISE"]], "osc2"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KYBD TRACK"]], "flt"],
+		["FILTER CONTOUR", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"], ["fer", "RELEASE"]], "fenv"],
+		["LOUDNESS CONTOUR", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["MODULATION (LFO)", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
+		["VOICE (UNISON)", [["voice", "MODE"], ["glide", "GLIDE"], ["uni", "UNISON"], ["det", "DETUNE"]], "voz"]]},
+	{n: "POLYMOOG", e: 15, f: 2, flt: 1, b: [
+		["MODES", [["wave", "VOICES"], ["ctrl", "OSC CTRL"], ["pitch", "TUNE"]], "osc"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KYBD TRACK"]], "flt"],
+		["VCF CONTOUR", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"]], "fenv"],
+		["LOUDNESS CONTOUR", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
+		["MODULATION (LFO)", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
+		["TOUCH (VELOCITY)", [["velf", "FILTER"], ["vela", "AMP"]], "toque"]]}
 ];
 // medidas da página do synth (cabem em 1170 x 700 com os knobs da proposta 13)
 const var SY_X0 = 28;
@@ -3250,6 +3360,33 @@ inline function synSetInst(ci)
 	synSave();
 	synRefresh();
 }
+// instrumento pelo nome (o i dos sons): -1 quando não existe
+inline function synInstFind(nome)
+{
+	local j = 0;
+	for (j = 1; j < SYN_INST.length; j++) if (SYN_INST[j].n == nome) return j;
+	return -1;
+}
+// o som escolhido já pôs os valores; aqui só a página do EDITAR muda para o instrumento dele
+inline function synInstBySound(nome)
+{
+	local ci = synInstFind(nome);
+	if (ci < 0) return;
+	SYN_ED.inst[LAYER.syn] = ci;
+	SYN_ED.slots[LAYER.syn] = [-1, -1];
+	SYN_ED.pick[0] = -1;
+	SYN_ED.pick[1] = -1;
+	synSave();
+}
+// nome do instrumento da camada para gravar junto com o som ("" = LIVRE ou misturado)
+inline function synInstNameNow()
+{
+	local ci = SYN_ED.inst[LAYER.syn];
+	if (ci <= 0 || synHybrid(LAYER.syn)) return "";
+	return SYN_INST[ci].n;
+}
+HOOK.synInst = function(nome) { synInstBySound(nome); };
+HOOK.synInstName = function() { return synInstNameNow(); };
 inline function onInstStep(component, value)
 {
 	if (value < 0.5 || editPage != "synth") return;
@@ -3977,8 +4114,11 @@ inline function editLayout(page)
 // medidas (com as antigas, SAIDA, MORPH, BOUTIQUE e RESTAURAR ficavam um em cima do outro)
 inline function editFooter(page)
 {
-	local synth = page == "synth";
+	// as outras páginas do synth usam as medidas da do instrumento (EXPORTAR / IMPORTAR no lugar
+	// de SAIDA / MORPH)
+	local synth = page == "synth" || page == "synthx" || page == "synthc" || page == "synthm";
 	MasterBtn.setPosition(28, 642, synth ? 90 : 130, 36);
+	BackBtn.setPosition(28, 642, synth ? 90 : 130, 36);
 	SoundSave.setPosition(synth ? 128 : 170, 642, synth ? 118 : 160, 36);
 	SoundDel.setPosition(synth ? 256 : 342, 642, synth ? 118 : 160, 36);
 	SaidaBtn.setPosition(384, 642, 180, 36);
@@ -4000,6 +4140,8 @@ inline function editOpen(page)
 	PianoDirBtn.set("visible", page == "piano" || page == "ep");
 	SoundSave.set("visible", syn || page == "organ");
 	SoundDel.set("visible", syn || page == "organ");
+	SynExport.set("visible", syn && page != "synth");
+	SynImport.set("visible", syn && page != "synth");
 	editFooter(page);
 	SaidaBtn.set("visible", page == "synth");
 	ClassicBtn.set("visible", page == "synth");
@@ -4315,6 +4457,105 @@ inline function onSoundDel(component, value)
 	EditPanel.repaint();
 }
 SoundDel.setControlCallback(onSoundDel);
+// ---------- sons do synth em arquivo .kvsyn ----------
+// {formato: "KV Stage synth", versao, sons: [{nome, i, v: {parâmetro: valor}}]}. Só os parâmetros
+// do synth vão no arquivo; na volta, o que não existe é deixado de fora e o resto fica na faixa.
+inline function synLibDir()
+{
+	local root = FileSystem.fromAbsolutePath(KV_ROOT);
+	local b = root.getChildFile("Biblioteca");
+	if (!b.isDirectory()) b = root.createDirectory("Biblioteca");
+	local d = b.getChildFile("Synth");
+	if (!d.isDirectory()) d = b.createDirectory("Synth");
+	return d;
+}
+// nome de arquivo sem os caracteres que o Windows não aceita
+inline function synFileName(nome)
+{
+	local r = "" + nome;
+	for (c in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|"]) r = r.split(c).join("-");
+	return r == "" ? "som" : r;
+}
+// o som que a camada está tocando agora, com o instrumento do EDITAR
+inline function synSoundNow()
+{
+	local v = {};
+	for (n in SYN_LAYER_P) v[n] = kvGet(n);
+	local snd = {nome: NAMES.syn[LAYER.syn], v: v};
+	if (synInstNameNow() != "") snd.i = synInstNameNow();
+	return snd;
+}
+// grava o .kvsyn; devolve o caminho ("" = não gravou)
+inline function synExportSound()
+{
+	local snd = synSoundNow();
+	local f = synLibDir().getChildFile(synFileName(snd.nome) + ".kvsyn");
+	if (!f.writeObject({formato: "KV Stage synth", versao: Engine.getVersion(), sons: [snd]})) return "";
+	return f.toString(0);
+}
+// nome livre em Meus sons e na fábrica: "Nome", "Nome 2", "Nome 3"...
+inline function synNameFree(nome)
+{
+	local base = nome == "" ? "Importado" : nome;
+	local r = base;
+	local k = 2;
+	while (soundFind("syn", r, -1) >= 0)
+	{
+		r = base + " " + fmtNum(k, 0);
+		k++;
+	}
+	return r;
+}
+// lê um .kvsyn (ou {lista: [...]} do synth-sons.json) e põe os sons em Meus sons; devolve quantos
+inline function synImportObject(o)
+{
+	local n = 0;
+	local lista = [];
+	if (!isDefined(o)) return 0;
+	if (isDefined(o.sons)) lista = o.sons;
+	else if (isDefined(o.lista)) lista = o.lista;
+	for (e in lista)
+	{
+		if (isDefined(e) && isDefined(e.v))
+		{
+			local v = {};
+			for (k in SYN_LAYER_P)
+				if (isDefined(e.v[k]))
+					v[k] = Math.range(e.v[k], KVP_RANGE[KVP[k]][0], KVP_RANGE[KVP[k]][1]);
+			local snd = {nome: synNameFree(isDefined(e.nome) ? "" + e.nome : ""), v: v};
+			if (isDefined(e.i) && synInstFind("" + e.i) > 0) snd.i = "" + e.i;
+			SOUND_USER.syn.push(snd);
+			n++;
+		}
+	}
+	if (n > 0) SOUND_FILE.syn.writeObject({lista: SOUND_USER.syn});
+	return n;
+}
+// depois de importar: toca o primeiro som novo na camada e avisa na página
+inline function synImportDone(n, nome)
+{
+	if (n > 0) applySound("syn", SYN_FACTORY.length + SOUND_USER.syn.length - n);
+	EditPanel.data.info = n > 0 ? fmtNum(n, 0) + (n == 1 ? " som importado" : " sons importados") + " de " + nome + " (em Meus sons)" : "Nenhum som do KV Stage em " + nome;
+	EditPanel.repaint();
+}
+inline function onSynExport(component, value)
+{
+	if (value < 0.5) return;
+	local p = synExportSound();
+	EditPanel.data.info = p != "" ? "Exportado: " + p : "Nao gravou o arquivo (pasta Biblioteca\\Synth)";
+	EditPanel.repaint();
+}
+SynExport.setControlCallback(onSynExport);
+inline function onSynImport(component, value)
+{
+	if (value < 0.5) return;
+	FileSystem.browse(synLibDir(), false, "*.kvsyn;*.json", function(f)
+	{
+		if (!isDefined(f) || !f.isFile()) return;
+		synImportDone(synImportObject(f.loadAsObject()), f.toString(1));
+	});
+}
+SynImport.setControlCallback(onSynImport);
 
 
 inline function onEditButton(component, value)
