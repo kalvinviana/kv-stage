@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.52.1 (25/12/2026, PR #—): efeitos da camada param e voltam na nota certa, com qualquer bloco
+## 0.52.1 (25/12/2026, PR #163): efeitos da camada param e voltam na nota certa, com qualquer bloco
 - Tarefa 148, achada pelo `kv-golden blocos` (PR #147): com o staccato ou o pedal, os efeitos da camada (AMP, MOD 1 e MOD 2) dormiam e acordavam no fim do bloco. O LFO do MOD 2 voltava num ponto que dependia do tamanho do bloco, e o som do piano B mudava com o bloco de 480 contra o de 256 (o MOD 2 até -55 dB do sinal, o AMP perto de -80 dB).
 - **Agora** os efeitos param e voltam na amostra exata em que o som some ou volta, em qualquer tamanho de bloco (`KvFx::process_block`, em `kvfx.rs`). Nenhum trabalho a mais: o trecho em silêncio continua sem conta.
 - **Sons antigos:** 20 assinaturas do `kv-golden` mudam (AMP, MOD 1, MOD 2 e COMP dos efeitos do piano e do synth). A diferença fica abaixo de -208 dBFS, muito abaixo do que se ouve: é o resto da cauda, menor que 1e-7, que antes passava sem conta no fim do bloco. O Kalvin disse sim a juntar mesmo assim (25/12). Os outros sons ficam iguais bit a bit.
