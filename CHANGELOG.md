@@ -14,8 +14,15 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medidas:** uns 0,37% de um núcleo por nota (na escala de `docs/motores.md`); volume parecido com o ANALOG e o FM 2 OP (`docs/volume-motores.md`); serrilhado na nota aguda na ECONÔMICA entre -48 e -56 dB do sinal.
 - **Testes:** 56 cenários novos no `kv-golden` (cada modelador, razão e onda do modulador, envelope, agudo nos 3 modos da SOBREAMOSTRAGEM, camada B, glide, vibrato, trocas de motor com notas soando e os 3 sons novos); uma música do VPM no `kv-demos`; as histórias sorteadas do `kv-golden trocas` passam a usar o VPM.
 - **Achado de antes:** com os cenários novos, o `kv-golden sujeira` passou a conferir o cenário do modo DUO com outra história e achou que, com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia. Isso já acontecia antes (o principal dá o mesmo resultado com a mesma história) e é como num synth de verdade; corrigir mudaria o som do DUO, então ficou anotado na lista de casos conhecidos.
-- **Som:** os 3917 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0 e os sons dos .syx da 0.56.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
+- **Som:** os 3932 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0, os sons dos .syx da 0.56.0 e os efeitos da 0.56.1); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
 - **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
+
+## 0.56.1 (25/12/2026, PR #163, commit 6350e2e): efeitos da camada param e voltam na nota certa, com qualquer bloco
+- Tarefa 148, achada pelo `kv-golden blocos` (PR #147): com o staccato ou o pedal, os efeitos da camada (AMP, MOD 1 e MOD 2) dormiam e acordavam no fim do bloco. O LFO do MOD 2 voltava num ponto que dependia do tamanho do bloco, e o som do piano B mudava com o bloco de 480 contra o de 256 (o MOD 2 até -55 dB do sinal, o AMP perto de -80 dB).
+- **Agora** os efeitos param e voltam na amostra exata em que o som some ou volta, em qualquer tamanho de bloco (`KvFx::process_block`, em `kvfx.rs`). Nenhum trabalho a mais: o trecho em silêncio continua sem conta.
+- **O som muda, muito pouco:** 20 assinaturas do `kv-golden` mudam (AMP, MOD 1, MOD 2 e COMP dos efeitos do piano e do synth). A diferença fica abaixo de -208 dBFS, muito abaixo do que se ouve: é o resto da cauda, menor que 1e-7, que antes passava sem conta no fim do bloco. O Kalvin disse sim a juntar mesmo assim (25/12). Os outros sons ficam iguais bit a bit.
+- **Testes novos no `kv-golden`:** 15 cenários `blc_` (piano B com cada tipo do MOD 2 no staccato, MOD 1 e MOD 2 no pedal e no staccato, camada A e synth). O `blocos` passa em todos: a maior diferença entre blocos fica em -81 dB do sinal.
+- **No PC:** o comando único atualiza o nó; não precisa exportar o `.exe` (as telas não mudaram).
 
 ## 0.56.0 (25/12/2026, PR #152, commit 9c0cfe0): sons do synth em .syx (Juno-106, Prophet-5, DX7)
 - Pedido do Kalvin (25/12): "forma de importar e exportar esses timbres, veja se tem arquivos oficiais ou vst que tambem imitam eles e que seja compativeis". Segunda das três PRs (a primeira foi a 0.42.0; a próxima é a fidelidade dos Moogs). Feita como 0.43.0 e renumerada para 0.56.0: entrou depois das outras PRs do dia.

@@ -1706,26 +1706,61 @@ impl KvFx {
             return;
         }
         let n = l.len().min(r.len());
-        let silent = l[..n].iter().chain(&r[..n]).all(|v| v.abs() < 1e-7);
-        if silent {
-            self.quiet = self.quiet.saturating_add(n);
-            if self.quiet > self.tail_frames() {
-                return;
+        // Dorme quando a entrada fica em silêncio por mais que a cauda dos efeitos e acorda na
+        // primeira amostra com som. As duas coisas acontecem na amostra exata, não no fim do
+        // bloco: assim o LFO e os filtros param e voltam no mesmo ponto com qualquer tamanho de
+        // bloco (tarefa 148: antes o MOD 2 de uma camada com staccato mudava até -25 dB do sinal
+        // entre blocos de 64 e 256).
+        let tail = self.tail_frames();
+        let som = |l: &[f32], r: &[f32], i: usize| l[i].abs() >= 1e-7 || r[i].abs() >= 1e-7;
+        let mut i = 0;
+        while i < n {
+            if self.quiet > tail {
+                match (i..n).find(|&j| som(l, r, j)) {
+                    None => {
+                        self.quiet = self.quiet.saturating_add(n - i);
+                        return;
+                    }
+                    Some(j) => {
+                        // volta depois de dormir: começa limpo
+                        self.e2.clear();
+                        self.echo.clear();
+                        self.plate.clear();
+                        self.quiet = 0;
+                        i = j;
+                    }
+                }
             }
-        } else {
-            if self.quiet > self.tail_frames() {
-                // volta depois de dormir: começa limpo
-                self.e2.clear();
-                self.echo.clear();
-                self.plate.clear();
+            let ini = i;
+            let mut dorme = false;
+            while i < n {
+                if som(l, r, i) {
+                    self.quiet = 0;
+                } else {
+                    self.quiet = self.quiet.saturating_add(1);
+                    if self.quiet > tail {
+                        dorme = true;
+                        break;
+                    }
+                }
+                i += 1;
             }
-            self.quiet = 0;
+            self.trecho(&mut l[ini..i], &mut r[ini..i], bpm);
+            if dorme {
+                i += 1;
+            }
+        }
+    }
+
+    fn trecho(&mut self, l: &mut [f32], r: &mut [f32], bpm: f32) {
+        if l.is_empty() {
+            return;
         }
         #[cfg(target_arch = "x86_64")]
         if self.simd != 0 {
-            return self.bloco_simd(&mut l[..n], &mut r[..n], bpm);
+            return self.bloco_simd(l, r, bpm);
         }
-        for i in 0..n {
+        for i in 0..l.len() {
             let [a, b] = self.process([l[i], r[i]], bpm);
             l[i] = a;
             r[i] = b;
