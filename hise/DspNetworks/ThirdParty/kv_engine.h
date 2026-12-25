@@ -2080,7 +2080,7 @@ template <int NV> struct kv_engine : public data::display_buffer_base<true>
 		{ parameter::data p("OrgBVibOn", { 0.0, 1.0, 1.0 }); registerCallback<402>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("OrgBVibType", { 0.0, 5.0, 1.0 }); registerCallback<403>(p); p.setDefaultValue(5.0); data.add(std::move(p)); }
 		{ parameter::data p("OrgBOrganClick", { 0.0, 1.0, 0.0 }); registerCallback<404>(p); p.setDefaultValue(1.0); data.add(std::move(p)); }
-		{ parameter::data p("SynthFilterQuality", { 0.0, 1.0, 0.0 }); registerCallback<405>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
+		{ parameter::data p("SynthFilterQuality", { 0.0, 2.0, 0.0 }); registerCallback<405>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved404", { 0.0, 1.0, 0.0 }); registerCallback<406>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved405", { 0.0, 1.0, 0.0 }); registerCallback<407>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }
 		{ parameter::data p("Reserved406", { 0.0, 1.0, 0.0 }); registerCallback<408>(p); p.setDefaultValue(0.0); data.add(std::move(p)); }

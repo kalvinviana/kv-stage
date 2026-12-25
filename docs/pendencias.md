@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 25/12/2026 às 02:36 (versão 0.44.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 25/12/2026 às 02:43 (versão 0.46.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**69 pendentes.**
+**70 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (59)
+## No PC: tocar, ouvir e atualizar (60)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -31,6 +31,7 @@ Planilha: Atualizada em 25/12/2026 às 02:36 (versão 0.44.0). A aba 'O que falt
 | 146 | Teclas agudas do CP-70, CP-80, Rhodes e Wurlitzer abafando como no instrumento real: o Rhodes abafa todas; o CP soa livre do Fá 6 para cima, como o piano de cauda; a Wurlitzer, do Sol# 6 ao Dó 7, como a 200A | Média | Testar no PC | 4 Motores de síntese | PR #146 · 0.40.0 | 23/12 achado pelo kv-golden ensaio; 24/12 o Kalvin pediu pesquisar na internet e fazer igual aos instrumentos. Fonte da Wurlitzer: Jupiter Vintage Pianos; Rhodes: manual de serviço; CP: texto que o Kalvin mandou em 24/12 (últimas 18 a 20 teclas sem abafador). Falta ouvir o agudo do Rhodes e da Wurlitzer no PC. Precisa recompilar o nó. |
 | 147 | Pedais do piano de amostras: sostenuto (CC 66) e una corda (CC 67) não fazem nada | Média | Testar no PC | 4 Motores de síntese | PR #146 · 0.40.0 | 23/12 achado pelo kv-golden ensaio. 24/12: sostenuto (CC 66) e una corda (CC 67) no piano de amostras; no piano de armário, meia batida. Falta pisar os pedais do meio e da esquerda no PC. Precisa recompilar o nó. |
 | 150 | Ouvir os Moogs novos (VOYAGER, SUB 37, TAURUS, MEMORYMOOG e POLYMOOG) e os sons de fábrica de cada synth; testar EXPORTAR SOM e IMPORTAR SONS | Média | Testar no PC | 4 Motores de síntese | PR #149 · 0.42.0 | 25/12, pedido do Kalvin. 113 sons de fábrica separados por synth; os sons exportados ficam em C:\KV\Biblioteca\Synth (.kvsyn). |
+| 154 | Ouvir a qualidade FIEL dos filtros de época (EDITAR > SYNTH > FILTRO, ou BOUTIQUE > QUALIDADE > FILTRO) com a ressonância forte e comparar com a ALTA | Média | Testar no PC | 4 Motores de síntese | PR #153 · 0.46.0 | 25/12, pedido do Kalvin (synth mais quente, parte 2). Sons antigos iguais (o LEVE continua o padrão). Precisa recompilar o nó e exportar o .exe (o comando único faz). Falta a parte 3 (TOLERANCIA VOZES). |
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. 24/12: as 15 IRs da pasta NORD abrem bem (kv-golden ensaio ir, no PC), mas o KV do PC ainda não usa nenhuma. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |

@@ -57,7 +57,7 @@ Serrilhado em dB abaixo do sinal, nota 93 (1760 Hz), 48 kHz: desligada / econôm
 | Saturação final do synth "circuito" (synth.rs) | tanh(0,8x) | 1x | parte dos -27 acima | 2x | 4x | **2x/4x** |
 | LADDER (synth.rs) | tanh por estágio | 2x interno | -115 | | | OK |
 | LP24 (synth.rs) | tanh na saída | 1x | -115 | | | OK |
-| Filtros de época LEVE/ALTA (vafilter.rs) | tanhc por estágio | 1x / 2x | -83 | -89 | -89 | OK |
+| Filtros de época LEVE/ALTA/FIEL (vafilter.rs) | tanhc por estágio | 1x / 2x | -83 | -89 | -89 | OK |
 | CALOR synth/master (warmth.rs) | válvula em banda 80–1100 Hz | 1x | -90 | | | OK (banda limitada) |
 | AMP dos efeitos, válvula (kvfx.rs AmpEq) | tanh_offset | 1x | -66 | -88 | -89 | **4x sempre** desde 0.17.0 (uma por cadeia, barato; -90 dB desligada) |
 | AMP dos efeitos SMALL drive 0,5 | idem | 1x | -93 | | | OK |

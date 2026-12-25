@@ -989,7 +989,7 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
             return Some(("TempoBpm".into(), 30.0, 300.0, 120.0));
         }
         if i == E_SYN_FILTER_HQ {
-            return Some(("SynthFilterQuality".into(), 0.0, 1.0, 0.0));
+            return Some(("SynthFilterQuality".into(), 0.0, 2.0, 0.0));
         }
         if (E_LAYER_ON..E_LAYER_GAIN + 9).contains(&i) {
             let gain = i >= E_LAYER_GAIN;
@@ -2318,9 +2318,13 @@ impl KvEngine {
                 }
             }
             E_SYN_FILTER_HQ => {
+                // 0 LEVE, 1 ALTA, 2 FIEL (os programas de antes só têm 0 e 1)
+                let fiel = v >= 1.5;
                 self.va.filter_hq = on;
+                self.va.filter_fiel = fiel;
                 for l in self.syn_l.iter_mut() {
                     l.filter_hq = on;
+                    l.filter_fiel = fiel;
                 }
             }
             E_OSC_ENV_ON => {

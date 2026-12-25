@@ -419,15 +419,16 @@ pub fn vtanhc<V: Vf>(z: V) -> V {
 /// `vafilter::cascade` em todas as pistas (filtros de época de 4 polos: IR3109, SSM, CEM, diodos,
 /// ARP, digital), com as mesmas contas na mesma ordem: sai igual bit a bit.
 #[inline(always)]
-pub fn vcascade<V: Vf>(m: &crate::vafilter::Cascade, st: &mut [V; 8], x: V, g: V, res: f32, passes: u32) -> V {
+pub fn vcascade<V: Vf>(m: &crate::vafilter::Cascade, st: &mut [V; 8], x: V, g: V, res: f32, passes: u32, fb: f32) -> V {
     let c = V::s;
     let k = res.clamp(0.0, 1.0) * m.kmax;
     let kv = c(k);
     let gi = [g * c(m.pole[0]), g * c(m.pole[1]), g * c(m.pole[2]), g * c(m.pole[3])];
     let mut y = [st[4], st[5], st[6], st[7]];
-    let passes = if m.in_sat == 0.0 && m.stage_sat == 0.0 { 1 } else { passes.max(1) };
+    let passes = if m.in_sat == 0.0 && m.stage_sat == 0.0 && fb == 0.0 { 1 } else { passes.max(1) };
     for _ in 0..passes {
-        let zin = x - kv * y[3];
+        let kf = if fb > 0.0 { kv * vtanhc(c(fb) * y[3]) } else { kv };
+        let zin = x - kf * y[3];
         let a0 = if m.in_sat > 0.0 { vtanhc(zin * c(m.in_sat)) } else { c(1.0) };
         let mut gg = [c(0.0); 4];
         let mut bb = [c(0.0); 4];
@@ -442,8 +443,8 @@ pub fn vcascade<V: Vf>(m: &crate::vafilter::Cascade, st: &mut [V; 8], x: V, g: V
         }
         let gt = gg[0] * gg[1] * gg[2] * gg[3];
         let s_t = ((bb[0] * gg[1] + bb[1]) * gg[2] + bb[2]) * gg[3] + bb[3];
-        let y3 = (gt * a0 * x + s_t) / (c(1.0) + kv * gt * a0);
-        let u = a0 * (x - kv * y3);
+        let y3 = (gt * a0 * x + s_t) / (c(1.0) + kf * gt * a0);
+        let u = a0 * (x - kf * y3);
         y[0] = gg[0] * u + bb[0];
         y[1] = gg[1] * y[0] + bb[1];
         y[2] = gg[2] * y[1] + bb[2];
@@ -488,19 +489,68 @@ pub fn vsvf2<V: Vf>(m: &crate::vafilter::Svf2, st: &mut [V; 8], x: V, g: V, q: f
     y
 }
 
+/// `vafilter::svf2_ota` (FIEL) em todas as pistas.
+#[inline(always)]
+pub fn vsvf2_ota<V: Vf>(m: &crate::vafilter::Svf2, st: &mut [V; 8], x: V, g: V, q: f32, passes: u32) -> V {
+    let c = V::s;
+    let bp_prev = st[2];
+    let k = c(1.0 / q) + c(m.nl_damp) * bp_prev * bp_prev;
+    let x = if m.drive != 1.0 { vtanh(x * c(m.drive) * c(0.5)) * c(2.0) / c(m.drive.max(1.0)) } else { x };
+    let (s1, s2) = (st[0], st[1]);
+    let (mut hp, mut bp) = (st[4], bp_prev);
+    let (mut g1, mut g2) = (g, g);
+    for _ in 0..passes.max(1) {
+        g1 = g * vtanhc(c(m.ota) * hp);
+        g2 = g * vtanhc(c(m.ota) * bp);
+        hp = (x - (k + g2) * s1 - s2) / (c(1.0) + g1 * (k + g2));
+        bp = g1 * hp + s1;
+    }
+    let lp = g2 * bp + s2;
+    st[0] = limpa(bp + g1 * hp);
+    st[1] = limpa(lp + g2 * bp);
+    st[2] = bp;
+    st[4] = limpa(hp);
+    let mut y = lp;
+    if m.hp > 0.0 {
+        let gh = g * c(m.hp);
+        let v = (y - st[3]) * gh / (c(1.0) + gh);
+        let l = v + st[3];
+        st[3] = l + v;
+        y = y - l;
+    }
+    if m.out_sat > 0.0 {
+        y = vtanh(y * c(m.out_sat)) / c(m.out_sat);
+    }
+    y
+}
+
 /// `vafilter::run` em todas as pistas.
 #[inline(always)]
 pub fn vepoca<V: Vf>(m: &crate::vafilter::Model, st: &mut [V; 8], x: V, g: V, res: f32, passes: u32) -> V {
     match m {
-        crate::vafilter::Model::Cascade(k) => vcascade(k, st, x, g, res, passes),
+        crate::vafilter::Model::Cascade(k) => vcascade(k, st, x, g, res, passes, 0.0),
         crate::vafilter::Model::Svf2(s) => vsvf2(s, st, x, g, crate::vafilter::svf2_q(s, res)),
     }
 }
 
-/// `synth::vintage_run`: LEVE = 2 passadas a 1x; ALTA = 3 passadas a 2x.
+/// `vafilter::run_fiel` em todas as pistas.
 #[inline(always)]
-pub fn vepoca_run<V: Vf>(m: &crate::vafilter::Model, st: &mut [V; 8], xp: &mut V, x: V, g: V, res: f32, hq: bool) -> V {
-    if hq {
+pub fn vepoca_fiel<V: Vf>(m: &crate::vafilter::Model, st: &mut [V; 8], x: V, g: V, res: f32, passes: u32) -> V {
+    match m {
+        crate::vafilter::Model::Cascade(k) => vcascade(k, st, x, g, res, passes, k.fb_sat),
+        crate::vafilter::Model::Svf2(s) => vsvf2_ota(s, st, x, g, crate::vafilter::svf2_q(s, res), passes),
+    }
+}
+
+/// `synth::vintage_run`: LEVE = 2 passadas a 1x; ALTA = 3 passadas a 2x; FIEL = ALTA com `vepoca_fiel`.
+#[inline(always)]
+pub fn vepoca_run<V: Vf>(m: &crate::vafilter::Model, st: &mut [V; 8], xp: &mut V, x: V, g: V, res: f32, hq: bool, fiel: bool) -> V {
+    if fiel {
+        let a = vepoca_fiel(m, st, V::s(0.5) * (*xp + x), g, res, 3);
+        let b = vepoca_fiel(m, st, x, g, res, 3);
+        *xp = x;
+        V::s(0.5) * (a + b)
+    } else if hq {
         let a = vepoca(m, st, V::s(0.5) * (*xp + x), g, res, 3);
         let b = vepoca(m, st, x, g, res, 3);
         *xp = x;
