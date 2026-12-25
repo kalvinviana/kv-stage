@@ -289,6 +289,8 @@ inline function bqFmt(v, u)
 const var BQL = {
 	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET", "CAUDA", "ARMARIO", "RMI", "CP-30", "EP-30"],
 	osc2: ["SERRA", "PULSO", "TRI", "SENO", "ANEL"],
+	osc3: ["SERRA", "PULSO", "TRI", "SENO"],
+	slope: ["24 DB", "18 DB", "12 DB", "6 DB"],
 	prio: ["ULTIMA", "GRAVE", "AGUDA"],
 	glide: ["SEMPRE", "LIGADO"],
 	charw: ["VALVULA", "FITA", "TRAFO"],
@@ -1162,6 +1164,9 @@ const var BQI_VOZ_T = [["VoiceMode", "MODO DE VOZ", "L:voice"], ["Unison", "UNIS
 	["GlideMode", "GLIDE SO LIGADO", "b"], ["NotePrioMode", "PRIORIDADE", "L:prio"], ["SynthVoiceTolerance", "TOLERANCIA VOZES", "pct"]];
 const var BQI_OSC2 = [["Osc2Level", "OSC 2 NIVEL", "pct"], ["Osc2Waveform", "OSC 2 FORMA", "L:osc2"], ["Osc2Pitch", "OSC 2 SEMITONS", "semi"],
 	["Osc2Detune", "OSC 2 FINO", "cent"], ["SubLevel", "SUB OSC", "pct"], ["NoiseLevel", "RUIDO", "pct"]];
+// FIDELIDADE MOOG (0.57.0): 3º oscilador (só no ANALOG), inclinação da escada e OVERLOAD
+const var BQI_MOOG = [["Osc3Level", "OSC 3 NIVEL", "pct"], ["Osc3Waveform", "OSC 3 FORMA", "L:osc3"], ["Osc3Pitch", "OSC 3 SEMITONS", "semi"],
+	["Osc3Detune", "OSC 3 FINO", "cent"], ["LadderSlopeMode", "ESCADA", "L:slope"], ["FilterOverload", "OVERLOAD", "pct"]];
 const var BQI_RING = [["RingDepth", "ANEL", "pct"], ["RingSpeed", "VELOCIDADE", "hz"], ["RingEnv", "ENV NO ANEL", "pctb"]];
 
 // roteamento dos filtros (o motor ainda tem um filtro só): desenho cinza
@@ -1654,6 +1659,7 @@ inline function bqPageSynthSom(g)
 	if (om == 14 || om == 16 || om == 17 || om == 18 || om == 20 || om == 21) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
 	bl.push(["OSCILADOR", osc, {}, "", 0]);
 	if (isAn) bl.push(["OSC 2 / SUB / RUIDO", BQI_OSC2, {}, "", 0]);
+	if (isAn && bqHas("Osc3Level")) bl.push(["OSC 3 / ESCADA MOOG", BQI_MOOG, {}, "", 0]);
 	else bl.push(["RUIDO", [["NoiseLevel", "RUIDO", "pct"], ["EnvOscCtrl", "ENV NO CTRL", "pctb"]], {}, "", 0]);
 	bl.push(["FILTRO 1", BQI_FILT, {}, "", 0]);
 	bl.push(["ENVELOPE DO VOLUME", BQI_ENV, {}, "", 0]);

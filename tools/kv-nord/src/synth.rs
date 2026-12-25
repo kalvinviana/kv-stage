@@ -540,6 +540,9 @@ struct Voice {
     last: [f32; 2],
     /// 2º oscilador, sub-oscilador e anel (CS-80)
     osc2: Osc,
+    /// 3º oscilador (Minimoog, Voyager) e a última saída do filtro, que o OVERLOAD devolve na entrada
+    osc3: Osc,
+    ov_fb: [f32; 2],
     sub_ph: f32,
     ring_ph: f32,
     /// passa-altas antes do filtro (Juno, Jupiter, CS-80, MS-20)
@@ -584,6 +587,7 @@ const M_KT: usize = 3;
 const M_ACC: usize = 4;
 const M_ACC_CAP: usize = 5;
 const M_OSC2: usize = 6;
+const M_OSC3: usize = 7;
 
 impl Default for Memo {
     fn default() -> Self {
@@ -732,6 +736,16 @@ pub struct KvSynth {
     pub accent: f32,
     /// DRIVE: saturação antes do filtro (0 = limpo)
     pub drive: f32,
+    /// FIDELIDADE MOOG (desde a 0.57.0): 3º oscilador (só ANALOG): nível, forma, semitons e cents
+    pub osc3_level: f32,
+    pub osc3_wave: Osc2Wave,
+    pub osc3_semis: f32,
+    pub osc3_cents: f32,
+    /// inclinação do filtro ESCADA: 0 = 24 dB (como antes), 1 = 18, 2 = 12, 3 = 6 dB por oitava
+    pub ladder_slope: u8,
+    /// OVERLOAD: a saída do filtro volta na entrada (o cabo do fone do Minimoog na entrada
+    /// externa), que satura e engrossa o som (0 = desligado)
+    pub overload: f32,
     /// afinação fina em cents (-50..50)
     pub fine_cents: f32,
     /// SINCRONIA do arpejador (0 = LIVRE; 1..6 = divisão do TEMPO) e o TEMPO global
@@ -934,6 +948,12 @@ impl KvSynth {
             duo: false,
             accent: 0.0,
             drive: 0.0,
+            osc3_level: 0.0,
+            osc3_wave: Osc2Wave::Saw,
+            osc3_semis: 0.0,
+            osc3_cents: 0.0,
+            ladder_slope: 0,
+            overload: 0.0,
             fine_cents: 0.0,
             arp_sync: 0,
             tempo: 120.0,
@@ -1155,6 +1175,8 @@ impl KvSynth {
             pan: [1.0; 2],
             acc_env: if self.accent > 0.0 && vel >= ACCENT_VEL { 1.0 } else { 0.0 },
             smp,
+            // 3º oscilador livre, sem gastar sorteio (os sons sem ele ficam iguais)
+            osc3: Osc { ph: (r[1] * 7.31).fract(), ..Default::default() },
             ..Default::default()
         };
         if self.engine != Engine::Analog {
@@ -2318,6 +2340,15 @@ impl KvSynth {
         let (o2s, o2c) = (self.osc2_semis, self.osc2_cents);
         let osc2_ratio = self.memo.get(M_OSC2, [o2s, o2c, 0.0, 0.0], || 2f32.powf((o2s + o2c / 100.0) / 12.0));
         let duo = self.mono && self.duo;
+        // 3º oscilador e OVERLOAD (FIDELIDADE MOOG): 0 = desligados, a conta nem entra
+        let osc3 = if self.osc3_level > 0.0 {
+            let (o3s, o3c) = (self.osc3_semis, self.osc3_cents);
+            (self.osc3_level.min(1.0), self.osc3_wave, self.memo.get(M_OSC3, [o3s, o3c, 0.0, 0.0], || 2f32.powf((o3s + o3c / 100.0) / 12.0)))
+        } else {
+            (0.0, Osc2Wave::Saw, 1.0)
+        };
+        let overload = self.overload.clamp(0.0, 1.0);
+        let slope = self.ladder_slope.min(3);
         // ANALOG com um oscilador: o REALISMO põe um de cada lado, mais baixo
         let (uni, pan_g, uni_det) = self.osciladores(uni, smp_bank.is_none());
         // TOLERÂNCIA das vozes: cada placa com seus tempos, corte e volume
@@ -2461,13 +2492,13 @@ impl KvSynth {
                     let s4 = sr * 4.0;
                     let mut bx = [[0f32; 2]; 4];
                     for j in 0..4 {
-                        let (a, b) = analog_bank(v, self.wave, uni, ctrl, f, s4, 0.999875, &uni_det, &pan_g, osc2_level, osc2_wave, osc2_ratio, duo, self.sub_level);
+                        let (a, b) = analog_bank(v, self.wave, uni, ctrl, f, s4, 0.999875, &uni_det, &pan_g, osc2_level, osc2_wave, osc2_ratio, duo, self.sub_level, osc3);
                         bx[j] = [a, b];
                     }
                     let [a, b] = v.os_osc.run(bx);
                     (a, b)
                 } else {
-                    analog_bank(v, self.wave, uni, ctrl, f, sr, 0.9995, &uni_det, &pan_g, osc2_level, osc2_wave, osc2_ratio, duo, self.sub_level)
+                    analog_bank(v, self.wave, uni, ctrl, f, sr, 0.9995, &uni_det, &pan_g, osc2_level, osc2_wave, osc2_ratio, duo, self.sub_level, osc3)
                 }
             };
             // ruído (todos os motores)
@@ -2501,6 +2532,14 @@ impl KvSynth {
             } else {
                 (l, rr)
             };
+            // OVERLOAD: a última saída do filtro volta na entrada e satura (o laço do Minimoog)
+            let (l, rr) = if overload > 0.0 {
+                let (a, b) = (l + 1.5 * overload * v.ov_fb[0], rr + 1.5 * overload * v.ov_fb[1]);
+                let (gi, go) = (1.0 + 2.0 * overload, 1.0 / (1.0 + 0.6 * overload));
+                ((a * gi).ftanh() * go, (b * gi).ftanh() * go)
+            } else {
+                (l, rr)
+            };
             // ---- filtro ----
             let (l, rr) = if self.filter_on {
                 let keytrack = crate::fastmath::exp2(kt * crate::fastmath::log2(f * (1.0 / 261.6)));
@@ -2525,7 +2564,11 @@ impl KvSynth {
                         let [s0, s1] = &mut v.s;
                         {
                             let g = ladder_g(fc, sr);
-                            (ladder(s0, l, g, res), ladder(s1, rr, g, res))
+                            if slope == 0 {
+                                (ladder(s0, l, g, res), ladder(s1, rr, g, res))
+                            } else {
+                                (ladder_tap(s0, l, g, res, slope), ladder_tap(s1, rr, g, res, slope))
+                            }
                         }
                     }
                     Filter::Lp24 => {
@@ -2561,6 +2604,9 @@ impl KvSynth {
             } else {
                 (l, rr)
             };
+            if overload > 0.0 {
+                v.ov_fb = [if l.abs() < 1e-20 { 0.0 } else { l }, if rr.abs() < 1e-20 { 0.0 } else { rr }];
+            }
             // modulador em anel depois do filtro (CS-80); o envelope do filtro muda a velocidade
             let (l, rr) = if self.ring_depth > 0.0 {
                 let depth = self.ring_depth.clamp(0.0, 1.0);
@@ -2723,6 +2769,7 @@ fn analog_bank(
     osc2_ratio: f32,
     duo: bool,
     sub_level: f32,
+    osc3: (f32, Osc2Wave, f32),
 ) -> (f32, f32) {
         let mut l = 0f32;
         let mut rr = 0f32;
@@ -2848,6 +2895,13 @@ fn analog_bank(
             } * osc2_level;
             l += y2;
             rr += y2;
+        }
+        // 3º oscilador (Minimoog, Voyager): sempre na nota tocada, no centro
+        let (osc3_level, osc3_wave, osc3_ratio) = osc3;
+        if osc3_level > 0.0 {
+            let y3 = simple_osc(&mut v.osc3, (f * osc3_ratio / sr).min(0.45), osc3_wave) * osc3_level;
+            l += y3;
+            rr += y3;
         }
         if sub_level > 0.0 {
             let mut o = Osc { ph: v.sub_ph, ..Default::default() };
@@ -3068,6 +3122,40 @@ fn ladder(s: &mut [f32; 8], x: f32, g: f32, res: f32) -> f32 {
     y * (1.0 + 0.6 * k)
 }
 
+/// A mesma escada com a saída num estágio antes do último (Voyager, Sub 37, Moog One): 1 = 18 dB
+/// (3º estágio), 2 = 12 dB (2º), 3 = 6 dB (1º). A ressonância continua vindo do 4º estágio, como
+/// no circuito, por isso ela fica mais mansa nas inclinações menores.
+#[inline]
+fn ladder_tap(s: &mut [f32; 8], x: f32, g: f32, res: f32, slope: u8) -> f32 {
+    let k = 4.0 * res * 0.98;
+    let [mut s0, mut s1, mut s2, mut s3, mut t0, mut t1, mut t2, mut t3] = *s;
+    for _ in 0..2 {
+        let input = (x - k * s3).ftanh();
+        s0 += g * (input - t0);
+        t0 = s0.ftanh();
+        s1 += g * (t0 - t1);
+        t1 = s1.ftanh();
+        s2 += g * (t1 - t2);
+        t2 = s2.ftanh();
+        s3 += g * (t2 - t3);
+        t3 = s3.ftanh();
+    }
+    let y = match slope {
+        1 => s2,
+        2 => s1,
+        _ => s0,
+    };
+    let mut out = [s0, s1, s2, s3, t0, t1, t2, t3];
+    for i in 0..4 {
+        if out[i].abs() < 1e-20 {
+            out[i] = 0.0;
+            out[i + 4] = 0.0;
+        }
+    }
+    *s = out;
+    y * (1.0 + 0.6 * k)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3219,6 +3307,69 @@ mod tests {
         }
         // a mesma posição sempre dá a mesma placa
         assert_eq!(cartao_da_voz(5), cartao_da_voz(5));
+    }
+
+    /// FIDELIDADE MOOG (0.57.0): uma nota A3 220 Hz na escada, sem deriva, com o ajuste `f`
+    fn moog_nota(f: impl Fn(&mut KvSynth)) -> Vec<f32> {
+        let mut s = KvSynth::new(SR);
+        s.analog = 0.0;
+        s.filter = Filter::Ladder;
+        s.filter_env = 0.0;
+        s.resonance = 0.0;
+        f(&mut s);
+        s.note_on(57, 100);
+        render(&mut s, 24_000)[4800..].to_vec()
+    }
+
+    #[test]
+    fn fidelidade_moog_desligada_por_padrao() {
+        let s = KvSynth::new(SR);
+        assert_eq!((s.osc3_level, s.osc3_semis, s.osc3_cents, s.ladder_slope, s.overload), (0.0, 0.0, 0.0, 0, 0.0));
+        assert!(s.osc3_wave == Osc2Wave::Saw);
+    }
+
+    #[test]
+    fn escada_de_18_12_e_6_db_deixa_passar_mais_agudos() {
+        // serra com o corte em 500 Hz: o 8º harmônico (1760 Hz) cai menos quanto menor a inclinação
+        let h8 = |sl: u8| {
+            let x = moog_nota(|s| { s.cutoff = 500.0; s.ladder_slope = sl; });
+            mag(&x, 1760.0) / mag(&x, 220.0)
+        };
+        let (d24, d18, d12, d6) = (h8(0), h8(1), h8(2), h8(3));
+        assert!(d18 > d24 * 1.5 && d12 > d18 * 1.5 && d6 > d12 * 1.5, "{d24} {d18} {d12} {d6}");
+        // e a nota não some nem estoura em nenhuma
+        for sl in 0..4u8 {
+            let r = rms(&moog_nota(|s| { s.cutoff = 500.0; s.ladder_slope = sl; }));
+            assert!(r > 0.01 && r < 1.5, "inclinação {sl}: {r}");
+        }
+    }
+
+    #[test]
+    fn overload_satura_antes_da_escada() {
+        // senoide com o filtro aberto: o OVERLOAD acrescenta o 3º harmônico (660 Hz)
+        let h3 = |ov: f32| {
+            let x = moog_nota(|s| { s.wave = Wave::Sine; s.cutoff = 12_000.0; s.overload = ov; });
+            mag(&x, 660.0) / mag(&x, 220.0)
+        };
+        let (limpo, forte) = (h3(0.0), h3(1.0));
+        assert!(forte > limpo * 4.0 && forte > 0.02, "{limpo} {forte}");
+        // forte e com ressonância alta, o laço continua estável
+        let x = moog_nota(|s| { s.overload = 1.0; s.resonance = 1.0; s.cutoff = 800.0; });
+        assert!(x.iter().all(|v| v.is_finite() && v.abs() < 4.0));
+    }
+
+    #[test]
+    fn terceiro_oscilador_soma_na_afinacao_pedida() {
+        // OSC 1 em senoide, OSC 3 em senoide uma quinta acima (330 Hz), filtro desligado
+        let q = |lv: f32| {
+            let x = moog_nota(|s| { s.filter_on = false; s.wave = Wave::Sine; s.osc3_level = lv; s.osc3_wave = Osc2Wave::Sine; s.osc3_semis = 7.0; });
+            mag(&x, 220.0 * 2f32.powf(7.0 / 12.0)) / mag(&x, 220.0)
+        };
+        let (sem, com) = (q(0.0), q(1.0));
+        assert!(sem < 0.01 && com > 0.3, "{sem} {com}");
+        // nos outros motores não toca (o banco de osciladores é só do ANALOG)
+        let wt = |lv: f32| moog_nota(|s| { s.engine = Engine::Wavetable; s.osc3_level = lv; });
+        assert!(wt(0.0) == wt(1.0));
     }
 
     /// acorde de 4 notas, sem a deriva do ANALOG (para comparar só a TOLERÂNCIA)

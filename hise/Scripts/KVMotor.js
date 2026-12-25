@@ -181,6 +181,9 @@ if (isDefined(KVP["ArpStepNotes1"]))
 	for (k = 1; k <= 16; k++)
 		for (n in ["ArpStepNotes", "ArpStepShape", "ArpStepExtra"]) { SYN_LAYER_P[n + k] = 1; SYN_LAYER_P[n + (k + 16)] = 1; }
 }
+// FIDELIDADE MOOG (desde a 0.57.0): 3º oscilador, inclinação da escada e OVERLOAD, um por camada
+if (isDefined(KVP["Osc3Level"]))
+	for (n in ["Osc3Level", "Osc3Waveform", "Osc3Pitch", "Osc3Detune", "LadderSlopeMode", "FilterOverload"]) SYN_LAYER_P[n] = 1;
 const var ORG_LAYER_P = {};
 for (n in ["OrganModel", "Drawbar1", "Drawbar2", "Drawbar3", "Drawbar4", "Drawbar5", "Drawbar6", "Drawbar7", "Drawbar8",
 	"Drawbar9", "PercOn", "PercThird", "PercFast", "PercSoft", "VibOn", "VibType", "OrganClick"]) ORG_LAYER_P[n] = 1;
@@ -2670,6 +2673,8 @@ const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 856, 432, 160, 
 LISTS["synArp"] = ["OFF", "UP", "DOWN", "UP/DN", "RND", "POLY", "GATE", "UP/DN +", "DN/UP", "DN/UP +", "TOCADA", "DE FORA", "DE DENTRO", "RND S/ REPETIR", "PASSEIA", "2 VEZES", "4 VEZES"];
 LISTS["synQual"] = ["LEVE", "ALTA", "FIEL"];
 LISTS["osc2Wave"] = ["SERRA", "PULSO", "TRI", "SENO", "ANEL"];
+LISTS["osc3Wave"] = ["SERRA", "PULSO", "TRI", "SENO"];
+LISTS["ladderSlope"] = ["24 DB", "18 DB", "12 DB", "6 DB"];
 LISTS["glideMode"] = ["SEMPRE", "LIGADO"];
 LISTS["notePrio"] = ["ULTIMA", "GRAVE", "AGUDA"];
 LISTS["arpSync"] = ["LIVRE", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/2", "1/2T", "1/4T", "1/1", "1/1T", "1/1.", "1/2.", "1/4.", "1/8.", "1/16.", "1/32.", "1/32T", "1/64", "1/64T"];
@@ -2735,6 +2740,14 @@ const var SYN_IT = {
 	"o2wave": {p: "Osc2Waveform", e: {list: "osc2Wave"}, s: 1, y: 0, c: 1},
 	"o2pitch": {p: "Osc2Pitch", e: {fmt: "semi"}, s: 1, y: 0, c: 1},
 	"o2det": {p: "Osc2Detune", e: {fmt: "cent"}, s: 1, y: 0, c: 1},
+	// FIDELIDADE MOOG (0.57.0): 3º oscilador, inclinação da escada, OVERLOAD e o DRIVE (MULTIDRIVE do Sub 37)
+	"o3lvl": {p: "Osc3Level", e: {fmt: "ten"}, y: 0, c: 1},
+	"o3wave": {p: "Osc3Waveform", e: {list: "osc3Wave"}, s: 1, y: 0, c: 1},
+	"o3pitch": {p: "Osc3Pitch", e: {fmt: "semi"}, s: 1, y: 0, c: 1},
+	"o3det": {p: "Osc3Detune", e: {fmt: "cent"}, s: 1, y: 0, c: 1},
+	"slope": {p: "LadderSlopeMode", e: {list: "ladderSlope"}, s: 1, y: 0, c: 1},
+	"ovl": {p: "FilterOverload", e: {fmt: "pct"}, y: 0, c: 1},
+	"drive": {p: "FilterDrive", e: {fmt: "pct"}, y: 0, c: 1},
 	"sub": {p: "SubLevel", e: {fmt: "ten"}, y: 0, c: 1},
 	"noise": {p: "NoiseLevel", e: {fmt: "ten"}, y: 0, c: 1},
 	"acc": {p: "Accent", e: {fmt: "pct"}, y: 0, c: 1},
@@ -2742,7 +2755,7 @@ const var SYN_IT = {
 	"prio": {p: "NotePrioMode", e: {list: "notePrio"}, s: 1, y: 0, c: 1}
 };
 // blocos que o instrumento não tem por padrão: ao TIRAR, voltam ao valor neutro (o som deixa de usar)
-const var SYN_EXTRA_KIND = {"osc2": 1, "fenv": 1, "hpf": 1, "ring": 1, "toque": 1, "mix": 1};
+const var SYN_EXTRA_KIND = {"osc2": 1, "fenv": 1, "hpf": 1, "ring": 1, "toque": 1, "mix": 1, "osc3": 1, "slope": 1};
 // ajustes "como no original" postos ao escolher o instrumento (e no RESTAURAR ORIGINAL):
 // sem força da nota onde o original não tinha, prioridade grave no Minimoog, slide só ligado no 303
 const var SYN_INST_DEF = {
@@ -2959,6 +2972,21 @@ const var SYN_INST = [
 		["MODULATION (LFO)", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
 		["TOUCH (VELOCITY)", [["velf", "FILTER"], ["vela", "AMP"]], "toque"]]}
 ];
+// FIDELIDADE MOOG (0.57.0), no fim de cada instrumento (os blocos de antes não mudam de número,
+// e o EMPRESTAR continua achando os mesmos): o 3º oscilador do Minimoog, do Voyager e do
+// Memorymoog, o OVERLOAD do Minimoog e a inclinação da escada com o MULTIDRIVE do Sub 37
+if (isDefined(KVP["Osc3Level"]))
+{
+	for (si in SYN_INST)
+	{
+		if (si.n == "MINIMOOG")
+			si.b.push(["OSC 3 / OVERLOAD", [["o3lvl", "OSC 3"], ["o3wave", "OSC 3 WAVE"], ["o3pitch", "OSC 3 RANGE"], ["o3det", "OSC 3 FREQ"], ["ovl", "OVERLOAD"]], "osc3"]);
+		if (si.n == "VOYAGER" || si.n == "MEMORYMOOG")
+			si.b.push(["OSC 3", [["o3lvl", "OSC 3"], ["o3wave", "OSC 3 WAVE"], ["o3pitch", "OSC 3 OCT"], ["o3det", "OSC 3 FREQ"]], "osc3"]);
+		if (si.n == "SUB 37")
+			si.b.push(["FILTER SLOPE / MULTIDRIVE", [["slope", "SLOPE"], ["drive", "MULTIDRIVE"]], "slope"]);
+	}
+}
 // medidas da página do synth (cabem em 1170 x 700 com os knobs da proposta 13)
 const var SY_X0 = 28;
 const var SY_X1 = 1142;
@@ -2986,6 +3014,8 @@ inline function synShow(id, om)
 	if (id == "qual") return isDefined(KVP["SynthFilterQuality"]);
 	// o 2º oscilador só existe no motor ANALOG; os ajustes dos clássicos não valem no FM-X (DX7)
 	if (id == "o2lvl" || id == "o2wave" || id == "o2pitch" || id == "o2det" || id == "sub") return om == 0;
+	if (id == "o3lvl" || id == "o3wave" || id == "o3pitch" || id == "o3det") return om == 0 && isDefined(KVP["Osc3Level"]);
+	if (id == "slope" || id == "ovl") return isDefined(KVP["Osc3Level"]);
 	if (isDefined(SYN_IT[id]) && isDefined(SYN_IT[id].c)) return om != 3;
 	return true;
 }

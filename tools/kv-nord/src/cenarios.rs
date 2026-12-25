@@ -734,6 +734,39 @@ fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
     b.extend(kv(&[("SynthVoiceTolerance", 1.0), ("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBFilterEnv", 0.6), ("SynthPolyphony", 16.0)]));
     b.push(rot(7));
     v.push(("cob_tol_camada_b".into(), b));
+    // --- FIDELIDADE MOOG (0.57.0): o 3º oscilador do Minimoog (cada forma, afinado em quinta e
+    // desafinado), a escada em 18, 12 e 6 dB (com e sem ressonância), o OVERLOAD (fraco e forte,
+    // com ressonância alta, onde o laço mais pesa), tudo junto na SOBREAMOSTRAGEM MÁXIMA, no MONO
+    // e no motor FM (onde o 3º oscilador não toca) e a camada B sozinha
+    let moog: [(&str, &[(&str, f32)]); 16] = [
+        ("osc3_serra", &[("Osc3Level", 0.8), ("Osc3Waveform", 0.0), ("Osc3Detune", 7.0)]),
+        ("osc3_pulso", &[("Osc3Level", 0.8), ("Osc3Waveform", 1.0), ("Osc3Pitch", -12.0)]),
+        ("osc3_tri", &[("Osc3Level", 1.0), ("Osc3Waveform", 2.0), ("Osc3Pitch", 7.0)]),
+        ("osc3_seno", &[("Osc3Level", 0.6), ("Osc3Waveform", 3.0), ("Osc3Pitch", 24.0), ("Osc3Detune", -20.0)]),
+        ("osc3_com_osc2", &[("Osc3Level", 0.7), ("Osc2Level", 0.7), ("Osc2Detune", -6.0), ("Osc3Detune", 6.0), ("FilterType", 2.0), ("Cutoff", 1200.0), ("FilterEnv", 0.6)]),
+        ("escada_18", &[("FilterType", 2.0), ("LadderSlopeMode", 1.0), ("Cutoff", 900.0), ("Resonance", 0.5), ("FilterEnv", 0.6)]),
+        ("escada_12", &[("FilterType", 2.0), ("LadderSlopeMode", 2.0), ("Cutoff", 900.0), ("Resonance", 0.5), ("FilterEnv", 0.6)]),
+        ("escada_6", &[("FilterType", 2.0), ("LadderSlopeMode", 3.0), ("Cutoff", 900.0), ("Resonance", 0.5), ("FilterEnv", 0.6)]),
+        ("escada_12_ressonante", &[("FilterType", 2.0), ("LadderSlopeMode", 2.0), ("Cutoff", 700.0), ("Resonance", 0.95), ("FilterEnv", 0.8)]),
+        ("overload_fraco", &[("FilterType", 2.0), ("FilterOverload", 0.3), ("Cutoff", 1500.0), ("Resonance", 0.4)]),
+        ("overload_forte", &[("FilterType", 2.0), ("FilterOverload", 1.0), ("Cutoff", 900.0), ("Resonance", 0.9), ("FilterEnv", 0.7)]),
+        ("overload_outro_filtro", &[("FilterType", 0.0), ("FilterOverload", 0.7), ("Cutoff", 1200.0), ("Resonance", 0.6)]),
+        ("tudo_maxima", &[("Osc3Level", 0.8), ("Osc3Pitch", -12.0), ("FilterType", 2.0), ("LadderSlopeMode", 1.0), ("FilterOverload", 0.6), ("OversampleMode", 2.0), ("Resonance", 0.8), ("Cutoff", 800.0)]),
+        ("tudo_mono", &[("Osc3Level", 0.8), ("Osc3Detune", 9.0), ("FilterType", 2.0), ("FilterOverload", 0.5), ("VoiceMode", 1.0), ("Glide", 0.1)]),
+        ("tudo_fiel", &[("Osc3Level", 0.5), ("FilterType", 2.0), ("SynthFilterQuality", 2.0), ("LadderSlopeMode", 2.0), ("FilterOverload", 0.4), ("Resonance", 0.85), ("FilterEnv", 0.6)]),
+        ("motor_fm", &[("Osc3Level", 1.0), ("OscMode", 2.0), ("FilterType", 2.0), ("LadderSlopeMode", 3.0), ("FilterOverload", 0.5)]),
+    ];
+    for (nome, xs) in moog {
+        let mut b = so("Synth");
+        b.extend(kv(xs));
+        b.extend(kv(&[("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_moog_{nome}"), b));
+    }
+    let mut b = so("Synth");
+    b.extend(kv(&[("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBOsc3Level", 0.8), ("SynBFilterType", 2.0), ("SynBLadderSlopeMode", 2.0), ("SynBFilterOverload", 0.6), ("SynthPolyphony", 16.0)]));
+    b.push(rot(7));
+    v.push(("cob_moog_camada_b".into(), b));
 }
 
 // ---------------------------------------------------------------------------------------------

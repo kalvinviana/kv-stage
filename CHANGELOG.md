@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.57.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
+## 0.58.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
 - Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
 - **Motor novo, o 22º (MOTOR = VPM):** fase variável com modelador de onda, como no MOD-7 (e no Prophecy e no Z1). Um modulador mexe na fase da onda principal, e o resultado passa por um modelador.
   - **FORMA** escolhe o modelador: SENO, CHEBY (harmônicos somados), DOBRA (a onda dobra quando passa do teto), CORTE (satura) e ANEL (multiplica pelo modulador).
@@ -14,8 +14,20 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medidas:** uns 0,37% de um núcleo por nota (na escala de `docs/motores.md`); volume parecido com o ANALOG e o FM 2 OP (`docs/volume-motores.md`); serrilhado na nota aguda na ECONÔMICA entre -48 e -56 dB do sinal.
 - **Testes:** 56 cenários novos no `kv-golden` (cada modelador, razão e onda do modulador, envelope, agudo nos 3 modos da SOBREAMOSTRAGEM, camada B, glide, vibrato, trocas de motor com notas soando e os 3 sons novos); uma música do VPM no `kv-demos`; as histórias sorteadas do `kv-golden trocas` passam a usar o VPM.
 - **Achado de antes:** com os cenários novos, o `kv-golden sujeira` passou a conferir o cenário do modo DUO com outra história e achou que, com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia. Isso já acontecia antes (o principal dá o mesmo resultado com a mesma história) e é como num synth de verdade; corrigir mudaria o som do DUO, então ficou anotado na lista de casos conhecidos.
-- **Som:** os 3932 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0, os sons dos .syx da 0.56.0 e os efeitos da 0.56.1); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
+- **Som:** os 3949 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0, os sons dos .syx da 0.56.0, os efeitos da 0.56.1 e os Moogs da 0.57.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
 - **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
+
+## 0.57.0 (25/12/2026, PR #168, commit 3229a0d): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
+- Pedido do Kalvin (25/12): "ver se tem a parte tecnica desses synth dos motores e suas caracteristicas deles e colocar tambem, refianmento e fidelidade deles com sons caracteriscos". Terceira das três PRs dos Moogs (as outras foram a 0.42.0 e a 0.56.0).
+- **3º oscilador** (Minimoog, Voyager, Memorymoog): nível, forma (SERRA, PULSO, TRI, SENO), afinação em semitons e fino em cents. Só no motor ANALOG, sempre na nota tocada e no centro.
+- **Inclinação da escada** (Voyager, Sub 37, Moog One): 24 dB (como antes), 18, 12 ou 6 dB. Com menos, passa mais agudo, e a ressonância fica mais mansa, como no circuito.
+- **OVERLOAD** (Minimoog): a saída do filtro volta na entrada e satura, como o cabo do fone ligado na entrada externa. Engrossa o grave e deixa a ressonância mais suja. O MULTIDRIVE do Sub 37 é o DRIVE que já existia.
+- **Na tela:** em EDITAR > SYNTH, o MINIMOOG ganhou o bloco OSC 3 / OVERLOAD, o VOYAGER e o MEMORYMOOG o OSC 3, e o SUB 37 o FILTER SLOPE / MULTIDRIVE (os outros instrumentos podem pegar esses blocos no EMPRESTAR). Na BOUTIQUE, aba SYNTH · SOM, o motor ANALOG mostra o bloco OSC 3 / ESCADA MOOG. Valem nas 4 camadas e entram no .kvsyn.
+- **CPU:** igual ao som de antes. Com 12 notas (nuvem, um núcleo): 5,4% com a escada de 24 dB, 5,4-5,8% com o 3º oscilador, a escada de 12 dB, o OVERLOAD ou tudo junto (as vozes continuam juntas no SIMD).
+- **Sons antigos:** iguais bit a bit. Os 6 parâmetros novos de cada camada (24 no total) entraram no fim da tabela, com o padrão desligado, e a tabela ficou congelada em `compat/tabela-0.57.0.txt`. Os sons de fábrica não mudaram. Conferido contra o principal com a 0.56.1.
+- **Testes novos no `kv-golden`:** 17 cenários `cob_moog_...`: as 4 formas do 3º oscilador (afinado e desafinado, com o OSC 2), a escada de 18, 12 e 6 dB (com ressonância alta também), o OVERLOAD fraco, forte e num filtro que não é a escada, tudo junto na SOBREAMOSTRAGEM MÁXIMA, no MONO, na qualidade FIEL, num motor que não é o ANALOG e a camada B sozinha.
+- **Testes novos do motor:** padrão desligado; a escada de 18, 12 e 6 dB deixa passar cada vez mais agudo; o OVERLOAD acrescenta harmônicos e fica estável com ressonância no máximo; o 3º oscilador toca na afinação pedida e só no ANALOG; as vozes juntas iguais bit a bit nos 3 modos da SOBREAMOSTRAGEM (9 casos); o `sem_alocacao` com os três ligados.
+- **No PC:** precisa recompilar o nó (parâmetros novos) e exportar o `.exe` (telas). O comando único faz tudo.
 
 ## 0.56.1 (25/12/2026, PR #163, commit 6350e2e): efeitos da camada param e voltam na nota certa, com qualquer bloco
 - Tarefa 148, achada pelo `kv-golden blocos` (PR #147): com o staccato ou o pedal, os efeitos da camada (AMP, MOD 1 e MOD 2) dormiam e acordavam no fim do bloco. O LFO do MOD 2 voltava num ponto que dependia do tamanho do bloco, e o som do piano B mudava com o bloco de 480 contra o de 256 (o MOD 2 até -55 dB do sinal, o AMP perto de -80 dB).

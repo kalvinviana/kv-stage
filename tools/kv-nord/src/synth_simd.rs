@@ -85,6 +85,10 @@ struct Bloco {
     osc2_wave: Osc2Wave,
     osc2_ratio: f32,
     duo: bool,
+    /// FIDELIDADE MOOG (0.57.0): 3º oscilador (nível, forma, razão), OVERLOAD e inclinação da escada
+    osc3: (f32, Osc2Wave, f32),
+    overload: f32,
+    slope: u8,
 }
 
 /// Osciladores do motor ANALOG nas pistas.
@@ -95,6 +99,8 @@ struct Banco<V: Vf> {
     fb: [V; MAX_OSC],
     ph2: V,
     tri2: V,
+    ph3: V,
+    tri3: V,
     sub_ph: V,
 }
 
@@ -220,6 +226,16 @@ impl<V: Vf> Banco<V> {
             let (y, p) = vsimples(self.ph2, &mut self.tri2, dt2, b.osc2_wave, k.rapido);
             self.ph2 = p;
             let y = if b.osc2_wave == Osc2Wave::Ring { (l + rr) * c(0.5) * y } else { y } * c(b.osc2_level);
+            l = l + y;
+            rr = rr + y;
+        }
+        // 3º oscilador (`analog_bank`): na nota tocada, no centro
+        let (osc3_level, osc3_wave, osc3_ratio) = b.osc3;
+        if osc3_level > 0.0 {
+            let dt3 = (f * c(osc3_ratio) / c(k.sr)).min(c(0.45));
+            let (y, p) = vsimples(self.ph3, &mut self.tri3, dt3, osc3_wave, k.rapido);
+            self.ph3 = p;
+            let y = y * c(osc3_level);
             l = l + y;
             rr = rr + y;
         }
@@ -387,6 +403,14 @@ impl KvSynth {
             osc2_wave,
             osc2_ratio: self.memo.get(M_OSC2, [o2s, o2c, 0.0, 0.0], || 2f32.powf((o2s + o2c / 100.0) / 12.0)),
             duo: self.mono && self.duo,
+            osc3: if self.osc3_level > 0.0 {
+                let (o3s, o3c) = (self.osc3_semis, self.osc3_cents);
+                (self.osc3_level.min(1.0), self.osc3_wave, self.memo.get(M_OSC3, [o3s, o3c, 0.0, 0.0], || 2f32.powf((o3s + o3c / 100.0) / 12.0)))
+            } else {
+                (0.0, Osc2Wave::Saw, 1.0)
+            },
+            overload: self.overload.clamp(0.0, 1.0),
+            slope: self.ladder_slope.min(3),
         };
         // ---- as vozes, em grupos, na ordem de sempre (a soma sai igual) ----
         out_l.fill(0.0);
@@ -480,7 +504,7 @@ impl KvSynth {
         let (mut fe_v, mut fe_s): (V, V) = (junta(vz, ids, |v| v.fenv.v), junta(vz, ids, |v| v.fenv.stage as f32));
         let mut vivas = todas;
         // osciladores (ANALOG) ou motor
-        let mut banco = Banco::<V> { ph: [c(0.0); MAX_OSC], slave: [c(0.0); MAX_OSC], tri: [c(0.0); MAX_OSC], fb: [c(0.0); MAX_OSC], ph2: c(0.0), tri2: c(0.0), sub_ph: c(0.0) };
+        let mut banco = Banco::<V> { ph: [c(0.0); MAX_OSC], slave: [c(0.0); MAX_OSC], tri: [c(0.0); MAX_OSC], fb: [c(0.0); MAX_OSC], ph2: c(0.0), tri2: c(0.0), ph3: c(0.0), tri3: c(0.0), sub_ph: c(0.0) };
         let osc4 = analog && os >= 2 && wave != Wave::Sine;
         let mut desce = [Desce::<V>::Nao, Desce::Nao];
         let serve = motores::serve(self.engine, &self.fm4);
@@ -498,6 +522,10 @@ impl KvSynth {
             }
             banco.ph2 = junta(vz, ids, |v| v.osc2.ph);
             banco.tri2 = junta(vz, ids, |v| v.osc2.tri);
+            if b.osc3.0 > 0.0 {
+                banco.ph3 = junta(vz, ids, |v| v.osc3.ph);
+                banco.tri3 = junta(vz, ids, |v| v.osc3.tri);
+            }
             banco.sub_ph = junta(vz, ids, |v| v.sub_ph);
             if osc4 {
                 let r = refs!(vz, v => v.os_osc);
@@ -585,6 +613,14 @@ impl KvSynth {
         let mut ep_xp = [c(0.0); 2];
         let mut svf = [[c(0.0); 2]; 4];
         let mut hp = [[c(0.0); 2]; 2];
+        // OVERLOAD: a última saída do filtro de cada voz
+        let mut ov_fb = [c(0.0); 2];
+        if b.overload > 0.0 {
+            for ch in 0..2 {
+                ov_fb[ch] = junta(vz, ids, |v| v.ov_fb[ch]);
+            }
+        }
+        let (ov_k, ov_gi, ov_go) = (c(1.5 * b.overload), c(1.0 + 2.0 * b.overload), c(1.0 / (1.0 + 0.6 * b.overload)));
         if escada || epoca.is_some() {
             for ch in 0..2 {
                 for k in 0..8 {
@@ -823,6 +859,11 @@ impl KvSynth {
                 l = satura(&mut sat_drive, l, 0, drive_g, drive_out);
                 rr = satura(&mut sat_drive, rr, 1, drive_g, drive_out);
             }
+            // OVERLOAD: a última saída do filtro volta na entrada e satura (o laço do Minimoog)
+            if b.overload > 0.0 {
+                l = vtanh((l + ov_k * ov_fb[0]) * ov_gi) * ov_go;
+                rr = vtanh((rr + ov_k * ov_fb[1]) * ov_gi) * ov_go;
+            }
             // ---- filtro ----
             if self.filter_on {
                 let keytrack = vexp2(c(b.kt) * vlog2(f * c(1.0 / 261.6)));
@@ -836,8 +877,13 @@ impl KvSynth {
                 match self.filter {
                     Filter::Ladder => {
                         let g = c(1.0) - vexp(c(-TAU) * (fc / c(sr * 2.0)).min(c(0.45)), rapido);
-                        l = vladder(&mut lad[0], l, g, x.res);
-                        rr = vladder(&mut lad[1], rr, g, x.res);
+                        if b.slope == 0 {
+                            l = vladder(&mut lad[0], l, g, x.res);
+                            rr = vladder(&mut lad[1], rr, g, x.res);
+                        } else {
+                            l = vladder_tap(&mut lad[0], l, g, x.res, b.slope);
+                            rr = vladder_tap(&mut lad[1], rr, g, x.res, b.slope);
+                        }
                     }
                     Filter::Lp24 => {
                         let g = g.tan_filter();
@@ -872,6 +918,9 @@ impl KvSynth {
                         rr = vepoca_run(m, &mut lad[1], &mut ep_xp[1], rr, g, x.res, hq, fiel);
                     }
                 }
+            }
+            if b.overload > 0.0 {
+                ov_fb = [l.sem(vabs(l).lt(c(1e-20))), rr.sem(vabs(rr).lt(c(1e-20)))];
             }
             // modulador em anel depois do filtro (CS-80)
             if self.ring_depth > 0.0 {
@@ -934,7 +983,16 @@ impl KvSynth {
             }
             solta(banco.ph2, vz, ids, |v, x| v.osc2.ph = x);
             solta(banco.tri2, vz, ids, |v, x| v.osc2.tri = x);
+            if b.osc3.0 > 0.0 {
+                solta(banco.ph3, vz, ids, |v, x| v.osc3.ph = x);
+                solta(banco.tri3, vz, ids, |v, x| v.osc3.tri = x);
+            }
             solta(banco.sub_ph, vz, ids, |v, x| v.sub_ph = x);
+        }
+        if b.overload > 0.0 {
+            for ch in 0..2 {
+                solta(ov_fb[ch], vz, ids, |v, x| v.ov_fb[ch] = x);
+            }
         }
         if escada || epoca.is_some() {
             for ch in 0..2 {
@@ -1156,5 +1214,43 @@ mod tests {
         let (som, q) = toca(8, &f);
         assert_eq!(q[1], 0);
         assert!(base == som);
+    }
+
+    /// FIDELIDADE MOOG (0.57.0): o 3º oscilador (cada forma), a escada de 18/12/6 dB e o OVERLOAD
+    /// vão com as vozes juntas, iguais bit a bit ao caminho de uma voz, nos três modos da
+    /// SOBREAMOSTRAGEM
+    #[test]
+    fn fidelidade_moog_vozes_juntas_iguais_bit_a_bit() {
+        type Ajuste = (&'static str, fn(&mut KvSynth));
+        let casos: [Ajuste; 9] = [
+            ("3o oscilador serra", |s| { s.osc3_level = 0.8; s.osc3_semis = 7.0; s.osc3_cents = 5.0; }),
+            ("3o oscilador pulso", |s| { s.osc3_level = 0.8; s.osc3_wave = Osc2Wave::Pulse; s.osc3_semis = -12.0; }),
+            ("3o oscilador tri", |s| { s.osc3_level = 1.0; s.osc3_wave = Osc2Wave::Triangle; s.osc2_level = 0.5; }),
+            ("3o oscilador seno", |s| { s.osc3_level = 0.6; s.osc3_wave = Osc2Wave::Sine; s.osc3_semis = 24.0; }),
+            ("escada de 18 dB", |s| { s.filter = Filter::Ladder; s.ladder_slope = 1; s.resonance = 0.8; }),
+            ("escada de 12 dB", |s| { s.filter = Filter::Ladder; s.ladder_slope = 2; }),
+            ("escada de 6 dB", |s| { s.filter = Filter::Ladder; s.ladder_slope = 3; s.resonance = 1.0; }),
+            ("overload", |s| { s.filter = Filter::Ladder; s.overload = 0.8; s.resonance = 0.9; }),
+            ("tudo com drive", |s| { s.osc3_level = 0.6; s.filter = Filter::Ladder; s.ladder_slope = 1; s.overload = 0.5; s.drive = 0.4; }),
+        ];
+        std::thread::scope(|sc| {
+            for (nome, f) in casos {
+                sc.spawn(move || {
+                    for os in 0..3u8 {
+                        let g = |s: &mut KvSynth| { f(s); s.oversample = os; };
+                        let (base, _) = toca(0, &g);
+                        for n in [4u8, 8] {
+                            let (som, q) = toca(n, &g);
+                            assert!(q[1] > 0, "{nome} {os}: não juntou as vozes");
+                            assert!(base == som, "{nome} ({n} pistas, modo {os}): som diferente");
+                        }
+                    }
+                });
+            }
+        });
+        // no motor WAVETABLE o 3º oscilador não toca, e o som é o mesmo
+        let (a, _) = toca(8, &|s: &mut KvSynth| s.engine = Engine::Wavetable);
+        let (b, _) = toca(8, &|s: &mut KvSynth| { s.engine = Engine::Wavetable; s.osc3_level = 1.0; });
+        assert!(a == b);
     }
 }
