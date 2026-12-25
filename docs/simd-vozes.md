@@ -282,6 +282,8 @@ anotava a temperatura. Desde então o `Testar-KV.ps1` anota.
   pesavam mais que a escada; com 12 notas (nuvem, um núcleo) os de 4 polos foram de 8,5% para 3,3% em LEVE e de
   27,6% para 7% em ALTA, e os de 2 polos de 3,4-4,2% para 1,8-2,2%. A FIEL (0.46.0, `vepoca_fiel` e `vsvf2_ota`)
   também vai com todas as vozes juntas: 7,4% nos de 4 polos e 4,0-4,2% nos de 2 polos.
+  A TOLERÂNCIA DAS VOZES (0.47.0) também: os tempos de envelope de cada placa (`venv_s`, as contas de
+  `EnvK::escala`) e o corte de cada placa entram nas pistas, sem custo medido.
 - **Uma voz por vez dentro do grupo:** na ECONÔMICA e na MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP.
 - **De fora:** uma nota sozinha, arpejo (no FM-X, só enquanto uma nota desliza) e amostras Nord no synth, piano e órgão.
 

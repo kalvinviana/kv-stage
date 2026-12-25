@@ -608,6 +608,33 @@ fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
         b.push(rot(7));
         v.push((format!("cob_epoca_{nome}_fiel_forte"), b));
     }
+    // --- TOLERÂNCIA DAS VOZES (0.47.0): cada placa de voz com a sua diferença de afinação, corte,
+    // tempo de envelope e volume; nos acordes (cada nota numa placa), com e sem o resto que muda
+    // por nota (ANALOG, REALISMO), nos filtros de época FIEL, num motor que não é o ANALOG, em
+    // envelopes lentos (onde a diferença de tempo aparece) e no MONO (uma placa só)
+    let tol: [(&str, &[(&str, f32)]); 9] = [
+        ("meia", &[("SynthVoiceTolerance", 0.5)]),
+        ("cheia", &[("SynthVoiceTolerance", 1.0), ("FilterEnv", 0.6), ("Cutoff", 900.0)]),
+        ("sem_analog", &[("SynthVoiceTolerance", 1.0), ("Analog", 0.0)]),
+        ("realismo", &[("SynthVoiceTolerance", 0.8), ("Realism", 0.7)]),
+        ("epoca_fiel", &[("SynthVoiceTolerance", 1.0), ("FilterType", 6.0), ("SynthFilterQuality", 2.0), ("Resonance", 0.85), ("FilterEnv", 0.6)]),
+        ("maxima", &[("SynthVoiceTolerance", 1.0), ("OversampleMode", 2.0), ("FilterType", 2.0), ("Resonance", 0.7)]),
+        ("motor_fm", &[("SynthVoiceTolerance", 1.0), ("OscMode", 2.0)]),
+        ("envelope_lento", &[("SynthVoiceTolerance", 1.0), ("Attack", 0.8), ("Decay", 1.2), ("Sustain", 0.4), ("Release", 1.5), ("FilterEnv", 0.7), ("Cutoff", 600.0)]),
+        ("mono", &[("SynthVoiceTolerance", 1.0), ("VoiceMode", 1.0), ("Glide", 0.1)]),
+    ];
+    for (nome, xs) in tol {
+        let mut b = so("Synth");
+        b.extend(kv(xs));
+        b.extend(kv(&[("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_tol_{nome}"), b));
+    }
+    // as camadas B, C e D seguem a mesma TOLERÂNCIA (a camada B sozinha)
+    let mut b = so("Synth");
+    b.extend(kv(&[("SynthVoiceTolerance", 1.0), ("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBFilterEnv", 0.6), ("SynthPolyphony", 16.0)]));
+    b.push(rot(7));
+    v.push(("cob_tol_camada_b".into(), b));
 }
 
 // ---------------------------------------------------------------------------------------------
