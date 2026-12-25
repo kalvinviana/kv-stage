@@ -17,6 +17,7 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 | Piano de cauda e de armário (0.44.0) | sempre medidos em gravações, com ou sem o REALISMO | `cp.rs`, `cauda_data.bin` |
 | Piano de cauda e de armário (2ª parte) | cordas soltas que ressoam com o pedal e com as teclas abaixadas, duplex no agudo, tampo (madeira), meio pedal, barulho do pedal e da tecla voltando; com ou sem o REALISMO | `ressoa`, `tampo_soa` e `meio` em `cp.rs` |
 | Piano de cauda e de armário (3ª parte) | NOVO A VELHO: cada tecla desafina e muda de volume do seu jeito, martelos mais duros, cordas que batem mais e notas mais curtas; só quando o ajuste sai do 0 (com ou sem o REALISMO) | `cents_tecla` e `idade` em `cp.rs` |
+| RMI Electra-Piano, Yamaha CP-30 e Roland EP-30 (0.50.0) | calculados: ondas quadradas, de pulso e serra filtradas, sem gravação; os mesmos com ou sem o REALISMO | `gera_eletronico` e `ELET` em `cp.rs` |
 | Synth, notas abaixo de 210 Hz | 2º e 3º harmônicos de cada nota, para o grave encher | `enche_grave` em `synth.rs` |
 | Synth, cada nota | corte do filtro até 0,1 oitava diferente | `cut_var` em `synth.rs` |
 | Synth, cada nota (2ª parte) | afinação anda devagar (até 1,6 cent), o corte do filtro respira e tocar forte abre o filtro | `cents` e `vel_oct` em `synth.rs` e `synth_simd.rs` |
