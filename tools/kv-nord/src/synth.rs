@@ -76,7 +76,7 @@ impl Filter {
 }
 
 /// Filtro de época em um canal: LEVE = 2 passadas a 1x; ALTA = 3 passadas a 2x (entrada
-/// interpolada, saída com média das duas subamostras).
+/// interpolada, saída com média das duas subamostras); FIEL = como a ALTA, com `run_fiel`.
 /// Coeficiente dos filtros de época: calculado uma vez por voz e usado nos dois canais.
 #[inline]
 fn vintage_g(fc: f32, sr: f32, hq: bool) -> f32 {
@@ -88,8 +88,13 @@ fn vintage_g(fc: f32, sr: f32, hq: bool) -> f32 {
 }
 
 #[inline]
-fn vintage_run(m: &crate::vafilter::Model, st: &mut crate::vafilter::State, xp: &mut f32, x: f32, g: f32, res: f32, hq: bool) -> f32 {
-    if hq {
+fn vintage_run(m: &crate::vafilter::Model, st: &mut crate::vafilter::State, xp: &mut f32, x: f32, g: f32, res: f32, hq: bool, fiel: bool) -> f32 {
+    if fiel {
+        let a = crate::vafilter::run_fiel(m, st, 0.5 * (*xp + x), g, res, 3);
+        let b = crate::vafilter::run_fiel(m, st, x, g, res, 3);
+        *xp = x;
+        0.5 * (a + b)
+    } else if hq {
         let a = crate::vafilter::run(m, st, 0.5 * (*xp + x), g, res, 3);
         let b = crate::vafilter::run(m, st, x, g, res, 3);
         *xp = x;
@@ -445,6 +450,25 @@ impl EnvK {
             s,
         }
     }
+    /// os mesmos tempos `s` vezes mais rápidos (TOLERÂNCIA das vozes)
+    #[inline]
+    fn escala(&self, s: f32) -> Self {
+        Self { a: (self.a * s).min(1.0), d: (self.d * s).min(1.0), r: (self.r * s).min(1.0), ..*self }
+    }
+}
+
+/// Diferença fixa de cada placa de voz (posição 0..16), de -1 a 1: afinação, corte, tempos dos
+/// envelopes e volume. Fixa como as peças de um synth de verdade: a mesma voz soa sempre igual.
+pub fn cartao_da_voz(i: usize) -> [f32; 4] {
+    let mut h = (i as u32).wrapping_mul(0x9E37_79B9) ^ 0x85EB_CA6B;
+    [0; 4].map(|_| {
+        h ^= h >> 15;
+        h = h.wrapping_mul(0x2C1B_3C6D);
+        h ^= h >> 12;
+        h = h.wrapping_mul(0x297A_2D39);
+        h ^= h >> 15;
+        (h >> 8) as f32 * (2.0 / 16_777_216.0) - 1.0
+    })
 }
 
 impl Env {
@@ -505,6 +529,10 @@ struct Voice {
     drift_target: f32,
     drift_t: u32,
     cut_var: f32,
+    /// TOLERÂNCIA das vozes: quanto o corte desta placa de voz sai do lugar (oitavas) e quanto
+    /// os envelopes dela andam mais rápido ou mais devagar (0 = igual às outras)
+    tol_oct: f32,
+    tol_env: f32,
     age: u64,
     vib_time: f32,
     rng: u32,
@@ -618,8 +646,11 @@ pub struct KvSynth {
     keys_down: usize,
     pub filter_on: bool,
     pub filter: Filter,
-    /// filtros de época: false = LEVE (1 passada), true = ALTA (2 passadas, 2x)
+    /// filtros de época: false = LEVE (2 passadas), true = ALTA (3 passadas, 2x)
     pub filter_hq: bool,
+    /// filtros de época na FIEL (com `filter_hq`): a saturação que a ALTA deixa de fora, dentro
+    /// do laço (`vafilter::run_fiel`)
+    pub filter_fiel: bool,
     /// SOBREAMOSTRAGEM: 0 desligada (como antes); 1 ECONÔMICA (DRIVE, saturação final e
     /// motores FM/PD/RING/iPD/DCO/LA/ENSEMBLE a 2x); 2 MÁXIMA (tudo a 4x, inclusive os
     /// osciladores do ANALOG)
@@ -654,6 +685,9 @@ pub struct KvSynth {
     /// DLY TIME: segundos até o vibrato "DELAY" começar a entrar
     pub vib_delay: f32,
     pub analog: f32,
+    /// TOLERÂNCIA DAS VOZES (0..1): cada placa de voz com a sua pequena diferença de afinação,
+    /// corte, tempo de envelope e volume, como num synth polifônico de verdade (0 = todas iguais)
+    pub tolerancia: f32,
     pub bend_cents: f32,
     // ---- o que os clássicos têm e o synth não tinha ----
     /// DETUNE do unison: distância em cents da cópia mais grave à mais aguda
@@ -843,6 +877,7 @@ impl KvSynth {
             filter_on: true,
             filter: Filter::Lp24,
             filter_hq: false,
+            filter_fiel: false,
             oversample: 0,
             cutoff: 20000.0,
             resonance: 0.0,
@@ -870,6 +905,7 @@ impl KvSynth {
             arp_plen: 8,
             vib_delay: 0.4,
             analog: 0.5,
+            tolerancia: 0.0,
             bend_cents: 0.0,
             uni_detune: UNI_DETUNE_DEFAULT,
             fenv_own: false,
@@ -1145,6 +1181,16 @@ impl KvSynth {
             let v = &mut self.voices[i];
             v.pan = [(1.0 - pan) * vol, (1.0 + pan) * vol];
             v.desvio = x * 2.0 * self.realismo;
+        }
+        if self.tolerancia > 0.0 {
+            // a placa desta voz: sempre a mesma diferença, para qualquer nota que caia nela
+            let (k, t) = (cartao_da_voz(i), self.tolerancia);
+            let v = &mut self.voices[i];
+            v.desvio += k[0] * 3.0 * t;
+            v.tol_oct = k[1] * 0.12 * t;
+            v.tol_env = k[2] * 0.12 * t;
+            let g = 10f32.powf(k[3] * 0.5 * t / 20.0);
+            v.pan = [v.pan[0] * g, v.pan[1] * g];
         }
         i
     }
@@ -2274,13 +2320,18 @@ impl KvSynth {
         let duo = self.mono && self.duo;
         // ANALOG com um oscilador: o REALISMO põe um de cada lado, mais baixo
         let (uni, pan_g, uni_det) = self.osciladores(uni, smp_bank.is_none());
+        // TOLERÂNCIA das vozes: cada placa com seus tempos, corte e volume
+        let tol = self.tolerancia > 0.0;
         for vi in 0..MAX_VOICES {
             if !self.voices[vi].active {
                 continue;
             }
             let v = &mut self.voices[vi];
-            let amp = v.amp.run(&amp_k);
-            let fe = v.fenv.run(&fenv_k);
+            let (amp, fe) = if tol {
+                (v.amp.run(&amp_k.escala(1.0 + v.tol_env)), v.fenv.run(&fenv_k.escala(1.0 + v.tol_env)))
+            } else {
+                (v.amp.run(&amp_k), v.fenv.run(&fenv_k))
+            };
             if v.amp.stage == 0 {
                 v.active = false;
                 continue;
@@ -2457,17 +2508,17 @@ impl KvSynth {
                 // REALISMO: tocar forte abre o filtro e o corte respira devagar
                 let vel_oct = (v.vel - 0.7) * 0.6 * vel_filter + ((v.vel - 0.75) * (self.realismo * 0.8) + v.drift * (self.realismo * 0.07));
                 let acc_oct = self.accent * v.acc_cap * 2.5;
-                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + (self.analog * 0.08 + self.realismo * 0.1) * v.cut_var))
+                let fc = (self.cutoff * keytrack.min(kt_lim).max(1.0 / kt_lim) * crate::fastmath::exp2(env_oct + cut_oct + vel_oct + acc_oct + (self.analog * 0.08 + self.realismo * 0.1) * v.cut_var + v.tol_oct))
                     .clamp(20.0, sr * 0.45);
                 match self.filter {
                     f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
                         let m = f.vintage().unwrap();
-                        let hq = self.filter_hq;
+                        let (hq, fiel) = (self.filter_hq || self.filter_fiel, self.filter_fiel);
                         let [s0, s1] = &mut v.s;
                         let [x0, x1] = &mut v.xp;
                         {
                             let g = vintage_g(fc, sr, hq);
-                            (vintage_run(m, s0, x0, l, g, res, hq), vintage_run(m, s1, x1, rr, g, res, hq))
+                            (vintage_run(m, s0, x0, l, g, res, hq, fiel), vintage_run(m, s1, x1, rr, g, res, hq, fiel))
                         }
                     }
                     Filter::Ladder => {
@@ -2554,7 +2605,7 @@ impl KvSynth {
                 _ => v.g_hist[(v.g_w as usize + G_HIST - crate::oversample::LATENCY as usize) % G_HIST],
             };
             v.g_w = ((v.g_w as usize + 1) % G_HIST) as u8;
-            let (l, rr) = if self.realismo > 0.0 { (l * v.pan[0], rr * v.pan[1]) } else { (l, rr) };
+            let (l, rr) = if self.realismo > 0.0 || tol { (l * v.pan[0], rr * v.pan[1]) } else { (l, rr) };
             v.last = [l * g, rr * g];
             out_l += l * g;
             out_r += rr * g;
@@ -2865,12 +2916,12 @@ impl KvSynth {
         match self.filter {
             f @ (Filter::Sem | Filter::Ir3109 | Filter::Ms20 | Filter::Cs80 | Filter::Ssm | Filter::Cem | Filter::Diode | Filter::Arp | Filter::Digital) => {
                 let m = f.vintage().unwrap();
-                let hq = self.filter_hq;
+                let (hq, fiel) = (self.filter_hq || self.filter_fiel, self.filter_fiel);
                 let [a, b] = &mut self.ext_ladder;
                 let [x0, x1] = &mut self.ext_xp;
                 {
                     let g = vintage_g(fc, sr, hq);
-                    [vintage_run(m, a, x0, l, g, res, hq), vintage_run(m, b, x1, r, g, res, hq)]
+                    [vintage_run(m, a, x0, l, g, res, hq, fiel), vintage_run(m, b, x1, r, g, res, hq, fiel)]
                 }
             }
             Filter::Ladder => {
@@ -3149,6 +3200,81 @@ mod tests {
         let near = (0..8).map(|k| mag(seg, 65.4 * (fc / 65.4).round() + 65.4 * (k as f32 - 4.0))).fold(0f32, f32::max);
         let far = mag(seg, 65.4 * 20.0);
         assert!(near > far * 4.0, "{near} {far}");
+    }
+
+    #[test]
+    fn cada_placa_de_voz_tem_a_sua_diferenca() {
+        let k: Vec<[f32; 4]> = (0..MAX_VOICES).map(cartao_da_voz).collect();
+        for j in 0..4 {
+            let col: Vec<f32> = k.iter().map(|x| x[j]).collect();
+            assert!(col.iter().all(|x| (-1.0..=1.0).contains(x)), "{j}: {col:?}");
+            assert!(col.iter().any(|&x| x > 0.2) && col.iter().any(|&x| x < -0.2), "{j}: {col:?}");
+            let media = col.iter().sum::<f32>() / col.len() as f32;
+            assert!(media.abs() < 0.4, "{j}: média {media}");
+        }
+        for a in 0..MAX_VOICES {
+            for b in a + 1..MAX_VOICES {
+                assert_ne!(k[a], k[b], "placas {a} e {b} iguais");
+            }
+        }
+        // a mesma posição sempre dá a mesma placa
+        assert_eq!(cartao_da_voz(5), cartao_da_voz(5));
+    }
+
+    /// acorde de 4 notas, sem a deriva do ANALOG (para comparar só a TOLERÂNCIA)
+    fn acorde_tol(t: f32) -> (Vec<f32>, KvSynth) {
+        let mut s = KvSynth::new(SR);
+        s.analog = 0.0;
+        s.tolerancia = t;
+        s.attack = 0.05;
+        s.filter_env = 0.5;
+        for n in [48, 55, 60, 64] {
+            s.note_on(n, 100);
+        }
+        (render(&mut s, 24_000), s)
+    }
+
+    #[test]
+    fn tolerancia_muda_cada_voz_um_pouco() {
+        let (zero, s0) = acorde_tol(0.0);
+        for v in &s0.voices[..4] {
+            assert!(v.tol_oct == 0.0 && v.tol_env == 0.0 && v.desvio == 0.0 && v.pan == [1.0; 2]);
+        }
+        let (um, s1) = acorde_tol(1.0);
+        for (i, v) in s1.voices[..4].iter().enumerate() {
+            let k = cartao_da_voz(i);
+            assert_eq!(v.tol_oct, k[1] * 0.12);
+            assert_eq!(v.tol_env, k[2] * 0.12);
+            assert_eq!(v.desvio, k[0] * 3.0);
+            assert!(v.desvio.abs() <= 3.0 && v.tol_oct.abs() <= 0.12 && v.tol_env.abs() <= 0.12);
+        }
+        let dif: Vec<f32> = zero.iter().zip(&um).map(|(a, b)| a - b).collect();
+        let (r0, r1, rd) = (rms(&zero), rms(&um), rms(&dif));
+        assert!(rd > r0 * 0.01, "não mudou: {rd} de {r0}");
+        // sutil: o volume do acorde fica no mesmo lugar (menos de 1 dB)
+        assert!((20.0 * (r1 / r0).log10()).abs() < 1.0, "{r0} {r1}");
+        // metade da tolerância muda menos que a tolerância toda
+        let (meio, _) = acorde_tol(0.5);
+        let dm: Vec<f32> = zero.iter().zip(&meio).map(|(a, b)| a - b).collect();
+        assert!(rms(&dm) < rd, "{} {rd}", rms(&dm));
+    }
+
+    #[test]
+    fn a_mesma_voz_soa_sempre_igual_com_tolerancia() {
+        // uma nota de cada vez cai sempre na mesma placa (a primeira livre): soa igual
+        let mut s = KvSynth::new(SR);
+        s.analog = 0.0;
+        s.tolerancia = 1.0;
+        s.release = 0.01;
+        s.note_on(60, 100);
+        let a = render(&mut s, 9600);
+        s.note_off(60);
+        render(&mut s, 24_000);
+        assert_eq!(s.active_voices(), 0);
+        s.note_on(60, 100);
+        let b = render(&mut s, 9600);
+        let d = a.iter().zip(&b).map(|(x, y)| (x - y).abs()).fold(0f32, f32::max);
+        assert!(d < 1e-3, "{d}");
     }
 
     #[test]

@@ -24,7 +24,7 @@
 //! O resultado é o mesmo, bit a bit, com qualquer número de núcleos: cada trabalho mexe só nas
 //! suas partes do motor e a soma das seções acontece depois, na ordem de sempre.
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread::{JoinHandle, Thread};
 
@@ -84,6 +84,10 @@ struct Shared {
     ctx: AtomicPtr<()>,
     func: AtomicUsize,
     call: AtomicUsize,
+    /// o MXCSR (FTZ/DAZ) da thread que pediu o bloco: os núcleos extras calculam igual a ela
+    /// (antes só a thread de áudio tinha os denormais zerados, e os extras ficavam lentos no
+    /// silêncio depois de um reverb ou delay)
+    csr: AtomicU32,
 }
 
 type Call = unsafe fn(*const (), usize, usize);
@@ -117,6 +121,7 @@ impl Shared {
         let f = self.func.load(Ordering::Acquire);
         let call = self.call.load(Ordering::Acquire);
         if worker {
+            crate::ftz::define(self.csr.load(Ordering::Acquire));
             job_hook(true);
         }
         let r = catch_unwind(AssertUnwindSafe(|| {
@@ -155,6 +160,7 @@ impl Pool {
             ctx: AtomicPtr::new(std::ptr::null_mut()),
             func: AtomicUsize::new(0),
             call: AtomicUsize::new(0),
+            csr: AtomicU32::new(crate::ftz::atual()),
         });
         let mut threads = Vec::new();
         let n = workers.min(MAX_WORKERS);
@@ -202,6 +208,7 @@ impl Pool {
         sh.call.store(call_as::<C> as Call as usize, Ordering::Relaxed);
         sh.done.store(0, Ordering::Relaxed);
         sh.failed.store(false, Ordering::Relaxed);
+        sh.csr.store(crate::ftz::atual(), Ordering::Relaxed);
         let gen = ((sh.slot.load(Ordering::Relaxed) >> 32) + 1) & 0xffff_ffff;
         sh.slot.store(gen << 32 | (n as u64) << 16, Ordering::Release);
         for (t, _) in &self.threads {
@@ -421,5 +428,37 @@ mod tests {
         });
         assert!(!ok);
         assert!(p.run(4, &c, |c, i| unsafe { *c.0[i].get() += 1 }));
+    }
+
+    /// Os núcleos extras calculam com o mesmo FTZ/DAZ da thread que pediu o bloco: denormais
+    /// viram zero em todos (antes só na thread de áudio) e o resultado não depende de quem pegou
+    /// o trabalho.
+    #[test]
+    fn nucleos_extras_copiam_ftz_da_thread_do_audio() {
+        use std::sync::atomic::AtomicU32;
+        struct Vistos([AtomicU32; 32]);
+        let p = Pool::new(3);
+        let v = Vistos(std::array::from_fn(|_| AtomicU32::new(0)));
+        let marca = |v: &Vistos, i: usize| {
+            // espera um pouco, para os outros núcleos pegarem trabalhos também
+            let t = std::time::Instant::now();
+            while t.elapsed().as_micros() < 200 {
+                std::hint::spin_loop();
+            }
+            v.0[i].store(crate::ftz::atual() | 1 << 31, Ordering::Relaxed);
+        };
+        {
+            let _g = crate::ftz::Guard::on();
+            let com = crate::ftz::atual();
+            assert!(p.run(32, &v, marca));
+            for x in &v.0 {
+                assert_eq!(x.load(Ordering::Relaxed) & !(1 << 31), com & !0x3f, "um núcleo calculou sem o FTZ/DAZ");
+            }
+        }
+        let sem = crate::ftz::atual();
+        assert!(p.run(32, &v, marca));
+        for x in &v.0 {
+            assert_eq!(x.load(Ordering::Relaxed) & !(1 << 31), sem & !0x3f);
+        }
     }
 }

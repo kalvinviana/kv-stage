@@ -10,6 +10,12 @@ const SR: f32 = 48_000.0;
 
 /// serra rica com o corte varrendo 200 Hz..6 kHz e ressonância alta (o pior caso do solver)
 fn render(m: &Model, passes: u32, os2: bool, n: usize) -> Vec<f32> {
+    render_q(m, passes, os2, n, false)
+}
+
+/// `fiel`: o circuito da qualidade FIEL (`vafilter::run_fiel`)
+fn render_q(m: &Model, passes: u32, os2: bool, n: usize, fiel: bool) -> Vec<f32> {
+    let run = |m: &Model, st: &mut vf::State, x: f32, g: f32, res: f32, p: u32| if fiel { vf::run_fiel(m, st, x, g, res, p) } else { vf::run(m, st, x, g, res, p) };
     let mut st = [0f32; 8];
     let mut xp = 0f32;
     let mut ph = 0f32;
@@ -21,12 +27,12 @@ fn render(m: &Model, passes: u32, os2: bool, n: usize) -> Vec<f32> {
         let fc = 200.0 * 30f32.powf(sweep);
         let y = if os2 {
             let g = (PI * fc / (2.0 * SR)).tan();
-            let a = vf::run(m, &mut st, 0.5 * (xp + x), g, 0.9, passes);
-            let b = vf::run(m, &mut st, x, g, 0.9, passes);
+            let a = run(m, &mut st, 0.5 * (xp + x), g, 0.9, passes);
+            let b = run(m, &mut st, x, g, 0.9, passes);
             xp = x;
             0.5 * (a + b)
         } else {
-            vf::run(m, &mut st, x, (PI * fc / SR).tan(), 0.9, passes)
+            run(m, &mut st, x, (PI * fc / SR).tan(), 0.9, passes)
         };
         out.push(y);
     }
@@ -55,11 +61,16 @@ fn cpu(m: &Model, passes: u32, os2: bool) -> f32 {
 }
 
 fn synth_cpu(f: Filter, hq: bool) -> f32 {
+    synth_cpu_q(f, hq, false)
+}
+
+fn synth_cpu_q(f: Filter, hq: bool, fiel: bool) -> f32 {
     let mut best = f32::MAX;
     for _ in 0..3 {
         let mut s = KvSynth::new(SR);
         s.filter = f;
         s.filter_hq = hq;
+        s.filter_fiel = fiel;
         s.cutoff = 1200.0;
         s.resonance = 0.7;
         s.filter_env = 0.5;
@@ -111,8 +122,23 @@ fn main() {
         );
     }
     println!();
+    println!("FIEL (2x, 3 passadas): erro contra a FIEL com 40 passadas, quanto difere da ALTA e CPU de um canal");
+    println!("{:<8} {:>10} {:>11} {:>10} | {:>8} {:>8}", "modelo", "FIEL(3)", "FIEL x ALTA", "volume", "ALTA", "FIEL");
+    for (name, m) in models.iter() {
+        let r = render_q(m, 40, true, n, true);
+        let f3 = render_q(m, 3, true, n, true);
+        let a3 = render_q(m, 3, true, n, false);
+        let t = Instant::now();
+        for _ in 0..5 {
+            std::hint::black_box(render_q(m, 3, true, 480_000, true));
+        }
+        let cf = t.elapsed().as_secs_f32() / 5.0 / (480_000.0 / SR) * 100.0;
+        let rms = |v: &[f32]| (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt();
+        println!("{:<8} {:>8.1}dB {:>9.1}dB {:>8.1}dB | {:>7.3}% {:>7.3}%", name, err_db(&f3, &r), err_db(&a3, &f3), 20.0 * (rms(&f3) / rms(&a3)).log10(), cpu(m, 3, true), cf);
+    }
+    println!();
     println!("Synth com 8 vozes (serra, 2 canais por voz): CPU de um núcleo");
     for (name, f) in [("LP24 (atual)", Filter::Lp24), ("LADDER (atual)", Filter::Ladder), ("SSM", Filter::Ssm), ("IR3109", Filter::Ir3109), ("DIODO", Filter::Diode), ("MS-20", Filter::Ms20)] {
-        println!("{:<15} LEVE {:>6.2}%   ALTA {:>6.2}%", name, synth_cpu(f, false), synth_cpu(f, true));
+        println!("{:<15} LEVE {:>6.2}%   ALTA {:>6.2}%   FIEL {:>6.2}%", name, synth_cpu(f, false), synth_cpu(f, true), synth_cpu_q(f, true, true));
     }
 }

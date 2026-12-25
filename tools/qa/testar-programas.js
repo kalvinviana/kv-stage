@@ -77,16 +77,31 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
   ok(valor(app, 'A02', 'PianoOn') == 0 && janelas() == 0, 'gravar por cima troca o programa sem janela');
 
   // o piano escolhido volta com o programa, e o modelado também
-  if (pianos.length > 8) {
-    app.eval('selectLayer("Piano", 0); pianoIndex = 6; pianoStep(1)'); passar(1500);
-    const quer = app.eval('PIANOS[7].path');
+  // os modelados vêm primeiro na lista; o primeiro piano de amostras vem logo depois deles
+  const nm = app.eval('MODELS.length');
+  if (pianos.length > nm + 1) {
+    app.eval(`selectLayer("Piano", 0); pianoIndex = ${nm - 1}; pianoStep(1)`); passar(1500);
+    const quer = app.eval(`PIANOS[${nm}].path`);
     app.eval('progSave(0, 3, "Amostra"); pianoIndex = 0; pianoStep(-1); pianoStep(1)'); passar(1500);
-    app.eval('progSave(0, 4, "Modelo"); pianoIndex = 7; pianoStep(1)'); passar(1500);
+    app.eval(`progSave(0, 4, "Modelo"); pianoIndex = ${nm}; pianoStep(1)`); passar(1500);
     app.eval('openProgram(0, 3)'); passar(1500);
-    ok(estado().a == quer && estado().m == 0 && estado().l2.includes(app.eval('PIANOS[7].nome')), 'STORE guarda o piano de amostras e o LOAD devolve');
+    ok(estado().a == quer && estado().m == 0 && estado().l2.includes(app.eval(`PIANOS[${nm}].nome`)), 'STORE guarda o piano de amostras e o LOAD devolve');
     app.eval('openProgram(0, 4)'); passar(1500);
     ok(estado().m == 1, 'STORE guarda o piano modelado e o LOAD devolve');
   }
+
+  // ESCALA .SCL da cauda e do armário: um .scl de 12 notas vira o temperamento SCALA (em cents ou em
+  // razões); um de outro tamanho é recusado e não mexe no que estava
+  app = recomecar();
+  passar(3000);
+  const scl = (nome, notas) => `! ${nome}.scl\n!\n${nome}\n ${notas.length}\n!\n${notas.join('\n')}\n`;
+  const aplica = (txt) => app.eval(`scalaAplica(${JSON.stringify(txt)}, "x.scl")`);
+  const cents = (i) => app.eval(`kvGet("PianoTemperCents${i}")`);
+  ok(aplica(scl('Werckmeister III', ['90.225', '192.18', '294.135', '390.225', '498.045', '588.27', '696.09', '792.18', '888.27', '996.09', '1092.18', '2/1'])) === true && app.eval('kvGet("PianoTemper")') == 7, 'um .scl de 12 notas abre no temperamento SCALA');
+  ok(Math.abs(cents(1) + 9.775) < 0.02 && Math.abs(cents(7) + 3.91) < 0.02 && cents(0) == 0, 'os cents do .scl chegam ao motor');
+  ok(aplica(scl('Justa', ['16/15', '9/8', '6/5', '5/4  terca', '4/3', '45/32', '3/2', '8/5', '5/3', '9/5', '15/8', '2'])) === true && Math.abs(cents(1) - 11.73) < 0.02 && Math.abs(cents(4) + 13.69) < 0.02, 'um .scl em razões também abre');
+  ok(aplica(scl('19 notas', Array.from({ length: 19 }, (_, i) => String(((i + 1) * 1200 / 19).toFixed(3))))) === false && Math.abs(cents(4) + 13.69) < 0.02 && app.eval('BQ.msg').includes('19 notas'), 'um .scl de 19 notas é recusado e não muda nada');
+  ok(aplica(scl('torta', ['100.', '200.', '300.', '400.', '500.', '600.', '700.', '800.', '900.', '1000.', '1100.', '1250.'])) === false, 'um .scl que não fecha na oitava é recusado');
 
   // disco que não grava: a tela avisa e o programa não aparece como gravado
   cfg.discoCheio = true;
@@ -94,6 +109,18 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
   passar(3000);
   app.eval('progSave(0, 2, "Perdido")');
   ok(app.eval('KV_TELA_RAW["Screen_1_L6"]').includes('NAO GRAVOU') && app.eval('PROG_NAMES.o["A03"]') === undefined, 'a tela avisa quando não gravou');
+  // gravar por cima com o disco cheio: o programa antigo continua lá, igual
+  cfg.discoCheio = false;
+  app.eval('progSave(0, 5, "Velho")');
+  const velho = app.eval('progFile(0, 5).loadAsString()');
+  cfg.discoCheio = true;
+  app.eval('progSave(0, 5, "Novo")');
+  ok(app.eval('progFile(0, 5).isFile()') && app.eval('progFile(0, 5).loadAsString()') === velho && app.eval('PROG_NAMES.o["A06"]') === 'Velho', 'gravar por cima sem conseguir deixa o programa antigo');
+  ok(!app.eval('progFile(0, 5).getParentDirectory().getChildFile("A06.preset.bak").isFile()'), 'a cópia .bak não fica sobrando');
+  cfg.discoCheio = false;
+  app.eval('progSave(0, 5, "Novo")');
+  ok(app.eval('PROG_NAMES.o["A06"]') === 'Novo' && !app.eval('progFile(0, 5).getParentDirectory().getChildFile("A06.preset.bak").isFile()'), 'gravar por cima com o disco bom troca o programa e não deixa .bak');
+  cfg.discoCheio = true;
   importar(app, progs.length);
   ok(app.eval('KV_TELA_RAW["Screen_1_L6"]').includes('NAO foram gravados'), 'a importação avisa quando não gravou');
 

@@ -135,7 +135,9 @@ fn main() {
         ("synth: filtro LP24 (saída com tanh)", vec![("FilterOn", 1.0), ("FilterType", 1.0), ("Cutoff", 6000.0), ("Resonance", 0.8)]),
         ("synth: filtro MS-20 LEVE (1x)", vec![("FilterOn", 1.0), ("FilterType", 7.0), ("Cutoff", 6000.0), ("Resonance", 0.8)]),
         ("synth: filtro MS-20 ALTA (2x)", vec![("FilterOn", 1.0), ("FilterType", 7.0), ("Cutoff", 6000.0), ("Resonance", 0.8), ("SynthFilterQuality", 1.0)]),
+        ("synth: filtro MS-20 FIEL (2x)", vec![("FilterOn", 1.0), ("FilterType", 7.0), ("Cutoff", 6000.0), ("Resonance", 0.8), ("SynthFilterQuality", 2.0)]),
         ("synth: filtro DIODO LEVE (1x)", vec![("FilterOn", 1.0), ("FilterType", 11.0), ("Cutoff", 6000.0), ("Resonance", 0.8)]),
+        ("synth: filtro DIODO FIEL (2x)", vec![("FilterOn", 1.0), ("FilterType", 11.0), ("Cutoff", 6000.0), ("Resonance", 0.8), ("SynthFilterQuality", 2.0)]),
         ("synth: CALOR (SynthWarmth 1, válvula)", vec![("SynthWarmth", 1.0)]),
         ("master: CALOR 1", vec![("MasterWarmth", 1.0)]),
         ("AMP do synth (válvula, drive 1)", vec![("SynthAmpOn", 1.0), ("SynthAmpType", 2.0), ("SynthDrive", 1.0)]),
@@ -183,7 +185,7 @@ fn main() {
     let mut bcases: Vec<(&str, Vec<(&str, f32)>)> = vec![
         ("validação: synth serra (deve bater com a parte A)", { let mut v = only("Synth"); v.extend([("Waveform", 0.0), ("FilterOn", 0.0), ("Analog", 0.0), ("SynthWarmth", 0.0), ("MasterWarmth", 0.0)]); v }),
     ];
-    for (m, n) in [(1.0, "Rhodes Mk1 modelado"), (2.0, "Rhodes Suitcase modelado"), (3.0, "Wurlitzer modelado"), (4.0, "Clavinet modelado"), (5.0, "CP-70 modelado"), (6.0, "CP-80 modelado"), (7.0, "Pianet T modelado")] {
+    for (m, n) in [(1.0, "Rhodes Mk1 modelado"), (2.0, "Rhodes Suitcase modelado"), (3.0, "Wurlitzer modelado"), (4.0, "Clavinet modelado"), (5.0, "CP-70 modelado"), (6.0, "CP-80 modelado"), (7.0, "Pianet T modelado"), (8.0, "piano de cauda modelado"), (9.0, "piano de armário modelado")] {
         let mut v = only("Piano");
         v.extend([("PianoModel", m), ("PianoWarmth", 0.0), ("MasterWarmth", 0.0)]);
         bcases.push((n, v));

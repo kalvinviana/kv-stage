@@ -317,7 +317,56 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     }}
     // sons de fábrica do synth novos na 0.42.0 (Voyager, Sub 37, Taurus, Memorymoog, Polymoog...)
     for (nome, ps) in FABRICA_042 { add(&mut v, nome.to_string(), only("Synth"), ps); }
-    // 0.43.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
+    // piano de cauda e de armário calculados (modelos 8 e 9)
+    for (m, nm) in [(8.0f32, "8"), (9.0, "9")] {
+        add(&mut v, format!("pno_m{nm}"), only("Piano"), &[("PianoModel", m), ("PianoWarmth", 0.5)]);
+        for r in 0..ROTEIROS.len() { add(&mut v, format!("pno_m{nm}_{}", ROTEIROS[r]), only("Piano"), &[("PianoModel", m), rot(r)]); }
+        add(&mut v, format!("real_pno{nm}"), only("Piano"), &[("PianoModel", m), ("Realism", 1.0), rot(7)]);
+        for k in ["EpHardness", "EpBell", "EpPickup", "EpDamper", "EpBeat", "EpSustain"] { for x in [0.0f32, 1.0] {
+            add(&mut v, format!("pno_m{nm}_{}{x}", k[2..].to_lowercase()), only("Piano"), &[("PianoModel", m), (k, x), rot(if k == "EpDamper" { 5 } else { 3 })]);
+        }}
+        add(&mut v, format!("pno_m{nm}_unacorda"), only("Piano"), &[("PianoModel", m), rot(7), (CONTROLES, 16.0)]);
+        add(&mut v, format!("pno_m{nm}_sostenuto"), only("Piano"), &[("PianoModel", m), rot(0), (CONTROLES, 32.0)]);
+    }
+    // Acústicos 2 na cauda e no armário: cordas soltas (STR RES e RESONANCE), tampo, ruído do
+    // pedal e da tecla, com o roteiro do pedal (tem meio pedal) ou o staccato; e a RESONANCE
+    // mudando com o pedal pisado
+    for (m, nm) in [(8.0f32, "8"), (9.0, "9")] {
+        add(&mut v, format!("pno_m{nm}_strres0"), only("Piano"), &[("PianoModel", m), ("PianoStrRes", 0.0), rot(1)]);
+        for (k, r) in [("PianoResonance", 1), ("PianoSoundboard", 3), ("PianoPedalNoise", 1), ("PianoReleaseNoise", 5)] { for x in [0.0f32, 1.0] {
+            add(&mut v, format!("pno_m{nm}_{}{x}", k[5..].to_lowercase()), only("Piano"), &[("PianoModel", m), (k, x), rot(r)]);
+        }}
+        let mut b = only("Piano");
+        b.push(("PianoModel".into(), m));
+        b.push((ROTEIRO.into(), 1.0));
+        for (t, x) in [(0.3f64, 1.0f32), (1.1, 0.0), (1.95, 0.6)] { b.push((format!("PianoResonance@{t:.3}"), x)); }
+        v.push((format!("troca_pno_m{nm}_res"), b));
+    }
+    // Acústicos 3 na cauda e no armário: os temperamentos (e um tom fora do Dó), uma escala do
+    // Scala, a tampa, o microfone, o piano velho e o ajuste nota por nota (volume, afinação e
+    // dureza numa tecla que o roteiro toca; afinação de cordas que ressoam com o pedal)
+    for (m, nm) in [(8.0f32, "8"), (9.0, "9")] {
+        let p = ("PianoModel", m);
+        for t in 1..=6u8 { add(&mut v, format!("pno_m{nm}_temper{t}"), only("Piano"), &[p, ("PianoTemper", f32::from(t)), rot(7)]); }
+        add(&mut v, format!("pno_m{nm}_temper1_tom7"), only("Piano"), &[p, ("PianoTemper", 1.0), ("PianoTemperKey", 7.0), rot(1)]);
+        add(&mut v, format!("pno_m{nm}_scala"), only("Piano"), &[p, ("PianoTemper", 7.0), ("PianoTemperCents1", -10.0), ("PianoTemperCents2", 4.0),
+            ("PianoTemperCents4", -14.0), ("PianoTemperCents6", -12.0), ("PianoTemperCents7", 2.0), ("PianoTemperCents9", -16.0), ("PianoTemperCents11", 10.0), rot(7)]);
+        for x in [0.0f32, 0.5] { add(&mut v, format!("pno_m{nm}_tampa{x}"), only("Piano"), &[p, ("PianoLid", x), rot(3)]); }
+        for x in [1.0f32, 2.0] { add(&mut v, format!("pno_m{nm}_mic{x}"), only("Piano"), &[p, ("PianoMicPos", x), rot(4)]); }
+        for x in [0.5f32, 1.0] { add(&mut v, format!("pno_m{nm}_idade{x}"), only("Piano"), &[p, ("PianoAge", x), rot(1)]); }
+        add(&mut v, format!("pno_m{nm}_nota60"), only("Piano"), &[p, ("PianoNoteDb60", 6.0), ("PianoNoteCents60", 30.0), ("PianoNoteHard60", 1.0), rot(3)]);
+        add(&mut v, format!("pno_m{nm}_nota_cordas"), only("Piano"), &[p, ("PianoNoteCents48", -40.0), ("PianoNoteCents64", 25.0), ("PianoNoteDb36", -6.0), ("PianoNoteHard36", -1.0), rot(1)]);
+        add(&mut v, format!("pno_m{nm}_velho_fechado"), only("Piano"), &[p, ("PianoTemper", 2.0), ("PianoLid", 0.3), ("PianoMicPos", 1.0), ("PianoAge", 0.7), rot(7)]);
+        // temperamento, tampa e idade mudando enquanto o pedal segura as cordas
+        let mut b = only("Piano");
+        b.push(("PianoModel".into(), m));
+        b.push((ROTEIRO.into(), 1.0));
+        for (t, k, x) in [(0.3f64, "PianoTemper", 4.0f32), (0.9, "PianoLid", 0.0), (1.4, "PianoAge", 1.0), (2.1, "PianoTemper", 0.0), (2.2, "PianoMicPos", 2.0)] {
+            b.push((format!("{k}@{t:.3}"), x));
+        }
+        v.push((format!("troca_pno_m{nm}_afinacao"), b));
+    }
+    // 0.53.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
     for (nome, ps) in crate::syx::cenarios() { add(&mut v, nome, only("Synth"), &ps); }
     v
 }
@@ -547,6 +596,71 @@ fn cobertura(v: &mut Vec<(String, Vec<(String, f32)>)>) {
     let mut b = synth_fx(); b.extend(kv(&[("TapeOn", 1.0), ("TapeDrive", 6.0), ("TapeSpeedMode", 1.0), ("TapeMix", 0.5)])); v.push(("cob_fita".into(), b));
     let voc = |xs: &[(&str, f32)]| { let mut b = so("Synth"); b.extend(kv(&[("VocOn", 1.0), ("VocBands", 20.0)])); b.extend(kv(xs)); b };
     v.push(("cob_vocoder_vogais".into(), voc(&[("VocVowel", 0.8), ("VocFormant", 0.5), ("VocMix", 0.6)])));
+
+    // --- filtros de época com acordes cheios (0.43.0: todas as vozes juntas em SIMD), em LEVE e ALTA,
+    // com ressonância alta e DRIVE, e alguns na SOBREAMOSTRAGEM MÁXIMA
+    let epoca = [(5, "sem"), (6, "ir3109"), (7, "ms20"), (8, "cs80"), (9, "ssm"), (10, "cem"), (11, "diodo"), (12, "arp"), (13, "digital")];
+    for (t, nome) in epoca {
+        for (q, qn) in [(0.0, "leve"), (1.0, "alta")] {
+            let mut b = so("Synth");
+            b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", q), ("Resonance", 0.85), ("Cutoff", 1400.0), ("FilterEnv", 0.6), ("FilterDrive", 0.5), ("SynthPolyphony", 16.0)]));
+            b.push(rot(7));
+            v.push((format!("cob_epoca_{nome}_{qn}"), b));
+        }
+    }
+    for (t, nome) in [(6, "ir3109"), (8, "cs80"), (11, "diodo")] {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 1.0), ("OversampleMode", 2.0), ("Resonance", 0.95), ("Cutoff", 900.0), ("FilterEnv", 0.8), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_alta_maxima"), b));
+    }
+    // --- qualidade FIEL (0.46.0): os mesmos acordes, com a saturação dentro do laço; mais 3 na
+    // SOBREAMOSTRAGEM MÁXIMA e 2 bem fortes, onde a FIEL mais se afasta da ALTA
+    for (t, nome) in epoca {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 2.0), ("Resonance", 0.85), ("Cutoff", 1400.0), ("FilterEnv", 0.6), ("FilterDrive", 0.5), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_fiel"), b));
+    }
+    for (t, nome) in [(6, "ir3109"), (8, "cs80"), (11, "diodo")] {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 2.0), ("OversampleMode", 2.0), ("Resonance", 0.95), ("Cutoff", 900.0), ("FilterEnv", 0.8), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_fiel_maxima"), b));
+    }
+    for (t, nome) in [(7, "ms20"), (9, "ssm")] {
+        let mut b = so("Synth");
+        b.extend(kv(&[("FilterType", t as f32), ("SynthFilterQuality", 2.0), ("Resonance", 1.0), ("Cutoff", 600.0), ("FilterEnv", 0.9), ("FilterDrive", 1.0), ("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_epoca_{nome}_fiel_forte"), b));
+    }
+    // --- TOLERÂNCIA DAS VOZES (0.47.0): cada placa de voz com a sua diferença de afinação, corte,
+    // tempo de envelope e volume; nos acordes (cada nota numa placa), com e sem o resto que muda
+    // por nota (ANALOG, REALISMO), nos filtros de época FIEL, num motor que não é o ANALOG, em
+    // envelopes lentos (onde a diferença de tempo aparece) e no MONO (uma placa só)
+    let tol: [(&str, &[(&str, f32)]); 9] = [
+        ("meia", &[("SynthVoiceTolerance", 0.5)]),
+        ("cheia", &[("SynthVoiceTolerance", 1.0), ("FilterEnv", 0.6), ("Cutoff", 900.0)]),
+        ("sem_analog", &[("SynthVoiceTolerance", 1.0), ("Analog", 0.0)]),
+        ("realismo", &[("SynthVoiceTolerance", 0.8), ("Realism", 0.7)]),
+        ("epoca_fiel", &[("SynthVoiceTolerance", 1.0), ("FilterType", 6.0), ("SynthFilterQuality", 2.0), ("Resonance", 0.85), ("FilterEnv", 0.6)]),
+        ("maxima", &[("SynthVoiceTolerance", 1.0), ("OversampleMode", 2.0), ("FilterType", 2.0), ("Resonance", 0.7)]),
+        ("motor_fm", &[("SynthVoiceTolerance", 1.0), ("OscMode", 2.0)]),
+        ("envelope_lento", &[("SynthVoiceTolerance", 1.0), ("Attack", 0.8), ("Decay", 1.2), ("Sustain", 0.4), ("Release", 1.5), ("FilterEnv", 0.7), ("Cutoff", 600.0)]),
+        ("mono", &[("SynthVoiceTolerance", 1.0), ("VoiceMode", 1.0), ("Glide", 0.1)]),
+    ];
+    for (nome, xs) in tol {
+        let mut b = so("Synth");
+        b.extend(kv(xs));
+        b.extend(kv(&[("SynthPolyphony", 16.0)]));
+        b.push(rot(7));
+        v.push((format!("cob_tol_{nome}"), b));
+    }
+    // as camadas B, C e D seguem a mesma TOLERÂNCIA (a camada B sozinha)
+    let mut b = so("Synth");
+    b.extend(kv(&[("SynthVoiceTolerance", 1.0), ("SynthLayerAOn", 0.0), ("SynthLayerBOn", 1.0), ("SynBFilterEnv", 0.6), ("SynthPolyphony", 16.0)]));
+    b.push(rot(7));
+    v.push(("cob_tol_camada_b".into(), b));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -620,7 +734,7 @@ pub fn eventos_do(params: &[(String, f32)], rot: usize, sr: usize) -> Vec<(usize
 }
 
 /// Os controles do pseudoparâmetro "Controles" (máscara: 1 roda, 2 aftertouch, 4 expressão,
-/// 8 bend), em rampas de 0,2 a 2,4 s, a cada 40 ms: cada um sobe até o fim e volta, em
+/// 8 bend, 16 una corda, 32 sostenuto), em rampas de 0,2 a 2,4 s, a cada 40 ms: cada um sobe até o fim e volta, em
 /// tempos diferentes, e termina em repouso (roda, aftertouch e bend em 0, expressão no máximo).
 pub fn controles(mask: u32, sr: usize) -> Vec<(usize, Evento)> {
     let s = |seg: f64| (seg * sr as f64).round() as usize;
@@ -637,6 +751,10 @@ pub fn controles(mask: u32, sr: usize) -> Vec<(usize, Evento)> {
         if mask & 4 != 0 { v.push((s(t), Evento::Cc(11, cc(1.0 - 0.8 * rampa(t, 0.2, 1.2, 2.4))))); }
         if mask & 8 != 0 { v.push((s(t), Evento::Bend((rampa(t, 0.4, 1.0, 2.0) * 0.5) as f32))); }
     }
+    // 16: una corda pisado de 0,1 a 2,4 s; 32: sostenuto pisado em 0,5 s (prende o que está
+    // soando) e solto em 2,4 s
+    if mask & 16 != 0 { v.push((s(0.1), Evento::Cc(67, 127))); v.push((s(2.4), Evento::Cc(67, 0))); }
+    if mask & 32 != 0 { v.push((s(0.5), Evento::Cc(66, 127))); v.push((s(2.4), Evento::Cc(66, 0))); }
     v
 }
 

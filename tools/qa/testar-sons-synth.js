@@ -9,7 +9,7 @@ const { execFileSync } = require('child_process');
 const SIM = path.join(__dirname, '../../layout/boutique-tela/codigo/sim-telas.js');
 
 const rs0 = () => fs.readFileSync(path.join(__dirname, '../kv-nord/src/cenarios.rs'), 'utf8');
-module.exports = async ({ disco, recomecar, passar }) => {
+module.exports = async ({ cfg, disco, recomecar, passar }) => {
   let erros = 0, casos = 0;
   const ok = (certo, nome) => { casos++; if (!certo) { erros++; console.log('  ERRO: ' + nome); } };
   const app = recomecar();
@@ -83,10 +83,40 @@ module.exports = async ({ disco, recomecar, passar }) => {
   // GRAVAR SOM guarda o instrumento
   app.eval(`applySound("syn", ${idx('Taurus Tuba')}); saveUserSound("syn")`);
   ok(app.eval('SOUND_USER.syn[SOUND_USER.syn.length - 1].i') == 'TAURUS', 'GRAVAR SOM guarda o instrumento');
+  // GRAVAR SOM e APAGAR SOM com outra camada usando um som do usuário
+  app.eval('SOUND_USER.syn = []; SOUND_FILE.syn.writeObject({lista: []}); LAYER.syn = 0');
+  app.eval('saveUserSound("syn"); saveUserSound("syn")');
+  ok(j('SOUND_USER.syn.map(function (s) { return s.nome; })').join('|') == 'Meu synth 1|Meu synth 2', 'GRAVAR SOM numera Meu synth 1, 2');
+  const nf = app.eval('soundList("syn").length');
+  app.eval(`LAYER.syn = 1; applySound("syn", ${nf + 1}); LAYER.syn = 0; applySound("syn", ${nf})`);
+  ok(app.eval('soundAt("syn", NAMES.synIdx[1]).nome') == 'Meu synth 2', 'a camada B está no Meu synth 2');
+  app.eval('editPage = "synth"; onSoundDel(null, 1)');
+  ok(app.eval('SOUND_USER.syn.length') == 2 && app.eval('EditPanel.data.info').includes('de novo'), 'APAGAR SOM pede confirmação no primeiro toque');
+  app.eval('onSoundDel(null, 1)');
+  ok(j('SOUND_USER.syn.map(function (s) { return s.nome; })').join('|') == 'Meu synth 2' && app.eval('EditPanel.data.info') == 'Som apagado', 'o segundo toque apaga');
+  ok(app.eval('soundAt("syn", NAMES.synIdx[1]).nome') == 'Meu synth 2', 'a camada B continua no Meu synth 2 depois de apagar o som de antes dele');
+  ok(!JSON.parse(disco['C:/KV/KVStage/kvnord/synth-sons.json']).lista.some((s) => s.nome == 'Meu synth 1'), 'o som apagado sai do disco');
+  app.eval('saveUserSound("syn")');
+  ok(app.eval('SOUND_USER.syn[SOUND_USER.syn.length - 1].nome') == 'Meu synth 3', 'o nome do som novo não repete o de um som que já existe');
+  app.eval(`LAYER.syn = 0; applySound("syn", ${nf}); onSoundDel(null, 1); applySound("syn", ${nf + 1}); onSoundDel(null, 1)`);
+  ok(app.eval('SOUND_USER.syn.length') == 2, 'confirmar em outro som não apaga');
+  app.eval('applySound("syn", 0); onSoundDel(null, 1)');
+  ok(app.eval('EditPanel.data.info').includes('fabrica'), 'som de fábrica não se apaga');
+  // disco que não grava: o som não entra em Meus sons e a tela avisa
+  const nAntes = app.eval('SOUND_USER.syn.length');
+  cfg.gravarFalha = true;
+  app.eval('onSoundSave(null, 1)');
+  ok(app.eval('SOUND_USER.syn.length') == nAntes && app.eval('EditPanel.data.info').includes('NAO GRAVOU'), 'GRAVAR SOM avisa quando não gravou');
+  app.eval(`applySound("syn", ${nf}); onSoundDel(null, 1); onSoundDel(null, 1)`);
+  ok(app.eval('SOUND_USER.syn.length') == nAntes && app.eval('EditPanel.data.info').includes('NAO APAGOU'), 'APAGAR SOM avisa quando não gravou e o som fica');
+  cfg.gravarFalha = false;
+  // DESFAZER da BOUTIQUE guarda as últimas 200 mexidas e não cresce sem fim
+  app.eval('BQ.undo.clear(); for (var q = 0; q < 250; q++) bqSet("Resonance", (q % 50) / 100 + 0.01)');
+  ok(app.eval('BQ.undo.length') == 200, `DESFAZER fica com as últimas 200 (${app.eval('BQ.undo.length')})`);
   // nome com barra vira nome de arquivo
   ok(app.eval('synFileName("Mono/Poly: A")') == 'Mono-Poly- A', 'nome de arquivo sem caracteres proibidos');
 
-  // .syx (0.43.0): IMPORTAR pede ao motor, que responde em kvnord\\syx.json com o token
+  // .syx (0.53.0): IMPORTAR pede ao motor, que responde em kvnord\\syx.json com o token
   const PEDIDO = 'C:/KV/KVStage/kvnord/piano.txt', RESP = 'C:/KV/KVStage/kvnord/syx.json';
   const resposta = fs.readFileSync(path.join(__dirname, 'dados/syx-resposta.json'), 'utf8');
   const nu2 = app.eval('SOUND_USER.syn.length');

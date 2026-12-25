@@ -1,4 +1,4 @@
-//! Sons de synth em `.syx` de outros instrumentos (0.43.0).
+//! Sons de synth em `.syx` de outros instrumentos (0.53.0).
 //!
 //! - Roland Juno-106 (e o DCO-106 e outros clones): mensagem de um som só,
 //!   `F0 41 30|31 0n pp d0..d15 sw1 sw2 F7` (16 controles de 0 a 127 e duas chaves).

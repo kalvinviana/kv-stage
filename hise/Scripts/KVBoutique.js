@@ -52,7 +52,8 @@ const var BQ = {
 	pnoAcu: -1, busca: "", buscaRes: [], msg: "", msgT: 0, cpu: 0.0,
 	lab: {}, unit: {}, inGrey: false, palco: false, pop: "", popTitle: "", chain: 2,
 	labAll: {}, where: {}, pageParams: [], sum: 0.0, irTop: 0,
-	arp: false, arpAba: 0, arpPasso: -1, arpClip: [], arpG: {}, arpPag: 0, arpGer: 0, arpGro: 0, arpTrava: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], grupo: 0, my: 0, mdbl: false
+	arp: false, arpAba: 0, arpPasso: -1, arpClip: [], arpG: {}, arpPag: 0, arpGer: 0, arpGro: 0, arpTrava: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], grupo: 0, my: 0, mdbl: false,
+	scala: ""
 };
 const var BQ_VERSAO = Engine.getVersion();
 // ---------- ao vivo: o que o motor manda para a tela (o desenho está no fim do arquivo) ----------
@@ -213,6 +214,12 @@ inline function bqTier(p)
 	if (!bqHas(p) || !isDefined(KVP_TIER)) return 2;
 	return KVP_TIER[KVP[layerName(p)]];
 }
+// guarda uma mexida para DESFAZER; as mais velhas saem depois de 200 (não cresce sem fim)
+inline function bqUndoAdd(e)
+{
+	BQ.undo.push(e);
+	while (BQ.undo.length > 200) BQ.undo.removeElement(0);
+}
 // muda um ajuste guardando para DESFAZER (o nome completo, com a camada)
 inline function bqSet(p, v)
 {
@@ -220,8 +227,7 @@ inline function bqSet(p, v)
 	local old = kvGet(p);
 	if (!isDefined(KVP[full])) return;
 	if (old == v) return;
-	BQ.undo.push([full, old, v]);
-	if (BQ.undo.length > 200) BQ.undo.remove(BQ.undo[0]);
+	bqUndoAdd([full, old, v]);
 	BQ.redo.clear();
 	kvSet(p, v);
 	// MONO e GRAVE MONO: valem para todos os programas e voltam ao abrir (settings.json)
@@ -281,13 +287,13 @@ inline function bqFmt(v, u)
 }
 // listas dos seletores: as do painel (LISTS) e as daqui
 const var BQL = {
-	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET"],
+	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET", "CAUDA", "ARMARIO"],
 	osc2: ["SERRA", "PULSO", "TRI", "SENO", "ANEL"],
 	prio: ["ULTIMA", "GRAVE", "AGUDA"],
 	glide: ["SEMPRE", "LIGADO"],
 	charw: ["VALVULA", "FITA", "TRAFO"],
 	os: ["DESL", "ECO", "MAX"],
-	qual: ["LEVE", "ALTA"],
+	qual: ["LEVE", "ALTA", "FIEL"],
 	vocsrc: ["VOGAIS", "MIC"],
 	micin: ["1+2", "SO 1", "SO 2"],
 	clavp: ["AD", "AC", "BC", "BD"],
@@ -310,7 +316,9 @@ const var BQL = {
 	cab: ["DESL", "SUITCASE", "BRIT 30W", "AMERICANO", "DUO", "COMBO", "PA"],
 	mic: ["LINHA", "DINAMICO", "CONDENS.", "FITA"],
 	revcol: ["NORMAL", "CLARO", "ESCURO", "EXTRA"],
-	onoff: ["OFF", "ON"]
+	onoff: ["OFF", "ON"],
+	temper: ["IGUAL", "WERCKMEISTER III", "VALLOTTI", "KIRNBERGER III", "MESOTONICO", "JUSTA", "PITAGORICA", "SCALA (.SCL)"],
+	pmic: ["DE QUEM TOCA", "DA PLATEIA", "PERTO DAS CORDAS"]
 };
 inline function bqList(name)
 {
@@ -1144,6 +1152,9 @@ const var BQI_FENV = [["FEnvOn", "ENV PROPRIO", "b"], ["FEnvAttack", "ATTACK", "
 	["FEnvRelease", "RELEASE", "tm"], ["FEnvInvertOn", "INVERTIDO", "b"]];
 const var BQI_VOZ = [["VoiceMode", "MODO DE VOZ", "L:voice"], ["Unison", "UNISON", "L:unison"], ["UniDetune", "DETUNE", "cents"], ["Glide", "GLIDE", "tm"],
 	["GlideMode", "GLIDE SO LIGADO", "b"], ["NotePrioMode", "PRIORIDADE", "L:prio"]];
+// o mesmo, com a TOLERANCIA DAS VOZES (cada placa de voz com a sua diferença), quando existe
+const var BQI_VOZ_T = [["VoiceMode", "MODO DE VOZ", "L:voice"], ["Unison", "UNISON", "L:unison"], ["UniDetune", "DETUNE", "cents"], ["Glide", "GLIDE", "tm"],
+	["GlideMode", "GLIDE SO LIGADO", "b"], ["NotePrioMode", "PRIORIDADE", "L:prio"], ["SynthVoiceTolerance", "TOLERANCIA VOZES", "pct"]];
 const var BQI_OSC2 = [["Osc2Level", "OSC 2 NIVEL", "pct"], ["Osc2Waveform", "OSC 2 FORMA", "L:osc2"], ["Osc2Pitch", "OSC 2 SEMITONS", "semi"],
 	["Osc2Detune", "OSC 2 FINO", "cent"], ["SubLevel", "SUB OSC", "pct"], ["NoiseLevel", "RUIDO", "pct"]];
 const var BQI_RING = [["RingDepth", "ANEL", "pct"], ["RingSpeed", "VELOCIDADE", "hz"], ["RingEnv", "ENV NO ANEL", "pctb"]];
@@ -1642,7 +1653,7 @@ inline function bqPageSynthSom(g)
 	bl.push(["FILTRO 1", BQI_FILT, {}, "", 0]);
 	bl.push(["ENVELOPE DO VOLUME", BQI_ENV, {}, "", 0]);
 	bl.push(["ENVELOPE DO FILTRO", BQI_FENV, {}, "", 0]);
-	bl.push(["VOZ E UNISON", BQI_VOZ, {}, "", 0]);
+	bl.push(["VOZ E UNISON", bqHas("SynthVoiceTolerance") ? BQI_VOZ_T : BQI_VOZ, {}, "", 0]);
 	bl.push(["QUALIDADE", [["SynthFilterQuality", "FILTRO", "L:qual"], ["OversampleMode", "SOBRE- AMOSTRAGEM", "L:os"]], {}, "", 0]);
 	bl.push(["EXTRAS", [], {}, "extras", 360]);
 	bl.push(["ROTEAMENTO", [], {}, "route", 330]);
@@ -1856,7 +1867,7 @@ inline function ardGuarda(foto)
 	for (i = 0; i < foto.length; i++)
 	{
 		n = ardNome(i);
-		if (kvGet(n) != foto[i]) BQ.undo.push([layerName(n), foto[i], kvGet(n), BQ.grupo]);
+		if (kvGet(n) != foto[i]) bqUndoAdd([layerName(n), foto[i], kvGet(n), BQ.grupo]);
 	}
 	BQ.redo.clear();
 	KVState.setValue(kvValues);
@@ -2488,7 +2499,7 @@ inline function bqPageSaida(g)
 // ---------- PIANO ----------
 const var BQ_PMODELS = [["PIANO", "acustico"], ["RHODES", "piano eletrico"], ["SUITCASE", "piano eletrico"], ["WURLI", "piano eletrico"],
 	["CLAVINET", "blocos do D6"], ["CP-70", "piano eletrico"], ["CP-80", "piano eletrico"],
-	["PIANET", "palhetas do T"]];
+	["PIANET", "palhetas do T"], ["CAUDA", "acustico calculado"], ["ARMARIO", "acustico calculado"]];
 inline function bqPagePiano(g)
 {
 	local m = Math.round(bqGet("PianoModel"));
@@ -2513,7 +2524,9 @@ inline function bqPagePiano(g)
 	local all = [sec, sol, cal];
 	bqHeader(g, ["A", "B"], LAYER.pno, "pno", "",
 		m == 0 ? "Piano acustico: so os blocos dele. Rhodes, Wurli e CP mostram PIANO ELETRICO; Clavinet mostra o D6." :
-		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." : "Piano eletrico modelado: o timbre do martelo, do captador e do sino."));
+		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." :
+		(m >= 8 ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone; RESSONANCIA = cordas soltas e duplex, TAMPO = madeira; abaixo, temperamento, tampa e cada tecla." :
+		"Piano eletrico modelado: o timbre do martelo, do captador e do sino.")));
 	bl.push(["SECAO", sec, {}, "", 0]);
 	if (m == 0)
 	{
@@ -2537,10 +2550,29 @@ inline function bqPagePiano(g)
 		// ANO / MODELO da família (o CP-70/80 já são dois modelos na lista)
 		if (m == 1 || m == 2) ep.insert(0, ["RhodesVariant", "ANO / MODELO", "L:rhvar"]);
 		if (m == 3) ep.insert(0, ["WurliVariant", "MODELO", "L:wuvar"]);
-		bl.push(["PIANO ELETRICO", ep, {}, "", 0]);
+		bl.push([m >= 8 ? "PIANO ACUSTICO" : "PIANO ELETRICO", ep, {}, "", 0]);
 		bl.push(["SOLTURA", sol, {}, "", 0]);
 		bl.push(["CALOR", cal, {}, "", 0]);
 		all = [sec, ep, sol, cal];
+		if (m >= 8)
+		{
+			// cauda e armário calculados: cordas soltas que ressoam, duplex, tampo e ruído do pedal
+			local ac = [toq[3], cor[0], cor[1], toq[5]];
+			bl.push(["CORDAS E TAMPO", ac, {}, "", 0]);
+			all = [sec, ep, sol, cal, ac];
+			// temperamento (ou uma escala .scl), tampa, microfone e idade; e a tecla escolhida, nota por nota
+			if (bqHas("PianoTemper"))
+			{
+				local nk = Math.round(bqGet("PianoNoteKey"));
+				local af = [["PianoTemper", "TEMPERAMENTO", "L:temper"], ["PianoTemperKey", "TOM", "L:arptom"], ["PianoLid", "TAMPA", "pct"],
+					["PianoMicPos", "MICROFONE", "L:pmic"], ["PianoAge", "NOVO A VELHO", "pct"]];
+				local nt = [["PianoNoteKey", "TECLA", "nota"], ["PianoNoteDb" + nk, "VOLUME", "dbr"], ["PianoNoteCents" + nk, "AFINACAO", "cent"],
+					["PianoNoteHard" + nk, "DUREZA", "pctb"]];
+				bl.push(["AFINACAO, TAMPA E MICROFONE", af, {}, "", 0]);
+				bl.push(["NOTA POR NOTA", nt, {}, "", 0]);
+				all = [sec, ep, sol, cal, ac, af, nt];
+			}
+		}
 	}
 	plan = bqPlan(bl, x0, BQG.x1, bqAvail(44), 150, 420);
 	bqVizTouch(g, x0, y, vw, BQG.vz, "CURVA DE TOQUE (TOUCH)");
@@ -2548,8 +2580,18 @@ inline function bqPagePiano(g)
 	bqPlanDraw(g, plan, y + BQG.vz + 10);
 	y = BQG.h - 46 - 34;
 	bqBlock(g, x0, y, "CAMADAS A / B (volumes)", [], 0, {collapsed: true, w: 440, key: "pnolay", note: "CLIQUE PARA ABRIR"});
-	bqBlock(g, x0 + 450, y, "MICROFONES E CAMADAS DE FORCA DA AMOSTRA", [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});
-	bqGrey(g, x0 + 450, y, BQG.x1, y + 34, "EM DESENVOLVIMENTO");
+	if (m >= 8 && bqHas("PianoTemper"))
+	{
+		// escala do Scala (.scl, 12 notas): vira o temperamento SCALA
+		bqBlock(g, x0 + 450, y, "ESCALA .SCL: " + (BQ.scala != "" ? BQ.scala : "NENHUMA ABERTA"), [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});
+		local tw = bqTag(g, BQG.x1 - 10, y + 8, "ABRIR .SCL", BQC.acc, true);
+		bqHit(BQG.x1 - 10 - tw, y + 4, BQG.x1 - 10, y + 30, "scala", 0, 0);
+	}
+	else
+	{
+		bqBlock(g, x0 + 450, y, "MICROFONES E CAMADAS DE FORCA DA AMOSTRA", [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});
+		bqGrey(g, x0 + 450, y, BQG.x1, y + 34, "EM DESENVOLVIMENTO");
+	}
 	bqTierPanel(g, "MACROS · PIANO " + ["A", "B"][LAYER.pno] + " (" + bqMacros(all).length + "/8)", bqMacros(all), bqCount(all));
 }
 
@@ -2947,10 +2989,93 @@ inline function bqModelo(p, v, sec)
 	kvSet(p, v);
 	if (sec == "Piano" || LAYER.org == 0) irRecall(sec);
 	for (i = 0; i < 3; i++)
-		if (kvGet(ps[i]) != o[i]) BQ.undo.push([layerName(ps[i]), o[i], kvGet(ps[i]), BQ.grupo]);
+		if (kvGet(ps[i]) != o[i]) bqUndoAdd([layerName(ps[i]), o[i], kvGet(ps[i]), BQ.grupo]);
 	BQ.redo.clear();
 	bqAfterChange();
 }
+// ---------- escala do Scala (.scl) para a cauda e o armário ----------
+// número escrito no .scl ("701.955", "-3.5", "100."): só com parseInt, que o HISE tem
+inline function scalaNum(t)
+{
+	local s = t.trim();
+	local neg = s.indexOf("-") == 0;
+	local p = 0;
+	local a = "";
+	local b = "";
+	local r = 0.0;
+	if (neg || s.indexOf("+") == 0) s = s.substring(1, s.length);
+	p = s.indexOf(".");
+	a = p >= 0 ? s.substring(0, p) : s;
+	b = p >= 0 ? s.substring(p + 1, s.length) : "";
+	r = a.length > 0 ? parseInt(a) : 0;
+	if (b.length > 0) r += parseInt(b) / Math.pow(10, b.length);
+	return neg ? -r : r;
+}
+// lê um .scl: {ok, d} com os 12 desvios (cents, do Dó ao Si, contra o temperamento igual),
+// ou {ok: false, msg} com o motivo de não servir
+inline function scalaLer(txt)
+{
+	local ls = txt.split("\n");
+	local i = 0;
+	local l = "";
+	local k = -1;
+	local n = 0;
+	local c = 0.0;
+	local q = [];
+	local d = [0.0];
+	for (i = 0; i < ls.length; i++)
+	{
+		l = ls[i].trim();
+		if (l.indexOf("!") == 0) continue;
+		k++;
+		if (k == 0) continue;
+		// primeira palavra da linha (o resto pode ser comentário)
+		if (l.indexOf(" ") > 0) l = l.substring(0, l.indexOf(" "));
+		if (l.indexOf("\t") > 0) l = l.substring(0, l.indexOf("\t"));
+		if (k == 1)
+		{
+			n = parseInt(l);
+			if (n != 12) return {ok: false, msg: "o arquivo tem " + n + " notas; so escalas de 12 notas servem no piano"};
+			continue;
+		}
+		if (l == "") continue;
+		if (l.indexOf(".") >= 0) c = scalaNum(l);
+		else
+		{
+			q = l.split("/");
+			if (scalaNum(q[0]) <= 0 || (q.length > 1 && scalaNum(q[1]) <= 0)) return {ok: false, msg: "um intervalo do arquivo nao e um numero"};
+			c = 1200 * Math.log(scalaNum(q[0]) / (q.length > 1 ? scalaNum(q[1]) : 1)) / Math.log(2);
+		}
+		if (d.length < 12) d.push(c - 100 * d.length);
+		else if (Math.abs(c - 1200) > 0.5) return {ok: false, msg: "a escala nao fecha na oitava"};
+	}
+	if (n != 12 || d.length != 12) return {ok: false, msg: "o arquivo tem " + n + " notas; so escalas de 12 notas servem no piano"};
+	for (i = 0; i < 12; i++) if (Math.abs(d[i]) > 100) return {ok: false, msg: "uma nota sai mais de 100 cents do temperamento igual"};
+	return {ok: true, d: d};
+}
+// põe a escala no temperamento SCALA (com desfazer, como qualquer ajuste)
+inline function scalaAplica(txt, nome)
+{
+	local r = scalaLer(txt);
+	local i = 0;
+	if (!r.ok) { bqMsg("ESCALA .SCL: " + r.msg + "."); return false; }
+	for (i = 0; i < 12; i++) bqSet("PianoTemperCents" + i, Math.round(r.d[i] * 100) / 100);
+	bqSet("PianoTemper", 7);
+	BQ.scala = nome.toUpperCase();
+	bqAfterChange();
+	bqMsg("ESCALA .SCL: " + nome + " aberta no temperamento SCALA.");
+	return true;
+}
+inline function bqScalaAbre()
+{
+	FileSystem.browse(FileSystem.getFolder(FileSystem.UserHome), false, "*.scl", function(f)
+	{
+		if (!isDefined(f) || !f.isFile()) return;
+		scalaAplica(f.loadAsString(), f.toString(1));
+		BqPanel.repaint();
+	});
+}
+
 // piano: modelo 0 = o piano da biblioteca (o último acústico, ou o primeiro da lista), 1..6 =
 // modelagens. Vale sempre para a camada A: a B só toca pianos de amostras
 inline function bqPianoModel(m)
@@ -3112,6 +3237,7 @@ inline function bqClick(h, x)
 	if (t.indexOf("ar") == 0 && t.length == 3) { ardClick(t, a, b, x); return; }
 	if (t == "motor") { bqSet("OscMode", a); bqAfterChange(); return; }
 	if (t == "pmodel") { bqPianoModel(a); return; }
+	if (t == "scala") { bqScalaAbre(); return; }
 	if (t == "omodel") { bqModelo("OrganModel", a, "Organ"); return; }
 	if (t == "chain") { BQ.fxChain = a; return; }
 	if (t == "amsec") { BQ.amSec = a; return; }
@@ -3145,8 +3271,8 @@ inline function bqClick(h, x)
 	if (t == "def") { if (bqHas(BQ.sel.p)) { bqSet(BQ.sel.p, bqRange(BQ.sel.p)[2]); bqAfterChange(); } return; }
 	if (t == "save")
 	{
-		if (BQ.tab >= 2 && BQ.tab <= 4) { saveUserSound("syn"); bqMsg("Gravado como " + NAMES.syn[LAYER.syn] + "."); }
-		else if (BQ.tab == 1) { saveUserSound("org"); bqMsg("Gravado como " + NAMES.org[LAYER.org] + "."); }
+		if (BQ.tab >= 2 && BQ.tab <= 4) { if (saveUserSound("syn")) bqMsg("Gravado como " + NAMES.syn[LAYER.syn] + "."); else bqMsg("Nao gravou: confira o disco."); }
+		else if (BQ.tab == 1) { if (saveUserSound("org")) bqMsg("Gravado como " + NAMES.org[LAYER.org] + "."); else bqMsg("Nao gravou: confira o disco."); }
 		else bqMsg("Gravar som: so no synth e no orgao. Para o resto, SALVAR NO PROGRAMA.");
 		return;
 	}
@@ -3250,7 +3376,7 @@ BqPanel.setMouseCallback(function(event)
 		if (d.p != "" && bqGet(d.p) != d.v0)
 		{
 			full = layerName(d.p);
-			BQ.undo.push([full, d.v0, bqGet(d.p)]);
+			bqUndoAdd([full, d.v0, bqGet(d.p)]);
 			BQ.redo.clear();
 			bqAfterChange();
 		}

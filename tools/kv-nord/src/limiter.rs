@@ -32,14 +32,26 @@ impl PeakGuard {
         self.gain = 1.0;
     }
 
-    pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+    /// Devolve quantas amostras não eram número (NaN ou infinito) e saíram como silêncio.
+    pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> u32 {
         let mut g = self.gain;
-        // caminho rápido: nada perto do limite e o ganho já está em 1 (o caso de sempre)
+        // caminho rápido: nada perto do limite e o ganho já está em 1 (o caso de sempre). Um NaN
+        // falha a comparação e cai no caminho de baixo, que o troca por silêncio.
         if g == 1.0 && l.iter().chain(r.iter()).all(|x| x.abs() <= THRESHOLD) {
-            return;
+            return 0;
         }
         let (att, rel) = (self.att, self.rel);
+        let mut ruins = 0u32;
         for i in 0..l.len().min(r.len()) {
+            // NaN ou infinito nunca chega na placa de som (antes o NaN passava direto)
+            if !l[i].is_finite() {
+                l[i] = 0.0;
+                ruins += 1;
+            }
+            if !r[i].is_finite() {
+                r[i] = 0.0;
+                ruins += 1;
+            }
             let p = l[i].abs().max(r[i].abs());
             let want = if p > THRESHOLD { THRESHOLD / p } else { 1.0 };
             g = if want < g { want + (g - want) * att } else { want + (g - want) * rel };
@@ -56,8 +68,9 @@ impl PeakGuard {
                 r[i] = soft_ceiling(r[i]);
             }
         }
-        // NaN não entra no ganho (o motor já zera vozes com erro), mas por garantia
+        // por garantia: o ganho nunca guarda um NaN
         self.gain = if g.is_finite() { g } else { 1.0 };
+        ruins
     }
 }
 
@@ -166,5 +179,30 @@ mod tests {
             println!("{f} Hz +{reforco_db} dB: distorcao {d:.1} dB");
             assert!(d < teto, "{f} Hz +{reforco_db} dB: {d:.1} dB");
         }
+    }
+
+    /// Um NaN ou infinito no meio do bloco sai como silêncio; o resto do bloco sai igual ao de
+    /// um bloco sem ele.
+    #[test]
+    fn nan_e_infinito_saem_como_silencio() {
+        let base: Vec<f32> = (0..256).map(|i| 0.5 * (i as f32 * 0.05).sin()).collect();
+        let mut p0 = PeakGuard::new(SR as f32);
+        let (mut l0, mut r0) = (base.clone(), base.clone());
+        assert_eq!(p0.process(&mut l0, &mut r0), 0);
+        let mut p = PeakGuard::new(SR as f32);
+        let (mut l, mut r) = (base.clone(), base.clone());
+        l[10] = f32::NAN;
+        r[20] = f32::INFINITY;
+        l[30] = f32::NEG_INFINITY;
+        assert_eq!(p.process(&mut l, &mut r), 3);
+        assert!(l.iter().chain(&r).all(|x| x.is_finite()));
+        assert_eq!((l[10], r[20], l[30]), (0.0, 0.0, 0.0));
+        for i in (0..256).filter(|&i| i != 10 && i != 30) {
+            assert_eq!(l[i].to_bits(), l0[i].to_bits(), "amostra {i}");
+        }
+        for i in (0..256).filter(|&i| i != 20) {
+            assert_eq!(r[i].to_bits(), r0[i].to_bits(), "amostra {i}");
+        }
+        assert_eq!(p.gain(), 1.0);
     }
 }

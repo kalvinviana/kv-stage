@@ -189,3 +189,121 @@ fn backup_zip_estragado_nao_derruba() {
     conferir(falhas);
     assert!(!falhas_scan, "o catálogo deu pânico com backups estragados na pasta");
 }
+
+/// Um FLAC pequeno e válido, mono, 16 bits, um quadro sem compressão (VERBATIM). `total` é o
+/// número de amostras que o cabeçalho promete (o certo é `sinal.len()`).
+pub(crate) fn flac_pequeno(sinal: &[i16], total: u64) -> Vec<u8> {
+    fn crc8(b: &[u8]) -> u8 {
+        let mut c = 0u8;
+        for &x in b {
+            c ^= x;
+            for _ in 0..8 {
+                c = if c & 0x80 != 0 { (c << 1) ^ 0x07 } else { c << 1 };
+            }
+        }
+        c
+    }
+    fn crc16(b: &[u8]) -> u16 {
+        let mut c = 0u16;
+        for &x in b {
+            c ^= u16::from(x) << 8;
+            for _ in 0..8 {
+                c = if c & 0x8000 != 0 { (c << 1) ^ 0x8005 } else { c << 1 };
+            }
+        }
+        c
+    }
+    let n = sinal.len() as u64;
+    assert!((16..=256).contains(&n));
+    let mut b = b"fLaC".to_vec();
+    b.extend_from_slice(&[0x80, 0, 0, 34]); // último bloco, STREAMINFO, 34 bytes
+    b.extend_from_slice(&(n as u16).to_be_bytes()); // menor bloco
+    b.extend_from_slice(&(n as u16).to_be_bytes()); // maior bloco
+    b.extend_from_slice(&[0; 6]); // tamanhos dos quadros: não informados
+    let v: u64 = (44_100u64 << 44) | (15u64 << 36) | (total & 0xF_FFFF_FFFF); // 1 canal, 16 bits
+    b.extend_from_slice(&v.to_be_bytes());
+    b.extend_from_slice(&[0; 16]); // MD5 não informado
+    let mut q = vec![0xFF, 0xF8, 0x69, 0x08, 0x00, (n - 1) as u8]; // bloco de n, 44,1 kHz, mono, 16 bits
+    q.push(crc8(&q));
+    q.push(0x02); // subquadro VERBATIM
+    for s in sinal {
+        q.extend_from_slice(&s.to_be_bytes());
+    }
+    let c = crc16(&q);
+    q.extend_from_slice(&c.to_be_bytes());
+    b.extend_from_slice(&q);
+    b
+}
+
+fn wav_pequeno() -> Vec<u8> {
+    let dir = std::env::temp_dir().join(format!("kv_fuzz_wav_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("a.wav");
+    let l: Vec<f32> = (0..600).map(|i| ((i % 50) as f32 - 25.0) / 30.0).collect();
+    let r: Vec<f32> = l.iter().map(|v| -v).collect();
+    crate::wav::write_f32(&p, 44_100, &[&l, &r]).unwrap();
+    let b = std::fs::read(&p).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    b
+}
+
+#[test]
+fn wav_e_flac_estragados_nao_derrubam() {
+    let wav = wav_pequeno();
+    assert_eq!(crate::wav::parse(&wav).unwrap().frames(), 600);
+    let sinal: Vec<i16> = (0..64).map(|i| (i * 400 - 12_000) as i16).collect();
+    let flac = flac_pequeno(&sinal, 64);
+    let f = crate::wav::parse(&flac).unwrap();
+    assert_eq!(f.frames(), 64);
+    assert!((f.channels[0][1] - (-11_600.0 / 32_768.0)).abs() < 1e-6);
+    let mut falhas = sem_panico("wav", &wav, 61, 3000, &|b| {
+        if let Ok(w) = crate::wav::parse(b) {
+            // reamostrar o que abriu também não pode pedir memória sem fim
+            for c in w.channels.iter().take(2) {
+                let _ = crate::wav::resample_ate(c, w.sample_rate, 48_000, 4096);
+            }
+        }
+    });
+    falhas.extend(sem_panico("flac", &flac, 67, 3000, &|b| {
+        let _ = crate::wav::parse(b);
+    }));
+    conferir(falhas);
+}
+
+/// O cabeçalho do FLAC promete 64 bilhões de amostras num arquivo de 200 bytes: antes, o leitor
+/// tentava reservar memória para todas e o programa fechava.
+#[test]
+fn flac_que_promete_amostras_demais_abre_com_o_que_tem() {
+    let sinal: Vec<i16> = (0..32).map(|i| i * 100).collect();
+    let f = crate::wav::parse(&flac_pequeno(&sinal, 0xF_FFFF_FFFF)).unwrap();
+    assert_eq!(f.frames(), 32);
+}
+
+/// Taxa de amostragem estragada no WAV: recusa, em vez de reamostrar de 1 Hz para 48 kHz.
+#[test]
+fn wav_com_taxa_impossivel_e_recusado() {
+    let mut wav = wav_pequeno();
+    for sr in [0u32, 1, 999, 768_001, u32::MAX] {
+        wav[24..28].copy_from_slice(&sr.to_le_bytes());
+        assert!(crate::wav::parse(&wav).err().unwrap_or_default().contains("taxa"), "{sr}");
+    }
+    for sr in [8_000u32, 44_100, 192_000] {
+        wav[24..28].copy_from_slice(&sr.to_le_bytes());
+        assert_eq!(crate::wav::parse(&wav).unwrap().sample_rate, sr);
+    }
+}
+
+#[test]
+fn sfz_e_dspreset_estragados_nao_derrubam() {
+    let sfz = b"#define $EXT wav\n<control> default_path=Samples/ note_offset=-12\n<global> ampeg_release=0.4\n<group> lovel=1 hivel=64 seq_length=2\n<region> sample=C4 pp.$EXT lokey=c4 hikey=d4 pitch_keycenter=60 seq_position=1 loop_mode=loop_continuous loop_start=10 loop_end=500\n<region> sample=C4 ff.$EXT key=61 offset=20 pan=-30 // fim\n/* bloco\ncomentado */\n";
+    let ds = b"<DecentSampler><groups attack=\"0.01\"><group><sample path=\"a.wav\" rootNote=\"60\" loNote=\"0\" hiNote=\"127\" loVel=\"1\" hiVel=\"127\" start=\"0\" end=\"100\"/></group></groups></DecentSampler>";
+    assert_eq!(crate::piano::parse_sfz(std::str::from_utf8(sfz).unwrap()).len(), 2);
+    assert_eq!(crate::fontes::dspreset_regions(std::str::from_utf8(ds).unwrap()).len(), 1);
+    let mut falhas = sem_panico("sfz", sfz, 71, 3000, &|b| {
+        let _ = crate::piano::parse_sfz(&String::from_utf8_lossy(b));
+    });
+    falhas.extend(sem_panico("dspreset", ds, 73, 3000, &|b| {
+        let _ = crate::fontes::dspreset_regions(&String::from_utf8_lossy(b));
+    }));
+    conferir(falhas);
+}

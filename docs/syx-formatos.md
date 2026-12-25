@@ -1,4 +1,4 @@
-# Sons do synth em .syx (desde a 0.43.0)
+# Sons do synth em .syx (desde a 0.53.0)
 
 Nas páginas do synth (EDITAR), **IMPORTAR SONS** abre também arquivos `.syx`, e **EXPORTAR SOM** grava um `.syx` ao lado do `.kvsyn` quando o instrumento da camada é o JUNO-106 ou o DX7. A leitura e a gravação são do motor (`tools/kv-nord/src/syx.rs`); o painel pede pelo mesmo caminho da leitura da pasta NORD (`kvnord\piano.txt`, pedidos `SCAN|SYX|…`, `SCAN|JUNO|…`, `SCAN|DX7|…`) e espera a resposta em `kvnord\syx.json`. Não precisa recompilar o nó do HISE.
 
