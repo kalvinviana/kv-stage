@@ -1,0 +1,4 @@
+{"token": "@TOKEN@", "formato": "KV Stage synth", "erro": "", "sons": [
+  {"nome": "Meu Banco A12", "i": "JUNO-106", "v": {"OscMode": 10, "FilterType": 6, "Analog": 0.1, "VelAmp": 0, "VelFilter": 0, "Waveform": 1, "Pitch": -12, "OscCtrl": 0.2362, "NoiseLevel": 0, "HpCutoff": 720, "Cutoff": 176.1619, "Resonance": 0.4724, "FilterEnv": 0.7087, "KeyTrack": 0.6299, "Attack": 0.0015, "Decay": 0.0362, "Sustain": 0.1575, "Release": 0.003}},
+  {"nome": "Meu Banco 101", "i": "PROPHET-5", "v": {"OscMode": 0, "FilterType": 9, "Waveform": 0, "Pitch": 0, "OscCtrl": 0, "Osc2Level": 0.9091, "Osc2Waveform": 0, "Osc2Pitch": 0, "Osc2Detune": 6.25, "Cutoff": 231.2183, "Resonance": 0.1181, "KeyTrack": 0.5, "FilterEnv": 0.7087, "FEnvOn": 1, "FEnvAttack": 0.0261, "FEnvDecay": 0.2303, "FEnvSustain": 0.4724, "FEnvRelease": 0.054, "Attack": 0.0182, "Decay": 0.1602, "Sustain": 0.7874, "Release": 0.054, "VelFilter": 0, "VelAmp": 0.315, "Analog": 0.4724}}
+]}

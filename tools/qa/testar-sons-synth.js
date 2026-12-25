@@ -8,6 +8,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const SIM = path.join(__dirname, '../../layout/boutique-tela/codigo/sim-telas.js');
 
+const rs0 = () => fs.readFileSync(path.join(__dirname, '../kv-nord/src/cenarios.rs'), 'utf8');
 module.exports = async ({ cfg, disco, recomecar, passar }) => {
   let erros = 0, casos = 0;
   const ok = (certo, nome) => { casos++; if (!certo) { erros++; console.log('  ERRO: ' + nome); } };
@@ -115,13 +116,72 @@ module.exports = async ({ cfg, disco, recomecar, passar }) => {
   // nome com barra vira nome de arquivo
   ok(app.eval('synFileName("Mono/Poly: A")') == 'Mono-Poly- A', 'nome de arquivo sem caracteres proibidos');
 
+  // .syx (0.56.0): IMPORTAR pede ao motor, que responde em kvnord\\syx.json com o token
+  const PEDIDO = 'C:/KV/KVStage/kvnord/piano.txt', RESP = 'C:/KV/KVStage/kvnord/syx.json';
+  const resposta = fs.readFileSync(path.join(__dirname, 'dados/syx-resposta.json'), 'utf8');
+  const nu2 = app.eval('SOUND_USER.syn.length');
+  passar(200);
+  app.eval('syxAsk("ler", "Meu Banco", "SYX|@|C:/KV/Biblioteca/Synth/Meu Banco.syx")');
+  const tok = app.eval('SYX.token');
+  ok(disco[PEDIDO] == `SCAN|SYX|${tok}|C:/KV/Biblioteca/Synth/Meu Banco.syx`, `IMPORTAR .syx pede a leitura ao motor (${disco[PEDIDO]})`);
+  disco[RESP] = resposta.split('@TOKEN@').join('outro');
+  passar(600);
+  ok(app.eval('SOUND_USER.syn.length') == nu2, 'resposta de outro pedido não é usada');
+  disco[RESP] = resposta.split('@TOKEN@').join(tok);
+  passar(600);
+  const novos = j(`SOUND_USER.syn.slice(${nu2})`);
+  ok(novos.length == 2 && novos[0].nome == 'Meu Banco A12' && novos[0].i == 'JUNO-106' && novos[1].i == 'PROPHET-5', `os sons do .syx entram em Meus sons (${novos.map((x) => x.nome).join(', ')})`);
+  ok(app.eval('SYN_INST[SYN_ED.inst[0]].n') == 'JUNO-106' && app.eval('kvGet("OscMode")') == 10 && app.eval('kvGet("Pitch")') == -12, 'o primeiro som do .syx toca e abre o JUNO-106');
+  const fora2 = [];
+  for (const s of novos) for (const [k, v] of Object.entries(s.v)) if (kvp[k] === undefined || v < rng[kvp[k]][0] || v > rng[kvp[k]][1]) fora2.push(`${s.nome}: ${k}=${v}`);
+  ok(fora2.length == 0, `sons do .syx dentro das faixas (${fora2.join(' | ')})`);
+  ok(app.eval('EditPanel.data.info').includes('2 sons importados'), 'a página avisa quantos sons vieram');
+  // erro do motor (arquivo de outro instrumento) vira aviso, nada entra
+  app.eval('syxAsk("ler", "x", "SYX|@|C:/x.syx")');
+  disco[RESP] = JSON.stringify({ token: app.eval('SYX.token'), formato: 'KV Stage synth', erro: 'não é um som do Juno-106 nem do Prophet-5 Rev 4', sons: [] }, null, 1); // como o motor: "token": "..."
+
+  passar(600);
+  ok(app.eval('SOUND_USER.syn.length') == nu2 + 2 && app.eval('EditPanel.data.info').includes('Juno-106'), 'arquivo que não serve: só o aviso (' + app.eval('EditPanel.data.info') + ')');
+  // motor antigo (sem resposta): avisa em 10 s (no simulador o token sorteado é sempre o mesmo)
+  delete disco[RESP];
+  app.eval('syxAsk("ler", "y", "SYX|@|C:/y.syx")');
+  passar(11000);
+  ok(app.eval('EditPanel.data.info').includes('kv_nord.dll'), 'sem resposta do motor: pede para atualizar a kv_nord.dll');
+  // EXPORTAR no JUNO-106 grava também o .syx; no DX7 a voz do FM; nos outros só o .kvsyn
+  app.eval(`applySound("syn", ${idx('Juno Bass')})`);
+  passar(200);
+  disco[PEDIDO] = '';
+  app.eval('onSynExport(SynExport, 1)');
+  const pj = disco[PEDIDO] || '';
+  const tj = app.eval('SYX.token');
+  ok(pj.startsWith(`SCAN|JUNO|${tj}|C:/KV/Biblioteca/Synth/Juno Bass.syx|`) && pj.includes('Waveform=0') && pj.includes('OscMode=10'), `EXPORTAR no JUNO-106 pede o .syx (${pj.slice(0, 90)})`);
+  disco[RESP] = JSON.stringify({ token: tj, formato: 'KV Stage synth', erro: '', sons: [] }, null, 1);
+  passar(600);
+  ok(app.eval('EditPanel.data.info').includes('Juno Bass.syx'), 'a página diz os dois arquivos (' + app.eval('EditPanel.data.info') + ')');
+  app.eval(`applySound("syn", ${idx('DX Solid Bass')})`);
+  passar(200);
+  app.eval('onSynExport(SynExport, 1)');
+  delete disco[RESP];
+  ok((disco[PEDIDO] || '').startsWith(`SCAN|DX7|${app.eval('SYX.token')}|C:/KV/Biblioteca/Synth/DX Solid Bass.syx|1`), `EXPORTAR no DX7 pede a voz do FM (${disco[PEDIDO]})`);
+  passar(11000);
+  app.eval(`applySound("syn", ${idx('Sub 37 Bass')})`);
+  passar(200);
+  disco[PEDIDO] = '';
+  app.eval('onSynExport(SynExport, 1)');
+  ok((disco[PEDIDO] || '') == '', 'nos outros instrumentos EXPORTAR grava só o .kvsyn');
+
+  // os sons de teste dos .syx estão no kv-golden (cenários syx_ em src/syx.rs)
+  const sx = fs.readFileSync(path.join(__dirname, '../kv-nord/src/syx.rs'), 'utf8');
+  const ncen = (sx.match(/^    \("[a-z0-9_]+", \[/gm) || []).length + (sx.match(/^    \("[a-z0-9_]+", &\[/gm) || []).length;
+  ok(ncen == 7 && rs0().includes('crate::syx::cenarios()'), `sons de teste dos .syx no kv-golden (${ncen})`);
+
   // programa antigo: o número do som mudou, o nome não
   app.eval('onNames(KVNames, {syn: ["Mini Bass", "Juno Pad", "Nao existe", "Synth Init"], synIdx: [11, 35, 5, 0], org: ["Farfisa", "Organ Init"], orgIdx: [7, 0]})');
   ok(app.eval('soundAt("syn", NAMES.synIdx[0]).nome') == 'Mini Bass' && app.eval('soundAt("syn", NAMES.synIdx[1]).nome') == 'Juno Pad', 'programa antigo acha o som pelo nome');
   ok(app.eval('NAMES.synIdx[2]') == 5 && app.eval('NAMES.orgIdx[0]') == 7, 'som que não existe mais fica no número gravado');
 
   // os sons novos da 0.42.0 também estão no kv-golden, com os mesmos valores (src/cenarios.rs)
-  const rs = fs.readFileSync(path.join(__dirname, '../kv-nord/src/cenarios.rs'), 'utf8');
+  const rs = rs0();
   const bloco = rs.slice(rs.indexOf('pub const FABRICA_042'), rs.indexOf('];', rs.indexOf('pub const FABRICA_042')));
   const golden = {};
   for (const m of bloco.matchAll(/\("(fab_[a-z0-9_]+)", &\[(.*?)\]\)/g)) {
