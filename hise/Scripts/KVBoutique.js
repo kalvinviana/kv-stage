@@ -287,7 +287,7 @@ inline function bqFmt(v, u)
 }
 // listas dos seletores: as do painel (LISTS) e as daqui
 const var BQL = {
-	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET", "CAUDA", "ARMARIO"],
+	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET", "CAUDA", "ARMARIO", "RMI", "CP-30", "EP-30"],
 	osc2: ["SERRA", "PULSO", "TRI", "SENO", "ANEL"],
 	prio: ["ULTIMA", "GRAVE", "AGUDA"],
 	glide: ["SEMPRE", "LIGADO"],
@@ -318,7 +318,11 @@ const var BQL = {
 	revcol: ["NORMAL", "CLARO", "ESCURO", "EXTRA"],
 	onoff: ["OFF", "ON"],
 	temper: ["IGUAL", "WERCKMEISTER III", "VALLOTTI", "KIRNBERGER III", "MESOTONICO", "JUSTA", "PITAGORICA", "SCALA (.SCL)"],
-	pmic: ["DE QUEM TOCA", "DA PLATEIA", "PERTO DAS CORDAS"]
+	pmic: ["DE QUEM TOCA", "DA PLATEIA", "PERTO DAS CORDAS"],
+	// VOZ dos pianos eletrônicos: RMI Electra-Piano, Yamaha CP-30, Roland EP-30
+	pvrmi: ["PIANO", "CRAVO", "ALAUDE", "CELESTA"],
+	pvcp30: ["PIANO 1", "PIANO 2", "CRAVO", "CLAVI"],
+	pvep30: ["PIANO", "PIANO BRILHANTE", "CRAVO", "VIBRAFONE"]
 };
 inline function bqList(name)
 {
@@ -2500,10 +2504,14 @@ inline function bqPageSaida(g)
 // ---------- PIANO ----------
 const var BQ_PMODELS = [["PIANO", "acustico"], ["RHODES", "piano eletrico"], ["SUITCASE", "piano eletrico"], ["WURLI", "piano eletrico"],
 	["CLAVINET", "blocos do D6"], ["CP-70", "piano eletrico"], ["CP-80", "piano eletrico"],
-	["PIANET", "palhetas do T"], ["CAUDA", "acustico calculado"], ["ARMARIO", "acustico calculado"]];
+	["PIANET", "palhetas do T"], ["CAUDA", "acustico calculado"], ["ARMARIO", "acustico calculado"],
+	["RMI", "Electra-Piano"], ["CP-30", "eletronico"], ["EP-30", "eletronico"]];
 inline function bqPagePiano(g)
 {
 	local m = Math.round(bqGet("PianoModel"));
+	// cauda e armário calculados; RMI, CP-30 e EP-30 eletrônicos
+	local acu = m == 8 || m == 9;
+	local ele = m >= 10;
 	local x0 = BQ_X0;
 	local y = BQ_TOP;
 	local vw = Math.floor((BQG.x1 - x0 - 10) / 2);
@@ -2526,8 +2534,9 @@ inline function bqPagePiano(g)
 	bqHeader(g, ["A", "B"], LAYER.pno, "pno", "",
 		m == 0 ? "Piano acustico: so os blocos dele. Rhodes, Wurli e CP mostram PIANO ELETRICO; Clavinet mostra o D6." :
 		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." :
-		(m >= 8 ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone; RESSONANCIA = cordas soltas e duplex, TAMPO = madeira; abaixo, temperamento, tampa e cada tecla." :
-		"Piano eletrico modelado: o timbre do martelo, do captador e do sino.")));
+		(ele ? "Piano eletronico (RMI, CP-30, EP-30): VOZ escolhe o timbre; DUREZA = filtro, LATIDO = saturacao do amplificador, SUSTAIN = queda, ABAFADOR = soltura." :
+		(acu ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone; RESSONANCIA = cordas soltas e duplex, TAMPO = madeira; abaixo, temperamento, tampa e cada tecla." :
+		"Piano eletrico modelado: o timbre do martelo, do captador e do sino."))));
 	bl.push(["SECAO", sec, {}, "", 0]);
 	if (m == 0)
 	{
@@ -2551,11 +2560,19 @@ inline function bqPagePiano(g)
 		// ANO / MODELO da família (o CP-70/80 já são dois modelos na lista)
 		if (m == 1 || m == 2) ep.insert(0, ["RhodesVariant", "ANO / MODELO", "L:rhvar"]);
 		if (m == 3) ep.insert(0, ["WurliVariant", "MODELO", "L:wuvar"]);
-		bl.push([m >= 8 ? "PIANO ACUSTICO" : "PIANO ELETRICO", ep, {}, "", 0]);
+		if (ele && bqHas("PianoElecVoice"))
+		{
+			// eletrônicos: sem martelo de feltro nem sino gravado; o BATIMENTO é o coro do CP-30
+			ep = [["PianoElecVoice", "VOZ", "L:" + ["pvrmi", "pvcp30", "pvep30"][m - 10]], ["EpHardness", "DUREZA", "pct"], ["EpBark", "LATIDO", "pct"],
+				["EpPickup", "CAPTADOR", "pct"], ["EpSustain", "SUSTAIN", "pct"], ["EpDamper", "ABAFADOR", "pct"],
+				["EpBass", "GRAVES", "dbr"], ["EpTreble", "AGUDOS", "dbr"], ["EpVariation", "VARIACAO", "pct"]];
+			if (m == 11) ep.insert(5, ["EpBeat", "CORO", "pct"]);
+		}
+		bl.push([acu ? "PIANO ACUSTICO" : (ele ? "PIANO ELETRONICO" : "PIANO ELETRICO"), ep, {}, "", 0]);
 		bl.push(["SOLTURA", sol, {}, "", 0]);
 		bl.push(["CALOR", cal, {}, "", 0]);
 		all = [sec, ep, sol, cal];
-		if (m >= 8)
+		if (acu)
 		{
 			// cauda e armário calculados: cordas soltas que ressoam, duplex, tampo e ruído do pedal
 			local ac = [toq[3], cor[0], cor[1], toq[5]];
@@ -2581,7 +2598,7 @@ inline function bqPagePiano(g)
 	bqPlanDraw(g, plan, y + BQG.vz + 10);
 	y = BQG.h - 46 - 34;
 	bqBlock(g, x0, y, "CAMADAS A / B (volumes)", [], 0, {collapsed: true, w: 440, key: "pnolay", note: "CLIQUE PARA ABRIR"});
-	if (m >= 8 && bqHas("PianoTemper"))
+	if (acu && bqHas("PianoTemper"))
 	{
 		// escala do Scala (.scl, 12 notas): vira o temperamento SCALA
 		bqBlock(g, x0 + 450, y, "ESCALA .SCL: " + (BQ.scala != "" ? BQ.scala : "NENHUMA ABERTA"), [], 0, {collapsed: true, w: BQG.x1 - x0 - 450});

@@ -519,7 +519,9 @@ pub const X_PNO_NOTA_TECLA: usize = X_PNO_IDADE + 1;
 pub const X_PNO_NOTA_DB: usize = X_PNO_NOTA_TECLA + 1;
 pub const X_PNO_NOTA_CENTS: usize = X_PNO_NOTA_DB + 88;
 pub const X_PNO_NOTA_DUREZA: usize = X_PNO_NOTA_CENTS + 88;
-pub const NUM_PARAMS: usize = X_PNO_NOTA_DUREZA + 88;
+/// VOZ dos pianos eletrônicos (RMI, CP-30, EP-30)
+pub const X_PNO_ELET_VOZ: usize = X_PNO_NOTA_DUREZA + 88;
+pub const NUM_PARAMS: usize = X_PNO_ELET_VOZ + 1;
 
 /// Temperamentos do PIANO > TEMPERAMENTO (cauda e armário): desvio de cada nota, em cents,
 /// contra a afinação igual, de Dó a Si a partir do tom escolhido. O último (SCALA) usa os 12
@@ -838,7 +840,7 @@ const MAIN_PARAMS: [ParamInfo; P_FX_BASE] = [
     p("PianoUnison", 0.0, 3.0, 0.0),
     p("PianoPedalNoise", 0.0, 1.0, 0.5),
     p("PianoResonance", 0.0, 1.0, 0.5),
-    p("PianoModel", 0.0, 9.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet, Yamaha CP-70, CP-80, Hohner Pianet T, piano de cauda, piano de armário
+    p("PianoModel", 0.0, 12.0, 0.0), // amostras, Rhodes Mk1, Rhodes Suitcase, Wurlitzer, Clavinet, Yamaha CP-70, CP-80, Hohner Pianet T, piano de cauda, piano de armário, RMI Electra-Piano, Yamaha CP-30, Roland EP-30
     p("Transpose", -12.0, 12.0, 0.0),  // TRANSPOSE geral (semitons)
     p("SoloMask", 0.0, 7.0, 0.0),      // SOLO: bit 0 piano, 1 synth, 2 órgão (0 = ninguém em solo)
     p("MasterFxOn", 0.0, 1.0, 1.0),    // M. EFX: efeitos do master
@@ -952,6 +954,7 @@ pub fn param_info(i: usize) -> Option<(String, f32, f32, f32)> {
                 X_PNO_MIC => ("PianoMicPos".into(), 0.0, 2.0, 0.0),
                 X_PNO_IDADE => ("PianoAge".into(), 0.0, 1.0, 0.0),
                 X_PNO_NOTA_TECLA => ("PianoNoteKey".into(), 21.0, 108.0, 60.0),
+                X_PNO_ELET_VOZ => ("PianoElecVoice".into(), 0.0, (crate::cp::ELET_VOZES - 1) as f32, 0.0),
                 x if x < X_PNO_TAMPA => (format!("PianoTemperCents{}", x - X_PNO_TEMPER_CENTS), -100.0, 100.0, 0.0),
                 x if x < X_PNO_NOTA_CENTS => (format!("PianoNoteDb{}", x - X_PNO_NOTA_DB + 21), -12.0, 12.0, 0.0),
                 x if x < X_PNO_NOTA_DUREZA => (format!("PianoNoteCents{}", x - X_PNO_NOTA_CENTS + 21), -50.0, 50.0, 0.0),
@@ -2496,7 +2499,8 @@ impl KvEngine {
                 self.cp.nota_cents[k] = v;
                 self.cp.afina_corda(k);
             }
-            x if (X_PNO_NOTA_DUREZA..NUM_PARAMS).contains(&x) => self.cp.nota_dureza[x - X_PNO_NOTA_DUREZA] = v,
+            x if (X_PNO_NOTA_DUREZA..X_PNO_ELET_VOZ).contains(&x) => self.cp.nota_dureza[x - X_PNO_NOTA_DUREZA] = v,
+            X_PNO_ELET_VOZ => self.cp.voz_elet = idx.clamp(0, crate::cp::ELET_VOZES as i32 - 1) as u8,
             X_MASTER_MONO => self.mono.mono = v,
             X_MASTER_GRAVE_MONO => self.mono.grave_hz = v,
             X_SYN_TOLER => {
@@ -2859,7 +2863,7 @@ impl KvEngine {
                 self.apply_ep_voicing();
             }
             P_PNO_MODEL => {
-                self.piano_model = idx.clamp(0, 9) as u8;
+                self.piano_model = idx.clamp(0, 12) as u8;
                 self.apply_cp_model();
                 self.ep.set_model(match self.piano_model {
                     2 => EpModel::RhodesSuitcase,
@@ -3141,6 +3145,9 @@ impl KvEngine {
             7 => CpModel::Pianet,
             8 => CpModel::Cauda,
             9 => CpModel::Armario,
+            10 => CpModel::Rmi,
+            11 => CpModel::Cp30,
+            12 => CpModel::Ep30,
             1 if self.realismo > 0.0 => CpModel::Rhodes,
             2 if self.realismo > 0.0 => CpModel::Suitcase,
             3 if self.realismo > 0.0 => CpModel::Wurli,
@@ -4884,7 +4891,8 @@ pub(crate) mod tests {
         assert_eq!(idx("PianoTemperCents11"), X_PNO_TEMPER_CENTS + 11);
         assert_eq!(idx("PianoNoteDb21"), X_PNO_NOTA_DB);
         assert_eq!(idx("PianoNoteCents108"), X_PNO_NOTA_CENTS + 87);
-        assert_eq!(idx("PianoNoteHard108"), NUM_PARAMS - 1);
+        assert_eq!(idx("PianoNoteHard108"), X_PNO_ELET_VOZ - 1);
+        assert_eq!(idx("PianoElecVoice"), NUM_PARAMS - 1);
         // o GROUP leva cada ajuste de arpejo ao mesmo ajuste das outras camadas
         for j in 0..ARP_CAMADA_N {
             let a = param_info(arp_indice(0, j)).unwrap().0;

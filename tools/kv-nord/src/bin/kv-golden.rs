@@ -583,7 +583,7 @@ fn toca_ensaio(e: &mut KvEngine, en: &kv_nord::ensaio::Ensaio) -> Vec<f32> {
 
 use kv_nord::ensaio::Tipo;
 /// (nome, seção, parâmetro que escolhe o motor, valor, o que se espera dele)
-const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 36] = [
+const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 39] = [
     ("piano-amostras", "Piano", "PianoModel", 0.0, Tipo::Acustico),
     ("piano-rhodes", "Piano", "PianoModel", 1.0, Tipo::Eletrico),
     ("piano-suitcase", "Piano", "PianoModel", 2.0, Tipo::Eletrico),
@@ -594,6 +594,10 @@ const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 36] = [
     ("piano-pianet", "Piano", "PianoModel", 7.0, Tipo::Eletrico),
     ("piano-cauda", "Piano", "PianoModel", 8.0, Tipo::Acustico),
     ("piano-armario", "Piano", "PianoModel", 9.0, Tipo::Acustico),
+    // o RMI não sente a força, como um órgão; o CP-30 e o EP-30 sentem
+    ("piano-rmi", "Piano", "PianoModel", 10.0, Tipo::Orgao),
+    ("piano-cp30", "Piano", "PianoModel", 11.0, Tipo::Eletrico),
+    ("piano-ep30", "Piano", "PianoModel", 12.0, Tipo::Eletrico),
     ("orgao-b3", "Organ", "OrganModel", 0.0, Tipo::Orgao),
     ("orgao-vox", "Organ", "OrganModel", 1.0, Tipo::Orgao),
     ("orgao-farfisa", "Organ", "OrganModel", 2.0, Tipo::Orgao),

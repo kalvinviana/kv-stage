@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.55.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
+## 0.56.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
 - Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
 - **Motor novo, o 22º (MOTOR = VPM):** fase variável com modelador de onda, como no MOD-7 (e no Prophecy e no Z1). Um modulador mexe na fase da onda principal, e o resultado passa por um modelador.
   - **FORMA** escolhe o modelador: SENO, CHEBY (harmônicos somados), DOBRA (a onda dobra quando passa do teto), CORTE (satura) e ANEL (multiplica pelo modulador).
@@ -14,8 +14,22 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medidas:** uns 0,37% de um núcleo por nota (na escala de `docs/motores.md`); volume parecido com o ANALOG e o FM 2 OP (`docs/volume-motores.md`); serrilhado na nota aguda na ECONÔMICA entre -48 e -56 dB do sinal.
 - **Testes:** 56 cenários novos no `kv-golden` (cada modelador, razão e onda do modulador, envelope, agudo nos 3 modos da SOBREAMOSTRAGEM, camada B, glide, vibrato, trocas de motor com notas soando e os 3 sons novos); uma música do VPM no `kv-demos`; as histórias sorteadas do `kv-golden trocas` passam a usar o VPM.
 - **Achado de antes:** com os cenários novos, o `kv-golden sujeira` passou a conferir o cenário do modo DUO com outra história e achou que, com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia. Isso já acontecia antes (o principal dá o mesmo resultado com a mesma história) e é como num synth de verdade; corrigir mudaria o som do DUO, então ficou anotado na lista de casos conhecidos.
-- **Som:** os 3265 sons antigos iguais bit a bit; `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
+- **Som:** os 3910 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
 - **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
+
+## 0.55.0 (25/12/2026, PR #159, commit e13644d): pianos eletrônicos RMI Electra-Piano, Yamaha CP-30 e Roland EP-30
+- Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos" e "todos com ajustes finos e colocar os testes no kv golden". Esta é a família dos eletrônicos, a última das três.
+- **Três modelos novos** em PIANO > MODELO (11 RMI, 12 CP-30, 13 EP-30), calculados por fórmula, sem gravação: ondas quadradas, de pulso e serra em pés diferentes, filtradas como nos circuitos de cada um, com o agudo caindo antes do grave e a nota parando ao soltar a tecla.
+- **RMI Electra-Piano:** não sente a força da tecla (como o original, que só liga e desliga). Vozes PIANO, CRAVO, ALAUDE e CELESTA.
+- **Yamaha CP-30:** sente a força (cerca de 19 dB do toque leve ao forte, com o som abrindo junto). Vozes PIANO 1, PIANO 2 (com coro), CRAVO e CLAVI. O botão CORO (o mesmo do Rhodes) aparece só nele.
+- **Roland EP-30:** sente pouco a força. Vozes PIANO, PIANO BRILHANTE, CRAVO e VIBRAFONE.
+- **Botão novo VOZ** (`PianoElecVoice`) escolhe a voz. DUREZA, LATIDO, CAPTADOR, SUSTAIN, ABAFADOR, GRAVES, AGUDOS e VARIACAO, que já existiam nos elétricos, valem também aqui.
+- **Na tela:** na BOUTIQUE, aba PIANO, os três aparecem na lista de modelos; com um deles escolhido, o bloco PIANO ELETRONICO mostra a VOZ e os ajustes. No STAGE, os três entram na lista de pianos como "Eletronico modelado".
+- **Volume e CPU:** acorde a -24,6 LUFS no RMI e no CP-30 e -24,3 no EP-30 (junto da cauda, -24,0). Cada nota gasta menos que a cauda: 0,054% de um núcleo no RMI, 0,058% no CP-30 e 0,092% no EP-30 (cauda: 0,134%).
+- **Sons antigos:** iguais bit a bit. As 3265 assinaturas do `kv-golden` são as mesmas. O parâmetro novo entrou no fim da tabela (1719 parâmetros) e a faixa do MODELO foi de 0-9 para 0-12, com a tabela congelada `compat/tabela-0.55.0.txt`.
+- **Testes novos no `kv-golden`:** 75 cenários (645 assinaturas) nos três: todos os roteiros, as 4 vozes de cada um com notas e acordes, DUREZA, LATIDO, ABAFADOR e SUSTAIN no mínimo e no máximo, o CORO do CP-30 e a troca de modelo e de voz com notas soando (`troca_pno_eletronicos`). 0 alertas no `verificar`, mesmo som com qualquer tamanho de bloco (`blocos`, abaixo de -80 dB) e o `ensaio motores` passa nos 7 testes nos três (`piano-rmi`, `piano-cp30`, `piano-ep30`).
+- **Testes novos do motor:** os três afinados, param ao soltar e sem estouro; a força conforme o modelo (o RMI igual em qualquer força); vozes diferentes entre si com o agudo caindo antes; os bancos antigos não mudam. Também o `sem_alocacao` com a VOZ mudando enquanto toca e o `testar-telas` com a aba PIANO dos três modelos (69 telas).
+- **No PC:** precisa recompilar o nó (parâmetro novo e faixa do MODELO maior) e exportar o `.exe` (telas). O comando único faz tudo.
 
 ## 0.54.0 (25/12/2026, PR #164, commit 7fd55b2): pastas organizadas, mesmo som
 - Pedido do Kalvin (25/12): "aquilo que estiver desorganizado arrume". Quinta parte da revisão: o que não é mais usado foi para `arquivo/`.
@@ -65,7 +79,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Som:** igual bit a bit. As 3265 assinaturas do `kv-golden` são as mesmas do principal (com a cauda e o armário da 0.49.0); `blocos`, `simd`, `trocas` e `sujeira` passam. Os 329 testes do motor passam, com 2 novos (núcleos extras copiam o ajuste; NaN e infinito saem como silêncio, e o resto fica igual bit a bit).
 - **No PC:** o comando único atualiza o motor. As telas e os parâmetros não mudam, e não precisa recompilar o nó.
 
-## 0.49.0 (25/12/2026): cauda e armário com temperamentos, escala .scl, tampa, microfone, novo a velho e nota por nota
+## 0.49.0 (25/12/2026, PR #158, commit ee8eb8a): cauda e armário com temperamentos, escala .scl, tampa, microfone, novo a velho e nota por nota
 - Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos" e "todos com ajustes finos e colocar os testes no kv golden". Terceira e última das versões dos acústicos: os ajustes finos de afinador e de técnico de piano. Tudo vale só na cauda e no armário (PIANO > MODELO CAUDA e ARMARIO).
 - **Temperamento:** IGUAL (o de sempre), WERCKMEISTER III, VALLOTTI, KIRNBERGER III, MESOTONICO (1/4 de coma), JUSTA e PITAGORICA, com o TOM (Dó a Si) de onde o temperamento parte. A afinação esticada de cada piano continua por cima. As cordas soltas que ressoam são afinadas junto, então o pedal soa no mesmo temperamento.
 - **Escala .scl (Scala):** na BOUTIQUE, ABRIR .SCL lê um arquivo do Scala de 12 notas (em cents ou em razões, como 3/2) e põe no temperamento SCALA (12 ajustes de -100 a +100 cents, um por nota da oitava, que também dá para mexer um a um). Um arquivo de outro tamanho, que não fecha na oitava ou com nota a mais de 100 cents do igual é recusado, com o motivo na tela, sem mexer no que estava.
