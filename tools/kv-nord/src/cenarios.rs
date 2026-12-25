@@ -393,6 +393,8 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         b.push((format!("{k}@{t:.3}"), x));
     }
     v.push(("troca_pno_eletronicos".into(), b));
+    // 0.56.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
+    for (nome, ps) in crate::syx::cenarios() { add(&mut v, nome, only("Synth"), &ps); }
     // VPM (motor 21, MOD-7 do Kronos): cada modelador com razões e ondas do modulador diferentes,
     // OSC CTRL no mínimo e no máximo, o envelope abrindo, as notas agudas com e sem
     // SOBREAMOSTRAGEM, o REALISMO, a camada B e as trocas com notas soando

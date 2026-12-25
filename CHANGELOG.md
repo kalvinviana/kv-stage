@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.56.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
+## 0.57.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
 - Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
 - **Motor novo, o 22º (MOTOR = VPM):** fase variável com modelador de onda, como no MOD-7 (e no Prophecy e no Z1). Um modulador mexe na fase da onda principal, e o resultado passa por um modelador.
   - **FORMA** escolhe o modelador: SENO, CHEBY (harmônicos somados), DOBRA (a onda dobra quando passa do teto), CORTE (satura) e ANEL (multiplica pelo modulador).
@@ -14,8 +14,18 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Medidas:** uns 0,37% de um núcleo por nota (na escala de `docs/motores.md`); volume parecido com o ANALOG e o FM 2 OP (`docs/volume-motores.md`); serrilhado na nota aguda na ECONÔMICA entre -48 e -56 dB do sinal.
 - **Testes:** 56 cenários novos no `kv-golden` (cada modelador, razão e onda do modulador, envelope, agudo nos 3 modos da SOBREAMOSTRAGEM, camada B, glide, vibrato, trocas de motor com notas soando e os 3 sons novos); uma música do VPM no `kv-demos`; as histórias sorteadas do `kv-golden trocas` passam a usar o VPM.
 - **Achado de antes:** com os cenários novos, o `kv-golden sujeira` passou a conferir o cenário do modo DUO com outra história e achou que, com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia. Isso já acontecia antes (o principal dá o mesmo resultado com a mesma história) e é como num synth de verdade; corrigir mudaria o som do DUO, então ficou anotado na lista de casos conhecidos.
-- **Som:** os 3910 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
+- **Som:** os 3917 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0 e os sons dos .syx da 0.56.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
 - **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
+
+## 0.56.0 (25/12/2026, PR #152, commit 9c0cfe0): sons do synth em .syx (Juno-106, Prophet-5, DX7)
+- Pedido do Kalvin (25/12): "forma de importar e exportar esses timbres, veja se tem arquivos oficiais ou vst que tambem imitam eles e que seja compativeis". Segunda das três PRs (a primeira foi a 0.42.0; a próxima é a fidelidade dos Moogs). Feita como 0.43.0 e renumerada para 0.56.0: entrou depois das outras PRs do dia.
+- **IMPORTAR SONS abre `.syx`:** sons do **Roland Juno-106** (também os do DCO-106 e de outros que gravam o mesmo formato; um ou vários no arquivo) e programas do **Sequential Prophet-5 Rev 4** (programa ou edição). Cada som vira um som em Meus sons, com o nome do arquivo e o número do programa, e abre a página do JUNO-106 ou do PROPHET-5. O primeiro toca na hora.
+- **EXPORTAR SOM grava também `.syx`:** no JUNO-106, um som do Juno-106 (o aparelho e o DCO-106 abrem); no DX7, a voz do FM da camada como voz única do DX7 (o Dexed abre). As vozes de 8 operadores do KV não vão, e a página avisa.
+- **Como cada controle vira ajuste do KV, e o que fica de fora** (coro do Juno, que no KV é da seção; LFO com um destino só; parte do POLY MOD do Prophet): `docs/syx-formatos.md`. Arquivo de outro instrumento (ou banco do DX7, que abre em FM > CARREGAR FM) só dá um aviso.
+- **Nenhum som de fábrica vem junto:** quem tem os arquivos (do aparelho, de um banco comprado ou de um VST compatível) abre os dele.
+- **O som do motor não muda; o nó do HISE também não** (os pedidos novos usam o caminho da leitura da pasta NORD). A `kv_nord.dll` nova precisa entrar (o comando de sempre faz isso); com a antiga, IMPORTAR de `.syx` avisa em 10 s para atualizar.
+- **`kv-golden`: 7 cenários novos** (`syx_juno_*`, `syx_p5_*`, no fim da lista), feitos dos sons de teste lidos pelo motor. Passam no `verificar` (0 alertas), no `blocos` (42 comparações, pior -181,7 dB) e no `simd` (21 casos iguais bit a bit). As assinaturas antigas continuam as mesmas.
+- **Testes novos:** 13 no `cargo test` (`syx.rs`: leitura, ida e volta do Juno, GATE e envelope negativo, faixas com valores extremos, empacotamento da Sequential, sync, DX7 que volta igual pelo leitor do FM, pedidos e a resposta usada no simulador). `tools/qa/testar-sons-synth.js` ganhou 13 conferências (57 no total) (IMPORTAR com `.syx`, resposta de outro pedido, erro, motor antigo, EXPORTAR no JUNO-106, no DX7 e nos outros).
 
 ## 0.55.0 (25/12/2026, PR #159, commit e13644d): pianos eletrônicos RMI Electra-Piano, Yamaha CP-30 e Roland EP-30
 - Pedido do Kalvin (24/12): "criar modelagem de pianos acusticos e eletricos e eletronicos" e "todos com ajustes finos e colocar os testes no kv golden". Esta é a família dos eletrônicos, a última das três.

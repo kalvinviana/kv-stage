@@ -2,7 +2,7 @@
 
 Plano mestre, seção 9 ("documentar o que cada motor não tenta ser"). Escrito a partir do código
 (`tools/kv-nord/src/synth.rs` e `synth_engines.rs`) em 21/12/2026, versão 0.19.1; os motores 16 a 20 entraram
-na manutenção de 21/12/2026, versão 0.29.0, e o motor 21 (VPM) na 0.56.0. Nada aqui muda o som:
+na manutenção de 21/12/2026, versão 0.29.0, e o motor 21 (VPM) na 0.57.0. Nada aqui muda o som:
 é para saber o que esperar de cada motor e o que seria trabalho novo (Fase 1 do plano, "DAQUI + OUVIR").
 
 O custo por voz é a CPU a mais que cada nota gasta, medida na nuvem com `kv-bench ficha` (um núcleo,

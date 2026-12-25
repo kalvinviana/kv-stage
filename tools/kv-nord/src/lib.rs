@@ -35,6 +35,7 @@ pub mod pool;
 #[cfg(target_arch = "x86_64")]
 pub mod simd;
 pub mod synth;
+pub mod syx;
 pub mod tape;
 pub mod trafo;
 pub mod vafilter;
@@ -455,6 +456,14 @@ pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const
         if let (Some(e), false) = (e.as_ref(), path.is_null()) {
             let s = CStr::from_ptr(path).to_string_lossy().to_string();
             // "SCAN|token|pasta": lê a pasta NORD e grava kvnord\catalogo.json (em segundo plano)
+            // "SCAN|SYX|…", "SCAN|JUNO|…", "SCAN|DX7|…": sons do synth em .syx (syx.rs); vêm como
+            // "SCAN|" para o nó do HISE não guardar nem repetir o pedido (sem recompilar o nó)
+            if s.starts_with("SCAN|SYX|") || s.starts_with("SCAN|JUNO|") || s.starts_with("SCAN|DX7|") {
+                let dir = paths::kvnord();
+                let shared = e.shared.clone();
+                std::thread::spawn(move || syx::pedido(&s, &dir, Some(&shared.fm_bank)));
+                return;
+            }
             if s.starts_with("SCAN|") {
                 let dir = paths::kvnord();
                 // um SCAN por vez: dois juntos gravavam o mesmo catalogo.tmp e podiam estragar o
