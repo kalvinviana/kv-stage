@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.54.0 (25/12/2026, PR #152): sons do synth em .syx (Juno-106, Prophet-5, DX7)
+## 0.55.0 (25/12/2026, PR #152): sons do synth em .syx (Juno-106, Prophet-5, DX7)
 - Pedido do Kalvin (25/12): "forma de importar e exportar esses timbres, veja se tem arquivos oficiais ou vst que tambem imitam eles e que seja compativeis". Segunda das três PRs (a primeira foi a 0.42.0; a próxima é a fidelidade dos Moogs). Feita como 0.43.0 e renumerada: entrou depois das outras PRs do dia.
 - **IMPORTAR SONS abre `.syx`:** sons do **Roland Juno-106** (também os do DCO-106 e de outros que gravam o mesmo formato; um ou vários no arquivo) e programas do **Sequential Prophet-5 Rev 4** (programa ou edição). Cada som vira um som em Meus sons, com o nome do arquivo e o número do programa, e abre a página do JUNO-106 ou do PROPHET-5. O primeiro toca na hora.
 - **EXPORTAR SOM grava também `.syx`:** no JUNO-106, um som do Juno-106 (o aparelho e o DCO-106 abrem); no DX7, a voz do FM da camada como voz única do DX7 (o Dexed abre). As vozes de 8 operadores do KV não vão, e a página avisa.
@@ -12,7 +12,15 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **`kv-golden`: 7 cenários novos** (`syx_juno_*`, `syx_p5_*`, no fim da lista), feitos dos sons de teste lidos pelo motor. Passam no `verificar` (0 alertas), no `blocos` (42 comparações, pior -181,7 dB) e no `simd` (21 casos iguais bit a bit). As assinaturas antigas continuam as mesmas.
 - **Testes novos:** 13 no `cargo test` (`syx.rs`: leitura, ida e volta do Juno, GATE e envelope negativo, faixas com valores extremos, empacotamento da Sequential, sync, DX7 que volta igual pelo leitor do FM, pedidos e a resposta usada no simulador). `tools/qa/testar-sons-synth.js` ganhou 13 conferências (57 no total) (IMPORTAR com `.syx`, resposta de outro pedido, erro, motor antigo, EXPORTAR no JUNO-106, no DX7 e nos outros).
 
-## 0.53.0 (25/12/2026, PR #162): scripts do PC e do GitHub mais firmes, mesmo som
+## 0.54.0 (25/12/2026, PR #164): pastas organizadas, mesmo som
+- Pedido do Kalvin (25/12): "aquilo que estiver desorganizado arrume". Quinta parte da revisão: o que não é mais usado foi para `arquivo/`.
+- **Para o `arquivo/`:** o gerador antigo do painel (`tools/layout-gen`), o protótipo dos macros do pacote V4 (`layout/macros-v4`) e a cópia da pasta `kvnord` do PC de 22/12 (estava na raiz e o programa não lê dali). O `arquivo/LEIA-ME.md` diz o que é cada um.
+- **README:** a tabela de pastas está certa; o passo do Atualizar-KV diz que o comando único já faz ele; o Corrigir-HISE muda doze arquivos (dizia onze).
+- **Pequenos:** o cabeçalho do `KVInterface.js` aponta para o gerador no `arquivo/`; a conferência do Python no GitHub olha todo o `tools/` (o gerador antigo saiu de lá).
+- **Som:** igual. Nada do programa mudou.
+- **No PC:** o comando único de sempre.
+
+## 0.53.0 (25/12/2026, PR #162, commit bdfbfab): scripts do PC e do GitHub mais firmes, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Quarta parte da revisão: os scripts do PC (`build\*.ps1`) e os do GitHub.
 - **Atualizar-KV.ps1:** quando o `Corrigir-HISE.ps1` não consegue mudar todos os arquivos do HISE, agora avisa que o `.exe` pode sair sem essas correções (antes seguia calado).
 - **Atualizar-Tudo.ps1:** também olha os arquivos do HISE corrigidos em `hise410\hi_scripting` para saber se o `.exe` precisa ser gerado de novo (antes só olhava `hi_core` e `hi_frontend`).

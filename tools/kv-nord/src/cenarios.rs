@@ -366,7 +366,7 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         }
         v.push((format!("troca_pno_m{nm}_afinacao"), b));
     }
-    // 0.54.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
+    // 0.55.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
     for (nome, ps) in crate::syx::cenarios() { add(&mut v, nome, only("Synth"), &ps); }
     v
 }

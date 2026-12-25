@@ -1,5 +1,5 @@
 // KV Stage – interface (layout oficial). Imagens em Images/kv (2x).
-// Nasceu do gerador tools/layout-gen, que não é mais usado: hoje este arquivo é editado à mão.
+// Nasceu do gerador arquivo/layout-gen (antes em tools/), que não é mais usado: hoje este arquivo é editado à mão.
 Content.makeFrontInterface(1540, 1236);
 
 const var Background = Content.addImage("Background", 0, 0);

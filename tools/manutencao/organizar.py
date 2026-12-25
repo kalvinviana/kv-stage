@@ -21,7 +21,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 REPO = "kalvinviana/kv-stage"
 GRANDE = 3 * 1024 * 1024
 # grandes que têm motivo
-GRANDES_OK = {"kvnord/catalogo.json"}
+GRANDES_OK = {"arquivo/kvnord-pc-22-12/catalogo.json", "tools/kv-nord/src/cauda_data.bin"}
 GERADO = re.compile(r"(?i)\.(exe|dll|log|tmp|bak|old|orig|rej|pyc|pdb|obj)$|(^|/)(__pycache__|target|node_modules)/"
                     r"|(^|/)(Thumbs\.db|desktop\.ini|\.DS_Store)$|(^|/)autosave_|[ _-](copia|cópia|copy|backup)\b")
 FICAM = {"main", "builds"}
