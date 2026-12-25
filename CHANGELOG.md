@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.53.0 (25/12/2026, PR #PRNUM): scripts do PC e do GitHub mais firmes, mesmo som
+## 0.53.0 (25/12/2026, PR #162): scripts do PC e do GitHub mais firmes, mesmo som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro". Quarta parte da revisão: os scripts do PC (`build\*.ps1`) e os do GitHub.
 - **Atualizar-KV.ps1:** quando o `Corrigir-HISE.ps1` não consegue mudar todos os arquivos do HISE, agora avisa que o `.exe` pode sair sem essas correções (antes seguia calado).
 - **Atualizar-Tudo.ps1:** também olha os arquivos do HISE corrigidos em `hise410\hi_scripting` para saber se o `.exe` precisa ser gerado de novo (antes só olhava `hi_core` e `hi_frontend`).
