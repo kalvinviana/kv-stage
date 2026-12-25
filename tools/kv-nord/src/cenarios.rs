@@ -425,6 +425,21 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     troca(&mut v, "fmx_algoritmos_novos", &[fmx, ("FmxForm", 1.0), rot(7)], &fila("FmAlgorithm", &[41, 52, 64, 70, 77, 85, 88, 3], 0.28));
     // 0.56.0: sons lidos dos .syx de teste do Juno-106 e do Prophet-5 (src/syx.rs)
     for (nome, ps) in crate::syx::cenarios() { add(&mut v, nome, only("Synth"), &ps); }
+    // tarefa 148 (25/12/2026): os efeitos dormiam e acordavam no fim do bloco, e com o staccato ou
+    // o pedal o LFO do MOD 1 e do MOD 2 voltava num ponto que dependia do tamanho do bloco (até
+    // -25 dB do sinal). Agora param e voltam na amostra exata; estes conferem no `blocos`.
+    let pnob = || { let mut b = amostras(); for (k, x) in [("PianoLayerAOn", 0.0), ("PianoLayerBOn", 1.0), ("PianoFxLayers", 1.0)] { b.push((k.into(), x)); } b };
+    for t in 0..7 {
+        add(&mut v, format!("blc_pnob_mod2_t{t}_staccato"), pnob(), &[("PianoBMod2On", 1.0), ("PianoBMod2Type", t as f32), ("PianoBMod2Rate", 1.5), ("PianoBMod2Amount", 0.7), rot(5)]);
+    }
+    for (nome, r) in [("pedal", 1), ("staccato", 5)] {
+        add(&mut v, format!("blc_pnob_mod1_{nome}"), pnob(), &[("PianoBMod1On", 1.0), ("PianoBMod1Type", 2.0), ("PianoBMod1Rate", 3.0), ("PianoBMod1Amount", 0.6), rot(r)]);
+        add(&mut v, format!("blc_pnob_mod2_{nome}"), pnob(), &[("PianoBMod2On", 1.0), ("PianoBMod2Type", 4.0), ("PianoBMod2Rate", 1.5), ("PianoBMod2Amount", 0.7), rot(r)]);
+        // camada A com os efeitos da camada
+        add(&mut v, format!("blc_pno_mod2_{nome}"), amostras(), &[("PianoFxLayers", 1.0), ("PianoMod2On", 1.0), ("PianoMod2Type", 2.0), ("PianoMod2Rate", 1.5), ("PianoMod2Amount", 0.7), rot(r)]);
+        // synth: phaser com notas curtas
+        add(&mut v, format!("blc_syn_mod2_{nome}"), only("Synth"), &[("SynthMod2On", 1.0), ("SynthMod2Type", 2.0), ("SynthMod2Rate", 1.2), ("Release", 0.05), rot(r)]);
+    }
     v
 }
 
