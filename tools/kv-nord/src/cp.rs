@@ -512,6 +512,8 @@ impl KvCp {
         // batimento); no armário os martelos chegam perto das cordas (meia batida)
         let uc = ac && self.una_corda;
         // batida nova na mesma tecla: a anterior some depressa (o martelo para as cordas)
+        // tecla tocada de novo com o abafador preso pelo sostenuto: continua presa
+        let preso = self.sostenuto && self.voices.iter().any(|v| v.active && v.key == k && v.sost);
         for i in 0..self.voices.len() {
             if self.voices[i].active && self.voices[i].key == k {
                 self.choke(i, 0.08);
@@ -572,6 +574,7 @@ impl KvCp {
         v.active = true;
         v.key = k;
         v.held = true;
+        v.sost = preso;
         v.age = self.clock;
         if ac {
             // o grave à esquerda de quem toca, como os microfones em cima das cordas
@@ -1262,6 +1265,40 @@ mod tests {
         };
         let ((ln, bn), (lu, bu)) = (um(false), um(true));
         assert!(lu < ln * 0.85 && bu < bn, "{ln} {lu} {bn} {bu}");
+        // tecla presa tocada de novo continua presa; a voz que ela deixou, usada por outra tecla,
+        // não leva a marca do sostenuto junto
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Cauda);
+        c.note_on(60, 90);
+        render2(&mut c, 2400);
+        c.controller(66, 127);
+        c.note_off(60);
+        c.note_on(60, 90);
+        render2(&mut c, 2400);
+        c.note_off(60);
+        render2(&mut c, 9600);
+        assert!(c.voices.iter().any(|v| v.active && v.key == 60 && v.sost), "tocada de novo");
+        c.note_on(64, 90);
+        render2(&mut c, 2400);
+        c.note_off(64);
+        assert!(c.voices.iter().all(|v| !(v.key == 64 && v.sost)), "marca vazou");
+        let (l, r) = render2(&mut c, 9600);
+        let ref60 = {
+            let mut d = KvCp::new(SR);
+            d.set_model(CpModel::Cauda);
+            d.note_on(60, 90);
+            render2(&mut d, 2400);
+            d.controller(66, 127);
+            d.note_off(60);
+            d.note_on(60, 90);
+            render2(&mut d, 2400);
+            d.note_off(60);
+            render2(&mut d, 9600);
+            render2(&mut d, 2400);
+            let (l, r) = render2(&mut d, 9600);
+            rms(&mid(&l, &r))
+        };
+        assert!(rms(&mid(&l, &r)) < ref60 * 1.3, "o Mi não abafou");
         for m in [CpModel::Cp80, CpModel::Rhodes, CpModel::Pianet] {
             let toca = |pedais: bool| {
                 let mut c = KvCp::new(SR);
