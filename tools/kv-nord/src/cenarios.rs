@@ -328,6 +328,20 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
         add(&mut v, format!("pno_m{nm}_unacorda"), only("Piano"), &[("PianoModel", m), rot(7), (CONTROLES, 16.0)]);
         add(&mut v, format!("pno_m{nm}_sostenuto"), only("Piano"), &[("PianoModel", m), rot(0), (CONTROLES, 32.0)]);
     }
+    // Acústicos 2 na cauda e no armário: cordas soltas (STR RES e RESONANCE), tampo, ruído do
+    // pedal e da tecla, com o roteiro do pedal (tem meio pedal) ou o staccato; e a RESONANCE
+    // mudando com o pedal pisado
+    for (m, nm) in [(8.0f32, "8"), (9.0, "9")] {
+        add(&mut v, format!("pno_m{nm}_strres0"), only("Piano"), &[("PianoModel", m), ("PianoStrRes", 0.0), rot(1)]);
+        for (k, r) in [("PianoResonance", 1), ("PianoSoundboard", 3), ("PianoPedalNoise", 1), ("PianoReleaseNoise", 5)] { for x in [0.0f32, 1.0] {
+            add(&mut v, format!("pno_m{nm}_{}{x}", k[5..].to_lowercase()), only("Piano"), &[("PianoModel", m), (k, x), rot(r)]);
+        }}
+        let mut b = only("Piano");
+        b.push(("PianoModel".into(), m));
+        b.push((ROTEIRO.into(), 1.0));
+        for (t, x) in [(0.3f64, 1.0f32), (1.1, 0.0), (1.95, 0.6)] { b.push((format!("PianoResonance@{t:.3}"), x)); }
+        v.push((format!("troca_pno_m{nm}_res"), b));
+    }
     v
 }
 

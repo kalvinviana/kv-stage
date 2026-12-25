@@ -233,6 +233,17 @@ struct Voice {
     /// piano acústico: posição no estéreo (-1 grave à esquerda .. 1) e presa pelo sostenuto
     pan: f32,
     sost: bool,
+    /// decaimento natural de cada componente (o meio pedal abafa e devolve)
+    t60n: [f32; MAXC],
+    /// barulho da tecla voltando (piano acústico): baque grave e estalo, cada um com o seu fim
+    tk: f32,
+    tk_mul: f32,
+    tk_ph: f32,
+    tk_inc: f32,
+    tk_c: f32,
+    tk_cmul: f32,
+    /// sorteio do estalo (separado do ruído do abafador: o som não depende do bloco)
+    tk_rng: u32,
 }
 
 impl Default for Voice {
@@ -261,9 +272,84 @@ impl Default for Voice {
             age: 0,
             pan: 0.0,
             sost: false,
+            t60n: [0.0; MAXC],
+            tk: 0.0,
+            tk_mul: 0.0,
+            tk_ph: 0.0,
+            tk_inc: 0.0,
+            tk_c: 0.0,
+            tk_cmul: 0.0,
+            tk_rng: 1,
         }
     }
 }
+
+// ---------------- Acústicos 2: cordas soltas, duplex e tampo ----------------
+
+/// Uma corda por tecla (21..108) do piano de cauda e do de armário: com o abafador levantado
+/// (pedal, tecla segura, sostenuto ou região sem abafador) ela vibra junto com o que soa.
+struct Corda {
+    buf: Vec<f32>,
+    w: usize,
+    /// atraso (amostras), decaimento solta e abafada: [cauda, armário] (afinações esticadas
+    /// diferentes, e o armário tem tampo menor)
+    len: [f32; 2],
+    g_open: [f32; 2],
+    g_closed: [f32; 2],
+    gin: f32,
+    lp: f32,
+    level: f32,
+    /// lugar no estéreo, igual ao da nota: [cauda, armário]
+    pan: [f32; 2],
+    /// parada (estado zerado) desde o último bloco calculado
+    parada: bool,
+}
+
+const CORDA_LP: f32 = 0.3;
+/// quanto do som entra nas cordas soltas (com a SIMPATIA no máximo)
+const CORDA_IN: f32 = 0.0016 * CORDA_K;
+/// atraso (s) do som até as outras cordas
+const CORDA_ATRASO: f32 = 0.0053;
+const CORDA_K: f32 = 8.0;
+/// as cordas sem abafador do agudo recebendo o brilho (DUPLEX no máximo)
+const DUPLEX_IN: f32 = 0.004;
+/// nível abaixo do qual uma corda sem entrada para de ser calculada (e é zerada)
+const CORDA_PARADA: f32 = 1e-9;
+/// passo máximo da entrada da corda por amostra (0 a 1 em 256 amostras, ~5 ms)
+const CORDA_PASSO: f32 = 1.0 / 256.0;
+/// mistura do tampo com o TAMPO no máximo
+const TAMPO_MIX: f32 = 0.3;
+/// amostras em silêncio até o tampo parar de ser calculado (mais que a linha mais longa)
+const TAMPO_FIM: u32 = 2048;
+
+fn make_cordas(sr: f32) -> Vec<Corda> {
+    (21u8..=108)
+        .map(|k| {
+            let kf = f32::from(k);
+            let t = (kf - 21.0) / 87.0;
+            let mut c = Corda { buf: Vec::new(), w: 0, len: [0.0; 2], g_open: [0.0; 2], g_closed: [0.0; 2], gin: 0.0, lp: 0.0, level: 0.0, pan: [0.0; 2], parada: true };
+            let mut maior = 0f32;
+            for m in 0..2 {
+                let arm = m == 1;
+                let f = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * 2f32.powf(esticada(kf, arm) / 1200.0);
+                // atraso do filtro do laço (~a/(1-a)) descontado para manter a afinação
+                c.len[m] = sr / f - CORDA_LP / (1.0 - CORDA_LP);
+                maior = maior.max(c.len[m]);
+                let t60_open = 9.0 * (1.2f32 / 9.0).powf(t) * if arm { 0.7 } else { 1.0 };
+                let g = |t60: f32| 10f32.powf(-3.0 * (sr / f) / (t60 * sr));
+                c.g_open[m] = g(t60_open);
+                c.g_closed[m] = g(if arm { 0.084 } else { 0.06 });
+                c.pan[m] = ((kf - 64.5) / 43.5) * if arm { 0.25 } else { 0.5 };
+            }
+            c.buf = vec![0.0; maior.ceil() as usize + 4];
+            c
+        })
+        .collect()
+}
+
+/// Linhas do tampo (s): quatro linhas curtas realimentadas, a madeira do de cauda e a do
+/// armário (menor: linhas mais curtas)
+const TAMPO_LINHAS: [[f32; 4]; 2] = [[0.0071, 0.0113, 0.0167, 0.0229], [0.0053, 0.0083, 0.0121, 0.0163]];
 
 fn noise(rng: &mut u32) -> f32 {
     *rng ^= *rng << 13;
@@ -316,6 +402,30 @@ pub struct KvCp {
     /// pedais do meio e da esquerda (só no piano acústico)
     sostenuto: bool,
     una_corda: bool,
+    /// Acústicos 2 (todos 0 = como a 0.44.0): ressonância das cordas soltas, cordas sem
+    /// abafador do agudo tocando junto (duplex), tampo, barulho do pedal e da tecla, meio pedal
+    pub simpatia: f32,
+    pub duplex: f32,
+    pub tampo: f32,
+    pub ruido_pedal: f32,
+    pub ruido_tecla: f32,
+    pub meio_pedal: bool,
+    /// pedal da direita: 0 solto .. 1 no fundo (com o meio pedal ligado)
+    pedal_level: f32,
+    keys_held: [bool; 128],
+    cordas: Vec<Corda>,
+    dup_lp: f32,
+    dup_a: f32,
+    /// o som chega às outras cordas pelo cavalete e pelo tampo, um pouco depois: sem esse
+    /// atraso a corda vizinha respondia em oposição e apagava um pouco a nota
+    ent_buf: Vec<f32>,
+    ent_w: usize,
+    tabua: [Vec<f32>; 8],
+    /// posição de escrita de cada linha do tampo (a leitura é a seguinte)
+    tabua_w: [usize; 4],
+    tabua_lp: [f32; 4],
+    tabua_quieta: u32,
+    ruido: crate::piano::PedalNoise,
 }
 
 /// primeira tecla sem abafador no CP-70/80 (Fá 6), como num piano de cauda
@@ -351,12 +461,34 @@ impl KvCp {
             dc_r: [0.0; 2],
             sostenuto: false,
             una_corda: false,
+            simpatia: 0.0,
+            duplex: 0.0,
+            tampo: 0.0,
+            ruido_pedal: 0.0,
+            ruido_tecla: 0.0,
+            meio_pedal: false,
+            pedal_level: 0.0,
+            keys_held: [false; 128],
+            cordas: make_cordas(sample_rate),
+            dup_lp: 0.0,
+            dup_a: 1.0 - (-TAU * 1500.0 / sample_rate).exp(),
+            ent_buf: vec![0.0; (sample_rate * CORDA_ATRASO) as usize + 1],
+            ent_w: 0,
+            tabua: std::array::from_fn(|i| vec![0.0; (sample_rate * TAMPO_LINHAS[i / 4][i % 4]) as usize + 2]),
+            tabua_w: [0; 4],
+            tabua_lp: [0.0; 4],
+            tabua_quieta: u32::MAX,
+            ruido: crate::piano::PedalNoise::default(),
         };
         c.set_model(CpModel::Cp80);
         c
     }
 
     pub fn set_model(&mut self, m: CpModel) {
+        if m != self.model {
+            // outro piano: as cordas soltas e o tampo do anterior param (sem alocar)
+            self.cala_acustico();
+        }
         self.model = m;
         if !m.acustico() {
             // os pedais do meio e da esquerda só existem no piano acústico
@@ -568,6 +700,7 @@ impl KvCp {
         let mut dado = seed;
         let tilt = tilt + if real > 0.0 { 0.09 * real * noise(&mut dado) } else { 0.0 };
         let level = if real > 0.0 { level * 10f32.powf(0.6 * real * noise(&mut dado) / 20.0) * 10f32.powf(0.9 * real * key_rand(k, 5) / 20.0) } else { level };
+        self.keys_held[k as usize] = true;
         let v = &mut self.voices[idx];
         *v = Voice::default();
         v.rng = seed;
@@ -617,6 +750,7 @@ impl KvCp {
             v.life[nc] = Self::life_of(a.abs().max(1e-9), a2);
             v.freq[nc] = f;
             v.t60[nc] = t60;
+            v.t60n[nc] = t60;
             nc += 1;
         }
         v.nc = nc;
@@ -674,12 +808,29 @@ impl KvCp {
 
     pub fn note_off(&mut self, key: u8) {
         let k = key.clamp(21, 108);
+        self.keys_held[k as usize] = false;
+        let ac = self.model.acustico();
+        let (tecla, arm, sr) = (self.ruido_tecla, self.model == CpModel::Armario, self.sr);
         for i in 0..self.voices.len() {
             let v = &mut self.voices[i];
             if v.active && v.key == k && v.held {
+                if ac && tecla > 0.0 {
+                    // a tecla volta: baque da madeira no feltro e o estalo da mecânica (no
+                    // armário a mecânica é mais leve e mais perto)
+                    v.tk = 0.006 * tecla;
+                    v.tk_mul = (-1.0 / (0.025 * sr)).exp();
+                    v.tk_ph = 0.0;
+                    v.tk_inc = if arm { 95.0 } else { 70.0 } / sr;
+                    v.tk_c = 0.003 * tecla * if arm { 1.3 } else { 1.0 };
+                    v.tk_cmul = (-1.0 / (0.003 * sr)).exp();
+                    v.tk_rng = v.rng ^ 0x5EED_7EC1;
+                }
                 if self.pedal || v.sost {
                     v.held = false;
                     v.sustained = true;
+                    if ac && self.meio_pedal && self.pedal && !v.sost {
+                        self.meio(i);
+                    }
                 } else {
                     self.damp(i);
                 }
@@ -687,10 +838,93 @@ impl KvCp {
         }
     }
 
+    /// Meio pedal: os abafadores encostam de leve nas notas que o pedal segura (quanto mais
+    /// fundo, mais elas duram); com o pedal no fundo elas voltam ao decaimento natural.
+    fn meio(&mut self, i: usize) {
+        let key = self.voices[i].key;
+        if key == 255 || key >= ACUSTICO_LIVRE_DE {
+            return;
+        }
+        let sr = self.sr;
+        let h = self.pedal_level;
+        let t = (f32::from(key) - 21.0) / 87.0;
+        let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0) * if self.model == CpModel::Armario { 1.4 } else { 1.0 };
+        let alvo_h = td * (1.0 + 25.0 * h * h * h);
+        let v = &mut self.voices[i];
+        for j in 0..v.nc {
+            if v.life[j] == 0 {
+                continue;
+            }
+            let alvo = if h >= 0.97 { v.t60n[j] } else { v.t60n[j].min(alvo_h) };
+            if (v.t60[j] - alvo).abs() > 1e-4 * alvo {
+                let (mut a1, mut a2) = (0.0, 0.0);
+                Self::set_res(&mut a1, &mut a2, v.freq[j], alvo, sr);
+                Self::set_radius(v, j, a1, a2);
+                v.t60[j] = alvo;
+            }
+        }
+    }
+
+    /// Para as cordas soltas, o tampo e o barulho do pedal (troca de piano).
+    fn cala_acustico(&mut self) {
+        for c in self.cordas.iter_mut().filter(|c| !c.parada) {
+            c.buf.fill(0.0);
+            c.gin = 0.0;
+            c.lp = 0.0;
+            c.level = 0.0;
+            c.parada = true;
+        }
+        if self.tabua_quieta < TAMPO_FIM {
+            for l in self.tabua.iter_mut() {
+                l.fill(0.0);
+            }
+            self.tabua_lp = [0.0; 4];
+            self.tabua_w = [0; 4];
+            self.tabua_quieta = u32::MAX;
+        }
+        self.dup_lp = 0.0;
+        self.ent_buf.fill(0.0);
+        self.ruido = crate::piano::PedalNoise::default();
+    }
+
+    /// Ainda soam cordas soltas, tampo ou barulho do pedal (mesmo sem nenhuma nota)?
+    fn acustico_vivo(&self) -> bool {
+        self.tabua_quieta < TAMPO_FIM || self.ruido.active() || self.cordas.iter().any(|c| !c.parada) || self.ent_buf.iter().any(|x| *x != 0.0)
+    }
+
     pub fn controller(&mut self, number: u8, value: u8) {
         match number {
+            64 if self.model.acustico() && self.meio_pedal => {
+                // pedal contínuo, como no piano de amostras: abaixo de ~20 solto, entre 20 e 100
+                // meio pedal; pedais de liga/desliga mandam só 0 ou 127
+                let h = ((f32::from(value) - 20.0) / 80.0).clamp(0.0, 1.0);
+                let down = value > 20;
+                if down != self.pedal {
+                    self.ruido.trigger(down, self.ruido_pedal, self.sr);
+                }
+                if self.pedal && !down {
+                    for i in 0..self.voices.len() {
+                        if self.voices[i].active && self.voices[i].sustained && !self.voices[i].sost {
+                            self.damp(i);
+                        }
+                    }
+                }
+                self.pedal = down;
+                self.pedal_level = h;
+                if down {
+                    for i in 0..self.voices.len() {
+                        if self.voices[i].active && self.voices[i].sustained && !self.voices[i].sost {
+                            self.meio(i);
+                        }
+                    }
+                }
+            }
             64 => {
                 let down = value >= 64;
+                if self.model.acustico() && down != self.pedal {
+                    self.ruido.trigger(down, self.ruido_pedal, self.sr);
+                }
+                self.pedal_level = if down { 1.0 } else { 0.0 };
                 if self.pedal && !down {
                     for i in 0..self.voices.len() {
                         if self.voices[i].active && self.voices[i].sustained && !self.voices[i].sost {
@@ -735,7 +969,7 @@ impl KvCp {
     /// Soma o piano em `left`/`right` (mono, como a saída do CP).
     pub fn render_add(&mut self, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(right.len());
-        if !self.voices.iter().any(|v| v.active) && self.dc[1].abs() < 1e-9 {
+        if !self.voices.iter().any(|v| v.active) && self.dc[1].abs() < 1e-9 && !self.acustico_vivo() {
             return;
         }
         if self.model.acustico() {
@@ -875,7 +1109,168 @@ impl KvCp {
                 v.noise *= v.noise_mul;
             }
         }
+        if v.tk > 1e-7 || v.tk_c > 1e-7 {
+            alive = true;
+            for o in bus[..m].iter_mut() {
+                if v.tk <= 1e-7 && v.tk_c <= 1e-7 {
+                    break;
+                }
+                *o += (v.tk_ph * TAU).sin() * v.tk + noise(&mut v.tk_rng) * v.tk_c;
+                v.tk_ph += v.tk_inc;
+                v.tk *= v.tk_mul;
+                v.tk_c *= v.tk_cmul;
+            }
+        }
         alive
+    }
+
+    /// Acústicos 2, por cima das notas (`mono` é a soma delas antes do estéreo): barulho do
+    /// pedal, cordas soltas vibrando junto (com o duplex) e o tampo.
+    fn acustico2(&mut self, mono: &mut [f32], bl: &mut [f32], br: &mut [f32]) {
+        let n = mono.len();
+        if self.ruido.active() {
+            // para na amostra em que acaba: não depende do tamanho do bloco
+            for i in 0..n {
+                if !self.ruido.active() {
+                    break;
+                }
+                let x = self.ruido.next();
+                bl[i] += x;
+                br[i] += x * 0.9;
+                mono[i] += x;
+            }
+        }
+        if self.simpatia > 0.0 || self.duplex > 0.0 || self.cordas.iter().any(|c| !c.parada) {
+            self.ressoa(mono, bl, br);
+        }
+        self.tampo_soa(mono, bl, br);
+    }
+
+    /// Ressonância das cordas soltas e duplex.
+    fn ressoa(&mut self, mono: &[f32], bl: &mut [f32], br: &mut [f32]) {
+        let n = mono.len();
+        let m = usize::from(self.model == CpModel::Armario);
+        let mut ent = [0f32; 256];
+        let mut dup = [0f32; 256];
+        let mut any_in = false;
+        let gs = self.simpatia * CORDA_IN;
+        let nb = self.ent_buf.len();
+        for i in 0..n {
+            ent[i] = self.ent_buf[self.ent_w] * gs;
+            self.ent_buf[self.ent_w] = mono[i];
+            self.ent_w = if self.ent_w + 1 == nb { 0 } else { self.ent_w + 1 };
+            any_in |= ent[i] != 0.0;
+            // o duplex só recebe o brilho: o pedaço de corda além do cavalete é curto
+            dup[i] = mono[i] - self.dup_lp;
+            self.dup_lp += (mono[i] - self.dup_lp) * self.dup_a;
+            any_in |= mono[i] != 0.0;
+        }
+        any_in |= self.ent_buf.iter().any(|x| *x != 0.0);
+        if self.dup_lp.abs() < 1e-20 {
+            self.dup_lp = 0.0;
+        }
+        let (mut soando, mut presa) = ([false; 128], [false; 128]);
+        for v in self.voices.iter().filter(|v| v.active && v.key != 255) {
+            if v.held || v.sustained {
+                soando[v.key as usize & 127] = true;
+            }
+            if v.sost && self.sostenuto {
+                presa[v.key as usize & 127] = true;
+            }
+        }
+        let pedal = self.pedal;
+        let lvl = if self.meio_pedal { self.pedal_level } else { 1.0 };
+        let dupg = self.duplex * DUPLEX_IN * if m == 1 { 0.5 } else { 1.0 };
+        for (j, s) in self.cordas.iter_mut().enumerate() {
+            let key = 21 + j;
+            let livre = key >= usize::from(ACUSTICO_LIVRE_DE);
+            let solta = self.keys_held[key] || presa[key] || livre;
+            let open = pedal || solta;
+            let lift = if solta { 1.0 } else { lvl.max(0.05) };
+            let target = if !open || gs == 0.0 {
+                0.0
+            } else if soando[key] {
+                // a corda da própria nota já está nas medidas: somar de novo só a cancelaria
+                0.0
+            } else {
+                lift
+            };
+            let dg = if livre { dupg } else { 0.0 };
+            if (s.gin == 0.0 && target == 0.0 && dg == 0.0 || !any_in && s.gin == target) && s.level < CORDA_PARADA {
+                // corda parada: zera o resto para ela voltar sempre do mesmo estado
+                if !s.parada {
+                    s.buf.fill(0.0);
+                    s.lp = 0.0;
+                    s.parada = true;
+                }
+                continue;
+            }
+            s.parada = false;
+            let g = if open { s.g_open[m] } else { s.g_closed[m] };
+            let len = s.buf.len();
+            let di = s.len[m] as usize;
+            let fr = s.len[m] - di as f32;
+            let (gl, gr) = (1.0 - s.pan[m], 1.0 + s.pan[m]);
+            let mut peak = 0f32;
+            for i in 0..n {
+                s.gin += (target - s.gin).clamp(-CORDA_PASSO, CORDA_PASSO);
+                let ib = if s.w >= di { s.w - di } else { s.w + len - di };
+                let ia = if ib == 0 { len - 1 } else { ib - 1 };
+                let rd = s.buf[ia] * fr + s.buf[ib] * (1.0 - fr);
+                s.lp = rd + (s.lp - rd) * CORDA_LP;
+                let y = s.lp;
+                let v = s.gin * ent[i] + dg * dup[i] + g * y;
+                s.buf[s.w] = if v.abs() < 1e-20 { 0.0 } else { v };
+                s.w = if s.w + 1 == len { 0 } else { s.w + 1 };
+                bl[i] += y * gl;
+                br[i] += y * gr;
+                peak = peak.max(y.abs());
+            }
+            s.level = peak;
+        }
+    }
+
+    /// Tampo: quatro linhas curtas realimentadas (a madeira, ~0,2 s), mistura leve.
+    fn tampo_soa(&mut self, mono: &[f32], bl: &mut [f32], br: &mut [f32]) {
+        if self.tampo <= 0.0 {
+            if self.tabua_quieta < TAMPO_FIM {
+                for l in self.tabua.iter_mut() {
+                    l.fill(0.0);
+                }
+                self.tabua_lp = [0.0; 4];
+                self.tabua_w = [0; 4];
+                self.tabua_quieta = u32::MAX;
+            }
+            return;
+        }
+        let arm = self.model == CpModel::Armario;
+        let base = if arm { 4 } else { 0 };
+        let (g, a) = if arm { (0.68, 0.55) } else { (0.72, 0.45) };
+        let mix = self.tampo * TAMPO_MIX;
+        for i in 0..mono.len() {
+            let x = mono[i];
+            let mut o = [0f32; 4];
+            let mut prox = [0usize; 4];
+            for k in 0..4 {
+                let line = &self.tabua[base + k];
+                prox[k] = if self.tabua_w[k] + 1 == line.len() { 0 } else { self.tabua_w[k] + 1 };
+                o[k] = line[prox[k]];
+            }
+            let h = [o[0] + o[1] + o[2] + o[3], o[0] - o[1] + o[2] - o[3], o[0] + o[1] - o[2] - o[3], o[0] - o[1] - o[2] + o[3]];
+            let mut quieto = x == 0.0;
+            for k in 0..4 {
+                let v = h[k] * 0.5 * g + x * 0.5;
+                self.tabua_lp[k] += (v - self.tabua_lp[k]) * a;
+                let y = if self.tabua_lp[k].abs() < 1e-20 { 0.0 } else { self.tabua_lp[k] };
+                self.tabua_lp[k] = y;
+                quieto &= y == 0.0;
+                self.tabua[base + k][self.tabua_w[k]] = y;
+                self.tabua_w[k] = prox[k];
+            }
+            bl[i] += (o[0] - o[2]) * mix;
+            br[i] += (o[1] - o[3]) * mix;
+            self.tabua_quieta = if quieto { self.tabua_quieta.saturating_add(1) } else { 0 };
+        }
     }
 
     /// Piano acústico: cada nota no seu lugar do estéreo (grave à esquerda), com o pré
@@ -883,7 +1278,7 @@ impl KvCp {
     /// piezo: um piano acústico não tem pré para saturar.
     fn render_add_estereo(&mut self, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(right.len());
-        if !self.voices.iter().any(|v| v.active) && self.dc[1].abs() < 1e-9 && self.dc_r[1].abs() < 1e-9 {
+        if !self.voices.iter().any(|v| v.active) && self.dc[1].abs() < 1e-9 && self.dc_r[1].abs() < 1e-9 && !self.acustico_vivo() {
             return;
         }
         let k_dc = 1.0 - TAU * 15.0 / self.sr;
@@ -891,6 +1286,8 @@ impl KvCp {
         while done < n {
             let m = (n - done).min(256);
             let (mut bl, mut br) = ([0f32; 256], [0f32; 256]);
+            let ac2 = self.simpatia > 0.0 || self.duplex > 0.0 || self.tampo > 0.0 || self.acustico_vivo();
+            let mut mono = [0f32; 256];
             for v in self.voices.iter_mut().filter(|v| v.active) {
                 let mut vb = [0f32; 256];
                 if !Self::voz(v, &mut vb[..m]) {
@@ -901,6 +1298,14 @@ impl KvCp {
                     bl[i] += vb[i] * gl;
                     br[i] += vb[i] * gr;
                 }
+                if ac2 {
+                    for i in 0..m {
+                        mono[i] += vb[i];
+                    }
+                }
+            }
+            if ac2 {
+                self.acustico2(&mut mono[..m], &mut bl[..m], &mut br[..m]);
             }
             for i in 0..m {
                 let (mut x, mut z) = (bl[i], br[i]);
@@ -1313,6 +1718,178 @@ mod tests {
                 render2(&mut c, 9600).0
             };
             assert_eq!(toca(false), toca(true), "{m:?}");
+        }
+    }
+
+    fn liga2(c: &mut KvCp) {
+        c.simpatia = 0.5;
+        c.duplex = 0.5;
+        c.tampo = 0.3;
+        c.ruido_pedal = 0.5;
+        c.ruido_tecla = 0.5;
+        c.meio_pedal = true;
+    }
+
+    fn em_blocos(c: &mut KvCp, n: usize, bloco: usize) -> (Vec<f32>, Vec<f32>) {
+        let (mut l, mut r) = (vec![0f32; n], vec![0f32; n]);
+        let mut i = 0;
+        while i < n {
+            let k = bloco.min(n - i);
+            c.render_add(&mut l[i..i + k], &mut r[i..i + k]);
+            i += k;
+        }
+        (l, r)
+    }
+
+    #[test]
+    fn acustico2_cordas_soltas_duplex_e_tampo() {
+        // pedal pisado: as outras cordas vibram junto e a cauda fica mais cheia
+        let cauda = |simpatia: f32, pedal: bool, nota: u8| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Cauda);
+            c.simpatia = simpatia;
+            if pedal {
+                c.controller(64, 127);
+            }
+            c.note_on(nota, 100);
+            render2(&mut c, 4800);
+            c.note_off(nota);
+            render2(&mut c, 24_000);
+            let (l, r) = render2(&mut c, 24_000);
+            rms(&mid(&l, &r))
+        };
+        let (com, sem) = (cauda(1.0, true, 48), cauda(0.0, true, 48));
+        assert!(com > sem * 1.03 && com < sem * 2.0, "{com} {sem}");
+        // pedal solto: a nota abafa, só as cordas do agudo sem abafador ficam
+        let (com, sem) = (cauda(1.0, false, 48), cauda(0.0, false, 48));
+        assert!(com < 1e-3 && sem < 1e-3, "{com} {sem}");
+        // duplex: depois de abafar uma nota do meio, as cordas soltas do agudo ainda brilham
+        let duplex = |d: f32| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Cauda);
+            c.duplex = d;
+            c.note_on(72, 110);
+            render2(&mut c, 4800);
+            c.note_off(72);
+            render2(&mut c, 9600);
+            let (l, r) = render2(&mut c, 9600);
+            rms(&mid(&l, &r))
+        };
+        let (com, sem) = (duplex(1.0), duplex(0.0));
+        assert!(com > sem * 1.5 && com > 1e-6, "{com} {sem}");
+        // tampo: muda a cor sem subir muito o volume
+        let tampo = |t: f32| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Cauda);
+            c.tampo = t;
+            c.note_on(45, 100);
+            let (l, r) = render2(&mut c, 24_000);
+            let x = mid(&l, &r);
+            assert!(x.iter().all(|v| v.is_finite()));
+            rms(&x)
+        };
+        let (com, sem) = (tampo(1.0), tampo(0.0));
+        assert!(com != sem && com < sem * 1.4 && com > sem * 0.7, "{com} {sem}");
+    }
+
+    #[test]
+    fn acustico2_meio_pedal() {
+        let cauda = |v: u8, meio: bool| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Cauda);
+            c.meio_pedal = meio;
+            c.controller(64, v);
+            c.note_on(55, 100);
+            render2(&mut c, 2400);
+            c.note_off(55);
+            render2(&mut c, 9600);
+            let (l, r) = render2(&mut c, 9600);
+            rms(&mid(&l, &r))
+        };
+        let (fundo, meio, solto) = (cauda(127, true), cauda(60, true), cauda(0, true));
+        assert!(fundo > meio * 1.5 && meio > solto * 3.0, "{fundo} {meio} {solto}");
+        // sem o meio pedal ligado, 60 é pedal solto (como a 0.44.0)
+        assert!(cauda(60, false) < meio * 0.5);
+        // pisar até o fundo de novo devolve o decaimento natural
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Cauda);
+        c.meio_pedal = true;
+        c.controller(64, 127);
+        c.note_on(55, 100);
+        render2(&mut c, 2400);
+        c.note_off(55);
+        c.controller(64, 60);
+        render2(&mut c, 480);
+        c.controller(64, 127);
+        let v = c.voices.iter().find(|v| v.active && v.key == 55).unwrap();
+        assert!((0..v.nc).all(|j| v.life[j] == 0 || v.t60[j] == v.t60n[j]));
+    }
+
+    #[test]
+    fn acustico2_ruidos() {
+        // pedal sem nenhuma nota: baque e sopro, e depois silêncio de novo
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Cauda);
+        c.ruido_pedal = 0.5;
+        c.controller(64, 127);
+        let (l, _) = render2(&mut c, 9600);
+        assert!(rms(&l[..2400]) > 1e-4, "{}", rms(&l[..2400]));
+        render2(&mut c, 96_000);
+        let (l, _) = render2(&mut c, 4800);
+        assert!(rms(&l) < 1e-6);
+        assert!(!c.acustico_vivo());
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Cauda);
+        c.controller(64, 127);
+        let (l, _) = render2(&mut c, 9600);
+        assert!(l.iter().all(|v| *v == 0.0), "sem RUÍDO DO PEDAL: silêncio");
+        // tecla voltando
+        let tecla = |t: f32| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Armario);
+            c.ruido_tecla = t;
+            c.note_on(50, 40);
+            render2(&mut c, 48_000);
+            c.note_off(50);
+            let (l, r) = render2(&mut c, 960);
+            rms(&mid(&l, &r))
+        };
+        assert!(tecla(1.0) > tecla(0.0) * 1.2, "{} {}", tecla(1.0), tecla(0.0));
+    }
+
+    #[test]
+    fn acustico2_mesmo_som_com_qualquer_bloco_e_so_no_acustico() {
+        let toca = |m: CpModel, bloco: usize, liga: bool| {
+            let mut c = KvCp::new(SR);
+            c.set_model(m);
+            if liga {
+                liga2(&mut c);
+            }
+            c.controller(64, 127);
+            c.note_on(48, 100);
+            c.note_on(64, 90);
+            let (mut l, mut r) = em_blocos(&mut c, 7200, bloco);
+            c.note_off(48);
+            c.controller(64, 50);
+            c.note_off(64);
+            let (l2, r2) = em_blocos(&mut c, 9600, bloco);
+            c.controller(64, 0);
+            let (l3, r3) = em_blocos(&mut c, 24_000, bloco);
+            l.extend(l2);
+            l.extend(l3);
+            r.extend(r2);
+            r.extend(r3);
+            (l, r)
+        };
+        for m in [CpModel::Cauda, CpModel::Armario] {
+            let (a, b) = (toca(m, 64, true), toca(m, 480, true));
+            let pico = a.0.iter().fold(0f32, |p, v| p.max(v.abs()));
+            let dif = a.0.iter().zip(&b.0).chain(a.1.iter().zip(&b.1)).fold(0f32, |p, (x, y)| p.max((x - y).abs()));
+            assert!(dif < pico * 1e-4, "{m:?} {dif} {pico}");
+            assert!(a.0.iter().all(|v| v.is_finite()));
+        }
+        for m in [CpModel::Cp80, CpModel::Rhodes, CpModel::Wurli, CpModel::Pianet] {
+            assert_eq!(toca(m, 480, false), toca(m, 480, true), "{m:?}");
         }
     }
 }
