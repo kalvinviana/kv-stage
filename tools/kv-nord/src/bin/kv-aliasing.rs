@@ -183,7 +183,7 @@ fn main() {
     let mut bcases: Vec<(&str, Vec<(&str, f32)>)> = vec![
         ("validação: synth serra (deve bater com a parte A)", { let mut v = only("Synth"); v.extend([("Waveform", 0.0), ("FilterOn", 0.0), ("Analog", 0.0), ("SynthWarmth", 0.0), ("MasterWarmth", 0.0)]); v }),
     ];
-    for (m, n) in [(1.0, "Rhodes Mk1 modelado"), (2.0, "Rhodes Suitcase modelado"), (3.0, "Wurlitzer modelado"), (4.0, "Clavinet modelado"), (5.0, "CP-70 modelado"), (6.0, "CP-80 modelado"), (7.0, "Pianet T modelado")] {
+    for (m, n) in [(1.0, "Rhodes Mk1 modelado"), (2.0, "Rhodes Suitcase modelado"), (3.0, "Wurlitzer modelado"), (4.0, "Clavinet modelado"), (5.0, "CP-70 modelado"), (6.0, "CP-80 modelado"), (7.0, "Pianet T modelado"), (8.0, "piano de cauda modelado"), (9.0, "piano de armário modelado")] {
         let mut v = only("Piano");
         v.extend([("PianoModel", m), ("PianoWarmth", 0.0), ("MasterWarmth", 0.0)]);
         bcases.push((n, v));

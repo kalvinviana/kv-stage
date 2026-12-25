@@ -281,7 +281,7 @@ inline function bqFmt(v, u)
 }
 // listas dos seletores: as do painel (LISTS) e as daqui
 const var BQL = {
-	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET"],
+	pmodel: ["PIANO", "RHODES", "SUITCASE", "WURLI", "CLAVINET", "CP-70", "CP-80", "PIANET", "CAUDA", "ARMARIO"],
 	osc2: ["SERRA", "PULSO", "TRI", "SENO", "ANEL"],
 	prio: ["ULTIMA", "GRAVE", "AGUDA"],
 	glide: ["SEMPRE", "LIGADO"],
@@ -2488,7 +2488,7 @@ inline function bqPageSaida(g)
 // ---------- PIANO ----------
 const var BQ_PMODELS = [["PIANO", "acustico"], ["RHODES", "piano eletrico"], ["SUITCASE", "piano eletrico"], ["WURLI", "piano eletrico"],
 	["CLAVINET", "blocos do D6"], ["CP-70", "piano eletrico"], ["CP-80", "piano eletrico"],
-	["PIANET", "palhetas do T"]];
+	["PIANET", "palhetas do T"], ["CAUDA", "acustico calculado"], ["ARMARIO", "acustico calculado"]];
 inline function bqPagePiano(g)
 {
 	local m = Math.round(bqGet("PianoModel"));
@@ -2513,7 +2513,9 @@ inline function bqPagePiano(g)
 	local all = [sec, sol, cal];
 	bqHeader(g, ["A", "B"], LAYER.pno, "pno", "",
 		m == 0 ? "Piano acustico: so os blocos dele. Rhodes, Wurli e CP mostram PIANO ELETRICO; Clavinet mostra o D6." :
-		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." : "Piano eletrico modelado: o timbre do martelo, do captador e do sino."));
+		(m == 4 ? "Clavinet D6: os 4 botoes de timbre e o seletor de captadores, como no instrumento." :
+		(m >= 8 ? "Piano acustico calculado: DUREZA do martelo, SINO = batida gravada, CAPTADOR = microfone, BATIMENTO entre as cordas." :
+		"Piano eletrico modelado: o timbre do martelo, do captador e do sino.")));
 	bl.push(["SECAO", sec, {}, "", 0]);
 	if (m == 0)
 	{
@@ -2537,7 +2539,7 @@ inline function bqPagePiano(g)
 		// ANO / MODELO da família (o CP-70/80 já são dois modelos na lista)
 		if (m == 1 || m == 2) ep.insert(0, ["RhodesVariant", "ANO / MODELO", "L:rhvar"]);
 		if (m == 3) ep.insert(0, ["WurliVariant", "MODELO", "L:wuvar"]);
-		bl.push(["PIANO ELETRICO", ep, {}, "", 0]);
+		bl.push([m >= 8 ? "PIANO ACUSTICO" : "PIANO ELETRICO", ep, {}, "", 0]);
 		bl.push(["SOLTURA", sol, {}, "", 0]);
 		bl.push(["CALOR", cal, {}, "", 0]);
 		all = [sec, ep, sol, cal];

@@ -140,7 +140,7 @@ fn ficha() {
     voz("VOZ synth ANALOG, unison máximo".into(), &|e| on(e, "Unison", 3.0));
     voz("VOZ synth ANALOG, máxima".into(), &|e| on(e, "OversampleMode", 2.0));
     let so = |e: &KvEngine, p: bool, o: bool| { on(e, "SynthOn", 0.0); on(e, "PianoOn", p as u8 as f32); on(e, "OrganOn", o as u8 as f32); on(e, "PianoWarmth", 0.0); on(e, "OrganWarmth", 0.0); };
-    for (m, n) in [(1, "Rhodes Mk1"), (2, "Rhodes Suitcase"), (3, "Wurlitzer"), (4, "Clavinet"), (5, "CP-70"), (6, "CP-80"), (7, "Pianet T")] {
+    for (m, n) in [(1, "Rhodes Mk1"), (2, "Rhodes Suitcase"), (3, "Wurlitzer"), (4, "Clavinet"), (5, "CP-70"), (6, "CP-80"), (7, "Pianet T"), (8, "Piano de cauda"), (9, "Piano de armário")] {
         voz(format!("VOZ piano {n} (modelado)"), &|e| { so(e, true, false); on(e, "PianoModel", m as f32); });
     }
     for (m, n) in ["B3", "Vox", "Farfisa", "Pipe 1", "Pipe 2"].iter().enumerate() {
