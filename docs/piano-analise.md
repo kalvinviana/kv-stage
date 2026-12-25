@@ -102,7 +102,7 @@ Custo de CPU em % de um núcleo por nota, estimado a partir dos números atuais 
 
 | # | Ideia | Ganho | CPU | Risco | Esforço | Recomendo |
 |---|---|---|---|---|---|---|
-| H1 | **Piano acústico híbrido** no jeito do CP/ToneWerk: os primeiros 50–100 ms de cada nota gravados e o resto em parciais medidos (1 a 4 componentes por parcial, com batimento das cordas e decaimento em dois tempos) | meio pedal, sustentação, unison, afinação esticada e ressonância **calculados e editáveis**, com o timbre de uma gravação real; memória pequena | 0,1–0,3 por nota | médio | G | **sim**, depois de M5 (mesma ferramenta) |
+| H1 | **Piano acústico híbrido** no jeito do CP/ToneWerk: os primeiros 50–100 ms de cada nota gravados e o resto em parciais medidos (1 a 4 componentes por parcial, com batimento das cordas e decaimento em dois tempos) | meio pedal, sustentação, unison, afinação esticada e ressonância **calculados e editáveis**, com o timbre de uma gravação real; memória pequena | 0,1–0,3 por nota | médio | G | **feito na 0.44.0** (PIANO > MODELO CAUDA e ARMARIO, medido em 120 gravações do Salamander, `cauda_data.bin`; ressonância das cordas, meio pedal e microfones nas próximas) |
 | H2 | EP híbrido: gravação Nord + modelo só no que a gravação não tem (abafador, nota repetida, pedal, captador mais perto ou mais longe) | o melhor dos dois para quem tem as gravações Nord | 0,05 | alto (as duas partes precisam bater de fase) | G | depois de M1–M5 |
 | H3 | Rede neural treinada no PC | — | alto | alto | G | não: só como correção pequena por tecla (OpenWurli faz isso, opcional) ou para gerar tabelas, nunca no lugar do modelo |
 
@@ -110,8 +110,9 @@ Custo de CPU em % de um núcleo por nota, estimado a partir dos números atuais 
 
 - CP-80 (Greg Sullivan, CC-BY 3.0): já usada.
 - Wurlitzer, Rhodes e Pianet: as usadas na ressíntese (ver `docs/creditos.md`).
-- Piano acústico: Splendid Grand (domínio público), Upright KW (CC0), Salamander Grand (CC-BY 3.0),
-  VCSL (CC0).
+- Piano acústico: Splendid Grand (domínio público), Upright KW (CC0), Salamander Grand (CC-BY 3.0, usada
+  na 0.44.0), VCSL (CC0). O Upright KW fica em freepats.zenvoid.org, que a nuvem do Claude não alcança;
+  por isso o armário da 0.44.0 é calculado a partir do cauda.
 
 ## 5. Ordem que eu proporia
 
