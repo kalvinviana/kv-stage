@@ -186,6 +186,10 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         ("MasterBassMonoHz", 120.0),
         // TOLERÂNCIA DAS VOZES do synth (0.47.0)
         ("SynthVoiceTolerance", 1.0),
+        // FIDELIDADE MOOG do synth (0.56.0): 3º oscilador, escada de 12 dB e OVERLOAD
+        ("Osc3Level", 0.8),
+        ("LadderSlopeMode", 2.0),
+        ("FilterOverload", 0.7),
         // Acústicos 3: temperamento, tampa, microfone, idade e nota por nota (afinam as cordas soltas)
         ("PianoTemper", 3.0),
         ("PianoTemperKey", 2.0),

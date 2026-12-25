@@ -284,6 +284,9 @@ anotava a temperatura. Desde então o `Testar-KV.ps1` anota.
   também vai com todas as vozes juntas: 7,4% nos de 4 polos e 4,0-4,2% nos de 2 polos.
   A TOLERÂNCIA DAS VOZES (0.47.0) também: os tempos de envelope de cada placa (`venv_s`, as contas de
   `EnvK::escala`) e o corte de cada placa entram nas pistas, sem custo medido.
+  A FIDELIDADE MOOG (0.57.0) também: o 3º oscilador (`vsimples`), a escada de 18, 12 e 6 dB (`vladder_tap`) e o
+  OVERLOAD (a saída do filtro de cada pista volta na entrada). Com 12 notas (nuvem, um núcleo) pesa igual à escada
+  de 24 dB: 5,4-5,8% contra 5,4%.
 - **Uma voz por vez dentro do grupo:** na ECONÔMICA e na MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP.
 - **De fora:** uma nota sozinha, arpejo (no FM-X, só enquanto uma nota desliza) e amostras Nord no synth, piano e órgão.
 
