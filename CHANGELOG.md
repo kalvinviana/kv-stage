@@ -10,8 +10,9 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **EXPORTAR SOM e IMPORTAR SONS** nas páginas do synth: exporta o som da camada para `C:\KV\Biblioteca\Synth\<nome>.kvsyn`; importa `.kvsyn` ou `.json` com um ou vários sons. Ajuste que o synth não tem é ignorado e valor fora da faixa é limitado. Nome repetido ganha número.
 - **Os 76 sons de fábrica antigos têm os mesmos valores.** A lista mudou de ordem (grupos), então programas e sons gravados acham o som pelo nome ao abrir. Um programa antigo com "Polymoog Vox" e sem instrumento escolhido agora abre na página do POLYMOOG (o som é o mesmo).
 - **Correção:** nas páginas do synth, o botão VOLTAR ficava por cima de GRAVAR SOM.
-- **O som do motor não muda** (nem o nó do HISE); os sons de teste do `kv-golden` continuam os mesmos.
-- **Teste novo:** `tools/qa/testar-sons-synth.js` (31 conferências: parâmetros e faixas, nomes, grupos, instrumento de cada som, 3 sons por instrumento, ordem dos instrumentos antigos, página em até 3 fileiras, exportar/importar ida e volta, limites e chaves desconhecidas, GRAVAR SOM com instrumento, reencontrar pelo nome). Entrou no QA do GitHub.
+- **O som do motor não muda** (nem o nó do HISE); as assinaturas antigas do `kv-golden` continuam as mesmas.
+- **`kv-golden`: 37 cenários novos** (`fab_...`, no fim da lista), um para cada som de fábrica novo, com os valores do seletor de sons. Passam no `verificar` (sem mudo, NaN ou pico), no `blocos` (iguais em qualquer bloco) e no `simd` (iguais bit a bit com 4 e 8 vozes juntas). Pedido do Kalvin (25/12): "tudo que esta sendo feito refina o kv golden tambem os testes".
+- **Teste novo:** `tools/qa/testar-sons-synth.js` (32 conferências: parâmetros e faixas, nomes, grupos, instrumento de cada som, 3 sons por instrumento, ordem dos instrumentos antigos, página em até 3 fileiras, exportar/importar ida e volta, limites e chaves desconhecidas, GRAVAR SOM com instrumento, reencontrar pelo nome, sons novos do `kv-golden` iguais aos do seletor). Entrou no QA do GitHub.
 
 ## Sem versão nova (24/12/2026, PR #147): kv-golden cobre quase todos os parâmetros
 - Pedido do Kalvin (24/12): "Aumenta a cobertura". Antes, 361 dos 1417 parâmetros tinham algum cenário no `kv-golden`; agora são 1378. O motor, o som, os parâmetros e as telas não mudam.

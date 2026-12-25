@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 23/12/2026, 0.38.3 build 372, build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS: No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 67, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 24/12/2026 às 22:46 (versão 0.42.0) |
+| Planilha | Atualizada em 24/12/2026 às 23:16 (versão 0.42.0) |
 
 <!-- situacao:fim -->
 
