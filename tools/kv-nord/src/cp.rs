@@ -41,6 +41,14 @@ pub enum CpModel {
     /// Hohner Pianet T (Greg Sullivan, CC-BY 3.0): palheta puxada por uma almofada de silicone,
     /// captador magnético; a almofada volta e cala a palheta ao soltar a tecla
     Pianet,
+    /// Piano de cauda (Salamander Grand V3, Yamaha C5, Alexander Holm, CC-BY 3.0; ver
+    /// `piano_analise.py`): ataque gravado e parciais medidos; afinação esticada, abafadores,
+    /// sostenuto, una corda e abertura estéreo calculados
+    Cauda,
+    /// Piano de armário calculado a partir das mesmas medidas: cordas mais curtas (mais
+    /// inarmônico, afinação mais esticada, menos fundamental no grave), tampo menor (cauda mais
+    /// curta), mais batimento entre as cordas, abafadores mais lentos e o médio "de caixa"
+    Armario,
 }
 
 impl CpModel {
@@ -51,19 +59,31 @@ impl CpModel {
             CpModel::Rhodes | CpModel::Suitcase => 1,
             CpModel::Wurli => 2,
             CpModel::Pianet => 3,
+            CpModel::Cauda | CpModel::Armario => 4,
         }
+    }
+
+    /// Piano acústico: estéreo, sostenuto, una corda e afinação esticada.
+    fn acustico(self) -> bool {
+        matches!(self, CpModel::Cauda | CpModel::Armario)
     }
 }
 
-static DATA: [&[u8]; 4] = [include_bytes!("cp80_data.bin"), include_bytes!("rhodes_data.bin"), include_bytes!("wurli_data.bin"), include_bytes!("pianet_data.bin")];
+static DATA: [&[u8]; 5] = [
+    include_bytes!("cp80_data.bin"),
+    include_bytes!("rhodes_data.bin"),
+    include_bytes!("wurli_data.bin"),
+    include_bytes!("pianet_data.bin"),
+    include_bytes!("cauda_data.bin"),
+];
 const DATA_SR: f32 = 48_000.0;
 /// componentes por voz (o grave gravado tem até ~85)
 const MAXC: usize = 96;
 const MAX_VOICES: usize = 48;
 /// centro de cada camada de força (PP, MP, F, FF) na escala de velocity do SFZ original
-const LAYER_VEL: [&[f32]; 4] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0], &[48.0, 108.0]];
+const LAYER_VEL: [&[f32]; 5] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0], &[48.0, 108.0], &[30.0, 53.0, 84.0, 116.0]];
 /// última força de cada camada, como nos mapas SFZ das gravações (no Rhodes, o meio da passagem)
-const CORTES: [&[f32]; 4] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0], &[82.0]];
+const CORTES: [&[f32]; 5] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0], &[82.0], &[41.0, 68.0, 100.0]];
 /// nível de saída (casado com os outros pianos elétricos modelados)
 const TRIM: f32 = 0.28;
 /// os bancos do Rhodes e do Wurlitzer vêm com o volume igualado (0,1 de RMS)
@@ -71,6 +91,29 @@ const TRIM_EP: f32 = 1.1;
 /// O Pianet T medido sai ~5 dB acima dos outros elétricos (palheta curta, quase sem ataque):
 /// fica perto do Suitcase.
 const TRIM_PIANET: f32 = 0.6;
+/// Piano acústico medido (volume igualado como no Rhodes): uns 2 dB acima do CP-80, como um
+/// piano de cauda ao lado de um elétrico.
+const TRIM_ACUSTICO: f32 = 0.6;
+/// primeira tecla sem abafador no piano de cauda e no de armário: o Fá 6, como no CP
+pub const ACUSTICO_LIVRE_DE: u8 = 89;
+
+/// Afinação esticada (cents) de um piano de cauda, como a do Yamaha C5 medido: o grave cai até
+/// ~20 cents no Lá 0 e o agudo sobe ~2,5 vezes por oitava a partir do Dó 4 (≈ +37 no Dó 8). O
+/// armário, mais inarmônico, estica 40% a mais.
+pub fn esticada(key: f32, armario: bool) -> f32 {
+    let c = if key < 57.0 {
+        -20.0 * ((57.0 - key) / 36.0).powf(1.6)
+    } else if key > 60.0 {
+        2.4 * 2.5f32.powf((key - 72.0) / 12.0) - 0.96
+    } else {
+        0.0
+    };
+    if armario {
+        c * 1.4
+    } else {
+        c
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Comp {
@@ -98,7 +141,7 @@ struct Bank {
 }
 
 fn bank(i: usize) -> &'static Bank {
-    static B: [OnceLock<Bank>; 4] = [const { OnceLock::new() }; 4];
+    static B: [OnceLock<Bank>; 5] = [const { OnceLock::new() }; 5];
     B[i].get_or_init(|| parse(DATA[i]))
 }
 
@@ -187,6 +230,9 @@ struct Voice {
     /// sorteio do ruído desta nota (cada nota tem o seu: o som não depende do tamanho do bloco)
     rng: u32,
     age: u64,
+    /// piano acústico: posição no estéreo (-1 grave à esquerda .. 1) e presa pelo sostenuto
+    pan: f32,
+    sost: bool,
 }
 
 impl Default for Voice {
@@ -213,6 +259,8 @@ impl Default for Voice {
             noise_mul: 0.0,
             rng: 1,
             age: 0,
+            pan: 0.0,
+            sost: false,
         }
     }
 }
@@ -263,6 +311,11 @@ pub struct KvCp {
     eq: [Biquad; 2],
     eq_on: bool,
     dc: [f32; 2],
+    /// piano acústico: o canal direito (o esquerdo usa `dc`)
+    dc_r: [f32; 2],
+    /// pedais do meio e da esquerda (só no piano acústico)
+    sostenuto: bool,
+    una_corda: bool,
 }
 
 /// primeira tecla sem abafador no CP-70/80 (Fá 6), como num piano de cauda
@@ -295,6 +348,9 @@ impl KvCp {
             eq: [Biquad::flat(); 2],
             eq_on: false,
             dc: [0.0; 2],
+            dc_r: [0.0; 2],
+            sostenuto: false,
+            una_corda: false,
         };
         c.set_model(CpModel::Cp80);
         c
@@ -302,6 +358,14 @@ impl KvCp {
 
     pub fn set_model(&mut self, m: CpModel) {
         self.model = m;
+        if !m.acustico() {
+            // os pedais do meio e da esquerda só existem no piano acústico
+            self.sostenuto = false;
+            self.una_corda = false;
+            for v in self.voices.iter_mut() {
+                v.sost = false;
+            }
+        }
         self.update_pre();
     }
 
@@ -312,13 +376,19 @@ impl KvCp {
         let p = (self.pickup - 0.5) * 2.0; // -1..1
         let (nasal_db, pres_db) = match self.model {
             CpModel::Cp70 => (3.5, -1.5),
-            CpModel::Cp80 | CpModel::Rhodes | CpModel::Suitcase | CpModel::Wurli | CpModel::Pianet => (0.0, 0.0),
+            CpModel::Cp80 | CpModel::Rhodes | CpModel::Suitcase | CpModel::Wurli | CpModel::Pianet | CpModel::Cauda => (0.0, 0.0),
+            // armário: a caixa fechada realça o médio e o tampo menor tem menos grave
+            CpModel::Armario => (2.5, -1.0),
         };
         self.pre = [
             Biquad::peak(sr, 1100.0, nasal_db + 1.5 * p, 0.9),
             Biquad::peak(sr, 3000.0, pres_db + 4.0 * p, 1.0),
             Biquad::shelf(sr, 140.0, -3.0 * p, false),
         ];
+        if self.model == CpModel::Armario {
+            self.pre[0] = Biquad::peak(sr, 800.0, nasal_db + 1.5 * p, 0.8);
+            self.pre[2] = Biquad::shelf(sr, 140.0, -2.0 - 3.0 * p, false);
+        }
         self.pre_on = nasal_db != 0.0 || pres_db != 0.0 || p.abs() > 1e-3;
         if self.model == CpModel::Suitcase {
             // pré Peterson: grave e topo realçados
@@ -436,6 +506,11 @@ impl KvCp {
         let vel = f32::from(velocity.clamp(1, 127));
         let var = 2.0 * self.variation;
         let cp70 = self.model == CpModel::Cp70;
+        let ac = self.model.acustico();
+        let arm = self.model == CpModel::Armario;
+        // una corda: no de cauda o martelo pega uma corda a menos (mais macio e escuro, menos
+        // batimento); no armário os martelos chegam perto das cordas (meia batida)
+        let uc = ac && self.una_corda;
         // batida nova na mesma tecla: a anterior some depressa (o martelo para as cordas)
         for i in 0..self.voices.len() {
             if self.voices[i].active && self.voices[i].key == k {
@@ -462,14 +537,27 @@ impl KvCp {
         let b = bank(banco);
         let e = &b.entries[ei];
         let f_target = 440.0 * 2f32.powf((kf - 69.0) / 12.0) * (1.0 + 0.0005 * var * key_rand(k, 1));
+        let f_target = if ac { f_target * 2f32.powf(esticada(kf, arm) / 1200.0) } else { f_target };
         // força: volume contínuo; entre as camadas o brilho também anda (o feltro endurece)
-        let level = if banco == 0 { (vel / 127.0).powf(2.0) * e.gain * TRIM } else { (vel / 127.0).powf(1.7) * e.gain * TRIM_EP * if banco == 3 { TRIM_PIANET } else { 1.0 } };
+        let level = if banco == 0 {
+            (vel / 127.0).powf(2.0) * e.gain * TRIM
+        } else {
+            (vel / 127.0).powf(1.7) * e.gain * TRIM_EP * match banco {
+                3 => TRIM_PIANET,
+                4 => TRIM_ACUSTICO,
+                _ => 1.0,
+            }
+        };
         let tilt = (dvel / 30.0) * 0.15 + (self.hardness - 0.5) * 1.4;
-        let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0) * if cp70 { 0.8 } else { 1.0 };
+        let (level, tilt) = if uc { if arm { (level * 0.8, tilt - 0.12) } else { (level * 0.7, tilt - 0.25) } } else { (level, tilt) };
+        // armário: tampo menor, a cauda acaba antes
+        let sus = 2.5f32.powf((self.sustain - 0.5) * 2.0) * if cp70 { 0.8 } else if arm { 0.7 } else { 1.0 };
         let (level, tilt) = if self.realismo > 0.0 && banco == 0 { (level * (vel / 127.0).powf(-0.4), tilt + 0.1) } else { (level, tilt) };
-        let beat = 2.0 * self.beat;
+        let beat = 2.0 * self.beat * if arm { 1.35 } else { 1.0 } * if uc && !arm { 0.7 } else { 1.0 };
         // CP-70: cordas mais curtas, mais duras
         let b70 = if cp70 { e.b * 0.8 } else { 0.0 };
+        // armário: cordas bem mais curtas no grave (bordões), um pouco no agudo
+        let b_arm = if arm { e.b * (1.5 - 1.1 * (kf - 21.0) / 87.0) } else { 0.0 };
         let nyq = sr * 0.45;
         self.clock += 1;
         let seed = self.seed();
@@ -485,11 +573,18 @@ impl KvCp {
         v.key = k;
         v.held = true;
         v.age = self.clock;
+        if ac {
+            // o grave à esquerda de quem toca, como os microfones em cima das cordas
+            v.pan = ((kf - 64.5) / 43.5) * if arm { 0.25 } else { 0.5 };
+        }
         let mut nc = 0;
         for c in e.comps.iter() {
             let mut ratio = c.center + (c.ratio - c.center) * beat;
             if cp70 {
                 ratio *= ((1.0 + (e.b + b70) * c.n * c.n) / (1.0 + e.b * c.n * c.n)).sqrt();
+            }
+            if arm {
+                ratio *= ((1.0 + (e.b + b_arm) * c.n * c.n) / (1.0 + e.b * c.n * c.n)).sqrt();
             }
             let f = ratio * f_target;
             if f >= nyq {
@@ -502,6 +597,9 @@ impl KvCp {
             if cp70 && f < 160.0 {
                 // menos fundamental no grave (bordões curtos)
                 a *= (f / 160.0).powf(0.8);
+            }
+            if arm && f < 110.0 {
+                a *= (f / 110.0).powf(0.6);
             }
             let t60 = if c.t60 > 0.25 { (c.t60 * sus * if real > 0.0 && banco == 0 { c.n.powf(0.3) } else { 1.0 }).min(40.0) } else { c.t60 };
             let (mut a1, mut a2) = (0.0, 0.0);
@@ -539,12 +637,22 @@ impl KvCp {
         self.voices[i].sustained = false;
         // o Rhodes abafa todas as teclas; o CP-70/80 tem cordas e, como o piano de cauda, não tem
         // abafador do Fá 6 para cima; a Wurlitzer, só nas cinco de cima (Sol# 6 a Dó 7)
-        let livre_de = match self.voices[i].banco { 0 => CP_LIVRE_DE, 2 => crate::ep::WURLI_LIVRE_DE, _ => 255 };
+        let livre_de = match self.voices[i].banco {
+            0 => CP_LIVRE_DE,
+            2 => crate::ep::WURLI_LIVRE_DE,
+            4 => ACUSTICO_LIVRE_DE,
+            _ => 255,
+        };
         if key >= livre_de {
             return;
         }
         // a almofada do Pianet volta direto na palheta: cala mais depressa que um feltro
-        let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0) * if self.voices[i].banco == 3 { 0.45 } else { 1.0 };
+        // o feltro do armário encosta de lado, por cima das cordas: abafa mais devagar
+        let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0) * match self.voices[i].banco {
+            3 => 0.45,
+            4 if self.model == CpModel::Armario => 1.4,
+            _ => 1.0,
+        };
         let nl = 2.0 * self.noise_level;
         let v = &mut self.voices[i];
         for j in 0..v.nc {
@@ -566,7 +674,7 @@ impl KvCp {
         for i in 0..self.voices.len() {
             let v = &mut self.voices[i];
             if v.active && v.key == k && v.held {
-                if self.pedal {
+                if self.pedal || v.sost {
                     v.held = false;
                     v.sustained = true;
                 } else {
@@ -582,13 +690,34 @@ impl KvCp {
                 let down = value >= 64;
                 if self.pedal && !down {
                     for i in 0..self.voices.len() {
-                        if self.voices[i].active && self.voices[i].sustained {
+                        if self.voices[i].active && self.voices[i].sustained && !self.voices[i].sost {
                             self.damp(i);
                         }
                     }
                 }
                 self.pedal = down;
             }
+            // sostenuto: prende só as teclas que estavam abaixadas (ou já presas) na hora
+            66 if self.model.acustico() => {
+                let down = value >= 64;
+                if down && !self.sostenuto {
+                    for v in self.voices.iter_mut().filter(|v| v.active && (v.held || v.sustained) && v.key != 255) {
+                        v.sost = true;
+                    }
+                } else if !down && self.sostenuto {
+                    for i in 0..self.voices.len() {
+                        let v = &mut self.voices[i];
+                        if v.sost {
+                            v.sost = false;
+                            if v.active && v.sustained && !self.pedal {
+                                self.damp(i);
+                            }
+                        }
+                    }
+                }
+                self.sostenuto = down;
+            }
+            67 if self.model.acustico() => self.una_corda = value >= 64,
             120 | 123 => {
                 for i in 0..self.voices.len() {
                     if self.voices[i].active {
@@ -605,6 +734,9 @@ impl KvCp {
         let n = left.len().min(right.len());
         if !self.voices.iter().any(|v| v.active) && self.dc[1].abs() < 1e-9 {
             return;
+        }
+        if self.model.acustico() {
+            return self.render_add_estereo(left, right);
         }
         let mut done = 0;
         while done < n {
@@ -687,6 +819,107 @@ impl KvCp {
                 }
                 left[done + i] += o;
                 right[done + i] += o;
+            }
+            done += m;
+        }
+    }
+
+    /// Uma voz somada em `bus` (mono): cordas, ataque gravado e ruído do abafador. Devolve se
+    /// ainda soa.
+    fn voz(v: &mut Voice, bus: &mut [f32]) -> bool {
+        let m = bus.len();
+        let mut alive = false;
+        for j in 0..v.nc {
+            if v.life[j] == 0 {
+                continue;
+            }
+            alive = true;
+            let (a1, a2) = (v.a1[j], v.a2[j]);
+            let (mut y1, mut y2) = (v.y1[j], v.y2[j]);
+            let k = m.min(v.life[j] as usize);
+            v.life[j] -= k as u32;
+            for o in bus[..k].iter_mut() {
+                let y = a1 * y1 + a2 * y2;
+                y2 = y1;
+                y1 = y;
+                *o += y;
+            }
+            v.y1[j] = y1;
+            v.y2[j] = y2;
+        }
+        if v.res_gain > 0.0 {
+            let res = &bank(v.banco).entries[v.res_entry].res;
+            let last = res.len() as f32 - 1.0;
+            for o in bus[..m].iter_mut() {
+                if v.res_pos >= last {
+                    v.res_gain = 0.0;
+                    break;
+                }
+                let i0 = v.res_pos as usize;
+                let fr = v.res_pos - i0 as f32;
+                *o += (res[i0] + (res[i0 + 1] - res[i0]) * fr) * v.res_gain;
+                v.res_pos += v.res_step;
+            }
+            alive = true;
+        }
+        if v.noise > 1e-7 {
+            alive = true;
+            for o in bus[..m].iter_mut() {
+                if v.noise <= 1e-7 {
+                    break;
+                }
+                *o += noise(&mut v.rng) * v.noise;
+                v.noise *= v.noise_mul;
+            }
+        }
+        alive
+    }
+
+    /// Piano acústico: cada nota no seu lugar do estéreo (grave à esquerda), com o pré
+    /// (CAPTADOR = microfone mais perto ou longe) e o EQ nos dois canais. Sem a saturação do
+    /// piezo: um piano acústico não tem pré para saturar.
+    fn render_add_estereo(&mut self, left: &mut [f32], right: &mut [f32]) {
+        let n = left.len().min(right.len());
+        if !self.voices.iter().any(|v| v.active) && self.dc[1].abs() < 1e-9 && self.dc_r[1].abs() < 1e-9 {
+            return;
+        }
+        let k_dc = 1.0 - TAU * 15.0 / self.sr;
+        let mut done = 0;
+        while done < n {
+            let m = (n - done).min(256);
+            let (mut bl, mut br) = ([0f32; 256], [0f32; 256]);
+            for v in self.voices.iter_mut().filter(|v| v.active) {
+                let mut vb = [0f32; 256];
+                if !Self::voz(v, &mut vb[..m]) {
+                    v.active = false;
+                }
+                let (gl, gr) = (1.0 - v.pan, 1.0 + v.pan);
+                for i in 0..m {
+                    bl[i] += vb[i] * gl;
+                    br[i] += vb[i] * gr;
+                }
+            }
+            for i in 0..m {
+                let (mut x, mut z) = (bl[i], br[i]);
+                if self.pre_on {
+                    for f in self.pre.iter_mut() {
+                        x = f.run(0, x);
+                        z = f.run(1, z);
+                    }
+                }
+                let y = x - self.dc[0] + k_dc * self.dc[1];
+                self.dc = [x, if y.abs() < 1e-20 { 0.0 } else { y }];
+                let w = z - self.dc_r[0] + k_dc * self.dc_r[1];
+                self.dc_r = [z, if w.abs() < 1e-20 { 0.0 } else { w }];
+                let (mut ol, mut or) = (y, w);
+                if self.eq_on {
+                    for f in self.eq.iter_mut() {
+                        ol = f.run(0, ol);
+                        or = f.run(1, or);
+                    }
+                }
+                left[done + i] += ol;
+                right[done + i] += or;
             }
             done += m;
         }
@@ -893,5 +1126,156 @@ mod tests {
         let x = render(&mut c, 24_000);
         let pk = x.iter().fold(0f32, |a, v| a.max(v.abs()));
         assert!(x.iter().all(|v| v.is_finite()) && pk < 3.0, "{pk}");
+    }
+
+    fn render2(c: &mut KvCp, n: usize) -> (Vec<f32>, Vec<f32>) {
+        let (mut l, mut r) = (vec![0f32; n], vec![0f32; n]);
+        for s in (0..n).step_by(256) {
+            let e = (s + 256).min(n);
+            c.render_add(&mut l[s..e], &mut r[s..e]);
+        }
+        (l, r)
+    }
+    fn mid(l: &[f32], r: &[f32]) -> Vec<f32> {
+        l.iter().zip(r).map(|(a, b)| 0.5 * (a + b)).collect()
+    }
+
+    /// Piano de cauda e de armário (banco 4): afinados na afinação esticada, abafados ao soltar
+    /// (menos as teclas livres do agudo), mais brilhantes e fortes com força, finitos num acorde.
+    #[test]
+    fn acustico_afinado_abafa_e_brilha_forte() {
+        for model in [CpModel::Cauda, CpModel::Armario] {
+            let arm = model == CpModel::Armario;
+            for key in [24u8, 33, 45, 57, 60, 69, 81, 88] {
+                let mut c = KvCp::new(SR);
+                c.set_model(model);
+                c.note_on(key, 90);
+                let (l, r) = render2(&mut c, 24_000);
+                let x = mid(&l, &r);
+                let f0 = 440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0 + esticada(f32::from(key), arm) / 1200.0);
+                let seg = &x[4800..];
+                let q = 2f32.powf(0.5 / 12.0);
+                let at: f32 = (1..4).map(|h| mag(seg, h as f32 * f0)).sum();
+                let off: f32 = (1..4).map(|h| mag(seg, h as f32 * f0 * q) + mag(seg, h as f32 * f0 / q)).sum::<f32>() * 0.5;
+                assert!(at > off * 3.0, "{model:?} {key}: {at} {off}");
+                assert!(l.iter().chain(&r).all(|v| v.is_finite()));
+                let held = rms(&x[19_200..]);
+                c.note_off(key);
+                render2(&mut c, 9600);
+                let (l2, r2) = render2(&mut c, 4800);
+                let after = rms(&mid(&l2, &r2));
+                assert!(held > 1e-4 && after < held * 0.05, "{model:?} {key}: {held} {after}");
+            }
+            // tecla livre do agudo: continua soando depois de soltar
+            let livre = ACUSTICO_LIVRE_DE + 2;
+            // (comparada com a mesma tecla segura: soltar quase não muda nada)
+            let toca = |solta: bool| {
+                let mut c = KvCp::new(SR);
+                c.set_model(model);
+                c.note_on(livre, 90);
+                render2(&mut c, 9600);
+                if solta { c.note_off(livre); }
+                let (l, r) = render2(&mut c, 4800);
+                rms(&mid(&l, &r))
+            };
+            assert!(toca(true) > toca(false) * 0.8, "{model:?} livre");
+            let probe = |vel: u8| {
+                let mut c = KvCp::new(SR);
+                c.set_model(model);
+                c.note_on(57, vel);
+                let (l, r) = render2(&mut c, 24_000);
+                let x = mid(&l, &r);
+                let seg = &x[480..12_000];
+                let hi: f32 = (3..8).map(|h| mag(seg, 220.0 * h as f32)).sum();
+                (hi / mag(seg, 220.0).max(1e-9), rms(seg))
+            };
+            let ((bs, ls), (bl, ll)) = (probe(30), probe(120));
+            assert!(bl > bs * 1.2 && ll > ls * 2.0 && ll < 0.5, "{model:?} {bs} {bl} {ls} {ll}");
+            let mut c = KvCp::new(SR);
+            c.set_model(model);
+            c.controller(64, 127);
+            for k in (21u8..=108).step_by(5) {
+                c.note_on(k, 127);
+            }
+            let (l, r) = render2(&mut c, 24_000);
+            let pk = l.iter().chain(&r).fold(0f32, |a, v| a.max(v.abs()));
+            assert!(l.iter().chain(&r).all(|v| v.is_finite()) && pk < 3.0, "{model:?} {pk}");
+        }
+    }
+
+    /// Grave à esquerda, agudo à direita; o armário, mais estreito, tem a cauda mais curta.
+    #[test]
+    fn acustico_estereo_e_armario_mais_curto() {
+        let lado = |model: CpModel, key: u8| {
+            let mut c = KvCp::new(SR);
+            c.set_model(model);
+            c.note_on(key, 90);
+            let (l, r) = render2(&mut c, 9600);
+            rms(&l) / rms(&r)
+        };
+        assert!(lado(CpModel::Cauda, 30) > 1.5 && lado(CpModel::Cauda, 100) < 0.67);
+        assert!(lado(CpModel::Armario, 30) > 1.1 && lado(CpModel::Armario, 30) < lado(CpModel::Cauda, 30));
+        let cauda = |model: CpModel| {
+            let mut c = KvCp::new(SR);
+            c.set_model(model);
+            c.note_on(45, 90);
+            let (l, r) = render2(&mut c, 4 * 48_000);
+            let x = mid(&l, &r);
+            rms(&x[3 * 48_000..]) / rms(&x[4800..14_400])
+        };
+        assert!(cauda(CpModel::Armario) < cauda(CpModel::Cauda) * 0.8, "{} {}", cauda(CpModel::Armario), cauda(CpModel::Cauda));
+    }
+
+    /// Sostenuto: prende só o que estava abaixado; una corda: mais macio e escuro. Nos pianos
+    /// elétricos os dois pedais não mudam nada.
+    #[test]
+    fn acustico_sostenuto_e_una_corda() {
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Cauda);
+        c.note_on(48, 90);
+        render2(&mut c, 4800);
+        c.controller(66, 127);
+        c.note_off(48);
+        c.note_on(64, 90);
+        render2(&mut c, 4800);
+        c.note_off(64);
+        render2(&mut c, 9600);
+        let (l, r) = render2(&mut c, 9600);
+        let x = mid(&l, &r);
+        let f48 = 130.81 * 2f32.powf(esticada(48.0, false) / 1200.0);
+        let f64_ = 329.63 * 2f32.powf(esticada(64.0, false) / 1200.0);
+        let (preso, solto) = (mag(&x, f48) + mag(&x, 2.0 * f48), mag(&x, f64_) + mag(&x, 2.0 * f64_));
+        assert!(preso > solto * 10.0, "{preso} {solto}");
+        c.controller(66, 0);
+        render2(&mut c, 9600);
+        let (l, r) = render2(&mut c, 4800);
+        assert!(rms(&mid(&l, &r)) < rms(&x) * 0.05);
+        let um = |uc: bool| {
+            let mut c = KvCp::new(SR);
+            c.set_model(CpModel::Cauda);
+            c.controller(67, if uc { 127 } else { 0 });
+            c.note_on(57, 100);
+            let (l, r) = render2(&mut c, 12_000);
+            let x = mid(&l, &r);
+            let hi: f32 = (3..8).map(|h| mag(&x[480..], 220.0 * h as f32)).sum();
+            (rms(&x), hi / mag(&x[480..], 220.0).max(1e-9))
+        };
+        let ((ln, bn), (lu, bu)) = (um(false), um(true));
+        assert!(lu < ln * 0.85 && bu < bn, "{ln} {lu} {bn} {bu}");
+        for m in [CpModel::Cp80, CpModel::Rhodes, CpModel::Pianet] {
+            let toca = |pedais: bool| {
+                let mut c = KvCp::new(SR);
+                c.set_model(m);
+                if pedais {
+                    c.controller(66, 127);
+                    c.controller(67, 127);
+                }
+                c.note_on(60, 90);
+                render2(&mut c, 2400);
+                c.note_off(60);
+                render2(&mut c, 9600).0
+            };
+            assert_eq!(toca(false), toca(true), "{m:?}");
+        }
     }
 }

@@ -315,6 +315,17 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     for k in ["EpHardness", "EpBark", "EpBell", "EpDamper"] { for x in [0.0f32, 1.0] {
         add(&mut v, format!("pno_m7_{}{x}", k[2..].to_lowercase()), only("Piano"), &[("PianoModel", 7.0), (k, x), rot(if k == "EpDamper" { 5 } else { 3 })]);
     }}
+    // piano de cauda e de armário calculados (modelos 8 e 9)
+    for (m, nm) in [(8.0f32, "8"), (9.0, "9")] {
+        add(&mut v, format!("pno_m{nm}"), only("Piano"), &[("PianoModel", m), ("PianoWarmth", 0.5)]);
+        for r in 0..ROTEIROS.len() { add(&mut v, format!("pno_m{nm}_{}", ROTEIROS[r]), only("Piano"), &[("PianoModel", m), rot(r)]); }
+        add(&mut v, format!("real_pno{nm}"), only("Piano"), &[("PianoModel", m), ("Realism", 1.0), rot(7)]);
+        for k in ["EpHardness", "EpBell", "EpPickup", "EpDamper", "EpBeat", "EpSustain"] { for x in [0.0f32, 1.0] {
+            add(&mut v, format!("pno_m{nm}_{}{x}", k[2..].to_lowercase()), only("Piano"), &[("PianoModel", m), (k, x), rot(if k == "EpDamper" { 5 } else { 3 })]);
+        }}
+        add(&mut v, format!("pno_m{nm}_unacorda"), only("Piano"), &[("PianoModel", m), rot(7), (CONTROLES, 16.0)]);
+        add(&mut v, format!("pno_m{nm}_sostenuto"), only("Piano"), &[("PianoModel", m), rot(0), (CONTROLES, 32.0)]);
+    }
     v
 }
 
@@ -573,7 +584,7 @@ pub fn eventos_do(params: &[(String, f32)], rot: usize, sr: usize) -> Vec<(usize
 }
 
 /// Os controles do pseudoparâmetro "Controles" (máscara: 1 roda, 2 aftertouch, 4 expressão,
-/// 8 bend), em rampas de 0,2 a 2,4 s, a cada 40 ms: cada um sobe até o fim e volta, em
+/// 8 bend, 16 una corda, 32 sostenuto), em rampas de 0,2 a 2,4 s, a cada 40 ms: cada um sobe até o fim e volta, em
 /// tempos diferentes, e termina em repouso (roda, aftertouch e bend em 0, expressão no máximo).
 pub fn controles(mask: u32, sr: usize) -> Vec<(usize, Evento)> {
     let s = |seg: f64| (seg * sr as f64).round() as usize;
@@ -590,6 +601,10 @@ pub fn controles(mask: u32, sr: usize) -> Vec<(usize, Evento)> {
         if mask & 4 != 0 { v.push((s(t), Evento::Cc(11, cc(1.0 - 0.8 * rampa(t, 0.2, 1.2, 2.4))))); }
         if mask & 8 != 0 { v.push((s(t), Evento::Bend((rampa(t, 0.4, 1.0, 2.0) * 0.5) as f32))); }
     }
+    // 16: una corda pisado de 0,1 a 2,4 s; 32: sostenuto pisado em 0,5 s (prende o que está
+    // soando) e solto em 2,4 s
+    if mask & 16 != 0 { v.push((s(0.1), Evento::Cc(67, 127))); v.push((s(2.4), Evento::Cc(67, 0))); }
+    if mask & 32 != 0 { v.push((s(0.5), Evento::Cc(66, 127))); v.push((s(2.4), Evento::Cc(66, 0))); }
     v
 }
 

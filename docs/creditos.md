@@ -10,7 +10,8 @@ elétricos, o ruído do ataque, uns 90 ms por nota). As licenças pedem o crédi
 | Modelo do Rhodes Mk I e Suitcase com o REALISMO (`rhodes_data.bin`) | jRhodes3d (Rhodes Mk I de 1977) | Jeff Learman | CC-BY 4.0 (arquivo LICENSE; um comentário no .sfz fala em CC-BY-SA) | https://github.com/sfzinstruments/jlearman.jRhodes3d |
 | Órgãos de tubos com o REALISMO (`tubo_data.bin`) | VSCO 2 Community Edition, órgão gravado por Simon Dalzell (Ivy Audio) | Versilian Studios | CC0 | https://github.com/sgossner/VSCO-2-CE |
 | Modelo do Wurlitzer com o REALISMO (`wurli_data.bin`) | Greg Sullivan's E-Pianos (Wurlitzer EP200) | Greg Sullivan | CC-BY 3.0 | https://github.com/sfzinstruments/GregSullivan.E-Pianos |
-| Modelo do Hohner Pianet T, PIANO > MODELO 8 (`pianet_data.bin`) | Greg Sullivan's E-Pianos (Hohner Pianet T, camadas P e FF) | Greg Sullivan | CC-BY 3.0 | https://github.com/sfzinstruments/GregSullivan.E-Pianos |
+| Modelo do Hohner Pianet T, PIANO > MODELO PIANET (`pianet_data.bin`) | Greg Sullivan's E-Pianos (Hohner Pianet T, camadas P e FF) | Greg Sullivan | CC-BY 3.0 | https://github.com/sfzinstruments/GregSullivan.E-Pianos |
+| Piano de cauda e de armário calculados, PIANO > MODELO CAUDA e ARMARIO (`cauda_data.bin`) | Salamander Grand Piano V3 (Yamaha C5; 30 notas, a cada 3 semitons, camadas 2, 7, 11 e 15) | Alexander Holm | CC-BY 3.0 | https://github.com/sfzinstruments/SalamanderGrandPiano |
 
 As curvas de força do SETTINGS > SEU TECLADO são números medidos por usuários do Pianoteq e publicados pela Modartt em https://www.modartt.com/velocity_curves (detalhes em [`curvas-de-forca.md`](curvas-de-forca.md)).
 

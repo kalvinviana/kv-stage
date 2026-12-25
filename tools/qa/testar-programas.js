@@ -77,13 +77,15 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
   ok(valor(app, 'A02', 'PianoOn') == 0 && janelas() == 0, 'gravar por cima troca o programa sem janela');
 
   // o piano escolhido volta com o programa, e o modelado também
-  if (pianos.length > 8) {
-    app.eval('selectLayer("Piano", 0); pianoIndex = 6; pianoStep(1)'); passar(1500);
-    const quer = app.eval('PIANOS[7].path');
+  // os modelados vêm primeiro na lista; o primeiro piano de amostras vem logo depois deles
+  const nm = app.eval('MODELS.length');
+  if (pianos.length > nm + 1) {
+    app.eval(`selectLayer("Piano", 0); pianoIndex = ${nm - 1}; pianoStep(1)`); passar(1500);
+    const quer = app.eval(`PIANOS[${nm}].path`);
     app.eval('progSave(0, 3, "Amostra"); pianoIndex = 0; pianoStep(-1); pianoStep(1)'); passar(1500);
-    app.eval('progSave(0, 4, "Modelo"); pianoIndex = 7; pianoStep(1)'); passar(1500);
+    app.eval(`progSave(0, 4, "Modelo"); pianoIndex = ${nm}; pianoStep(1)`); passar(1500);
     app.eval('openProgram(0, 3)'); passar(1500);
-    ok(estado().a == quer && estado().m == 0 && estado().l2.includes(app.eval('PIANOS[7].nome')), 'STORE guarda o piano de amostras e o LOAD devolve');
+    ok(estado().a == quer && estado().m == 0 && estado().l2.includes(app.eval(`PIANOS[${nm}].nome`)), 'STORE guarda o piano de amostras e o LOAD devolve');
     app.eval('openProgram(0, 4)'); passar(1500);
     ok(estado().m == 1, 'STORE guarda o piano modelado e o LOAD devolve');
   }
