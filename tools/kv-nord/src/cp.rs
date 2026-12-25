@@ -49,6 +49,15 @@ pub enum CpModel {
     /// inarmônico, afinação mais esticada, menos fundamental no grave), tampo menor (cauda mais
     /// curta), mais batimento entre as cordas, abafadores mais lentos e o médio "de caixa"
     Armario,
+    /// RMI Electra-Piano: ondas quadradas de um gerador de tom (como num órgão) que passam por
+    /// filtros e por um envelope que cai como a nota de um piano. Não sente a força da tecla.
+    Rmi,
+    /// Yamaha CP-30: um oscilador por tecla (dente de serra e pulso) com filtro que fecha
+    /// enquanto a nota cai; a força abre o filtro e sobe o volume
+    Cp30,
+    /// Roland EP-30: divisores (quadrada e pulso) com filtro fixo e envelope de piano; a força
+    /// muda o volume
+    Ep30,
 }
 
 impl CpModel {
@@ -60,7 +69,15 @@ impl CpModel {
             CpModel::Wurli => 2,
             CpModel::Pianet => 3,
             CpModel::Cauda | CpModel::Armario => 4,
+            CpModel::Rmi => BANCO_ELET,
+            CpModel::Cp30 => BANCO_ELET + ELET_VOZES,
+            CpModel::Ep30 => BANCO_ELET + 2 * ELET_VOZES,
         }
+    }
+
+    /// Piano eletrônico (os bancos são calculados, não gravados).
+    fn eletronico(self) -> bool {
+        matches!(self, CpModel::Rmi | CpModel::Cp30 | CpModel::Ep30)
     }
 
     /// Piano acústico: estéreo, sostenuto, una corda e afinação esticada.
@@ -81,9 +98,18 @@ const DATA_SR: f32 = 48_000.0;
 const MAXC: usize = 96;
 const MAX_VOICES: usize = 48;
 /// centro de cada camada de força (PP, MP, F, FF) na escala de velocity do SFZ original
-const LAYER_VEL: [&[f32]; 5] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0], &[48.0, 108.0], &[30.0, 53.0, 84.0, 116.0]];
+const LAYER_VEL_DATA: [&[f32]; 5] = [&[25.0, 66.0, 93.0, 116.0], &[20.0, 50.0, 76.0, 100.0, 120.0], &[20.0, 52.0, 80.0, 112.0], &[48.0, 108.0], &[30.0, 53.0, 84.0, 116.0]];
 /// última força de cada camada, como nos mapas SFZ das gravações (no Rhodes, o meio da passagem)
-const CORTES: [&[f32]; 5] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0], &[82.0], &[41.0, 68.0, 100.0]];
+const CORTES_DATA: [&[f32]; 5] = [&[49.0, 81.0, 103.0], &[42.0, 72.0, 94.0, 111.0], &[37.0, 65.0, 89.0], &[82.0], &[41.0, 68.0, 100.0]];
+/// força e cortes de camada de cada banco; os eletrônicos têm uma camada só (a força muda o
+/// volume e o filtro no cálculo)
+fn layer_vel(banco: usize) -> &'static [f32] {
+    if banco < BANCO_ELET { LAYER_VEL_DATA[banco] } else { &[100.0] }
+}
+fn cortes(banco: usize) -> &'static [f32] {
+    if banco < BANCO_ELET { CORTES_DATA[banco] } else { &[] }
+}
+
 /// nível de saída (casado com os outros pianos elétricos modelados)
 const TRIM: f32 = 0.28;
 /// os bancos do Rhodes e do Wurlitzer vêm com o volume igualado (0,1 de RMS)
@@ -94,6 +120,9 @@ const TRIM_PIANET: f32 = 0.6;
 /// Piano acústico medido (volume igualado como no Rhodes): uns 2 dB acima do CP-80, como um
 /// piano de cauda ao lado de um elétrico.
 const TRIM_ACUSTICO: f32 = 0.6;
+/// pianos eletrônicos calculados (volume de cada tecla igualado em 0,1 de RMS): RMI, CP-30 e
+/// EP-30 casados com o CP-80 e a cauda (perto de -24 LUFS na nota do `kv-volume`)
+const TRIM_ELET: [f32; 3] = [0.88, 0.85, 0.72];
 /// primeira tecla sem abafador no piano de cauda e no de armário: o Fá 6, como no CP
 pub const ACUSTICO_LIVRE_DE: u8 = 89;
 
@@ -141,8 +170,157 @@ struct Bank {
 }
 
 fn bank(i: usize) -> &'static Bank {
-    static B: [OnceLock<Bank>; 5] = [const { OnceLock::new() }; 5];
-    B[i].get_or_init(|| parse(DATA[i]))
+    static B: [OnceLock<Bank>; NUM_BANCOS] = [const { OnceLock::new() }; NUM_BANCOS];
+    B[i].get_or_init(|| if i < BANCO_ELET { parse(DATA[i]) } else { gera_eletronico(i - BANCO_ELET) })
+}
+
+// ---------------- Pianos eletrônicos: RMI Electra-Piano, Yamaha CP-30, Roland EP-30 ----------------
+
+/// primeiro banco calculado (os anteriores vêm das gravações)
+const BANCO_ELET: usize = 5;
+/// timbres (VOZ) de cada piano eletrônico
+pub const ELET_VOZES: usize = 4;
+const NUM_BANCOS: usize = BANCO_ELET + 3 * ELET_VOZES;
+
+#[derive(Clone, Copy)]
+enum Onda {
+    /// só os harmônicos ímpares (1/n)
+    Quadrada,
+    /// pulso com a largura dada (0..0,5)
+    Pulso(f32),
+    /// dente de serra (todos, 1/n)
+    Serra,
+}
+
+/// Um timbre de piano eletrônico: a onda e o filtro de cada tom (8', 4'...) e como a nota cai.
+#[derive(Clone, Copy)]
+struct ElVoz {
+    /// (pé: 1 = 8', 2 = 4', 0,5 = 16'; nível; onda)
+    tons: [(f32, f32, Onda); 2],
+    /// passa-baixa de 2 polos: corte (Hz) e Q; `segue` faz o corte andar com a tecla (0 fixo,
+    /// 1 acompanha a nota)
+    fc: f32,
+    q: f32,
+    segue: f32,
+    /// realce do formante (Hz, dB, Q): o "nasal" do alaúde e do clavi
+    pico: (f32, f32, f32),
+    /// decaimento (s, t60 da fundamental no Dó 4) e quanto o agudo cai antes (Hz onde o t60 cai
+    /// à metade: é o filtro do envelope fechando)
+    t: f32,
+    fd: f32,
+    /// segundo oscilador desafinado (cents; 0 = um só): o coro do CP-30
+    coro: f32,
+}
+
+const fn vz(tons: [(f32, f32, Onda); 2], fc: f32, q: f32, segue: f32, pico: (f32, f32, f32), t: f32, fd: f32, coro: f32) -> ElVoz {
+    ElVoz { tons, fc, q, segue, pico, t, fd, coro }
+}
+
+const SEM: (f32, f32, Onda) = (1.0, 0.0, Onda::Quadrada);
+const SEM_PICO: (f32, f32, f32) = (1000.0, 0.0, 1.0);
+
+/// [RMI, CP-30, EP-30] × VOZ. O RMI soma o pé de 4' (como os tabs do Electra-Piano); o CP-30
+/// tem o dente de serra e o filtro que acompanha a tecla; o EP-30 é quadrada com pulso, filtro
+/// fixo.
+const ELET: [[ElVoz; ELET_VOZES]; 3] = [
+    [
+        // PIANO: 8' e 4' quadradas, filtro escuro
+        vz([(1.0, 1.0, Onda::Quadrada), (2.0, 0.45, Onda::Quadrada)], 1600.0, 0.7, 0.3, SEM_PICO, 3.2, 1800.0, 0.0),
+        // CRAVO: pulso estreito, filtro aberto, cai depressa
+        vz([(1.0, 1.0, Onda::Pulso(0.18)), (2.0, 0.5, Onda::Pulso(0.18))], 6500.0, 1.1, 0.2, SEM_PICO, 1.3, 3500.0, 0.0),
+        // ALAUDE: quadrada com o formante do meio
+        vz([(1.0, 1.0, Onda::Quadrada), SEM], 2600.0, 0.8, 0.2, (1200.0, 8.0, 2.2), 1.7, 2200.0, 0.0),
+        // CELESTA: 4' e 2' redondos, curtos
+        vz([(2.0, 1.0, Onda::Quadrada), (4.0, 0.35, Onda::Quadrada)], 1100.0, 0.6, 0.5, SEM_PICO, 1.1, 1500.0, 0.0),
+    ],
+    [
+        // PIANO 1: dente de serra, o filtro fecha enquanto cai
+        vz([(1.0, 1.0, Onda::Serra), SEM], 1100.0, 0.8, 0.5, SEM_PICO, 4.0, 1200.0, 0.0),
+        // PIANO 2: serra e pulso com o segundo oscilador desafinado
+        vz([(1.0, 1.0, Onda::Serra), (1.0, 0.6, Onda::Pulso(0.3))], 3200.0, 1.0, 0.6, SEM_PICO, 3.5, 1600.0, 6.0),
+        // CRAVO: pulso brilhante e curto
+        vz([(1.0, 1.0, Onda::Pulso(0.25)), (2.0, 0.3, Onda::Serra)], 7000.0, 1.2, 0.3, SEM_PICO, 1.4, 4000.0, 0.0),
+        // CLAVI: pulso fino com o filtro ressonante
+        vz([(1.0, 1.0, Onda::Pulso(0.1)), SEM], 3000.0, 3.0, 0.5, (1500.0, 4.0, 1.5), 1.0, 2500.0, 0.0),
+    ],
+    [
+        // PIANO: quadrada e pulso, filtro fixo médio
+        vz([(1.0, 1.0, Onda::Quadrada), (1.0, 0.5, Onda::Pulso(0.25))], 2000.0, 0.75, 0.1, SEM_PICO, 3.0, 1700.0, 0.0),
+        // PIANO BRILHANTE: o mesmo com o filtro aberto
+        vz([(1.0, 1.0, Onda::Quadrada), (1.0, 0.5, Onda::Pulso(0.25))], 4500.0, 0.9, 0.1, SEM_PICO, 2.8, 2600.0, 0.0),
+        // CRAVO: pulso e 4'
+        vz([(1.0, 1.0, Onda::Pulso(0.2)), (2.0, 0.4, Onda::Pulso(0.2))], 6000.0, 1.1, 0.1, SEM_PICO, 1.3, 3500.0, 0.0),
+        // VIBRAFONE: quase seno, longo
+        vz([(1.0, 1.0, Onda::Quadrada), (4.0, 0.12, Onda::Quadrada)], 700.0, 0.55, 0.6, SEM_PICO, 5.0, 900.0, 0.0),
+    ],
+];
+
+/// Amplitude do harmônico `n` da onda.
+fn onda_amp(o: Onda, n: usize) -> f32 {
+    let nf = n as f32;
+    match o {
+        Onda::Quadrada => if n % 2 == 1 { 1.0 / nf } else { 0.0 },
+        Onda::Serra => 1.0 / nf,
+        Onda::Pulso(d) => (std::f32::consts::PI * nf * d).sin().abs() / nf,
+    }
+}
+
+/// Banco calculado de um piano eletrônico: uma entrada por tecla (Lá 0 a Dó 8), harmônicos
+/// exatos da onda, filtrados; o agudo de cada nota cai antes (o envelope fecha o filtro).
+fn gera_eletronico(i: usize) -> Bank {
+    let vz = ELET[i / ELET_VOZES][i % ELET_VOZES];
+    let mut entries = Vec::with_capacity(88);
+    for key in 21u8..=108 {
+        let kf = f32::from(key);
+        let f0 = 440.0 * 2f32.powf((kf - 69.0) / 12.0);
+        let fc = vz.fc * (f0 / 261.6).powf(vz.segue);
+        let tk = (vz.t * 2f32.powf(-(kf - 60.0) / 18.0)).clamp(0.3, 14.0);
+        let mut comps: Vec<Comp> = Vec::new();
+        for (pe, nivel, onda) in vz.tons {
+            if nivel <= 0.0 {
+                continue;
+            }
+            for n in 1..=MAXC {
+                let ratio = pe * n as f32;
+                let f = ratio * f0;
+                if f > 20_000.0 {
+                    break;
+                }
+                let mut a = nivel * onda_amp(onda, n);
+                if a <= 0.0 {
+                    continue;
+                }
+                let x = f / fc;
+                a /= ((1.0 - x * x).powi(2) + (x / vz.q).powi(2)).sqrt();
+                if vz.pico.1 != 0.0 {
+                    let y = (f / vz.pico.0).ln() * vz.pico.2;
+                    a *= 10f32.powf(vz.pico.1 * (-y * y).exp() / 20.0);
+                }
+                if a < 2e-4 {
+                    continue;
+                }
+                let t60 = (tk / (1.0 + f / vz.fd)).max(0.3);
+                let c = Comp { ratio, amp: a, t60, phase: -std::f32::consts::FRAC_PI_2, n: ratio, center: ratio };
+                if vz.coro > 0.0 {
+                    let d = 2f32.powf(vz.coro / 1200.0);
+                    comps.push(Comp { amp: a * 0.7, ..c });
+                    comps.push(Comp { ratio: ratio * d, amp: a * 0.7, ..c });
+                } else {
+                    comps.push(c);
+                }
+            }
+        }
+        // os mais fortes primeiro (a voz guarda até MAXC), e o volume de cada tecla igualado
+        comps.sort_by(|a, b| b.amp.total_cmp(&a.amp));
+        comps.truncate(MAXC);
+        let rms = (comps.iter().map(|c| c.amp * c.amp).sum::<f32>() * 0.5).sqrt().max(1e-9);
+        for c in comps.iter_mut() {
+            c.amp *= 0.1 / rms;
+        }
+        entries.push(Entry { key, layer: 0, gain: 1.0, b: 0.0, comps, res: Vec::new() });
+    }
+    let keys = entries.iter().map(|e| e.key).collect();
+    Bank { entries, keys }
 }
 
 fn parse(d: &[u8]) -> Bank {
@@ -446,6 +624,8 @@ pub struct KvCp {
     pub idade: f32,
     /// pedal da direita: 0 solto .. 1 no fundo (com o meio pedal ligado)
     pedal_level: f32,
+    /// VOZ do piano eletrônico (RMI, CP-30, EP-30): 0..3
+    pub voz_elet: u8,
     keys_held: [bool; 128],
     cordas: Vec<Corda>,
     dup_lp: f32,
@@ -467,7 +647,7 @@ pub const CP_LIVRE_DE: u8 = 89;
 
 impl KvCp {
     pub fn new(sample_rate: f32) -> Self {
-        for i in 0..DATA.len() {
+        for i in 0..NUM_BANCOS {
             bank(i);
         }
         let mut c = Self {
@@ -510,6 +690,7 @@ impl KvCp {
             mic: 0,
             idade: 0.0,
             pedal_level: 0.0,
+            voz_elet: 0,
             keys_held: [false; 128],
             cordas: make_cordas(sample_rate),
             dup_lp: 0.0,
@@ -551,6 +732,7 @@ impl KvCp {
         let (nasal_db, pres_db) = match self.model {
             CpModel::Cp70 => (3.5, -1.5),
             CpModel::Cp80 | CpModel::Rhodes | CpModel::Suitcase | CpModel::Wurli | CpModel::Pianet | CpModel::Cauda => (0.0, 0.0),
+            CpModel::Rmi | CpModel::Cp30 | CpModel::Ep30 => (0.0, 0.0),
             // armário: a caixa fechada realça o médio e o tampo menor tem menos grave
             CpModel::Armario => (2.5, -1.0),
         };
@@ -593,7 +775,7 @@ impl KvCp {
     /// tocadas forte saírem com a gravação fraca.
     fn pick_forca(banco: usize, key: u8, vel: f32) -> (usize, f32) {
         let b = bank(banco);
-        let camada = CORTES[banco].iter().filter(|c| vel > **c).count() as i32;
+        let camada = cortes(banco).iter().filter(|c| vel > **c).count() as i32;
         let dist = |e: &Entry| (i32::from(e.key) - i32::from(key)).abs();
         // sem gravação dessa força por perto, vale a força vizinha
         let i = (0..b.entries.len())
@@ -603,7 +785,7 @@ impl KvCp {
                 (dl * 7 + dist(e), std::cmp::Reverse(e.key))
             })
             .unwrap_or(0);
-        (i, vel - LAYER_VEL[banco][b.entries[i].layer as usize])
+        (i, vel - layer_vel(banco)[b.entries[i].layer as usize])
     }
 
     /// A gravação mais próxima da tecla e da força: (entrada, distância da camada em velocity).
@@ -613,7 +795,7 @@ impl KvCp {
         let src = *b.keys.iter().min_by_key(|&&s| ((i32::from(s) - i32::from(key)).abs(), std::cmp::Reverse(s))).unwrap_or(&60);
         let mut best = (0usize, f32::MAX, 0f32);
         for (i, e) in b.entries.iter().enumerate().filter(|(_, e)| e.key == src) {
-            let d = vel - LAYER_VEL[banco][e.layer as usize];
+            let d = vel - layer_vel(banco)[e.layer as usize];
             if d.abs() < best.1 {
                 best = (i, d.abs(), d);
             }
@@ -708,7 +890,10 @@ impl KvCp {
                 i
             }
         };
-        let banco = self.model.banco();
+        let el = self.model.eletronico();
+        let banco = self.model.banco() + if el { usize::from(self.voz_elet).min(ELET_VOZES - 1) } else { 0 };
+        // o RMI não sente a força: toda tecla sai como uma batida média
+        let vel = if self.model == CpModel::Rmi { 100.0 } else { vel };
         let (ei, dvel) = if self.realismo > 0.0 { Self::pick_forca(banco, k, vel) } else { Self::pick(banco, k, vel) };
         let b = bank(banco);
         let e = &b.entries[ei];
@@ -720,6 +905,8 @@ impl KvCp {
         // força: volume contínuo; entre as camadas o brilho também anda (o feltro endurece)
         let level = if banco == 0 {
             (vel / 127.0).powf(2.0) * e.gain * TRIM
+        } else if el {
+            (vel / 127.0).powf(1.5) * e.gain * TRIM_ELET[(banco - BANCO_ELET) / ELET_VOZES]
         } else {
             (vel / 127.0).powf(1.7) * e.gain * TRIM_EP * match banco {
                 3 => TRIM_PIANET,
@@ -728,6 +915,12 @@ impl KvCp {
             }
         };
         let tilt = (dvel / 30.0) * 0.15 + (self.hardness - 0.5) * 1.4;
+        // CP-30: a força abre o filtro (o VCF segue o toque); EP-30 um pouco
+        let tilt = match self.model {
+            CpModel::Cp30 => tilt + dvel / 127.0 * 0.8,
+            CpModel::Ep30 => tilt + dvel / 127.0 * 0.25,
+            _ => tilt,
+        };
         // Acústicos 3: volume e dureza de cada tecla; o piano velho tem martelos duros e desiguais
         let (level, tilt) = if ac {
             let kd = usize::from(k - 21);
@@ -836,6 +1029,7 @@ impl KvCp {
         self.voices[i].sustained = false;
         // o Rhodes abafa todas as teclas; o CP-70/80 tem cordas e, como o piano de cauda, não tem
         // abafador do Fá 6 para cima; a Wurlitzer, só nas cinco de cima (Sol# 6 a Dó 7)
+        let el = self.voices[i].banco >= BANCO_ELET;
         let livre_de = match self.voices[i].banco {
             0 => CP_LIVRE_DE,
             2 => crate::ep::WURLI_LIVRE_DE,
@@ -850,6 +1044,8 @@ impl KvCp {
         let td = (0.30 - 0.20 * t) * 3f32.powf((self.damper - 0.5) * 2.0) * match self.voices[i].banco {
             3 => 0.45,
             4 if self.model == CpModel::Armario => 1.4,
+            // eletrônico: o envelope solta depressa e sem barulho de feltro
+            b if b >= BANCO_ELET => 0.5,
             _ => 1.0,
         };
         let nl = 2.0 * self.noise_level;
@@ -863,6 +1059,9 @@ impl KvCp {
             }
         }
         // feltro encostando
+        if el {
+            return;
+        }
         let soma: f32 = if self.realismo > 0.0 { v.y1[..v.nc].iter().map(|y| y.abs()).sum() } else { 0.0 };
         v.noise = v.noise.max(0.0015 * nl * TRIM * 8.0) + 0.02 * self.realismo * nl * soma.min(0.2);
         v.noise_mul = (-1.0 / (0.01 * sr)).exp();
@@ -1596,7 +1795,7 @@ mod tests {
         let b = bank(0);
         let e = b.entries.iter().find(|e| e.key == 60 && e.layer == 2).unwrap();
         let mut c = KvCp::new(SR);
-        c.note_on(60, LAYER_VEL[0][2] as u8);
+        c.note_on(60, LAYER_VEL_DATA[0][2] as u8);
         let x = render(&mut c, 96_000);
         // a energia do 1º e do 2º parcial cai como nos componentes gravados
         let f0 = 440.0 * 2f32.powf((60.0 - 69.0) / 12.0);
@@ -1651,6 +1850,111 @@ mod tests {
         let x = render(&mut c, 24_000);
         let pk = x.iter().fold(0f32, |a, v| a.max(v.abs()));
         assert!(x.iter().all(|v| v.is_finite()) && pk < 3.0, "{pk}");
+    }
+
+    const ELETRONICOS: [CpModel; 3] = [CpModel::Rmi, CpModel::Cp30, CpModel::Ep30];
+
+    #[test]
+    fn eletronicos_afinados_calam_ao_soltar_e_sem_estouro() {
+        for m in ELETRONICOS {
+            for voz in 0..ELET_VOZES as u8 {
+                for key in [24u8, 36, 48, 57, 60, 69, 81, 96, 108] {
+                    let mut c = KvCp::new(SR);
+                    c.set_model(m);
+                    c.voz_elet = voz;
+                    c.note_on(key, 90);
+                    let x = render(&mut c, 12_000);
+                    assert!(x.iter().all(|v| v.is_finite()), "{m:?} voz {voz} tecla {key}");
+                    let f0 = 440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0);
+                    let seg = &x[1200..];
+                    // os harmônicos da nota bem acima do que fica entre eles
+                    let at: f32 = (1..7).map(|h| mag(seg, h as f32 * f0)).sum();
+                    let off: f32 = (1..7).map(|h| mag(seg, (h as f32 + 0.5) * f0)).sum();
+                    if key <= 96 {
+                        assert!(at > off * 4.0, "{m:?} voz {voz} tecla {key}: {at} {off}");
+                    }
+                    let held = rms(&x[9600..]);
+                    c.note_off(key);
+                    render(&mut c, 4800);
+                    let after = rms(&render(&mut c, 4800));
+                    assert!(held > 1e-4 && after < held * 0.01, "{m:?} voz {voz} tecla {key}: {held} {after}");
+                }
+            }
+            let mut c = KvCp::new(SR);
+            c.set_model(m);
+            for k in [24u8, 31, 36, 43, 48, 55, 60, 64, 67, 72, 76, 79, 84, 96] {
+                c.note_on(k, 127);
+            }
+            let x = render(&mut c, 24_000);
+            let pk = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+            assert!(x.iter().all(|v| v.is_finite()) && pk < 3.0, "{m:?} {pk}");
+        }
+    }
+
+    #[test]
+    fn eletronicos_a_forca_conforme_o_modelo() {
+        let probe = |m: CpModel, vel: u8| {
+            let mut c = KvCp::new(SR);
+            c.set_model(m);
+            c.note_on(57, vel);
+            let x = render(&mut c, 12_000);
+            let seg = &x[480..9600];
+            let hi: f32 = (3..9).map(|h| mag(seg, 220.0 * h as f32)).sum();
+            (hi / mag(seg, 220.0).max(1e-9), rms(seg))
+        };
+        // RMI: a força não muda nada
+        let (a, b) = (probe(CpModel::Rmi, 30), probe(CpModel::Rmi, 127));
+        assert!((a.1 / b.1 - 1.0).abs() < 1e-4 && (a.0 / b.0 - 1.0).abs() < 1e-3, "{a:?} {b:?}");
+        // CP-30 e EP-30: mais forte, mais alto; o CP-30 abre o filtro bem mais que o EP-30
+        let (cs, cl) = (probe(CpModel::Cp30, 30), probe(CpModel::Cp30, 127));
+        let (es, elv) = (probe(CpModel::Ep30, 30), probe(CpModel::Ep30, 127));
+        assert!(cl.1 > cs.1 * 3.0 && elv.1 > es.1 * 3.0, "{cs:?} {cl:?} {es:?} {elv:?}");
+        assert!(cl.0 / cs.0 > 1.5 && elv.0 / es.0 > 1.05 && cl.0 / cs.0 > elv.0 / es.0, "{cs:?} {cl:?} {es:?} {elv:?}");
+    }
+
+    #[test]
+    fn eletronicos_vozes_diferentes_e_o_agudo_cai_antes() {
+        for m in ELETRONICOS {
+            let brilho = |voz: u8, de: usize, ate: usize| {
+                let mut c = KvCp::new(SR);
+                c.set_model(m);
+                c.voz_elet = voz;
+                c.note_on(48, 100);
+                let x = render(&mut c, ate);
+                let seg = &x[de..ate];
+                let f0 = 130.81;
+                let hi: f32 = (4..16).map(|h| mag(seg, f0 * h as f32)).sum();
+                hi / (1..4).map(|h| mag(seg, f0 * h as f32)).sum::<f32>().max(1e-9)
+            };
+            let b: Vec<f32> = (0..ELET_VOZES as u8).map(|v| brilho(v, 480, 4800)).collect();
+            for i in 0..b.len() {
+                for j in i + 1..b.len() {
+                    assert!((b[i] / b[j] - 1.0).abs() > 0.05, "{m:?}: vozes {i} e {j} iguais ({b:?})");
+                }
+            }
+            // a nota escurece enquanto cai (o envelope fecha o filtro)
+            for voz in 0..ELET_VOZES as u8 {
+                let (cedo, tarde) = (brilho(voz, 480, 4800), brilho(voz, 38_400, 48_000));
+                assert!(tarde < cedo, "{m:?} voz {voz}: {cedo} {tarde}");
+            }
+        }
+    }
+
+    #[test]
+    fn eletronicos_nao_mexem_nos_outros_bancos() {
+        // os bancos gravados continuam os mesmos e o pedal segura o eletrônico
+        assert_eq!(bank(0).entries.len(), parse(DATA[0]).entries.len());
+        let mut c = KvCp::new(SR);
+        c.set_model(CpModel::Ep30);
+        c.controller(64, 127);
+        c.note_on(60, 100);
+        render(&mut c, 4800);
+        c.note_off(60);
+        let x = render(&mut c, 9600);
+        assert!(rms(&x[4800..]) > 1e-3, "o pedal não segurou");
+        c.controller(64, 0);
+        render(&mut c, 9600);
+        assert!(rms(&render(&mut c, 4800)) < 1e-4);
     }
 
     fn render2(c: &mut KvCp, n: usize) -> (Vec<f32>, Vec<f32>) {
