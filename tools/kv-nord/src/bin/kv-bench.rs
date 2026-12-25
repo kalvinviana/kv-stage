@@ -143,6 +143,15 @@ fn ficha() {
     for (m, n) in [(1, "Rhodes Mk1"), (2, "Rhodes Suitcase"), (3, "Wurlitzer"), (4, "Clavinet"), (5, "CP-70"), (6, "CP-80"), (7, "Pianet T"), (8, "Piano de cauda"), (9, "Piano de armário")] {
         voz(format!("VOZ piano {n} (modelado)"), &|e| { so(e, true, false); on(e, "PianoModel", m as f32); });
     }
+    // Acústicos 3: piano velho, tampa a meio, microfone da plateia e um temperamento
+    voz("VOZ piano de cauda velho, tampa a meio, plateia".into(), &|e| {
+        so(e, true, false);
+        on(e, "PianoModel", 8.0);
+        on(e, "PianoAge", 1.0);
+        on(e, "PianoLid", 0.5);
+        on(e, "PianoMicPos", 1.0);
+        on(e, "PianoTemper", 1.0);
+    });
     for (m, n) in ["B3", "Vox", "Farfisa", "Pipe 1", "Pipe 2"].iter().enumerate() {
         voz(format!("VOZ órgão {n} (com Leslie)"), &|e| { so(e, false, true); on(e, "OrganModel", m as f32); });
     }

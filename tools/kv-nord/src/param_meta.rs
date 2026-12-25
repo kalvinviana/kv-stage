@@ -193,7 +193,7 @@ mod tests {
     /// fora da faixa nova seria cortado).
     #[test]
     fn faixas_e_padroes_antigos_valem() {
-        for (ver, txt) in [("0.19.0", include_str!("../compat/tabela-0.19.0.txt")), ("0.23.0", include_str!("../compat/tabela-0.23.0.txt")), ("0.26.0", include_str!("../compat/tabela-0.26.0.txt")), ("0.28.0", include_str!("../compat/tabela-0.28.0.txt")), ("0.31.0", include_str!("../compat/tabela-0.31.0.txt")), ("0.32.0", include_str!("../compat/tabela-0.32.0.txt")), ("0.33.0", include_str!("../compat/tabela-0.33.0.txt")), ("0.34.0", include_str!("../compat/tabela-0.34.0.txt")), ("0.36.0", include_str!("../compat/tabela-0.36.0.txt")), ("0.47.0", include_str!("../compat/tabela-0.47.0.txt"))] {
+        for (ver, txt) in [("0.19.0", include_str!("../compat/tabela-0.19.0.txt")), ("0.23.0", include_str!("../compat/tabela-0.23.0.txt")), ("0.26.0", include_str!("../compat/tabela-0.26.0.txt")), ("0.28.0", include_str!("../compat/tabela-0.28.0.txt")), ("0.31.0", include_str!("../compat/tabela-0.31.0.txt")), ("0.32.0", include_str!("../compat/tabela-0.32.0.txt")), ("0.33.0", include_str!("../compat/tabela-0.33.0.txt")), ("0.34.0", include_str!("../compat/tabela-0.34.0.txt")), ("0.36.0", include_str!("../compat/tabela-0.36.0.txt")), ("0.47.0", include_str!("../compat/tabela-0.47.0.txt")), ("0.49.0", include_str!("../compat/tabela-0.49.0.txt"))] {
             let old: Vec<&str> = txt.lines().collect();
             assert!(old.len() <= NUM_PARAMS, "{ver}: a tabela encolheu");
             for (i, l) in old.iter().enumerate() {
