@@ -457,7 +457,13 @@ pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const
             // "SCAN|token|pasta": lê a pasta NORD e grava kvnord\catalogo.json (em segundo plano)
             if s.starts_with("SCAN|") {
                 let dir = paths::kvnord();
-                std::thread::spawn(move || nordlib::scan_request(&s, &dir));
+                // um SCAN por vez: dois juntos gravavam o mesmo catalogo.tmp e podiam estragar o
+                // catalogo.json
+                static UM_POR_VEZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
+                std::thread::spawn(move || {
+                    let _g = UM_POR_VEZ.lock().unwrap_or_else(|e| e.into_inner());
+                    guard::run("SCAN", (), || nordlib::scan_request(&s, &dir));
+                });
                 return;
             }
             e.load_piano(Path::new(&s));
@@ -701,6 +707,33 @@ pub mod ftz {
         }
     }
 
+    /// O MXCSR desta thread (0 fora do x86).
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    #[allow(deprecated)]
+    pub fn atual() -> u32 {
+        // SAFETY: só lê o registrador
+        unsafe { csr::get() }
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
+    pub fn atual() -> u32 {
+        0
+    }
+
+    /// Põe nesta thread o MXCSR de outra (os núcleos extras copiam o da thread que pediu o
+    /// bloco, para calcular igual a ela). Só serve para threads do próprio motor.
+    #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+    #[allow(deprecated)]
+    pub fn define(v: u32) {
+        // SAFETY: `v` veio de `atual()` em outra thread do motor; só muda se for diferente
+        unsafe {
+            if csr::get() != v {
+                csr::set(v)
+            }
+        }
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
+    pub fn define(_v: u32) {}
+
     impl Drop for Guard {
         #[allow(deprecated)]
         fn drop(&mut self) {
@@ -723,6 +756,20 @@ pub mod guard {
     /// O texto de um pânico.
     pub fn texto(p: &(dyn std::any::Any + Send)) -> String {
         p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_else(|| "?".into())
+    }
+
+    /// Para os fios que abrem arquivos (piano, IRs): um pânico ao ler um arquivo estragado vira
+    /// um erro comum daquele arquivo, e o fio segue vivo para os próximos (antes o fio morria e
+    /// o piano ficava "abrindo" até fechar o programa).
+    pub fn tenta<T>(onde: &'static str, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        match catch_unwind(AssertUnwindSafe(f)) {
+            Ok(v) => v,
+            Err(p) => {
+                let t = texto(&*p);
+                crate::engine::diag::fault(onde, &t);
+                Err(t)
+            }
+        }
     }
 
     pub fn run<R>(onde: &'static str, falhou: R, f: impl FnOnce() -> R) -> R {

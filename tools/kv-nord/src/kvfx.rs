@@ -8,7 +8,7 @@
 use crate::fastmath::Tanh32;
 use std::f32::consts::{PI, TAU};
 use std::path::PathBuf;
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 
 /// Capacidade dos canais com a thread de áudio: `sync_channel` reserva a fila na criação, e
 /// `try_send` não aloca (o canal sem limite aloca um bloco novo a cada ~31 mensagens).
@@ -1405,7 +1405,7 @@ fn loader() -> SyncSender<Job> {
                 for job in rx {
                     match job {
                         Job::Load(i, sr, reply) => {
-                            if let Ok(k) = load_ir(i, sr) {
+                            if let Ok(k) = crate::guard::tenta("kv-fx-ir", || load_ir(i, sr)) {
                                 let _ = reply.send(Box::new(k));
                             }
                         }
@@ -1460,6 +1460,9 @@ pub struct KvFx {
     /// 0 = algorítmico, 1.. = arquivo de IR da lista
     ir_wanted: usize,
     ir: Option<Box<IrKernel>>,
+    /// IR que a fila cheia não aceitou: volta para a fila no próximo bloco, para não ser
+    /// liberado na thread de áudio.
+    ir_sobra: Option<Box<IrKernel>>,
     ir_color: [Biquad; 2],
     e1: Effect1,
     e2: Effect2,
@@ -1513,6 +1516,7 @@ impl KvFx {
             reverb_mix: 0.2,
             ir_wanted: 0,
             ir: None,
+            ir_sobra: None,
             ir_color: [Biquad::flat(); 2],
             e1: Effect1::new(sr),
             e2: Effect2::new(sr),
@@ -1581,14 +1585,26 @@ impl KvFx {
         self.ir.as_ref().map(|k| (k.index, k.seconds))
     }
 
+    /// Manda o IR para ser liberado fora do áudio; com a fila cheia, guarda para depois.
+    fn solta_ir(&mut self, k: Box<IrKernel>) {
+        if let Err(TrySendError::Full(Job::Drop(k))) = self.jobs.try_send(Job::Drop(k)) {
+            if self.ir_sobra.is_none() {
+                self.ir_sobra = Some(k);
+            }
+        }
+    }
+
     fn update(&mut self) {
+        if let Some(k) = self.ir_sobra.take() {
+            self.solta_ir(k);
+        }
         if let Ok(k) = self.ready.try_recv() {
             if k.index == self.ir_wanted {
                 if let Some(old) = self.ir.replace(k) {
-                    let _ = self.jobs.try_send(Job::Drop(old));
+                    self.solta_ir(old);
                 }
             } else {
-                let _ = self.jobs.try_send(Job::Drop(k));
+                self.solta_ir(k);
             }
         }
         if self.amp_dirty {
