@@ -1390,6 +1390,9 @@ impl KvSynth {
             return;
         }
         self.voice_off(note);
+        if self.keys_down == 0 {
+            self.reset_transientes();
+        }
     }
 
     /// O KB HOLD vale nesta camada?
@@ -2046,6 +2049,7 @@ impl KvSynth {
         self.arp_espera.clear();
         self.arp_antes = None;
         self.arp_mudou = true;
+        self.reset_transientes();
         // no FM-X quem chama solta as notas de lá na hora: nada pode ficar para depois, ou
         // soltaria uma nota nova
         self.arp_ev.clear();
@@ -2059,6 +2063,16 @@ impl KvSynth {
                 v.fenv.stage = 3;
             }
         }
+    }
+
+    fn reset_transientes(&mut self) {
+        self.rng = 0x5EED_1234;
+        self.clock = 0;
+        self.lfo_ph = 0.0;
+        self.lfo_volta = 0;
+        self.steal_tail = [0.0; 2];
+        self.steals = 0;
+        self.steals_held = 0;
     }
 
     fn arp_tick(&mut self) {
@@ -3417,6 +3431,29 @@ mod tests {
             s.note_on(n, 100);
         }
         (render(&mut s, 24_000), s)
+    }
+
+    #[test]
+    fn soltar_a_ultima_nota_reinicia_estado_transiente() {
+        let mut s = KvSynth::new(SR);
+        s.note_on(60, 100);
+        s.rng ^= 1;
+        s.clock = 123;
+        s.lfo_ph = 0.75;
+        s.lfo_volta = 2;
+        s.steal_tail = [0.25, -0.25];
+        s.steals = 7;
+        s.steals_held = 3;
+
+        s.note_off(60);
+
+        assert_eq!(s.rng, 0x5EED_1234);
+        assert_eq!(s.clock, 0);
+        assert_eq!(s.lfo_ph, 0.0);
+        assert_eq!(s.lfo_volta, 0);
+        assert_eq!(s.steal_tail, [0.0; 2]);
+        assert_eq!(s.steals, 0);
+        assert_eq!(s.steals_held, 0);
     }
 
     #[test]
