@@ -17,6 +17,13 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Desfeito:** o commit "Fix synth state leaking after all notes stop" (f8b3ab7, feito no ramo pelo Copilot) zerava o sorteio, o LFO e o roubo de vozes do synth a cada vez que a última tecla era solta. Mudava 138 sons antigos (o LFO recomeçava ao soltar as teclas) e quebrava 2 testes do motor. O que ele queria consertar era o teste da sujeira, consertado acima sem mudar som.
 - **No PC:** precisa recompilar o nó (parâmetros novos) e exportar o `.exe` (telas). O comando único faz tudo.
 
+## Sem versão nova (28/12/2026, PR #170): manutenção, sétima rodada
+- Rodada automática depois de 21 PRs juntados (#146 a #165 e #168). O motor, o som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta 0,8% mais instruções que na 0.39.0, com o REALISMO desligado e no Cheio (o limite é 3%).
+- **PC:** o `Organizar-PC.ps1` não move mais as cópias `C:\KV\backup\antes-*`. Elas são feitas antes de uma troca, e o atalho que desfaz a troca lê dali. Conferido numa pasta de teste: simular, mover e desfazer.
+- **Documentos:** a aba PRs da planilha lista até o PR #169; o README diz 1743 parâmetros (dizia 1435); a ficha de CPU ganhou os pianos calculados novos; POLIFONIA nas quatro camadas, núcleos extras e tabelas congeladas descritos como estão no código.
+- **No PC:** nada a fazer agora. O script novo chega com o comando único de sempre.
+
 ## 0.58.0 (25/12/2026, PR #165, commit ea69b43): correções que mudam o som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro" e, sobre esta parte, "Faz as seis também". É a última parte da revisão: as correções que mudam um pouco o som.
 - **Amostras com o loop até o fim:** no piano de amostras, uma nota cujo loop vai até o último quadro da amostra (todas as amostras Nord e muitos SFZ) parava quando chegava no fim. Agora continua dando a volta no loop, sem degrau.

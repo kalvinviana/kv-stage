@@ -1,7 +1,8 @@
 # Polifonia e roubo de vozes (synth)
 
 Cada camada do synth tem até 16 vozes; POLIFONIA (`SynthPolyphony`, padrão 12) limita quantas
-tocam juntas para dosar a CPU. Quando chega uma nota e todas estão ocupadas, uma voz é roubada.
+tocam juntas para dosar a CPU. O botão vale nas quatro camadas (até a 0.57.0 só valia na A, e as
+outras ficavam em 12). Quando chega uma nota e todas estão ocupadas, uma voz é roubada.
 
 ## Ordem de escolha (desde dez/2026)
 
