@@ -663,8 +663,6 @@ struct Grain {
 // ---------------------------------------------------------------- voz
 
 pub struct ExtVoice {
-    /// REALISMO ligado nesta nota
-    pub real: bool,
     buf: Vec<f32>,
     buf2: Vec<f32>,
     w: usize,
@@ -743,7 +741,6 @@ pub struct ExtVoice {
 impl Default for ExtVoice {
     fn default() -> Self {
         Self {
-            real: false,
             buf: vec![0.0; 4096],
             buf2: vec![0.0; 4096],
             w: 0,
@@ -937,6 +934,39 @@ const VPM_RATIO: [f32; 8] = [1.0, 2.0, 3.0, 0.5, 4.0, 1.5, 3.5, 7.0];
 const BELL: [f32; 8] = [1.0, 2.76, 5.40, 8.93, 13.34, 18.64, 24.84, 31.87];
 const MARIMBA: [f32; 4] = [1.0, 3.99, 10.65, 20.3];
 
+/// Corda dedilhada: o ruído do dedilhado sorteia também os primeiros harmônicos, e a mesma tecla saía
+/// até 7 dB mais alta ou mais baixa de uma batida para a outra (a palheta de verdade não faz isso).
+/// Os oito primeiros ficam com a força média do ruído filtrado (`a` = filtro) e a fase sorteada; os de
+/// cima continuam do sorteio. Tira também a parte parada, que virava um degrau no grave.
+fn iguala_dedilhado(b: &mut [f32], a: f32, vel: f32) {
+    let n = b.len();
+    let media = b.iter().sum::<f32>() / n as f32;
+    b.iter_mut().for_each(|x| *x -= media);
+    for h in 1..=8.min(n.saturating_sub(1) / 2) {
+        let w = TAU * h as f32 / n as f32;
+        let (sw, cw) = w.sin_cos();
+        let (mut re, mut im, mut c, mut s) = (0f32, 0f32, 1f32, 0f32);
+        for x in b.iter() {
+            re += x * c;
+            im += x * s;
+            (c, s) = (c * cw - s * sw, s * cw + c * sw);
+        }
+        let tem = (re * re + im * im).sqrt();
+        if tem < 1e-9 {
+            continue;
+        }
+        // ruído uniforme (variância 1/3) pelo filtro de um polo; 0,75 = a mediana do sorteio de antes
+        let filtro = a / (1.0 - 2.0 * (1.0 - a) * cw + (1.0 - a) * (1.0 - a)).sqrt();
+        let quer = 0.75 * vel * (n as f32 / 3.0).sqrt() * filtro;
+        let k = 2.0 / n as f32 * (quer / tem - 1.0);
+        (c, s) = (1.0, 0.0);
+        for x in b.iter_mut() {
+            *x += k * (re * c + im * s);
+            (c, s) = (c * cw - s * sw, s * cw + c * sw);
+        }
+    }
+}
+
 impl ExtVoice {
     fn rnd(&mut self) -> f32 {
         self.rng ^= self.rng << 13;
@@ -984,6 +1014,7 @@ impl ExtVoice {
                         s += (x - s) * (0.2 + 0.7 * vel);
                         self.buf[i] = s * vel;
                     }
+                    iguala_dedilhado(&mut self.buf[..len], 0.2 + 0.7 * vel, vel);
                     self.w = len;
                 }
                 if sub == 4 {
@@ -996,6 +1027,13 @@ impl ExtVoice {
                 self.ph = 0.0;
                 self.ph2 = 0.0;
                 self.op_ph = [0.0, (self.rnd() * 0.5 + 0.5).fract(), (self.rnd() * 0.5 + 0.5).fract(), 0.0];
+                if eng == Engine::Coupled {
+                    // três osciladores em anel com sorteio na volta inteira: em razões iguais (1:1:1)
+                    // uma nota em cada oito nascia com eles se cancelando, 14 dB mais baixa. O sorteio
+                    // agora anda pouco, em volta de um quinto de volta: é o volume médio de antes
+                    self.op_ph[1] = 0.2 + 0.08 * self.op_ph[1];
+                    self.op_ph[2] = 0.2 + 0.08 * self.op_ph[2];
+                }
                 self.op_fb = [0.0; 2];
                 self.vph = [0.0, 0.33, 0.67, 0.0, 0.0, 0.0];
                 self.excite = vel;
@@ -1986,10 +2024,11 @@ impl ExtVoice {
                 self.w = (self.w + 1) % blen;
                 y * if sub == 0 { 4.0 } else { 5.0 }
             }
-            // flauta com o REALISMO: o mesmo modelo de jato e tubo, com o sinal do filtro certo (o de
-            // baixo oscila perto de 24 kHz em vez de tocar a nota) e afinada. O tubo sopra no modo 1,5x,
-            // por isso ele é 1,5 vez mais comprido; a leitura é fracionária para afinar no agudo.
-            2 if self.real => {
+            // flauta (modelo de jato e tubo, como o da STK), afinada. Até a 0.61.0 só tocava assim com o
+            // REALISMO: sem ele, o filtro tinha o sinal trocado e o tubo oscilava perto de 24 kHz. O
+            // tubo sopra no modo 1,5x, por isso ele é 1,5 vez mais comprido; a leitura é fracionária
+            // para afinar no agudo.
+            2 => {
                 // acima disto o jato fica curto demais e as notas graves pulam para outro modo do tubo
                 let ctrl = ctrl.min(0.8);
                 let w = TAU * f / sr;
@@ -2008,10 +2047,11 @@ impl ExtVoice {
                 let dc = self.lp - self.lp2 + 0.995 * self.fb;
                 self.lp2 = self.lp;
                 self.fb = dc;
+                // (com menos de 0,9 de sopro as notas fracas não chegavam a soar)
                 // sopro com um vibrato leve que entra depois do ataque, e o ar junto da nota
                 let attack = 1.0 - (-self.t * 28.0).exp();
                 let vib = 0.035 * (self.t * 1.6 - 0.4).clamp(0.0, 1.0) * (TAU * 5.1 * self.t).sin();
-                let sopro = if self.held { (0.78 + 0.22 * self.excite + vib) * attack } else { 0.0 };
+                let sopro = if self.held { (0.9 + 0.1 * self.excite + vib) * attack } else { 0.0 };
                 let pd = sopro * (1.0 + (0.05 + 0.10 * ctrl) * self.rnd()) - 0.5 * dc;
                 self.buf2[self.w2] = pd;
                 let jato = ler(&self.buf2, self.w2, (tubo * (0.32 - 0.06 * (ctrl - 0.3))).max(1.0));
@@ -2021,39 +2061,22 @@ impl ExtVoice {
                 self.w = (self.w + 1) % blen;
                 bore * 0.9
             }
-            // flauta (modelo de jato e tubo, como o da STK): o sopro passa por um atraso de
-            // jato, uma curva não linear e excita o tubo
-            2 => {
-                let bore_len = (total - 1.0).max(2.0) as usize;
-                let jet_len = ((total * (0.32 + 0.1 * (0.5 - ctrl))).max(1.0)) as usize;
-                let bore_out = self.buf[(self.w + blen - bore_len) % blen];
-                // filtro do tubo e bloqueio de corrente contínua
-                self.lp = -(0.3 * bore_out + 0.7 * self.lp);
-                let dc = self.lp - self.lp2 + 0.995 * self.fb;
-                self.lp2 = self.lp;
-                self.fb = dc;
-                let attack = 1.0 - (-self.t * 25.0).exp();
-                let breath = if self.held { (0.65 + 0.3 * self.excite) * attack } else { 0.0 };
-                let noise = 0.04 * self.rnd() * breath * (0.5 + ctrl);
-                let pd = breath + noise - 0.5 * dc;
-                self.buf2[self.w2] = pd;
-                let jet = self.buf2[(self.w2 + blen - jet_len) % blen];
-                self.w2 = (self.w2 + 1) % blen;
-                let jt = (jet * (jet * jet - 1.0)).clamp(-1.0, 1.0);
-                let v = jt + 0.5 * dc;
-                self.buf[self.w] = v;
-                self.w = (self.w + 1) % blen;
-                bore_out * 1.8
-            }
             // metal: lábios (reflexão saturada) + tubo
             3 => {
-                let len = (total * 0.5).max(2.0) as usize;
-                let back = self.buf[(self.w + blen - len) % blen];
+                // o tubo tem meia volta da nota menos o atraso do filtro dos lábios, com leitura
+                // fracionária: em amostras inteiras, do Lá 3 para cima ficava até um semitom desafinado
+                let p = 0.2 + 0.4 * (1.0 - ctrl);
+                let w = TAU * f / sr;
+                let fase = (p * w.sin()).atan2(1.0 - p * w.cos()) / w;
+                let tubo = (total * 0.5 - fase).max(1.0);
+                let i = tubo as usize;
+                let (x0, x1) = (self.buf[(self.w + blen - i) % blen], self.buf[(self.w + blen - i - 1) % blen]);
+                let back = x0 + (x1 - x0) * (tubo - i as f32);
                 let press = if self.held { (0.4 + 0.6 * self.excite) * (1.0 - (-self.t * 30.0).exp()) } else { 0.0 };
                 let lip = (press - back) * (0.8 + 1.2 * ctrl);
                 let open = (lip * 3.0).ftanh().max(0.0);
                 let y = open * press + back * (1.0 - open) * -0.97;
-                self.lp = y + (self.lp - y) * (0.2 + 0.4 * (1.0 - ctrl));
+                self.lp = y + (self.lp - y) * p;
                 self.buf[self.w] = self.lp.clamp(-2.0, 2.0);
                 self.w = (self.w + 1) % blen;
                 self.fb = self.fb * 0.995 + (self.lp - self.fb) * 0.005;
@@ -2367,16 +2390,16 @@ mod testes_blep4 {
         }
     }
 
-    /// REALISMO: a FLAUTA toca a nota (sem ele, oscila perto de 24 kHz) e afinada em todo o teclado.
+    /// A FLAUTA toca a nota (antes, sem o REALISMO, oscilava perto de 24 kHz), fraca ou forte, e o METAL afina até o Dó 7.
     #[test]
-    fn flauta_com_realismo_toca_afinada() {
+    fn flauta_e_metal_tocam_afinados() {
         const SR: f32 = 48_000.0;
-        for k in [60, 67, 72, 79, 84, 91] {
+        for (sub, k, vel) in [2u8, 3].into_iter().flat_map(|s| [60, 67, 72, 79, 84, 91].into_iter().flat_map(move |k| [0.25f32, 0.8].map(|v| (s, k, v)))) {
             let f = 440.0 * 2f32.powf((k as f32 - 69.0) / 12.0);
-            let mut v = ExtVoice { real: true, ..Default::default() };
-            v.start(Engine::Physical, 2, f, 0.8, SR, 77);
+            let mut v = ExtVoice::default();
+            v.start(Engine::Physical, sub, f, vel, SR, 77);
             v.set_held(true);
-            let x: Vec<f32> = (0..60_000).map(|_| v.tick(Engine::Physical, 2, 0, f, 0.4, 1.0, SR)).skip(24_000).collect();
+            let x: Vec<f32> = (0..60_000).map(|_| v.tick(Engine::Physical, sub, 0, f, 0.4, 1.0, SR)).skip(24_000).collect();
             let mag = |h: f32| {
                 let (mut a, mut b) = (0f64, 0f64);
                 for (i, y) in x.iter().enumerate() {
@@ -2388,7 +2411,8 @@ mod testes_blep4 {
                 (a * a + b * b).sqrt()
             };
             let melhor = (-60..=60).map(|c| c as f32 * 5.0).max_by(|a, b| mag(f * 2f32.powf(a / 1200.0)).total_cmp(&mag(f * 2f32.powf(b / 1200.0)))).unwrap();
-            assert!(melhor.abs() <= 15.0, "nota {k}: {melhor} cents");
+            assert!(x.iter().map(|y| y * y).sum::<f32>() / x.len() as f32 > 0.01, "onda {sub}, nota {k}, força {vel}: quase muda");
+            assert!(melhor.abs() <= 15.0, "onda {sub}, nota {k}, força {vel}: {melhor} cents");
         }
     }
 }
@@ -2440,5 +2464,31 @@ mod testes_vco_sub {
         let tudo = toca(1, VcoMix { saw: 1.0, pulse: 1.0, sub: 1.0 }, 0.3);
         let pk = |x: &[f32]| x.iter().fold(0f32, |a, s| a.max(s.abs()));
         assert!(pk(&tudo) < 2.0 * pk(&so_serra), "{} {}", pk(&tudo), pk(&so_serra));
+    }
+
+    /// Volume (dB) dos primeiros 0,4 s de cada uma de 24 batidas na mesma tecla.
+    fn batidas(eng: Engine, table: usize, f: f32) -> Vec<f32> {
+        (0..24u32)
+            .map(|i| {
+                let mut v = ExtVoice::default();
+                v.start(eng, 0, f, 0.8, SR, 0x1234_5677 ^ i.wrapping_mul(0x9E37_79B9));
+                let e: f32 = (0..19_200).map(|_| v.tick(eng, 0, table, f, 0.3, 0.7, SR).powi(2)).sum();
+                10.0 * (e / 19_200.0 + 1e-12).log10()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_mesma_tecla_sai_com_o_mesmo_volume() {
+        for f in [65.4f32, 130.8, 261.6, 523.3, 1046.5, 2093.0] {
+            for (eng, tabelas, teto) in [(Engine::Physical, 1, 3.0f32), (Engine::Coupled, 8, 3.0)] {
+                for t in 0..tabelas {
+                    let b = batidas(eng, t, f);
+                    let (lo, hi) = b.iter().fold((f32::MAX, f32::MIN), |a, &x| (a.0.min(x), a.1.max(x)));
+                    println!("{eng:?} tabela {t} {f} Hz: {lo:.1} a {hi:.1} dB");
+                    assert!(hi - lo < teto, "{eng:?} tabela {t} {f} Hz: de {lo:.1} a {hi:.1} dB");
+                }
+            }
+        }
     }
 }

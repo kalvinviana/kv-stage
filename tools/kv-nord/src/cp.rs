@@ -174,6 +174,80 @@ fn bank(i: usize) -> &'static Bank {
     B[i].get_or_init(|| if i < BANCO_ELET { parse(DATA[i]) } else { gera_eletronico(i - BANCO_ELET) })
 }
 
+/// Volume das gravações do CP-80, por tecla e por camada. As quatro camadas foram gravadas com volumes
+/// diferentes, e a troca de uma para a outra dava um degrau de até 10 dB com um ponto a mais de força;
+/// uma ou outra gravação também saiu fora do lugar (o Fá# 7 médio 9 dB acima do forte).
+struct Nivel {
+    /// quanto falta em cada gravação para ela ficar no volume da tecla na camada mais forte (dB)
+    acerto: Vec<f32>,
+    /// volume de cada camada em relação à mais forte (dB), medido nas teclas que têm as duas
+    camada: Vec<f32>,
+}
+
+/// Janela em que o volume de uma gravação é medido (s)
+const NIVEL_S: f32 = 0.3;
+
+/// Energia dos parciais no começo da nota, com o brilho `tilt` (só para comparar um brilho com outro).
+fn energia(e: &Entry, tilt: f32) -> f32 {
+    e.comps.iter().map(|c| {
+        let x = 13.815_51 * NIVEL_S / c.t60.max(0.002);
+        (c.amp * c.n.powf(tilt)).powi(2) * (1.0 - (-x).exp()) / x
+    }).sum()
+}
+
+/// Volume (dB) do começo de uma gravação, tocada de verdade: parciais e ataque somados (um pode
+/// cancelar parte do outro, por isso não basta somar as energias).
+fn volume_gravado(e: &Entry) -> f32 {
+    let n = (DATA_SR * NIVEL_S) as usize;
+    let mut y: Vec<f32> = e.res.iter().map(|x| 2.0 * x).chain(std::iter::repeat(0.0)).take(n).collect();
+    let f0 = 440.0 * 2f32.powf((f32::from(e.key) - 69.0) / 12.0);
+    for c in &e.comps {
+        let f = c.ratio * f0;
+        if f >= DATA_SR * 0.45 {
+            continue;
+        }
+        let w = TAU * f / DATA_SR;
+        let r = (-6.907_755 / (c.t60.max(0.002) * DATA_SR)).exp();
+        let (a1, a2) = (2.0 * r * w.cos(), -r * r);
+        let (mut y1, mut y2) = (c.amp * (c.phase - w).cos() / r, c.amp * (c.phase - 2.0 * w).cos() / (r * r));
+        // até cair 60 dB
+        for o in y.iter_mut().take((c.t60 * DATA_SR) as usize + 1) {
+            let v = a1 * y1 + a2 * y2;
+            (y1, y2) = (v, y1);
+            *o += v;
+        }
+    }
+    10.0 * (y.iter().map(|v| v * v).sum::<f32>() / n as f32 * e.gain * e.gain + 1e-12).log10()
+}
+
+fn nivel_cp() -> &'static Nivel {
+    static N: OnceLock<Nivel> = OnceLock::new();
+    N.get_or_init(|| {
+        let b = bank(0);
+        let vol: Vec<f32> = b.entries.iter().map(volume_gravado).collect();
+        let mediana = |mut v: Vec<f32>| {
+            v.sort_by(f32::total_cmp);
+            if v.is_empty() { 0.0 } else { 0.5 * (v[(v.len() - 1) / 2] + v[v.len() / 2]) }
+        };
+        let de = |key: u8, l: u8| b.entries.iter().position(|e| e.key == key && e.layer == l).map(|i| vol[i]);
+        let top = layer_vel(0).len() as u8 - 1;
+        let camada: Vec<f32> = (0..=top).map(|l| mediana(b.keys.iter().filter_map(|&k| Some(de(k, l)? - de(k, top)?)).collect())).collect();
+        // volume da tecla: o do meio entre as gravações dela
+        let acerto = b.entries.iter().zip(&vol).map(|(e, v)| mediana((0..=top).filter_map(|l| Some(de(e.key, l)? - camada[l as usize])).collect()) - v).collect();
+        Nivel { acerto, camada }
+    })
+}
+
+/// CP-80: o ganho que põe a gravação `ei` no volume da tecla nessa força, andando sem degrau de uma
+/// camada para a outra. `tilt` é o brilho que a força dá dentro da camada: ele também muda o volume.
+fn ganho_cp(ei: usize, vel: f32, tilt: f32) -> f32 {
+    let (n, c, e) = (nivel_cp(), layer_vel(0), &bank(0).entries[ei]);
+    let i = c.iter().filter(|x| vel > **x).count().clamp(1, c.len() - 1);
+    let x = ((vel - c[i - 1]) / (c[i] - c[i - 1])).clamp(0.0, 1.0);
+    let brilho = (energia(e, 0.0) / energia(e, tilt).max(1e-20)).sqrt();
+    brilho * 10f32.powf((n.acerto[ei] + n.camada[i - 1] + (n.camada[i] - n.camada[i - 1]) * x) / 20.0)
+}
+
 // ---------------- Pianos eletrônicos: RMI Electra-Piano, Yamaha CP-30, Roland EP-30 ----------------
 
 /// primeiro banco calculado (os anteriores vêm das gravações)
@@ -650,6 +724,7 @@ impl KvCp {
         for i in 0..NUM_BANCOS {
             bank(i);
         }
+        nivel_cp();
         let mut c = Self {
             sr: sample_rate,
             model: CpModel::Cp80,
@@ -904,7 +979,7 @@ impl KvCp {
         let f_target = if ct != 0.0 { f_target * 2f32.powf(ct.clamp(-CORDA_CENTS, CORDA_CENTS) / 1200.0) } else { f_target };
         // força: volume contínuo; entre as camadas o brilho também anda (o feltro endurece)
         let level = if banco == 0 {
-            (vel / 127.0).powf(2.0) * e.gain * TRIM
+            (vel / 127.0).powf(2.0) * e.gain * ganho_cp(ei, vel, dvel / 30.0 * 0.15) * TRIM
         } else if el {
             (vel / 127.0).powf(1.5) * e.gain * TRIM_ELET[(banco - BANCO_ELET) / ELET_VOZES]
         } else {
@@ -1674,6 +1749,28 @@ mod tests {
             b += v * p.cos();
         }
         (a * a + b * b).sqrt() / x.len() as f32
+    }
+
+    #[test]
+    fn cp_sobe_com_a_forca_sem_degrau() {
+        for cp70 in [false, true] {
+            for key in (28..=103u8).step_by(5).chain([84, 85, 102]) {
+                let v: Vec<f32> = (24..=126u8).step_by(6).map(|f| {
+                    let mut c = KvCp::new(SR);
+                    c.set_model(if cp70 { CpModel::Cp70 } else { CpModel::Cp80 });
+                    c.note_on(key, f);
+                    20.0 * rms(&render(&mut c, 14_400)).max(1e-9).log10()
+                }).collect();
+                for (i, w) in v.windows(2).enumerate() {
+                    let d = w[1] - w[0];
+                    let f = 24 + 6 * i;
+                    // 6 pontos de força na curva valem de 0,8 a 3,9 dB; o resto é o timbre da camada
+                    // (no topo a nota é quase só o ataque: folga maior)
+                    let faixa = if key < 84 { -1.0..6.0 } else { -4.0..7.5 };
+                    assert!(faixa.contains(&d), "cp70 {cp70} tecla {key}, da força {f} para {}: {d:.1} dB", f + 6);
+                }
+            }
+        }
     }
 
     #[test]

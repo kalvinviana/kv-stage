@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.61.0** (28/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.61.1** (28/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -82,6 +82,7 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] Pianos calculados: Pianet T (0.41.0), cauda e armário (0.44.0 a 0.49.0), RMI, CP-30 e EP-30 (0.55.0); precisa recompilar o nó
 - [ ] Moogs novos, sons de fábrica por synth e IMPORTAR / EXPORTAR SONS, também em `.syx` (0.42.0, 0.56.0 e 0.57.0); qualidade FIEL e TOLERÂNCIA DAS VOZES (0.46.0 e 0.47.0); precisa recompilar o nó
 - [ ] Abafadores, sostenuto e una corda como nos instrumentos (0.40.0); precisa recompilar o nó
+- [ ] CP-70 e CP-80 sem degrau de volume do fraco ao forte, e a corda, a FLAUTA e o METAL do motor FÍSICO (0.61.1)
 - [ ] Curva de força do seu teclado no SETTINGS, com a opção Padrao (0.39.0)
 - [ ] Motor VPM (estilo MOD-7 do Kronos) e os sons VPM Bell, VPM Fold Bass e VPM Ring Lead (0.60.0); precisa recompilar o nó
 - [ ] Abrir um SFZ ou Decent Sampler com round robin e ouvir as gravações se revezando, a subida e a soltura do arquivo (0.38.0)
@@ -112,7 +113,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-67 tarefas pendentes (58 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 28 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+68 tarefas pendentes (59 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -124,6 +125,7 @@ Prioridade alta:
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
 - Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC)
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
+- Revisão de todos os motores: tocar o CP-70 e o CP-80 do fraco ao forte (sem degrau de volume), e no synth a corda dedilhada do FÍSICO e o ACOPLADOS repetindo a mesma nota (Testar no PC)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 

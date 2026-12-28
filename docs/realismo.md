@@ -11,7 +11,7 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 | Synth, ANALOG | com um oscilador, mais um de cada lado | `osciladores` em `synth.rs` |
 | Synth, FM-X | as cópias são da soma das notas, com atraso curto que anda devagar | `Abre` em `synth.rs` |
 | Synth, cada nota | lugar no estéreo, volume (até 0,7 dB) e afinação (até 2 cents) próprios | `pan` e `desvio` em `Voice` |
-| FÍSICO, FLAUTA | sinal do filtro do tubo corrigido e tubo afinado | `physical()` em `synth_engines.rs` |
+| FÍSICO, FLAUTA | sinal do filtro do tubo corrigido e tubo afinado (desde a 0.61.1 também com o REALISMO desligado) | `physical()` em `synth_engines.rs` |
 | Rhodes e Wurlitzer sem gravação Nord | parciais e ataque medidos em gravações | `cp.rs`, `rhodes_data.bin`, `wurli_data.bin` |
 | Pianet T (0.41.0) | sempre medido em gravações, com ou sem o REALISMO | `cp.rs`, `pianet_data.bin` |
 | Piano de cauda e de armário (0.44.0) | sempre medidos em gravações, com ou sem o REALISMO | `cp.rs`, `cauda_data.bin` |

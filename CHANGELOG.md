@@ -10,6 +10,18 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Documentos:** 23 motores no `docs/simd-vozes.md` e no `docs/threads-e-alocacoes.md`, e os números de hoje no `docs/plano-mestre-status.md`.
 - **No PC:** nada a fazer.
 
+## 0.61.1 (28/12/2026, PR #172): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS)
+- Pedido do Kalvin (28/12): "Revisa os motores todos eles" e "Chegar mais fiel possível". Os 41 motores (pianos, órgãos e synth) passaram pelo `kv-golden ensaio`: força, teclas, afinação, soltura, pedais e nota repetida. Os de synth, nas 5 formas de onda cada um.
+- **CP-70 e CP-80:** as quatro forças gravadas tinham volumes diferentes e a troca de uma para a outra dava um degrau (no Dó 6, 9 a 10 dB entre as forças 40 e 48). Agora cada gravação entra no volume da tecla e o volume sobe contínuo com a força. O timbre de cada força continua o gravado.
+- **FÍSICO, FLAUTA:** toca a nota também com o REALISMO desligado (antes oscilava perto de 24 kHz) e com pouca força (antes o sopro fraco quase não soava).
+- **FÍSICO, METAL:** afinado; do Lá 3 para cima ficava fora do tom, até mais de um semitom no agudo. Ainda sobe ou desce até uns 45 cents na última oitava, com muita força.
+- **FÍSICO, corda dedilhada:** a mesma tecla saía até 7 dB mais alta ou mais baixa de uma batida para a outra; agora varia no máximo 3 dB. O ruído do dedilhado continua diferente a cada nota.
+- **ACOPLADOS:** com razões iguais, uma nota ou outra saía 14 dB mais baixa, porque os osciladores nasciam se cancelando. Agora varia menos de 2 dB.
+- **O que é do instrumento e ficou como estava** (em `docs/limites-conhecidos.md`): o volume que respira no ENSEMBLE, no VETOR em movimento e no GRANULAR, e as vogais do FORMANTES no agudo.
+- **O som muda** nos sons com CP-70, CP-80, FÍSICO (corda dedilhada, FLAUTA e METAL) e ACOPLADOS: 187 dos 4176 cenários do `kv-golden`, todos desses motores. Os outros 3989 saem iguais bit a bit. Medido na nuvem; falta ouvir no PC.
+- **Testes:** um para cada correção; o `kv-golden ensaio motores` ganhou o VCO SUB e o VPM.
+- **No PC:** só o motor (`kv_nord.dll`); nenhum parâmetro novo.
+
 ## 0.61.0 (28/12/2026, PR #166, commit 613dc78): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos
 - Pedido do Kalvin (25/12): "MOTORES DA YAMAHA MONTAGE X". A Yamaha não tem um "Montage X"; o mais novo é a MONTAGE M, com três motores: AWM2 (amostras), FM-X (8 operadores) e AN-X (analógico virtual). Esta é a primeira parte: o que faltava no FM-X. Só a técnica: nenhuma amostra, timbre, lista ou desenho da Yamaha.
 - **FORMA ESPECTRAL (BOUTIQUE > SYNTH · SOM, motor FM-X 8 OP):** cada operador pode trocar o seno por ALL 1 ou ALL 2 (todos os harmônicos), ODD 1 ou ODD 2 (só os ímpares), RES 1 ou RES 2 (um pico de harmônicos, como uma ressonância). SKIRT (0 a 7) abre os harmônicos; RESSONANCIA leva o pico das formas RES para o agudo; OPERADORES escolhe se a forma vale em todos, só nos moduladores ou só nas portadoras. As ondas são calculadas pelo KV, sem serrilhado no agudo. Uma por camada (A a D). DA VOZ, o padrão, é o som de antes.

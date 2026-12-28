@@ -19,7 +19,7 @@ Serrilhado em dB, sobreamostragem DESLIGADA / ECONÔMICA, notas 57 (A3, 220 Hz),
 | 4 | PHASE DIST | distorção de fase estilo CZ | 7,8% | -117 / -300 | -94 / -115 | -75 / -94 | ok |
 | 5 | ADITIVO | 32 parciais, rotação complexa | 24% → 12% | -102 / -102 | -54 / -94 | -43 / -80 | CPU pela metade nesta revisão |
 | 6 | GRANULAR | até 12 grãos de 50-150 ms | 8,3% | (não mede) | | | aleatório: a medida não vale; ver pendências |
-| 7 | FÍSICO | Karplus-Strong, flauta, lábios, marimba | 7,7% | (não mede) | -107 / -111 | sem resto | dedilhado começa com ruído aleatório |
+| 7 | FÍSICO | Karplus-Strong, flauta, lábios, marimba | 7,7% | (não mede) | -107 / -111 | sem resto | dedilhado começa com ruído aleatório; os 8 primeiros harmônicos têm força fixa (0.61.1) |
 | 8 | FM 4 op | 4 operadores, 8 algoritmos | 11,8% | -13 / -19 | -5 / -19 | -16 / -31 | algoritmo 1 (pilha) serrilha; ver pendências |
 | 9 | RING/AM | anel e AM, polyBLEP na serra/pulso | 7,9% | -111 / -119 | sem resto | -43 / -123 | ok com ECO no agudo |
 | 10 | DCO | serra + pulso + sub, polyBLEP | 7,6% | -72 / -92 | -65 / -81 | -52 / -71 | ok |
