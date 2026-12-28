@@ -71,6 +71,18 @@ fn vwave<V: Vf>(w: OpWave, ph: V, rapido: bool) -> V {
     }
 }
 
+/// `espectro::onda`, pista por pista (a mesma conta: igual bit a bit)
+#[inline(always)]
+fn vespectro<V: Vf>(tab: &[f32], e: &crate::espectro::Escolha, ph: V, inc: V) -> V {
+    let (mut a, mut b) = ([0f32; LMAX], [0f32; LMAX]);
+    ph.store(&mut a);
+    inc.store(&mut b);
+    for (x, n) in a[..V::N].iter_mut().zip(&b) {
+        *x = crate::espectro::onda(tab, e, *x, *n);
+    }
+    V::load(&a)
+}
+
 impl KvFm {
     /// Bloco (mono) com as vozes em grupos de `largura` (4 ou 8).
     pub fn render_block_simd(&mut self, out: &mut [f32], largura: u8, rapido: bool) {
@@ -143,6 +155,7 @@ impl KvFm {
         let quiet_k = self.os as u32;
         let fb_amt = if p.feedback == 0 { 0.0 } else { PI * 2f32.powf(p.feedback as f32 - 7.0) };
         let (grain, bend, bright) = (self.grain, self.bend_semis, self.brightness);
+        let (esp, esp_ops, tab) = (self.espectro, self.espectro_ops(), self.tab_esp);
         let vz = &mut self.voices;
         macro_rules! junta {
             ($v:ident => $x:expr) => {{
@@ -213,7 +226,8 @@ impl KvFm {
                 steps = steps - c(x.amp_steps * LFO_AMS[op.amp_mod_sens as usize & 3]);
                 // `amp_of`
                 let ph = phase[i];
-                phase[i] = vfract(ph + if op.fixed { inc[i] } else { inc[i] * pitch_mul });
+                let incv = if op.fixed { inc[i] } else { inc[i] * pitch_mul };
+                phase[i] = vfract(ph + incv);
                 let mudo = c(-40.0).ge(steps);
                 if (mudo.bits() & vivas) == vivas {
                     continue;
@@ -235,7 +249,7 @@ impl KvFm {
                 if i == algo.fb.1 as usize && fb_amt > 0.0 {
                     m = m + c(fb_amt) * (hist[0] + hist[1]) * c(0.5) / c(TAU);
                 }
-                let mut s = vwave(op.wave, ph + m, rapido);
+                let mut s = if esp_ops >> i & 1 == 1 { vespectro(tab, &esp, ph + m, incv) } else { vwave(op.wave, ph + m, rapido) };
                 if grain > 0.0 {
                     let y = vround(s * c(8192.0)) / c(8192.0);
                     s = s + (y - s) * c(grain);
@@ -295,10 +309,38 @@ impl KvFm {
 mod tests {
     use super::*;
 
+    #[test]
+    fn simd_formas_espectrais_igual_bit_a_bit() {
+        let ps = presets();
+        for (k, esp) in [(1u8, 7u8, 0.0f32, 0u8), (2, 2, 0.0, 1), (3, 5, 0.0, 2), (4, 0, 0.0, 0), (5, 3, 0.37, 0), (6, 6, 0.9, 1)].iter().enumerate() {
+            let p = &ps[k % ps.len()];
+            for (os, grao) in [(0, 0.0), (1, 0.4)] {
+                let a = som_esp(p, os, grao, 0, false, *esp);
+                for simd in [4, 8] {
+                    for rapido in [false, true] {
+                        let b = som_esp(p, os, grao, simd, rapido, *esp);
+                        if rapido {
+                            // o rápido muda o seno e o 2^x (fora da forma): só confere que não quebrou
+                            assert!(b.iter().all(|v| v.is_finite()));
+                            continue;
+                        }
+                        let d = a.iter().zip(&b).position(|(x, y)| x.to_bits() != y.to_bits());
+                        assert!(d.is_none(), "forma {esp:?} os {os} simd {simd}: amostra {d:?}");
+                    }
+                }
+            }
+        }
+    }
+
     /// Toca o mesmo trecho com `simd` = 0 (quadro a quadro), 4 ou 8.
     fn som(p: &FmPatch, os: u8, grao: f32, simd: u8, rapido: bool) -> Vec<f32> {
+        som_esp(p, os, grao, simd, rapido, (0, 0, 0.0, 0))
+    }
+
+    fn som_esp(p: &FmPatch, os: u8, grao: f32, simd: u8, rapido: bool, esp: (u8, u8, f32, u8)) -> Vec<f32> {
         let mut f = KvFm::new(48_000.0);
         f.set_oversample(os);
+        f.set_espectro(esp.0, esp.1, esp.2, esp.3);
         f.set_patch(p.clone());
         f.grain = grao;
         f.update_algo();
