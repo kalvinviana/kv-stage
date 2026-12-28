@@ -10,7 +10,7 @@ fn idx(name: &str) -> usize {
 fn render_cabe_numa_pilha_pequena() {
     // sem núcleos extras: tudo roda na thread da pilha pequena
     std::env::set_var("KV_NUCLEOS", "1");
-    for modo in 0..21 {
+    for modo in 0..22 {
         let mut e = Box::new(KvEngine::new(48_000.0));
         for (n, v) in [("PianoOn", 0.0), ("SynthOn", 1.0), ("OversampleMode", 2.0), ("Unison", 3.0), ("OscMode", modo as f32)] {
             e.set_param(idx(n), v);

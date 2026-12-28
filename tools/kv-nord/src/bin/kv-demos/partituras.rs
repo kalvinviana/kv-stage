@@ -373,6 +373,21 @@ fn synth_c() -> Vec<Demo> {
     d.caixa(-4.0, "....x.......x...", 2, 12);
     d.chimbal(-14.0, "x.x.x.x.x.x.x.xo", 2, 12);
     v.push(d);
+
+    // ------------------------------------------------------------------ 34 (o motor 21, que entrou depois dos órgãos)
+    let mut d = Demo::nova("34-vco-sub", "VCO SUB", "Electro anos 80", 124.0, 4.0, 0.0, 13.0,
+        "um oscilador com serra, pulso e sub, no estilo do SH-101: baixo de pulso com sub de 1 oitava, lead de serra com portamento, pulso com o LFO na largura e arpejo com o envelope disparado pelo LFO");
+    let t = d.tempo;
+    let p = "Am | F | C | G";
+    d.syn("baixo", -3.0, "OscMode=21 Waveform=0 VcoSawLevel=0 VcoPulseLevel=0.8 SubLevel=0.7 OscCtrl=0.2 FilterType=6 Cutoff=600 Resonance=0.35 FilterEnv=0.5 Decay=0.3 Sustain=0.3 Release=0.06 VoiceMode=1 VelAmp=0 comp:0.6", vec![t.baixo(p, "R.R.R-.RR.R.R-8.", 33, 105, 2, 12), t.baixo(p, RR, 33, 100, 12, 13)]);
+    d.syn("pulso", -11.0, "OscMode=21 Waveform=1 VcoSawLevel=0 VcoPulseLevel=1 SubLevel=0.4 OscCtrl=0.3 LfoDest=2 LfoRate=0.8 LfoAmount=0.5 FilterType=6 Cutoff=3000 Resonance=0.2 Attack=0.2 Sustain=0.9 Release=0.5 chorus:0.5:0.4 hall:0.3", vec![t.segura(p, 57, 80, 0, 13)]);
+    d.syn("gatilho", -9.0, "OscMode=21 Waveform=3 VcoSawLevel=1 SubLevel=0.5 EnvLfoTrigOn=1 LfoDest=3 LfoRate=8 FilterType=6 Cutoff=900 Resonance=0.5 FilterEnv=0.6 Decay=0.12 Sustain=0 Release=0.05 SynthPan=-0.3 delay:0.75:0.35:0.25:1", vec![t.segura(p, 64, 90, 4, 12)]);
+    d.syn("lead", -4.0, "OscMode=21 Waveform=0 VcoSawLevel=1 SubLevel=0.3 FilterType=6 Cutoff=2200 Resonance=0.4 FilterEnv=0.35 Decay=0.6 Sustain=0.6 Release=0.15 VoiceMode=2 Glide=0.06 GlideMode=1 VibMode=2 VibRate=5 VibDepth=8 delay:0.75:0.3:0.2:1 hall:0.25", vec![t.melodia(
+        "-:4 | -:4 | E5:1.5 C5:.5 A4:1 C5:1 | D5:1 C5:1 B4:2 | E5:1.5 G5:.5 E5:1 C5:1 | A5:1.5 G5:.5 E5:2 | C5:1 E5:1 G5:1 E5:1 | D5:1 B4:1 G4:2 | A4:4", 100, 4)]);
+    d.bumbo(0.0, "x...x...x...x...", 2, 12);
+    d.caixa(-4.0, "....x.......x...", 2, 12);
+    d.chimbal(-13.0, "..x...x...x...x.", 2, 12);
+    v.push(d);
     v
 }
 

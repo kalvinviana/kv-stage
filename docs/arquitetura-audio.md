@@ -14,7 +14,7 @@ Antes do motor, a força de cada nota passa pela curva do teclado escolhido no S
 `KvEngine::render_add` corta o bloco onde há rampa de volume ou troca de SOBREAMOSTRAGEM e chama `render_block`:
 
 1. **Trabalhos independentes, divididos entre os núcleos** (desde a 0.18.0): cada camada do synth, o órgão inteiro e o piano inteiro rodam em paralelo (`pool.rs`). A soma é feita depois, sempre na mesma ordem, então o som é o mesmo bit a bit com qualquer número de núcleos.
-2. **Cada seção**: piano (amostras Nord ou modelos Rhodes/Wurli/Clav/CP), synth (até 4 camadas, 21 motores, `synth.rs` e `synth_engines.rs`; com 2 notas ou mais, 4 ou 8 são calculadas juntas em SIMD, `synth_simd.rs`, [`simd-vozes.md`](simd-vozes.md)), órgão (`organ.rs`, Leslie).
+2. **Cada seção**: piano (amostras Nord ou modelos Rhodes/Wurli/Clav/CP), synth (até 4 camadas, 22 motores, `synth.rs` e `synth_engines.rs`; com 2 notas ou mais, 4 ou 8 são calculadas juntas em SIMD, `synth_simd.rs`, [`simd-vozes.md`](simd-vozes.md)), órgão (`organ.rs`, Leslie).
 3. **Atraso de alinhamento**: com a sobreamostragem ligada, cada caminho é atrasado até o mais lento, para tudo sair junto.
 4. **AMP e efeitos de cada seção** (`ampsim.rs`, `kvfx.rs`, IRs em `irconv.rs`), depois o **master**: corpo e estéreo do REALISMO (`corpo.rs`, [`realismo.md`](realismo.md)), transformador (`trafo.rs`), efeitos, fita (`tape.rs`), CALOR (`warmth.rs`), MONO e GRAVE MONO (`mono.rs`), volume (MASTER e VOLUME DA SAIDA, `OutputBoost`) e proteção de pico (`limiter.rs`).
 

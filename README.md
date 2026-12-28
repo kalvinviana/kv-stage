@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.58.0** (25/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.59.0** (28/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -21,9 +21,10 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   Farfisa e dois de tubos, com Leslie), synth, efeitos, IRs, vocoder e leitura dos programas e amostras
   do Nord. Rhodes, Wurlitzer e Clavinet têm escolha de ano / modelo
   ([`docs/pianos-variantes.md`](docs/pianos-variantes.md)).
-- **Synth, 21 motores:** ANALOG, WAVETABLE, FM 2 OP, FM-X (8 operadores, abre patches de DX7), PHASE DIST,
+- **Synth, 22 motores:** ANALOG, WAVETABLE, FM 2 OP, FM-X (8 operadores, abre patches de DX7), PHASE DIST,
   ADITIVO, GRANULAR, FÍSICO, FM 4 OP, RING/AM, DCO, PPG, VETOR, LA, iPD, ENSEMBLE, FORMANTES, BANCO DE
-  FILTROS, ACOPLADOS, RUÍDO e RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)). Todos
+  FILTROS, ACOPLADOS, RUÍDO, RESSÍNTESE ([`docs/ressintese.md`](docs/ressintese.md)) e VCO SUB (serra, pulso
+  e sub de 1 ou 2 oitavas, no estilo do SH-101 da Roland). Todos
   estão explicados em [`docs/motores.md`](docs/motores.md).
 - **Telas:** STAGE (o painel de tocar), EDITAR (ajustes finos de cada seção) e BOUTIQUE (todos os ajustes
   do motor, em 7 abas; abre pelo botão ABRIR BOUTIQUE no rodapé do EDITAR).
@@ -39,7 +40,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
 - **Realismo:** em SETTINGS, o REALISMO (Desligado, Médio, Cheio; nasce Cheio) dá corpo, estéreo e variação entre
   as notas em todos os motores e usa mais CPU. Com ele ligado, os pianos da Nord tocam a gravação certa para cada
   força, e o Clavinet também toca a gravação ([`docs/realismo.md`](docs/realismo.md)).
-- **Parâmetros:** 1743, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
+- **Parâmetros:** 1755, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
   painel do palco, só na edição fina ou escondido). A tabela só cresce no fim, para os presets antigos
   abrirem igual (um teste confere; regras em
   [`docs/compatibilidade-presets.md`](docs/compatibilidade-presets.md)).
@@ -72,6 +73,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
+- [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.59.0); precisa recompilar o nó
 - [ ] Curva de força do seu teclado no SETTINGS, com a opção Padrao (0.39.0)
 - [ ] Nada do STAGE por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas: nem luz, nem clique que passa para trás (0.38.5)
 - [ ] Trocas de tela inteiras, sem pedaços da anterior, no EDITAR, na BOUTIQUE, no SETTINGS e na volta ao STAGE (0.38.4)
@@ -107,7 +109,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-69 tarefas pendentes (60 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+70 tarefas pendentes (61 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -263,7 +265,7 @@ casos do `kv-golden simd` (686 cenários nos 3 modos da SOBREAMOSTRAGEM) saem ig
 dois casos que escapavam, corrigidos na 0.32.4: o ENSEMBLE logo depois do SPIN e notas roubadas com o REALISMO.
 O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
 
-**O que ele cobre.** Os 21 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
+**O que ele cobre.** Os 22 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
 da tabela abaixo. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
 usam.
 
@@ -438,7 +440,7 @@ ramo `builds` (o atualizador baixa para `C:\KV\ferramentas`), junto com o `kv-en
 CPU do motor sem o HISE e grava 4 sons para ouvir. O programa também escreve um `diag.txt` com a versão do
 motor, a taxa, o tamanho do bloco, o tempo que o motor leva em cada bloco de áudio e quantos núcleos ele usa.
 
-Para ouvir, `kv-demos` grava uma música curta por motor (33: os 21 do synth, 7 pianos e 5 órgãos), com
+Para ouvir, `kv-demos` grava uma música curta por motor (34: os 22 do synth, 7 pianos e 5 órgãos), com
 efeitos e arpejador, tocada pelo próprio motor. Só para teste; os áudios não vão para o git
 (`KV_REALISMO=0` grava com o som antigo):
 

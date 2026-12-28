@@ -184,6 +184,9 @@ if (isDefined(KVP["ArpStepNotes1"]))
 // FIDELIDADE MOOG (desde a 0.57.0): 3º oscilador, inclinação da escada e OVERLOAD, um por camada
 if (isDefined(KVP["Osc3Level"]))
 	for (n in ["Osc3Level", "Osc3Waveform", "Osc3Pitch", "Osc3Detune", "LadderSlopeMode", "FilterOverload"]) SYN_LAYER_P[n] = 1;
+// VCO SUB (estilo SH-101): volume da serra e do pulso e o envelope disparado pelo LFO, um por camada
+if (isDefined(KVP["VcoSawLevel"]))
+	for (n in ["VcoSawLevel", "VcoPulseLevel", "EnvLfoTrigOn"]) SYN_LAYER_P[n] = 1;
 const var ORG_LAYER_P = {};
 for (n in ["OrganModel", "Drawbar1", "Drawbar2", "Drawbar3", "Drawbar4", "Drawbar5", "Drawbar6", "Drawbar7", "Drawbar8",
 	"Drawbar9", "PercOn", "PercThird", "PercFast", "PercSoft", "VibOn", "VibType", "OrganClick"]) ORG_LAYER_P[n] = 1;
@@ -272,7 +275,7 @@ inline function fxKey(k)
 // e: p = parâmetro (ou função de efeito com fx=true), list = opções, ou min/max/curve/fmt
 const var LISTS = {
 	osc: ["ANALOG", "WAVETBL", "FM 2OP", "FM-X 8OP", "PHASE DIST", "ADITIVO", "GRANULAR", "FISICO", "FM 4OP", "RING/AM",
-		"DCO", "PPG WAVE", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILT", "ACOPLADOS", "RUIDO", "RESSINTESE"],
+		"DCO", "PPG WAVE", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILT", "ACOPLADOS", "RUIDO", "RESSINTESE", "VCO SUB"],
 	// motores dos clássicos: o seletor de forma de onda escolhe a variação
 	sub10: ["Serra+Sub", "Pulso+Sub", "Serra+Pulso", "Tudo", "Sub"],
 	sub11: ["Fixo", "Env sobe", "Env desce", "Env leve", "Suave"],
@@ -286,6 +289,8 @@ const var LISTS = {
 	sub18: ["Seno", "Triang.", "Seno+2", "Saturado", "Dobrado"],
 	sub19: ["Branco", "Rosa", "Marrom", "Azul", "Afinado"],
 	sub20: ["32 parc", "16 parc", "8 parc", "Harmon", "Congel"],
+	// VCO SUB (estilo SH-101): a forma escolhe o sub, 1 ou 2 oitavas abaixo (os dois últimos são a mais do KV)
+	sub21: ["-1 OIT", "-2 OIT", "-2 PULSO", "-1 E -2", "-1 E PULSO"],
 	// sons do banco de fábrica da RESSÍNTESE (src/ressintese_data.bin, mesma ordem)
 	rsSons: ["GRAND", "CP-80", "WURLI", "PIANET"],
 	sub8: ["1:1:1:1", "1:2:3:4", "Sino", "Sub", "Metal"],
@@ -893,6 +898,10 @@ const var SYN_FACTORY = [
 	{nome: "Juno Brass", g: "Roland", i: "JUNO-106", v: {OscMode: 10, Waveform: 0, FilterType: 6, Cutoff: 900, FilterEnv: 0.55, Attack: 0.08, Decay: 0.6, Sustain: 0.7, Release: 0.3, Analog: 0.1, VelAmp: 0, VelFilter: 0, SubLevel: 0.3, HpCutoff: 40}},
 	{nome: "303 Slide Bass", g: "Roland", i: "TB-303", v: {OscMode: 0, Waveform: 0, FilterType: 11, Cutoff: 350, Resonance: 0.6, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.0, Release: 0.05, VoiceMode: 2, Glide: 0.07, Analog: 0.2, Accent: 0.5, GlideMode: 1, VelAmp: 0, VelFilter: 0, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0, FEnvRelease: 0.05}},
 	{nome: "D-50 Choir Pad", g: "Roland", i: "D-50", v: {OscMode: 13, Waveform: 0, OscCtrl: 0.5, FilterType: 13, Cutoff: 5000, Attack: 0.6, Sustain: 0.9, Release: 2.5, Analog: 0.1, VibMode: 2, VibRate: 5, VibDepth: 10}},
+	{nome: "101 Sub Bass", g: "Roland", i: "SH-101", v: {OscMode: 21, Waveform: 0, VcoSawLevel: 0, VcoPulseLevel: 0.8, SubLevel: 0.7, OscCtrl: 0.2, FilterType: 6, Cutoff: 600, Resonance: 0.35, FilterEnv: 0.5, Decay: 0.3, Sustain: 0.3, Release: 0.06, VoiceMode: 1, Pitch: -12, Analog: 0.3, VelAmp: 0, VelFilter: 0}},
+	{nome: "101 Saw Lead", g: "Roland", i: "SH-101", v: {OscMode: 21, Waveform: 0, VcoSawLevel: 1, SubLevel: 0.3, FilterType: 6, Cutoff: 2200, Resonance: 0.4, FilterEnv: 0.35, Decay: 0.6, Sustain: 0.6, Release: 0.15, VoiceMode: 2, Glide: 0.06, GlideMode: 1, Analog: 0.3, VelAmp: 0, VelFilter: 0}},
+	{nome: "101 PWM Sweep", g: "Roland", i: "SH-101", v: {OscMode: 21, Waveform: 1, VcoSawLevel: 0, VcoPulseLevel: 1, SubLevel: 0.4, OscCtrl: 0.3, LfoDest: 2, LfoRate: 0.8, LfoAmount: 0.5, FilterType: 6, Cutoff: 3000, Resonance: 0.2, Attack: 0.2, Sustain: 0.9, Release: 0.5, VoiceMode: 1, Analog: 0.3, VelAmp: 0, VelFilter: 0}},
+	{nome: "101 LFO Gate", g: "Roland", i: "SH-101", v: {OscMode: 21, Waveform: 3, VcoSawLevel: 1, SubLevel: 0.5, EnvLfoTrigOn: 1, LfoDest: 3, LfoRate: 6, FilterType: 6, Cutoff: 900, Resonance: 0.5, FilterEnv: 0.6, Decay: 0.12, Sustain: 0, Release: 0.05, VoiceMode: 1, Analog: 0.3, VelAmp: 0, VelFilter: 0}},
 	{nome: "CS-80 Blade", g: "Yamaha", i: "CS-80", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 8, Cutoff: 1500, Resonance: 0.5, FilterEnv: 0.4, Attack: 0.25, Decay: 2.0, Sustain: 0.8, Release: 2.5, VibMode: 4, VibDepth: 30, Analog: 0.7, HpCutoff: 120, HpRes: 0.15, UniDetune: 8}},
 	{nome: "CS Brass", g: "Yamaha", i: "CS-80", v: {OscMode: 0, Waveform: 0, Unison: 1, FilterType: 8, Cutoff: 1000, FilterEnv: 0.6, Attack: 0.1, Decay: 0.7, Sustain: 0.7, Release: 0.4, Analog: 0.6, HpCutoff: 120, HpRes: 0.15, FEnvOn: 1, FEnvAttack: 0.12, FEnvDecay: 0.8, FEnvSustain: 0.5, FEnvRelease: 0.4, UniDetune: 8}},
 	{nome: "CS-80 Ring", g: "Yamaha", i: "CS-80", v: {OscMode: 0, Waveform: 0, Unison: 1, UniDetune: 8, FilterType: 8, Cutoff: 2500, Resonance: 0.3, FilterEnv: 0.3, Attack: 0.01, Decay: 1.8, Sustain: 0.35, Release: 1.5, FEnvOn: 1, FEnvDecay: 1.2, FEnvSustain: 0.0, FEnvRelease: 1.0, RingDepth: 0.7, RingSpeed: 220, RingEnv: 0.5, HpCutoff: 120, VibMode: 4, VibDepth: 20, Analog: 0.6}},
@@ -2736,6 +2745,11 @@ const var SYN_IT = {
 	"ovl": {p: "FilterOverload", e: {fmt: "pct"}, y: 0, c: 1},
 	"drive": {p: "FilterDrive", e: {fmt: "pct"}, y: 0, c: 1},
 	"sub": {p: "SubLevel", e: {fmt: "ten"}, y: 0, c: 1},
+	// VCO SUB (SH-101): serra e pulso com volume próprio, o envelope na largura do pulso e o LFO TRIG
+	"vsaw": {p: "VcoSawLevel", e: {fmt: "ten"}, y: 0, c: 1},
+	"vpul": {p: "VcoPulseLevel", e: {fmt: "ten"}, y: 0, c: 1},
+	"ectrl": {p: "EnvOscCtrl", e: {fmt: "spct"}, y: 0, c: 1},
+	"ltrig": {p: "EnvLfoTrigOn", e: {list: "onoff"}, s: 1, y: 0, c: 1},
 	"noise": {p: "NoiseLevel", e: {fmt: "ten"}, y: 0, c: 1},
 	"acc": {p: "Accent", e: {fmt: "pct"}, y: 0, c: 1},
 	"gmode": {p: "GlideMode", e: {list: "glideMode"}, s: 1, y: 0, c: 1},
@@ -2758,7 +2772,8 @@ const var SYN_INST_DEF = {
 	"VOYAGER": {NotePrioMode: 1},
 	"SUB 37": {NotePrioMode: 1},
 	"TAURUS": {NotePrioMode: 1, VelAmp: 0, VelFilter: 0},
-	"MEMORYMOOG": {VelAmp: 0, VelFilter: 0}
+	"MEMORYMOOG": {VelAmp: 0, VelFilter: 0},
+	"SH-101": {VelAmp: 0, VelFilter: 0}
 };
 // o bloco do filtro com os nomes de cada modelo: [título, CUTOFF, RESONANCE, ENV]
 const var FILTER_MODEL = [
@@ -2957,7 +2972,16 @@ const var SYN_INST = [
 		["VCF CONTOUR", [["feon", "PROPRIO"], ["fea", "ATTACK"], ["fed", "DECAY"], ["fes", "SUSTAIN"]], "fenv"],
 		["LOUDNESS CONTOUR", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["MODULATION (LFO)", [["lshape", "WAVE"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DEST"]], "lfo"],
-		["TOUCH (VELOCITY)", [["velf", "FILTER"], ["vela", "AMP"]], "toque"]]}
+		["TOUCH (VELOCITY)", [["velf", "FILTER"], ["vela", "AMP"]], "toque"]]},
+	// VCO SUB (motor 21): serra, pulso e sub da mesma fase, filtro IR3109 e o envelope que o LFO pode disparar
+	{n: "SH-101", e: 21, f: 6, flt: 1, b: [
+		["VCO", [["pitch", "RANGE"], ["ctrl", "PULSE WIDTH"], ["ectrl", "PWM ENV"], ["wave", "SUB OSC"], ["analog", "DRIFT"]], "osc"],
+		["SOURCE MIXER", [["vpul", "PULSE"], ["vsaw", "SAW"], ["sub", "SUB OSC"], ["noise", "NOISE"]], "mix"],
+		["@F", [["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["ktrk", "KYBD"]], "flt"],
+		["ENV", [["att", "A"], ["dec", "D"], ["sus", "S"], ["rel", "R"], ["ltrig", "LFO TRIG"]], "env"],
+		["MODULATOR", [["lshape", "WAVEFORM"], ["lrate", "RATE"], ["lamt", "MOD"], ["ldest", "DEST"]], "lfo"],
+		["PORTAMENTO", [["voice", "MODE"], ["glide", "PORTAMENTO"], ["gmode", "AUTO"]], "voz"],
+		["ARPEGGIO", [["arp", "MODE"], ["arange", "RANGE"], ["arate", "RATE"], ["async", "NO TEMPO"]], "arp"]]}
 ];
 // FIDELIDADE MOOG (0.57.0), no fim de cada instrumento (os blocos de antes não mudam de número,
 // e o EMPRESTAR continua achando os mesmos): o 3º oscilador do Minimoog, do Voyager e do
@@ -3000,9 +3024,13 @@ inline function synShow(id, om)
 	if (id == "ctrl" || id == "oenv") return om != 3;
 	if (id == "qual") return isDefined(KVP["SynthFilterQuality"]);
 	// o 2º oscilador só existe no motor ANALOG; os ajustes dos clássicos não valem no FM-X (DX7)
-	if (id == "o2lvl" || id == "o2wave" || id == "o2pitch" || id == "o2det" || id == "sub") return om == 0;
+	if (id == "o2lvl" || id == "o2wave" || id == "o2pitch" || id == "o2det") return om == 0;
+	// o sub existe no ANALOG e no VCO SUB, que também tem a serra e o pulso com volume próprio
+	if (id == "sub") return om == 0 || om == 21;
 	if (id == "o3lvl" || id == "o3wave" || id == "o3pitch" || id == "o3det") return om == 0 && isDefined(KVP["Osc3Level"]);
 	if (id == "slope" || id == "ovl") return isDefined(KVP["Osc3Level"]);
+	if (id == "vsaw" || id == "vpul") return om == 21 && isDefined(KVP["VcoSawLevel"]);
+	if (id == "ltrig") return om != 3 && isDefined(KVP["EnvLfoTrigOn"]);
 	if (isDefined(SYN_IT[id]) && isDefined(SYN_IT[id].c)) return om != 3;
 	return true;
 }
@@ -3422,6 +3450,15 @@ inline function synInstDefaults(ci)
 	local d = SYN_INST_DEF[SYN_INST[ci].n];
 	for (pn in ["NotePrioMode", "VelAmp", "VelFilter", "GlideMode"]) if (isDefined(d[pn])) kvSet(pn, d[pn]);
 }
+// o LFO TRIG (SH-101) desliga ao escolher um instrumento que não mostra o ajuste: senão o som ficaria
+// picotado pelo LFO sem nada na página dizendo por quê
+inline function synInstLfoTrig(ci)
+{
+	local tem = false;
+	if (!isDefined(KVP["EnvLfoTrigOn"])) return;
+	for (b in SYN_INST[ci].b) for (it in b[1]) if (it[0] == "ltrig") tem = true;
+	if (!tem) kvSet("EnvLfoTrigOn", 0);
+}
 inline function synSetInst(ci)
 {
 	local l = LAYER.syn;
@@ -3435,6 +3472,7 @@ inline function synSetInst(ci)
 		kvSet("FilterType", SYN_INST[ci].f);
 		kvSet("FilterOn", SYN_INST[ci].flt);
 		synInstDefaults(ci);
+		synInstLfoTrig(ci);
 		syncSynthPanel();
 	}
 	synSave();

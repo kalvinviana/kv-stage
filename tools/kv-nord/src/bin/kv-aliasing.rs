@@ -169,6 +169,8 @@ fn main() {
         ("iPD externo (ctrl 0,7)", vec![("OscMode", 14.0), ("Waveform", 3.0), ("OscCtrl", 0.7)]),
         ("WAVETABLE (tabela 17, ctrl 0,4)", vec![("OscMode", 1.0), ("Wavetable", 17.0), ("OscCtrl", 0.4)]),
         ("DCO (serra+pulso)", vec![("OscMode", 10.0), ("Waveform", 2.0)]),
+        ("VCO SUB (serra + pulso, sem sub)", vec![("OscMode", 21.0), ("VcoSawLevel", 1.0), ("VcoPulseLevel", 1.0), ("SubLevel", 0.0)]),
+        ("VCO SUB (pulso estreito, ctrl 1)", vec![("OscMode", 21.0), ("Waveform", 1.0), ("VcoSawLevel", 0.0), ("VcoPulseLevel", 1.0), ("OscCtrl", 1.0)]),
     ];
     println!("A) nota {note} ({f0:.0} Hz), {sr} Hz: serrilhado = energia fora dos harmônicos; THD = harmônicos 2..20");
     println!("{:45} {:>10} {:>10} {:>10} {:>10}", "", "desligada", "econômica", "máxima", "THD deslig.");
@@ -203,7 +205,7 @@ fn main() {
     };
     // FM e anel com razões que não são inteiras: a parte A não separa harmônico de serrilhado
     // ficha por motor: cada motor do synth com OSC CTRL 0,5
-    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE"].iter().enumerate() {
+    for (m, n) in ["ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO", "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE", "VCO SUB"].iter().enumerate() {
         bcases.push((Box::leak(format!("motor {m:2} {n} (ctrl 0,5)").into_boxed_str()), syn(&[("OscMode", m as f32), ("OscCtrl", 0.5)])));
     }
     bcases.push(("FM 2 op (razão 3,5, ctrl 0,6)", syn(&[("OscMode", 2.0), ("Waveform", 4.0), ("OscCtrl", 0.6)])));

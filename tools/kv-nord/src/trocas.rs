@@ -34,7 +34,7 @@ impl Sorte {
 }
 
 /// A história do caso: 60 blocos, com um motor, um modo da SOBREAMOSTRAGEM e o REALISMO de partida
-/// que rodam com o número (42 casos seguidos passam por todos os motores com e sem REALISMO).
+/// que rodam com o número (44 casos seguidos passam por todos os motores com e sem REALISMO).
 pub fn historia(caso: u32) -> Historia {
     let mut s = Sorte(caso.wrapping_mul(0x9E37_79B9) | 1);
     let ix = |n: &str| idx(n).unwrap_or_else(|| panic!("{n}"));
@@ -52,8 +52,8 @@ pub fn historia(caso: u32) -> Historia {
         ("PianoOn", (caso % 7 == 6) as u8),
         ("OrganOn", (caso % 5 == 4) as u8),
         ("SynthOn", 1),
-        ("OscMode", (caso % 21) as u8),
-        ("OversampleMode", (caso / 21 % 3) as u8),
+        ("OscMode", (caso % 22) as u8),
+        ("OversampleMode", (caso / 22 % 3) as u8),
         ("Realism", (caso % 2) as u8),
     ] {
         par(&mut v, ix(n), x as f32);
@@ -63,7 +63,13 @@ pub fn historia(caso: u32) -> Historia {
             let (i, p) = if s.f() < 0.75 { synth[s.n(synth.len())] } else { &infos[s.n(infos.len())] };
             let x = p.1 + (p.2 - p.1) * s.f();
             // seletor: valor inteiro na maioria das vezes
-            par(&mut v, *i, if p.2 - p.1 > 1.5 && s.f() < 0.8 { x.round() } else { x });
+            let x = if p.2 - p.1 > 1.5 && s.f() < 0.8 { x.round() } else { x };
+            // os IRs (PianoBodyIR, LeslieIR, ...ReverbIR, ...RigCabIR) abrem o arquivo em outra linha de
+            // execução, e o som muda na hora em que ela termina: a mesma história daria dois sons. Ficam de
+            // fora, como nos cenários, mas o sorteio passa por eles igual, e as outras histórias não mudam
+            if !p.0.ends_with("IR") {
+                par(&mut v, *i, x);
+            }
         }
         // são quase 900 parâmetros: sem estes empurrões os tipos e os motores quase nunca trocariam
         if s.f() < 0.5 {
@@ -72,7 +78,7 @@ pub fn historia(caso: u32) -> Historia {
             par(&mut v, t, (s.f() * (max + 1.0)).floor());
         }
         if s.f() < 0.1 {
-            par(&mut v, ix("OscMode"), s.n(21) as f32);
+            par(&mut v, ix("OscMode"), s.n(22) as f32);
         }
         if s.f() < 0.1 {
             par(&mut v, ix("Realism"), [0.0, 0.5, 1.0][s.n(3)]);

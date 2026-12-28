@@ -28,7 +28,7 @@ const VAGAS: usize = 207;
 
 /// Motores que têm versão em SIMD aqui.
 pub fn serve(eng: Engine, fm4: &Fm4Op) -> bool {
-    !matches!(eng, Engine::Analog | Engine::Granular | Engine::Physical | Engine::Resynth) && !(eng == Engine::Fm4 && fm4.anti_alias)
+    !matches!(eng, Engine::Analog | Engine::Granular | Engine::Physical | Engine::Resynth | Engine::VcoSub) && !(eng == Engine::Fm4 && fm4.anti_alias)
 }
 
 /// Estados que cada motor usa (além do tempo desde a nota).

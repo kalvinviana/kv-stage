@@ -9,10 +9,11 @@
 //! estado volta para as vozes. As contas são as mesmas e na mesma ordem (sem FMA), então o som
 //! tem de sair idêntico bit a bit; o `kv-golden simd` confere.
 //!
-//! Cobre os 21 motores (o FM-X em `fm_simd.rs`), todas as formas e filtros e a SOBREAMOSTRAGEM
-//! desligada, ECONÔMICA e MÁXIMA. Ficam uma voz por vez, dentro do grupo: os motores GRANULAR e
-//! FÍSICO, os filtros de época e o FM 4 op com ANTI-SERRILHADO. Só o arpejador ligado e a amostra
-//! Nord no lugar do oscilador continuam no caminho de sempre.
+//! Cobre os 22 motores (o FM-X em `fm_simd.rs`), todas as formas e filtros e a SOBREAMOSTRAGEM
+//! desligada, ECONÔMICA e MÁXIMA. Ficam uma voz por vez, dentro do grupo: os motores GRANULAR,
+//! FÍSICO e VCO SUB, os filtros de época e o FM 4 op com ANTI-SERRILHADO. Só o arpejador ligado, a
+//! amostra Nord no lugar do oscilador e o envelope disparado pelo LFO (LFO TRIG) continuam no
+//! caminho de sempre.
 //!
 //! `simd_rapido` (KV_SIMD_RAPIDO=1): seno, exponencial e potência por polinômio em vez da biblioteca C.
 //! Fica mais leve, mas o som deixa de ser igual bit a bit (a diferença é medida).
@@ -304,7 +305,8 @@ fn solta<V: Vf>(x: V, vz: &mut [Voice; MAX_VOICES], ids: &[usize], f: impl Fn(&m
 impl KvSynth {
     /// O som de agora pode ser tocado com as vozes juntas?
     pub fn simd_serve(&self) -> bool {
-        self.smp.is_none() && self.arp == Arp::Off && !self.arp_mexe() && !self.arp_nas_vozes()
+        // (o ENV PELO LFO mexe nos envelopes no meio do bloco: uma voz por vez)
+        self.smp.is_none() && self.arp == Arp::Off && !self.arp_mexe() && !self.arp_nas_vozes() && !self.env_lfo_trig
     }
 
     /// Bloco estéreo com as vozes em grupos de `self.simd` (ou uma por vez, se o som não servir).
@@ -508,6 +510,7 @@ impl KvSynth {
         let osc4 = analog && os >= 2 && wave != Wave::Sine;
         let mut desce = [Desce::<V>::Nao, Desce::Nao];
         let serve = motores::serve(self.engine, &self.fm4);
+        let vco = crate::synth_engines::VcoMix { sub: self.sub_level, ..self.vco };
         let mut motor = None;
         // REALISMO: as cópias de cada lado, com o mesmo estado e a mesma decimação do centro
         let copias = !analog && self.realismo > 0.0 && ids.iter().any(|&i| vz[i].lados);
@@ -540,6 +543,9 @@ impl KvSynth {
                     ex.wt_half = os >= 1;
                     if self.engine == Engine::Fm4 {
                         ex.fm4 = self.fm4;
+                    }
+                    if self.engine == Engine::VcoSub {
+                        ex.vco = vco;
                     }
                     ex.os_fator = if self.engine.aliases() { [1.0, 2.0, 4.0][os as usize] } else { 1.0 };
                 }
@@ -1146,10 +1152,10 @@ mod tests {
         }
     }
 
-    const MOTORES: [Engine; 19] = [
+    const MOTORES: [Engine; 20] = [
         Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4,
         Engine::RingAm, Engine::Dco, Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant,
-        Engine::FilterBank, Engine::Coupled, Engine::Noise, Engine::Resynth,
+        Engine::FilterBank, Engine::Coupled, Engine::Noise, Engine::Resynth, Engine::VcoSub,
     ];
 
     #[test]

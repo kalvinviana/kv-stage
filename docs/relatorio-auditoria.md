@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.58.0 (25/12/2026, PR #165): correções que mudam o som |
+| Versão | 0.59.0 (28/12/2026, PR #169): instrumento SH-101 no synth (motor VCO SUB) |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 69, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 09:11 (versão 0.58.0) |
+| Tarefas pendentes | 70, 14 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 28/12/2026 às 10:00 (versão 0.59.0) |
 
 <!-- situacao:fim -->
 
@@ -107,8 +107,9 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.59.0 | 28/12/2026 | #169 | — | — | instrumento SH-101 no synth (motor VCO SUB) |
 | sem versão | 28/12/2026 | #170 | — | — | manutenção, sétima rodada |
-| 0.58.0 | 25/12/2026 | #165 | — | — | correções que mudam o som |
+| 0.58.0 | 25/12/2026 | #165 | ea69b43 | — | correções que mudam o som |
 | 0.57.0 | 25/12/2026 | #168 | 3229a0d | — | fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD) |
 | 0.56.1 | 25/12/2026 | #163 | 6350e2e | — | efeitos da camada param e voltam na nota certa, com qualquer bloco |
 | 0.56.0 | 25/12/2026 | #152 | 9c0cfe0 | — | sons do synth em .syx (Juno-106, Prophet-5, DX7) |
