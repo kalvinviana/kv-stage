@@ -275,7 +275,7 @@ anotava a temperatura. Desde então o `Testar-KV.ps1` anota.
 
 ## O que o SIMD cobre
 
-- **Synth:** os 21 motores, todas as ondas, OSC 2, sub-oscilador, ruído, passa-altas, anel, unison, DRIVE,
+- **Synth:** os 23 motores, todas as ondas, OSC 2, sub-oscilador, ruído, passa-altas, anel, unison, DRIVE,
   todos os filtros, envelopes, LFO, vibrato, MORPH e glide, nos 3 modos da SOBREAMOSTRAGEM.
 - **Filtros de época** (SEM, IR3109, MS-20, CS-80, SSM, CEM, DIODO, ARP, DIGITAL), em LEVE e ALTA: todas as
   vozes juntas desde a 0.43.0 (`vcascade` e `vsvf2` em `simd.rs`). Antes eram uma voz por vez dentro do grupo e
