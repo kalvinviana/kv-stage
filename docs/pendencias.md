@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 28/12/2026 às 10:00 (versão 0.60.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 28/12/2026 às 10:00 (versão 0.61.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**71 pendentes.**
+**72 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (62)
+## No PC: tocar, ouvir e atualizar (63)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -34,6 +34,7 @@ Planilha: Atualizada em 28/12/2026 às 10:00 (versão 0.60.0). A aba 'O que falt
 | 154 | Ouvir a qualidade FIEL dos filtros de época (EDITAR > SYNTH > FILTRO, ou BOUTIQUE > QUALIDADE > FILTRO) com a ressonância forte e comparar com a ALTA | Média | Testar no PC | 4 Motores de síntese | PR #153 · 0.46.0 | 25/12, pedido do Kalvin (synth mais quente, parte 2). Sons antigos iguais (o LEVE continua o padrão). Precisa recompilar o nó e exportar o .exe (o comando único faz). Falta a parte 3 (TOLERANCIA VOZES). |
 | 155 | Tocar o SH-101 (motor VCO SUB): abrir EDITAR > SYNTH > SH-101, tocar os 4 sons 101 e, no 101 LFO Gate, segurar uma nota e ouvir o envelope no ritmo do LFO | Média | Testar no PC | 4 Motores de síntese | PR #169 · 0.59.0 | 25/12, pedido do Kalvin (modelos do FANTOM EX, um PR por modelo). Sons antigos iguais. Precisa recompilar o nó e exportar o .exe (o comando único faz). |
 | 156 | Tocar o motor VPM (estilo MOD-7 do Kronos): os sons VPM Bell, VPM Fold Bass e VPM Ring Lead, e a FORMA e a TABELA no EDITAR e na BOUTIQUE | Média | Testar no PC | 4 Motores de síntese | PR #167 · 0.60.0 | 25/12, pedido do Kalvin (motores do Korg Kronos 3, parte 1 de 6). Motor 22 do synth. Precisa recompilar o nó e exportar o .exe (o comando único faz). |
+| 157 | Tocar o FM-X com as FORMAS ESPECTRAIS (BOUTIQUE > SYNTH · SOM): ALL, ODD e RES, SKIRT, RESSONANCIA e OPERADORES, e os algoritmos 41 a 88 no EDITAR | Média | Testar no PC | 4 Motores de síntese | PR #166 · 0.61.0 | 25/12, pedido do Kalvin (motores da Yamaha MONTAGE, parte 1). DA VOZ, o padrão, é o som de antes. Precisa recompilar o nó e exportar o .exe (o comando único faz). |
 | 10 | Ouvir o timbre de cada AMP (piano, synth, órgão) | Média | Testar no PC | 5 Filtros e efeitos | PR #8, #10 |  |
 | 11 | Ouvir IR de gabinete e da caixa Leslie | Média | Testar no PC | 5 Filtros e efeitos | PR #8 | Não há IRs nas pastas C:\KV\IR (listas irs-*.txt vazias). Colocar IRs para testar os de arquivo. 24/12: as 15 IRs da pasta NORD abrem bem (kv-golden ensaio ir, no PC), mas o KV do PC ainda não usa nenhuma. |
 | 12 | Conferir estalo ao trocar AMP ou reverb com nota tocando | Média | Testar no PC | 5 Filtros e efeitos | PR #10 | O PR #10 fez a troca em rampa de 10+10 ms. |

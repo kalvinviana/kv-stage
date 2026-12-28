@@ -159,6 +159,11 @@ fn render_add_nao_aloca_nem_libera_memoria() {
         casos.push((format!("arpejo_completo_{m}_{modo}"), c));
     }
     casos.push(("camadas_abcd".into(), synth(&[("SynthLayerBOn", 1.0), ("SynthLayerCOn", 1.0), ("SynthLayerDOn", 1.0), ("SynBOscMode", 3.0), ("SynCOscMode", 8.0)])));
+    // FM-X com as formas espectrais (0.5x.0), na sobreamostragem máxima e numa camada de trás
+    for f in 1..7 {
+        casos.push((format!("fmx_forma{f}_max"), synth(&[("OscMode", 3.0), ("FmxForm", f as f32), ("FmxResonance", 0.8), ("FmAlgorithm", 88.0), ("OversampleMode", 2.0)])));
+    }
+    casos.push(("fmx_forma_camada_d".into(), synth(&[("SynthLayerDOn", 1.0), ("SynDOscMode", 3.0), ("SynDFmxForm", 5.0), ("SynDFmxFormOps", 2.0)])));
     let mexer: &[(&str, f32)] = &[
         ("ArpSlot", 3.0),
         ("ArpMode", 9.0),
