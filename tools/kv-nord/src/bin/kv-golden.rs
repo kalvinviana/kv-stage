@@ -589,7 +589,7 @@ fn toca_ensaio(e: &mut KvEngine, en: &kv_nord::ensaio::Ensaio) -> Vec<f32> {
 
 use kv_nord::ensaio::Tipo;
 /// (nome, seção, parâmetro que escolhe o motor, valor, o que se espera dele)
-const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 39] = [
+const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 41] = [
     ("piano-amostras", "Piano", "PianoModel", 0.0, Tipo::Acustico),
     ("piano-rhodes", "Piano", "PianoModel", 1.0, Tipo::Eletrico),
     ("piano-suitcase", "Piano", "PianoModel", 2.0, Tipo::Eletrico),
@@ -630,6 +630,8 @@ const ENSAIO_MOTORES: [(&str, &str, &str, f32, Tipo); 39] = [
     ("synth-acoplados", "Synth", "OscMode", 18.0, Tipo::Livre),
     ("synth-ruido", "Synth", "OscMode", 19.0, Tipo::Livre),
     ("synth-ressintese", "Synth", "OscMode", 20.0, Tipo::Livre),
+    ("synth-vcosub", "Synth", "OscMode", 21.0, Tipo::Livre),
+    ("synth-vpm", "Synth", "OscMode", 22.0, Tipo::Livre),
 ];
 
 /// Uma gravação em estéreo intercalado a 48 kHz.

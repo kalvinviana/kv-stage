@@ -1193,10 +1193,8 @@ impl KvSynth {
             let sub = self.sub();
             let seed = (r[1] * 1e9) as u32;
             self.ext[i].start(self.engine, sub, f, vel, self.sr, seed);
-            self.ext[i].real = self.realismo > 0.0;
             if self.realismo > 0.0 {
                 for (k, x) in self.ext_lados.iter_mut().map(|x| &mut x[i]).enumerate() {
-                    x.real = true;
                     x.start(self.engine, sub, f, vel, self.sr, seed.rotate_left(7 + 9 * k as u32) ^ 0x5A5A_1234);
                 }
             }
