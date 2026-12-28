@@ -95,10 +95,11 @@ foreach ($n in 'HISE-*-KV.zip', 'KVStage-*.zip') {
 foreach ($i in (Achar $Raiz 'Compilar-HISE.bat')) { Guardar $i 'pacotes' 'copia; o atual e o kv-stage\build\Compilar-HISE.bat' }
 foreach ($i in (Achar $Raiz 'backup-antes-*')) { Guardar $i 'backups' 'backup antigo' }
 
-# 2. Backups e testes velhos
+# 2. Backups e testes velhos. As copias backup\antes-* ficam: sao feitas antes de uma troca, e o atalho
+# que desfaz a troca le dali.
 $pastaBackup = Join-Path $Raiz 'backup'
 foreach ($i in (MaisVelhos $pastaBackup $Backups)) { Guardar $i 'backups' "mais velho que os $Backups backups que ficam" }
-foreach ($n in 'antes-*', 'antigos', 'kv-stage-copia-*', 'no-hise-*', 'project_info-*.xml') {
+foreach ($n in 'antigos', 'kv-stage-copia-*', 'no-hise-*', 'project_info-*.xml') {
     foreach ($i in (Achar $pastaBackup $n)) { Guardar $i 'backups' 'backup feito a mao' }
 }
 $pastaTestes = Join-Path $Raiz 'testes'
