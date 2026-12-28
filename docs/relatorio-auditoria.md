@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.61.1 (28/12/2026, PR #172): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
-| Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 42 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 68, 11 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 13:11 (versão 0.61.1) |
+| Itens da auditoria em aberto | 28 (2 de 11 achados, 16 de 42 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 67, 11 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 28/12/2026 às 15:46 (versão 0.61.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 59%** (42 de 71 itens fechados).
+**Auditoria concluída: 61%** (43 de 71 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 25 | 42 | 60% |
+| Correções | 26 | 42 | 62% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **42** | **71** | **59%** |
+| **Total** | **43** | **71** | **61%** |
 
-Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.37, 6.39, P1, P2). Com eles aprovados, o total vai a 75%.
+Esperando só o teste no PC: 10 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, P1, P2). Com eles aprovados, o total vai a 75%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 28/12/2026 | #173 | — | — | curva de força do teclado conferida |
 | sem versão | 28/12/2026 | #171 | — | — | documentos e planilha no estado atual (0.61.0) |
 | 0.61.1 | 28/12/2026 | #172 | — | — | revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
 | 0.61.0 | 28/12/2026 | #166 | 613dc78 | — | FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos |
@@ -469,7 +470,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Feito** | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. 28/12: o Kalvin informou que já foi feito. |
 | 6.36 | Troca de tela em pedaços: botões e textos mudavam antes ou depois do desenho do painel, e o visor da aba anterior ficava por cima | PR #137 | **Feito** | 0.38.4 | 23/12: o HISE aplicava as mudanças e os desenhos em momentos diferentes. Agora espera os scripts e mostra de uma vez; a BOUTIQUE e o EDITAR redesenham menos. Conferido no PC em 23/12 com a 0.38.4, sem notas tocando. |
 | 6.38 | Peças do STAGE por cima das janelas: luz do PNO A no SETTINGS e áreas de clique invisíveis no SETTINGS e no EDITAR | PR #141 | **Feito** | 0.38.5 | 23/12: o HISE esquecia, ao montar a tela, quais painéis ficam na frente. Corrigido no HISE; testar-sobreposicao.js confere em todo PR. 28/12: o Kalvin informou que já foi feito. |
-| 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Testar no PC** (tarefa 143) | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. |
+| 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Feito** | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. 28/12: o Kalvin testou e respondeu "Aqui deu certinho" (não disse se ficou com a curva do PX-330 ou com o Padrao). |
 | 6.39 | Volume e afinação dos motores: degrau de força no CP-70/80, FLAUTA e METAL desafinados ou mudos, corda dedilhada e ACOPLADOS com volume sorteado a cada nota | PR #172 | **Testar no PC** (tarefa 158) | 0.61.1 | 28/12: achado pelo kv-golden ensaio nos 41 motores; um teste automático para cada correção. |
 
 <!-- correcoes:fim -->
