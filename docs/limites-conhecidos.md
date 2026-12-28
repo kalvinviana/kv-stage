@@ -6,7 +6,7 @@ O que se sabe que não está perfeito, medido, e o que fazer. Atualizar quando u
 |---|---|---|---|
 | FM 4 op, algoritmo 1 (pilha de 4) | serrilha forte com OSC CTRL alto, já no A3 | -13 dB (A3), ECO -19 dB (`kv-aliasing`) | limitar o índice pela banda (muda o timbre: ouvir) ou usar MÁXIMA |
 | GRANULAR no agudo | o grão é lido mais rápido que a fonte sem filtro antes | não dá para medir com o `kv-aliasing` (grãos aleatórios) | versões filtradas da fonte por oitava |
-| ANALOG, LA, DCO no agudo | resto do polyBLEP | A6: -28 a -52 dB desligada | MÁXIMA (oscilador a 4x) |
+| ANALOG, LA, DCO no agudo | resto do polyBLEP | A6: -37 a -64 dB desligada | MÁXIMA (oscilador a 4x) |
 | PPG | serrilhado do conversor de 8 bits | -54 dB no A6 | é de propósito (som do PPG) |
 | WAVETABLE/VETOR/PPG sem sobreamostragem | mips de oitava: perde até meia oitava do topo | A5: até 13 kHz | ECO/MAX usam mips de meia oitava (até 19 kHz) |
 | FÍSICO | filtros do laço afinados a 48 kHz | a 96 kHz, ~1,5 dB de diferença na cauda depois de 0,9 s | ok para uso; tocar a 48 kHz |

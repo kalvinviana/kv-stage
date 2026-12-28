@@ -7,7 +7,7 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 
 | Onde | O quê | Código |
 |---|---|---|
-| Synth, 19 motores | duas cópias de cada nota, desafinadas de 0 a 9 cents, uma de cada lado; o som inteiro fica no centro e as cópias baixam no grave. O UNISON abre mais | `corpo_motor` em `synth.rs`, e o mesmo em `synth_simd.rs` |
+| Synth, 21 motores | duas cópias de cada nota, desafinadas de 0 a 9 cents, uma de cada lado; o som inteiro fica no centro e as cópias baixam no grave. O UNISON abre mais | `corpo_motor` em `synth.rs`, e o mesmo em `synth_simd.rs` |
 | Synth, ANALOG | com um oscilador, mais um de cada lado | `osciladores` em `synth.rs` |
 | Synth, FM-X | as cópias são da soma das notas, com atraso curto que anda devagar | `Abre` em `synth.rs` |
 | Synth, cada nota | lugar no estéreo, volume (até 0,7 dB) e afinação (até 2 cents) próprios | `pan` e `desvio` em `Voice` |

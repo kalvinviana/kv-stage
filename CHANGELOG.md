@@ -2,13 +2,21 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (28/12/2026, PR #173): curva de força do teclado conferida
+## Sem versão nova (28/12/2026, PR #174): manutenção, oitava rodada
+- Rodada automática depois de 6 PRs juntados (#166, #167, #169, #171, #172 e #173). O som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta 0,1% mais instruções que na 0.58.0, com o REALISMO desligado e no Cheio (o limite é 3%).
+- **Motores novos nas fichas:** o VCO SUB e o VPM entraram na ficha de CPU (também com o REALISMO) e na tabela de `docs/algoritmos.md`, e a parte B do `kv-aliasing` passa a medir o VPM.
+- **Serrilhado medido de novo em todos os motores:** o ANALOG, o DCO e o ENSEMBLE estão melhores que na tabela antiga (na nota 93: ANALOG de -28 para -37 dB, DCO de -52 para -64, ENSEMBLE de -49 para -80).
+- **Documentos:** o que o SIMD calcula uma nota de cada vez (VCO SUB, VPM e o LFO disparando o envelope) e o REALISMO em 21 motores.
+- **No PC:** nada a fazer. O GitHub gera o motor de novo por causa da ferramenta e de dois comentários no código; o som é o mesmo da 0.61.1.
+
+## Sem versão nova (28/12/2026, PR #173, commit 45d61af): curva de força do teclado conferida
 - Nada do programa muda: motor, som, parâmetros e telas são os da 0.61.1.
 - **Feito, informado pelo Kalvin em 28/12 ("Aqui deu certinho"):** a curva de força do teclado em SETTINGS > SEU TECLADO (tarefa 143, correção 6.37 da auditoria, 0.39.0). Ele não disse se ficou com a curva do PX-330 ou com o Padrao.
 - **README, planilha e relatório:** o item saiu da lista do que falta conferir; PR #172 como juntado.
 - **No PC:** nada a fazer.
 
-## Sem versão nova (28/12/2026, PR #171): documentos e planilha no estado atual (0.61.0)
+## Sem versão nova (28/12/2026, PR #171, commit 5a94a3a): documentos e planilha no estado atual (0.61.0)
 - Pedido do Kalvin (28/12): "Tem que atualizar o estão atual do git". Nada do programa muda: motor, som, parâmetros e telas são os da 0.61.0.
 - **Feito, informado pelo Kalvin em 28/12:** trocar de programa e de timbre (tarefa 135), telas depois da revisão (139), PROGRAM 1 e tela principal (140), nada do STAGE por cima das janelas (144) e a música longa com o limite de 2,4 GHz (142). Na auditoria, as correções 6.30, 6.33, 6.34, 6.35 e 6.38.
 - **README:** esses itens saíram da lista do que falta conferir, junto com dois que já estavam conferidos no PC desde 23/12. Entraram na lista os sons novos da 0.40.0 à 0.61.0 que ainda falta ouvir.
@@ -16,7 +24,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Documentos:** 23 motores no `docs/simd-vozes.md` e no `docs/threads-e-alocacoes.md`, e os números de hoje no `docs/plano-mestre-status.md`.
 - **No PC:** nada a fazer.
 
-## 0.61.1 (28/12/2026, PR #172): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS)
+## 0.61.1 (28/12/2026, PR #172, commit a979242): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS)
 - Pedido do Kalvin (28/12): "Revisa os motores todos eles" e "Chegar mais fiel possível". Os 41 motores (pianos, órgãos e synth) passaram pelo `kv-golden ensaio`: força, teclas, afinação, soltura, pedais e nota repetida. Os de synth, nas 5 formas de onda cada um.
 - **CP-70 e CP-80:** as quatro forças gravadas tinham volumes diferentes e a troca de uma para a outra dava um degrau (no Dó 6, 9 a 10 dB entre as forças 40 e 48). Agora cada gravação entra no volume da tecla e o volume sobe contínuo com a força. O timbre de cada força continua o gravado.
 - **FÍSICO, FLAUTA:** toca a nota também com o REALISMO desligado (antes oscilava perto de 24 kHz) e com pouca força (antes o sopro fraco quase não soava).

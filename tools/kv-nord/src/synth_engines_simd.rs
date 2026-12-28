@@ -3,7 +3,7 @@
 //! As contas são as mesmas do `tick`, na mesma ordem. Seno, cosseno, exponencial e potência da
 //! biblioteca C são chamados pista por pista (som igual bit a bit) ou, com `rapido`, trocados por
 //! polinômios em SIMD (erro ~1e-7). GRANULAR e FÍSICO (leem linhas de atraso em pontos diferentes
-//! de cada voz) continuam uma voz por vez; a RESSÍNTESE junta os parciais de cada voz.
+//! de cada voz) continuam uma voz por vez, como o VCO SUB e o VPM; a RESSÍNTESE junta os parciais de cada voz.
 use super::*;
 use crate::simd::*;
 

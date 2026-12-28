@@ -105,6 +105,22 @@ então vale a proporção. O custo por voz deixou de ser fixo, porque as notas s
 | ANALOG, unison máximo | 1,87 | 5,35 | 2,15 (-60%) |
 | ANALOG, máxima | 2,69 | 8,77 | 4,48 (-49%) |
 
+### VCO SUB e VPM (0.61.1)
+
+Medido na nuvem em 28/12/2026 (manutenção, rodada 8), na dll comum, um núcleo, sem efeitos: % de um núcleo com 12
+notas, o valor do meio de 3 rodadas. Os outros três são de motores antigos, na mesma rodada, para comparar.
+
+| Motor | 12 notas, REALISMO desligado | 12 notas, REALISMO Cheio |
+|---|---|---|
+| VCO SUB | 1,74 | 2,76 |
+| VPM | 2,91 | 5,14 |
+| ANALOG | 1,92 | 2,37 |
+| DCO | 1,64 | 2,35 |
+| FM 2 op | 2,00 | 3,17 |
+
+Os dois são calculados uma voz de cada vez dentro do grupo. O REALISMO Cheio leva o VCO SUB a
+1,6x e o VPM a 1,8x.
+
 ### Pianos calculados (0.58.0)
 
 Medido na nuvem em 28/12/2026 (manutenção, rodada 7), na dll comum, um núcleo, sem efeitos e com o REALISMO desligado: o

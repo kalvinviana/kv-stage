@@ -266,7 +266,8 @@ dois casos que escapavam, corrigidos na 0.32.4: o ENSEMBLE logo depois do SPIN e
 O `kv-golden trocas` agora muda parâmetros, efeitos e motores ao acaso com notas soando e confere o som.
 
 **O que ele cobre.** Os 23 motores do synth, todas as ondas e filtros, nos 3 modos da SOBREAMOSTRAGEM, e os efeitos
-da tabela abaixo. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
+da tabela abaixo. O GRANULAR, o FÍSICO, o VCO SUB e o VPM entram no grupo, mas a conta própria do motor é feita
+uma nota de cada vez. Uma nota sozinha, o arpejo (menos no FM-X) e as amostras Nord no synth seguem uma por vez. O piano e o órgão não
 usam.
 
 **Como medir no PC** (uns 5 minutos, depois do `Atualizar-KV.ps1` e com o navegador fechado):
