@@ -26,11 +26,15 @@ pub struct Tape {
     k: f32,
 }
 
+/// Onde a curva da fita chega no máximo (45^¼)
+const U_PICO: f32 = 2.590_020_2;
+
 /// Curva da fita: ímpar (3º harmônico dominante), joelho suave e limite (saturação magnética).
 #[inline]
 fn tape_curve(u: f32) -> f32 {
-    // u - u³/3 perto do zero; satura em ±1 sem dobrar
-    let u = u.clamp(-3.0, 3.0);
+    // u - u³/3 perto do zero; satura em ±1,26 sem dobrar. A curva sobe até u = 45^¼ (2,59) e desce
+    // depois: o limite fica no pico (antes, em 3, um sinal mais forte saía mais fraco)
+    let u = u.clamp(-U_PICO, U_PICO);
     u / (1.0 + u * u / 3.0 + u.powi(4) / 45.0).sqrt()
 }
 
@@ -89,7 +93,7 @@ impl Tape {
             for (a, b) in l.iter_mut().zip(r.iter_mut()) {
                 let dry = F4::par([*a, *b]);
                 // `tape_curve`
-                let u = entre(f[0].run(dry) * c(k), -3.0, 3.0);
+                let u = entre(f[0].run(dry) * c(k), -U_PICO, U_PICO);
                 let u2 = u * u;
                 let mut y = u / (c(1.0) + u * u / c(3.0) + u2 * u2 / c(45.0)).raiz() / c(k);
                 for q in f[1..].iter_mut() {

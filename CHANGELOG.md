@@ -2,13 +2,28 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.58.0 (25/12/2026, PR #166): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos
+## 0.59.0 (28/12/2026, PR #166): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos
 - Pedido do Kalvin (25/12): "MOTORES DA YAMAHA MONTAGE X". A Yamaha não tem um "Montage X"; o mais novo é a MONTAGE M, com três motores: AWM2 (amostras), FM-X (8 operadores) e AN-X (analógico virtual). Esta é a primeira parte: o que faltava no FM-X. Só a técnica: nenhuma amostra, timbre, lista ou desenho da Yamaha.
 - **FORMA ESPECTRAL (BOUTIQUE > SYNTH · SOM, motor FM-X 8 OP):** cada operador pode trocar o seno por ALL 1 ou ALL 2 (todos os harmônicos), ODD 1 ou ODD 2 (só os ímpares), RES 1 ou RES 2 (um pico de harmônicos, como uma ressonância). SKIRT (0 a 7) abre os harmônicos; RESSONANCIA leva o pico das formas RES para o agudo; OPERADORES escolhe se a forma vale em todos, só nos moduladores ou só nas portadoras. As ondas são calculadas pelo KV, sem serrilhado no agudo. Uma por camada (A a D). DA VOZ, o padrão, é o som de antes.
 - **88 algoritmos:** os 32 do DX7, os 8 do KV e 48 novos desenhados aqui (pilhas com portadoras soltas, duas e três pilhas, vários moduladores numa portadora, um modulador em várias, diamantes e quase aditivo). É a mesma quantidade da MONTAGE M, sem copiar a lista da Yamaha.
 - **EDITAR > FM-X:** o ALGORITMO mostra DA VOZ no 0 e o número certo nos outros (antes mostrava um a mais).
 - **Som:** os 3949 sons antigos iguais bit a bit, os dos Moogs também; 101 cenários novos no kv-golden (os 48 algoritmos, cada forma em cada grupo de operadores, SKIRT, RESSONANCIA, algoritmos com forma, camadas B, C e D, e trocas com o som tocando). As vozes juntas (SIMD) dão o mesmo som de uma por vez, bit a bit.
 - **No PC:** precisa recompilar o nó (16 parâmetros novos e a faixa do ALGORITMO cresceu de 40 para 88) e exportar o `.exe`. O comando único faz tudo.
+
+## 0.58.0 (25/12/2026, PR #165, commit ea69b43): correções que mudam o som
+- Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro" e, sobre esta parte, "Faz as seis também". É a última parte da revisão: as correções que mudam um pouco o som.
+- **Amostras com o loop até o fim:** no piano de amostras, uma nota cujo loop vai até o último quadro da amostra (todas as amostras Nord e muitos SFZ) parava quando chegava no fim. Agora continua dando a volta no loop, sem degrau.
+- **loop_end do SFZ:** o número do loop_end passa a contar o último quadro do loop, como no SFZ e no WAV. SF2 e Decent Sampler continuam iguais; um loop_end escrito como o tamanho da amostra vai até o fim.
+- **POLIFONIA nas camadas B a D:** o botão só valia na camada A; as outras ficavam sempre em 12 vozes. Agora vale em todas.
+- **Desligar a camada A:** soltava as notas da seção inteira, e as camadas B a D paravam junto. Agora só a camada A para.
+- **MIDI por seção:** um note-off que chegava por outro canal soltava a mesma tecla segura em outro teclado. Agora só o canal que tocou solta.
+- **CC 120 e CC 123 (ALL SOUND OFF e ALL NOTES OFF):** deixavam soando o piano B, as camadas do synth presas pelo pedal ou KB HOLD e o órgão B. Agora param tudo, como o pânico.
+- **Passa-altas do FM:** a ressonância era mais fraca que a do mesmo filtro nas vozes; agora é a mesma.
+- **Elétricos no agudo:** as ressonâncias acima de 45% da taxa tocavam um apito fixo em vez de ficarem mudas. Agora ficam mudas.
+- **Transformador e fita:** com um sinal muito forte o transformador podia estourar; agora o núcleo satura. A fita, acima de um ponto, ficava mais fraca quanto mais forte o sinal; agora para no máximo.
+- **O som muda** só nestes casos: das 3949 assinaturas antigas do `kv-golden`, 40 mudaram e 3909 continuam iguais bit a bit. Mudaram: fita e cadeia do master (`cob_fita`, `fx_limites`, `master_chain` e variações), agudos dos elétricos modelos 1 a 3 (`pno_m1/m2/m3_extremos` e variações) `cob_tol_camada_b` e `cob_moog_camada_b` (a camada B agora usa as 16 vozes da POLIFONIA).
+- **Testes novos:** 15 cenários no `kv-golden` (loop até o fim, POLIFONIA nas camadas, camada A desligada no piano, synth e órgão, CC 120 e 123, canais MIDI, passa-altas do FM), 2 testes novos do motor e 1 ampliado. A pasta do banco de teste mudou de nome (`kv-golden-banco-1b`), para um kv-golden de outra versão rodando ao mesmo tempo não trocar o banco. Passam em `blocos`, `simd`, `trocas` e `sujeira`.
+- **No PC:** o comando único atualiza o motor. As telas e os parâmetros não mudam.
 
 ## 0.57.0 (25/12/2026, PR #168, commit 3229a0d): fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD)
 - Pedido do Kalvin (25/12): "ver se tem a parte tecnica desses synth dos motores e suas caracteristicas deles e colocar tambem, refianmento e fidelidade deles com sons caracteriscos". Terceira das três PRs dos Moogs (as outras foram a 0.42.0 e a 0.56.0).

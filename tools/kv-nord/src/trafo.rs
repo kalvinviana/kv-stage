@@ -56,7 +56,9 @@ impl Trafo {
                 // fluxo = integral da tensão (normalizado para 1 com sinal 1 a ~40 Hz)
                 let f = self.flux[ch] * self.leak + v * w * 40.0;
                 // tira denormais (no silêncio o fluxo decai até números minúsculos e lentos)
-                self.flux[ch] = if f.abs() < 1e-20 { 0.0 } else { f };
+                // o núcleo satura: o fluxo não passa de ±4 (sem isto um sinal muito forte fazia a
+                // corrente cúbica crescer sem fim e a saída explodir)
+                self.flux[ch] = if f.abs() < 1e-20 { 0.0 } else { f.clamp(-4.0, 4.0) };
                 let f = self.flux[ch];
                 // corrente de magnetização não linear: 3º (saturação simétrica) e um pouco de
                 // 2º (remanência / assimetria do entreferro)

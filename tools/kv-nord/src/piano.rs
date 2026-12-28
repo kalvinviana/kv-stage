@@ -33,6 +33,20 @@ const KIND_RELEASE: u8 = 2;
 
 /// Amostras a mais no fim de cada amostra (zeros) para o filtro de reamostragem.
 const PAD: usize = 16;
+
+/// Loop que termina no último quadro (todas as amostras Nord e os SFZ com o loop no fim): o espaço
+/// depois do fim recebe o começo do loop, para a leitura (16 pontos) continuar sem degrau ao dar a volta.
+fn pad_do_loop(pcm: &mut [i16], frames: usize, looping: Option<(usize, usize)>) {
+    if let Some((ls, le)) = looping {
+        if le == frames && le > ls && pcm.len() >= (frames + PAD) * 2 {
+            for j in 0..PAD {
+                let o = ls + j % (le - ls);
+                pcm[2 * (frames + j)] = pcm[2 * o];
+                pcm[2 * (frames + j) + 1] = pcm[2 * o + 1];
+            }
+        }
+    }
+}
 const MAX_VOICES: usize = 160;
 /// Atualizações por segundo do decaimento do loop (firmware da Nord: metade de 43402,34375 Hz).
 const LOOP_UPDATES_PER_SECOND: f64 = 43_402.343_75 / 2.0;
@@ -189,6 +203,7 @@ impl Bank {
                                 }
                                 _ => None,
                             };
+                            pad_do_loop(&mut pcm, frames, looping);
                             Stroke {
                                 att: s.att,
                                 sr: NPNO_RATE as f32,
@@ -260,12 +275,14 @@ impl Bank {
                 pcm[2 * i] = (s.left[i] * g).round().clamp(-32768.0, 32767.0) as i16;
                 pcm[2 * i + 1] = (r[i] * g).round().clamp(-32768.0, 32767.0) as i16;
             }
+            let looping = s.loop_start.filter(|&a| frames > a + 8).map(|a| (a, frames));
+            pad_do_loop(&mut pcm, frames, looping);
             strokes.push(Stroke {
                 att: 0,
                 sr: s.rate.max(1) as f32,
                 frames,
                 pcm: pcm.into_boxed_slice(),
-                looping: s.loop_start.filter(|&a| frames > a + 8).map(|a| (a, frames)),
+                looping,
                 loop_x: 0.0,
                 root: Some(s.root),
                 tune: 0.0,
@@ -632,8 +649,10 @@ impl Bank {
                 seq_len,
                 rand: (num("lorand", 0.0).clamp(0.0, 1.0), num("hirand", 1.0).clamp(0.0, 1.0)),
             };
-            let lp = match (get("loop_start").and_then(|v| v.parse().ok()), get("loop_end").and_then(|v| v.parse().ok())) {
-                (Some(a), Some(b)) if b > a => Some((a, b)),
+            // no SFZ (e no Decent Sampler) loop_end é o último quadro do loop, como no smpl do WAV:
+            // aqui o fim é o quadro seguinte
+            let lp = match (get("loop_start").and_then(|v| v.parse().ok()), get("loop_end").and_then(|v| v.parse::<usize>().ok())) {
+                (Some(a), Some(b)) if b >= a => Some((a, b + 1)),
                 _ => None,
             };
             list.push(R {
@@ -721,8 +740,11 @@ impl Bank {
                 None
             } else {
                 r.lp.or(if r.lp_on == Some(true) || r.lp_on.is_none() { w.looping.map(|(a, b)| (a, b + 1)) } else { None })
+                    // loop_end escrito como o número de quadros (um além do último): o loop vai até o fim
+                    .map(|(a, b)| (a, if b == frames + 1 { frames } else { b }))
                     .filter(|&(a, b)| b > a + 8 && b <= frames)
             };
+            pad_do_loop(&mut pcm, frames, looping);
             strokes.push(Stroke {
                 att: 127 - r.hivel,
                 sr: w.sample_rate as f32,
@@ -1850,7 +1872,13 @@ impl KvPiano {
             let scale = v.gain / 8192.0;
             for i in 0..out_l.len() {
                 let ip = v.pos as usize;
-                if ip + PAD >= s.frames + PAD - 1 || ip + TAPS > s.frames + PAD {
+                // com o loop indo até o último quadro a nota continua (dá a volta antes do fim); sem
+                // isto ela morria ao chegar lá
+                let fim = match s.looping {
+                    Some((_, le)) if le >= s.frames => s.frames,
+                    _ => s.frames - 1,
+                };
+                if ip >= fim || ip + TAPS > s.frames + PAD {
                     v.active = false;
                     break;
                 }
@@ -2209,6 +2237,31 @@ mod tests {
         let (mut l, mut r) = (vec![0.0; n], vec![0.0; n]);
         p.render_add(&mut l, &mut r);
         l
+    }
+
+    #[test]
+    fn loop_ate_o_ultimo_quadro_continua_soando() {
+        // como nas amostras Nord: o loop vai até o último quadro (antes a nota morria ali)
+        let mut b = fake_bank();
+        for s in b.strokes.iter_mut() {
+            let mut pcm = s.pcm.to_vec();
+            s.looping = Some((20_000, s.frames));
+            pad_do_loop(&mut pcm, s.frames, s.looping);
+            // o espaço depois do fim repete o começo do loop
+            assert_eq!(pcm[2 * s.frames], pcm[2 * 20_000]);
+            s.pcm = pcm.into();
+        }
+        let mut p = KvPiano::new(48_000.0);
+        p.banks[0] = Some(Arc::new(b));
+        p.note_on(60, 100);
+        // 2,5 s: a amostra tem 1 s
+        let mut fim = 0f32;
+        for _ in 0..(120_000 / 480) {
+            let x = render(&mut p, 480);
+            fim = x.iter().fold(0.0, |m, v| m.max(v.abs()));
+        }
+        assert!(p.voices.iter().any(|v| v.active), "a nota parou no fim da amostra");
+        assert!(fim > 1e-3, "a nota ficou muda: {fim}");
     }
 
     fn freq(x: &[f32]) -> f32 {
