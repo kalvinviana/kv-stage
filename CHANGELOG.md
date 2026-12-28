@@ -2,6 +2,22 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.60.0 (28/12/2026, PR #167): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
+- Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
+- **Motor novo, o 23º (MOTOR = VPM):** fase variável com modelador de onda, como no MOD-7 (e no Prophecy e no Z1). Um modulador mexe na fase da onda principal, e o resultado passa por um modelador.
+  - **FORMA** escolhe o modelador: SENO, CHEBY (harmônicos somados), DOBRA (a onda dobra quando passa do teto), CORTE (satura) e ANEL (multiplica pelo modulador).
+  - **TABELA** escolhe a razão do modulador (x1, x2, x3, x0.5, x4, x1.5, x3.5 e x7) e a onda dele (seno, triângulo, serra e quadrada): 32 combinações, com o nome na tela (ex.: "Dobra x2 TRI").
+  - **OSC CTRL** = quanto o modulador mexe e quanto o modelador força; o ENVELOPE do OSC CTRL abre os dois juntos.
+  - Vale nas 4 camadas (SYN A a D), no EDITAR e na BOUTIQUE. Com a SOBREAMOSTRAGEM ligada, roda a 2x na ECONÔMICA e a 4x na MÁXIMA, como o FM 2 OP.
+- **Sons novos (grupo Korg):** VPM Bell, VPM Fold Bass e VPM Ring Lead.
+- **O que ele não é:** o MOD-7 inteiro. Não tem os 6 operadores, a matriz de conexões, os envelopes por operador nem as amostras como modulador. Nada foi copiado da Korg (amostras, timbres ou desenhos): só a técnica.
+- **Medidas:** uns 0,37% de um núcleo por nota (na escala de `docs/motores.md`); volume parecido com o ANALOG e o FM 2 OP (`docs/volume-motores.md`); serrilhado na nota aguda na ECONÔMICA entre -48 e -56 dB do sinal.
+- **Testes:** 56 cenários novos no `kv-golden` (cada modelador, razão e onda do modulador, envelope, agudo nos 3 modos da SOBREAMOSTRAGEM, camada B, glide, vibrato, trocas de motor com notas soando e os 3 sons novos); uma música do VPM no `kv-demos`; as histórias sorteadas do `kv-golden trocas` passam a usar o VPM.
+- **Achado de antes:** com os cenários novos, o `kv-golden sujeira` passou a conferir o cenário do modo DUO com outra história e achou que, com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase que o ANALOG sorteia. Isso já acontecia antes (o principal dá o mesmo resultado com a mesma história) e é como num synth de verdade; corrigir mudaria o som do DUO, e o `sujeira` já não compara o som desses casos desde a 0.59.0.
+- **Ordem no motor:** o VPM é o motor 22, depois do VCO SUB (21), que entrou antes.
+- **Som:** os 3964 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0, os sons dos .syx da 0.56.0, os efeitos da 0.56.1, os Moogs da 0.57.0 e as correções da 0.58.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
+- **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
+
 ## 0.59.0 (28/12/2026, PR #169): instrumento SH-101 no synth (motor VCO SUB)
 - Pedido do Kalvin (25/12): "Fazer os modelos no KV", os modelos da Roland FANTOM EX que o KV ainda não tinha, uma PR por modelo. Este é o primeiro, o SH-101. Feito do jeito que o SH-101 gera o som; nenhuma amostra, som de fábrica ou desenho da Roland.
 - **Motor novo VCO SUB** (motor 21 do synth): um oscilador com serra e pulso na mesma fase, cada um com o seu volume, e o sub tirado do mesmo oscilador, como no SH-101. A FORMA escolhe o sub: 1 oitava abaixo, 2 oitavas, 2 oitavas em pulso estreito, ou dois juntos. OSC CTRL é a largura do pulso (de 50% a 5%), e o envelope e o LFO mexem nela (o PWM do original).

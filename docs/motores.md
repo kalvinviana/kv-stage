@@ -1,8 +1,8 @@
-# Os 22 motores do synth: o que cada um é e o que não tenta ser
+# Os 23 motores do synth: o que cada um é e o que não tenta ser
 
 Plano mestre, seção 9 ("documentar o que cada motor não tenta ser"). Escrito a partir do código
 (`tools/kv-nord/src/synth.rs` e `synth_engines.rs`) em 21/12/2026, versão 0.19.1; os motores 16 a 20 entraram
-na manutenção de 21/12/2026, versão 0.29.0, e o motor 21 (VCO SUB) na 0.59.0. Nada aqui muda o som:
+na manutenção de 21/12/2026, versão 0.29.0, e o motor 21 (VCO SUB) na 0.59.0 e o motor 22 (VPM) na 0.60.0. Nada aqui muda o som:
 é para saber o que esperar de cada motor e o que seria trabalho novo (Fase 1 do plano, "DAQUI + OUVIR").
 
 O custo por voz é a CPU a mais que cada nota gasta, medida na nuvem com `kv-bench ficha` (um núcleo,
@@ -11,14 +11,14 @@ números ficam uns 1,2 vez maiores. A tabela completa, com os efeitos, está em 
 
 ## O que vale para todos
 
-- **Só o ANALOG tem unison.** Os outros 21 tocam uma cópia por nota (as amostras Nord também têm unison).
+- **Só o ANALOG tem unison.** Os outros 22 tocam uma cópia por nota (as amostras Nord também têm unison).
 - **Os motores saem em mono** por voz; o estéreo vem dos efeitos (chorus, ensemble, delay, reverb,
   Leslie). Inclusive GRANULAR, ENSEMBLE e VETOR, que nos aparelhos originais muitas vezes são estéreo.
 - **Não são cópias dos aparelhos.** Os nomes (DCO, PPG, LA, iPD...) dizem a família de som; nenhum
   motor reproduz os circuitos, as tabelas de fábrica ou os presets do original.
 - Depois do motor, todos passam pelo mesmo filtro, envelopes, LFO, MORPH e efeitos do synth.
 - Com a SOBREAMOSTRAGEM ligada, os motores que serrilham no agudo (FM 2 op, FM 4 op, PHASE DIST,
-  RING/AM, iPD, DCO, LA, ENSEMBLE, ACOPLADOS, VCO SUB) rodam a 2x na ECONÔMICA e a 4x na MÁXIMA.
+  RING/AM, iPD, DCO, LA, ENSEMBLE, ACOPLADOS, VCO SUB, VPM) rodam a 2x na ECONÔMICA e a 4x na MÁXIMA.
 
 ## Motor por motor
 
@@ -46,11 +46,15 @@ números ficam uns 1,2 vez maiores. A tabela completa, com os efeitos, está em 
 | 19 | RUÍDO | branco, rosa, marrom, azul e afinado na nota; OSC CTRL = volume no branco e ressonância no afinado | um segundo oscilador: para misturar ruído com outro motor existe o ruído do mixer | 0,28% |
 | 20 | RESSÍNTESE | 32 parciais medidos em gravações reais (GRAND, CP-80, WURLI, PIANET), com 32, 16 ou 8 parciais, harmônico ou congelado ([detalhes](ressintese.md)) | a gravação: não tem o ruído do martelo nem camadas de velocidade | 0,39% |
 | 21 | VCO SUB | um oscilador no estilo do SH-101 da Roland: serra e pulso na mesma fase, cada um com o seu volume (SERRA e PULSO), e o sub tirado do mesmo oscilador por divisão (1 oitava abaixo, 2 oitavas, 2 oitavas em pulso de 25% ou dois juntos; a forma escolhe); OSC CTRL = largura do pulso (de 50% a 5%), que o envelope (`EnvOscCtrl`) e o LFO movem como no PWM do original. O LFO pode disparar o envelope a cada volta (`EnvLfoTrigOn`, o LFO TRIG do SH-101) | o circuito do SH-101: as bordas são polyBLEP de 4 pontos, sem a curva do capacitor nem o deslize de afinação do aparelho (o REALISMO dá um pouco de deriva); o filtro é o IR3109 que o KV já tinha (FILTRO 6); sem sequenciador nem os sons de fábrica do original | 0,08% (ver abaixo) |
+| 22 | VPM | fase variável com modelador, no estilo do MOD-7 do Kronos (e do Prophecy e do Z1): um modulador (seno, triângulo, serra ou quadrada, com 8 razões: 1, 2, 3, 0,5, 4, 1,5, 3,5 e 7) mexe na fase da portadora, e o resultado passa por um modelador de onda; a forma escolhe o modelador (seno, Chebyshev, dobra, corte ou anel), a tabela escolhe a razão e a onda do modulador (32 combinações), OSC CTRL = quanto o modulador mexe e quanto o modelador força, e o envelope abre os dois juntos | o MOD-7 inteiro: não tem os 6 operadores, a matriz de conexões, os envelopes por operador nem as amostras como modulador; é um operador VPM com o modelador logo depois | uns 0,37% (escalonado pelo FM 2 op, ver abaixo) |
 
 Os motores 16 a 20 foram medidos em outra máquina da nuvem, que deu 0,34% para o ANALOG, o mesmo da tabela.
 O VCO SUB (25/12/2026) foi medido com as vozes juntas (SIMD) já ligadas, que deixam os outros motores bem mais
 baratos que na tabela: 0,083% por voz, contra 0,047% do DCO e 0,043% do ANALOG na mesma rodada. Ele não entra
 nas vozes juntas (toca uma voz de cada vez, como o ANALOG com unison, o GRANULAR, o FÍSICO e a RESSÍNTESE).
+O VPM (25/12/2026) foi medido numa terceira máquina, mais rápida: 0,122% por voz contra 0,108% do FM 2 op na
+mesma rodada; na escala desta tabela, uns 0,37%. Ele não entra na simulação das vozes juntas (SIMD): toca uma
+voz de cada vez, como o ANALOG com unison, o GRANULAR, o FÍSICO e a RESSÍNTESE.
 As diferenças de custo abaixo de uns 0,05 ponto são ruído da medida na nuvem. Os mais pesados por
 nota são o ADITIVO e o FM 4 op (uns 0,6%), depois ENSEMBLE e VETOR (uns 0,5%); com a SOBREAMOSTRAGEM
 MÁXIMA, o ANALOG passa de 0,34% para uns 0,46% por voz.
@@ -85,6 +89,9 @@ do som é serrilhado, em dB abaixo do sinal (mais negativo = melhor; -80 dB ou m
 - O VCO SUB (motor 21) também não: no `kv-aliasing`, na nota 93 e sem DRIVE (desligada / econômica), a serra
   com o pulso dá -37 / -43 dB (o mesmo do DCO), o pulso mais estreito -28 / -34 dB e a parte B, com o sub,
   -55 / -68 dB. Por isso ele roda a 2x na econômica e a 4x na máxima.
+- O VPM (motor 22) também não: o `kv-aliasing` parte A mede quatro casos dele na nota 93, sem DRIVE
+  (desligada / econômica): modelador seno -42 / -56, Chebyshev -27 / -48, dobra -33 / -51 e corte com o
+  modulador em serra -38 / -55. Por isso ele roda a 2x na econômica e a 4x na máxima, como o FM 2 op.
 - Mexer nisso muda o som (Fase 1, "DAQUI + OUVIR").
 
 ## Para mudar um motor
