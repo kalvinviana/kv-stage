@@ -11,7 +11,7 @@
 //!
 //! Cobre os 23 motores (o FM-X em `fm_simd.rs`), todas as formas e filtros e a SOBREAMOSTRAGEM
 //! desligada, ECONÔMICA e MÁXIMA. Ficam uma voz por vez, dentro do grupo: os motores GRANULAR,
-//! FÍSICO e VCO SUB, os filtros de época e o FM 4 op com ANTI-SERRILHADO. Só o arpejador ligado, a
+//! FÍSICO, VCO SUB e VPM e o FM 4 op com ANTI-SERRILHADO. Só o arpejador ligado, a
 //! amostra Nord no lugar do oscilador e o envelope disparado pelo LFO (LFO TRIG) continuam no
 //! caminho de sempre.
 //!

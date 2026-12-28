@@ -287,8 +287,9 @@ anotava a temperatura. Desde então o `Testar-KV.ps1` anota.
   A FIDELIDADE MOOG (0.57.0) também: o 3º oscilador (`vsimples`), a escada de 18, 12 e 6 dB (`vladder_tap`) e o
   OVERLOAD (a saída do filtro de cada pista volta na entrada). Com 12 notas (nuvem, um núcleo) pesa igual à escada
   de 24 dB: 5,4-5,8% contra 5,4%.
-- **Uma voz por vez dentro do grupo:** na ECONÔMICA e na MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP.
-- **De fora:** uma nota sozinha, arpejo (no FM-X, só enquanto uma nota desliza) e amostras Nord no synth, piano e órgão.
+- **Uma voz por vez dentro do grupo:** na ECONÔMICA e na MÁXIMA, a parte interna do GRANULAR, do FÍSICO e do FM 4 OP;
+  em todos os modos, a do VCO SUB (0.59.0) e a do VPM (0.60.0).
+- **De fora:** uma nota sozinha, arpejo (no FM-X, só enquanto uma nota desliza), LFO DISPARA ENV e amostras Nord no synth, piano e órgão.
 
 Código: `tools/kv-nord/src/simd.rs` (as contas de 4 e 8), `synth_simd.rs`, `synth_engines_simd.rs`,
 `fm_simd.rs`, `oversample_simd.rs` e `kvfx_simd.rs`; no VOCODER, CALOR, FITA e RIG, dentro do próprio arquivo.

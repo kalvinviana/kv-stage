@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 28 (2 de 11 achados, 16 de 42 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 67, 11 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 15:46 (versão 0.61.1) |
+| Planilha | Atualizada em 28/12/2026 às 17:52 (versão 0.61.1) |
 
 <!-- situacao:fim -->
 
@@ -107,9 +107,10 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| sem versão | 28/12/2026 | #173 | — | — | curva de força do teclado conferida |
-| sem versão | 28/12/2026 | #171 | — | — | documentos e planilha no estado atual (0.61.0) |
-| 0.61.1 | 28/12/2026 | #172 | — | — | revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
+| sem versão | 28/12/2026 | #174 | — | — | manutenção, oitava rodada |
+| sem versão | 28/12/2026 | #173 | 45d61af | — | curva de força do teclado conferida |
+| sem versão | 28/12/2026 | #171 | 5a94a3a | — | documentos e planilha no estado atual (0.61.0) |
+| 0.61.1 | 28/12/2026 | #172 | a979242 | — | revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
 | 0.61.0 | 28/12/2026 | #166 | 613dc78 | — | FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos |
 | 0.60.0 | 28/12/2026 | #167 | 220ec16 | — | motor VPM no synth, no estilo do MOD-7 do Korg Kronos |
 | 0.59.0 | 28/12/2026 | #169 | dc95561 | — | instrumento SH-101 no synth (motor VCO SUB) |

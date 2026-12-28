@@ -63,22 +63,22 @@ MÁXIMA, o ANALOG passa de 0,34% para uns 0,46% por voz.
 
 `kv-aliasing` (parte B), nota 93 (1760 Hz) a 48 kHz, comparando com a mesma nota a 192 kHz: quanto
 do som é serrilhado, em dB abaixo do sinal (mais negativo = melhor; -80 dB ou menos não se ouve).
-"DRIVE 1" = o filtro aberto com o DRIVE no máximo, o pior caso de cada motor. Medido em 21/12/2026.
+"DRIVE 1" = o filtro aberto com o DRIVE no máximo, o pior caso de cada motor. Medido de novo em 28/12/2026 (0.61.1).
 
 | Motor | Sem DRIVE (desligada / econômica) | DRIVE 1 (desligada / econômica) |
 |---|---|---|
-| ANALOG | -28 / -33 | -19 / -30 |
-| WAVETABLE | -61 / -88 | -24 / -33 |
+| ANALOG | -37 / -48 | -20 / -36 |
+| WAVETABLE | -61 / -96 | -24 / -35 |
 | FM 2 op | -87 / -127 | -30 / -50 |
 | PHASE DIST | -75 / -94 | -38 / -67 |
 | ADITIVO | -43 / -80 | -11 / -12 |
 | FM 4 op | -16 / -31 | -8 / -15 |
 | RING/AM | -43 / -123 | -20 / -33 |
-| DCO | -52 / -71 | -30 / -48 |
-| PPG | -54 / -58 | -23 / -33 |
+| DCO | -64 / -72 | -33 / -50 |
+| PPG | -54 / -56 | -23 / -36 |
 | LA | -37 / -47 | -26 / -37 |
 | iPD | -81 / -127 | -25 / -45 |
-| ENSEMBLE | -49 / -69 | -33 / -55 |
+| ENSEMBLE | -80 / -104 | -51 / -73 |
 
 - O DRIVE no máximo é o que mais serrilha em quase todos os motores, e a SOBREAMOSTRAGEM ECONÔMICA
   ajuda pouco nele (o DRIVE roda a 2x na econômica). Os piores com DRIVE são o FM 4 op e o ADITIVO.
@@ -89,7 +89,7 @@ do som é serrilhado, em dB abaixo do sinal (mais negativo = melhor; -80 dB ou m
 - O VCO SUB (motor 21) também não: no `kv-aliasing`, na nota 93 e sem DRIVE (desligada / econômica), a serra
   com o pulso dá -37 / -43 dB (o mesmo do DCO), o pulso mais estreito -28 / -34 dB e a parte B, com o sub,
   -55 / -68 dB. Por isso ele roda a 2x na econômica e a 4x na máxima.
-- O VPM (motor 22) também não: o `kv-aliasing` parte A mede quatro casos dele na nota 93, sem DRIVE
+- O VPM (motor 22) também não: a parte B dá -72 / -114 dB com a forma seno, e a parte A mede quatro casos dele na nota 93, sem DRIVE
   (desligada / econômica): modelador seno -42 / -56, Chebyshev -27 / -48, dobra -33 / -51 e corte com o
   modulador em serra -38 / -55. Por isso ele roda a 2x na econômica e a 4x na máxima, como o FM 2 op.
 - Mexer nisso muda o som (Fase 1, "DAQUI + OUVIR").

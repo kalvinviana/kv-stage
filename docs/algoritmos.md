@@ -12,29 +12,34 @@ Serrilhado em dB, sobreamostragem DESLIGADA / ECONÔMICA, notas 57 (A3, 220 Hz),
 
 | # | Motor | Técnica | CPU 12 vozes | A3 | A5 | A6 | Situação |
 |---|---|---|---|---|---|---|---|
-| 0 | ANALOG | serra/pulso polyBLEP, unison, OSC 2, sync | 7,5% | -51 / -57 | -34 / -39 | -28 / -33 | resto do polyBLEP no agudo; MÁXIMA roda o oscilador a 4x |
-| 1 | WAVETABLE | 64 tabelas x 8 quadros, mips por FFT | 8,3% | -91 / -93 | -69 / -99 | -61 / -88 | ok (ver "topo cortado") |
+| 0 | ANALOG | serra/pulso polyBLEP, unison, OSC 2, sync | 7,5% | -61 / -72 | -42 / -53 | -37 / -48 | resto do polyBLEP no agudo; MÁXIMA roda o oscilador a 4x |
+| 1 | WAVETABLE | 64 tabelas x 8 quadros, mips por FFT | 8,3% | -90 / -100 | -69 / -99 | -61 / -96 | ok (ver "topo cortado") |
 | 2 | FM 2 op | seno x seno, razão pela forma | 7,8% | -109 / -300 | -112 / -112 | -87 / -127 | ok |
 | 3 | FM-X | 8 operadores, patches de fábrica | 7,8% | -108 / -102 | -124 / -142 | -118 / -118 | ok |
 | 4 | PHASE DIST | distorção de fase estilo CZ | 7,8% | -117 / -300 | -94 / -115 | -75 / -94 | ok |
 | 5 | ADITIVO | 32 parciais, rotação complexa | 24% → 12% | -102 / -102 | -54 / -94 | -43 / -80 | CPU pela metade nesta revisão |
 | 6 | GRANULAR | até 12 grãos de 50-150 ms | 8,3% | (não mede) | | | aleatório: a medida não vale; ver pendências |
 | 7 | FÍSICO | Karplus-Strong, flauta, lábios, marimba | 7,7% | (não mede) | -107 / -111 | sem resto | dedilhado começa com ruído aleatório; os 8 primeiros harmônicos têm força fixa (0.61.1) |
-| 8 | FM 4 op | 4 operadores, 8 algoritmos | 11,8% | -13 / -19 | -5 / -19 | -16 / -31 | algoritmo 1 (pilha) serrilha; ver pendências |
-| 9 | RING/AM | anel e AM, polyBLEP na serra/pulso | 7,9% | -111 / -119 | sem resto | -43 / -123 | ok com ECO no agudo |
-| 10 | DCO | serra + pulso + sub, polyBLEP | 7,6% | -72 / -92 | -65 / -81 | -52 / -71 | ok |
-| 11 | PPG | wavetable em degraus, 8 bits | 8,5% | -69 / -67 | -58 / -59 | -54 / -58 | o 8 bits é de propósito (ECO não muda) |
-| 12 | VETOR | 4 tabelas misturadas em X/Y | 11,4% | -94 / -93 | -23 / -69 | -24 / -24 | ver "topo cortado" |
+| 8 | FM 4 op | 4 operadores, 8 algoritmos | 11,8% | -13 / -18 | -5 / -18 | -16 / -31 | algoritmo 1 (pilha) serrilha; ver pendências |
+| 9 | RING/AM | anel e AM, polyBLEP na serra/pulso | 7,9% | -111 / -119 | -300 / -144 | -43 / -123 | ok com ECO no agudo |
+| 10 | DCO | serra + pulso + sub, polyBLEP | 7,6% | -84 / -92 | -77 / -84 | -64 / -72 | ok |
+| 11 | PPG | wavetable em degraus, 8 bits | 8,5% | -69 / -66 | -58 / -59 | -54 / -56 | o 8 bits é de propósito (ECO não muda) |
+| 12 | VETOR | 4 tabelas misturadas em X/Y | 11,4% | -94 / -94 | -23 / -31 | -24 / -24 | ver "topo cortado" |
 | 13 | LA | ataque curto + sustentação polyBLEP | 7,4% | -47 / -54 | -41 / -48 | -37 / -47 | ataque com ruído filtrado; MÁXIMA ajuda |
 | 14 | iPD | pares de senoides em fase/anel | 8,7% | -110 / -113 | -111 / -110 | -81 / -127 | ok |
-| 15 | ENSEMBLE | divisão de oitava + 3 cópias moduladas | 9,5% | -87 / -300 | -64 / -87 | -49 / -69 | ok com ECO |
-| 16 | FORMANTES | excitação + 3 formantes de vogal (SVF passa-banda) | 6,8%* | -300 / -117 | -82 / -82 | -77 / -77 | novo (0.20.0) |
+| 15 | ENSEMBLE | divisão de oitava + 3 cópias moduladas | 9,5% | sem resto | -103 / -300 | -80 / -104 | ok com ECO |
+| 16 | FORMANTES | excitação + 3 formantes de vogal (SVF passa-banda) | 6,8%* | -300 / -116 | -82 / -82 | -77 / -77 | novo (0.20.0) |
 | 17 | BANCO DE FILTROS | 12 ressonadores, serra + ruído | 9,4%* | (não mede: ruído) | | | novo (0.20.0) |
-| 18 | ACOPLADOS | 3 osciladores em anel de modulação de fase, teto de 1,2 rad | 6,2%* | -112 / -126 | -125 / -115 | -121 / -117 | novo (0.20.0) |
+| 18 | ACOPLADOS | 3 osciladores em anel de modulação de fase, teto de 1,2 rad | 6,2%* | -119 / -118 | -126 / -126 | -92 / -120 | novo (0.20.0) |
 | 19 | RUÍDO | branco, rosa, marrom, azul, afinado | 4,8%* | (não mede: ruído) | | | novo (0.20.0) |
 | 20 | RESSÍNTESE | 32 parciais, 16 (ao vivo), 8, harmônico, congelado | 8,8%* (12 vozes; ADITIVO 9,4%) | (não serrilha: senoides abaixo de 0,45 da taxa) | | | novo (0.21.0), ver docs/ressintese.md |
+| 21 | VCO SUB | serra e pulso polyBLEP na mesma fase, sub por divisão (estilo SH-101) | 1,7%† | -79 / -86 | -64 / -72 | -55 / -68 | 0.59.0; ECO e MÁXIMA ajudam no agudo |
+| 22 | VPM | fase modulada por outro oscilador e modelador de onda (estilo MOD-7) | 2,9%† | -130 / -129 | -102 / -111 | -72 / -114 | 0.60.0; medido com a forma seno, os outros modeladores serrilham mais (`docs/motores.md`) |
 
 \* medido em 21/12 noutra máquina da nuvem (a 0.18 divide o motor entre os núcleos): comparar só entre si.
+
+† medido em 28/12 (0.61.1) com várias notas calculadas juntas (SIMD), que não havia nas outras linhas; na mesma
+rodada o ANALOG deu 1,9%, o DCO 1,6% e o FM 2 op 2,0%. O serrilhado de todos os motores foi medido de novo nesse dia.
 
 "sem resto" = nada a mais que a versão a 192 kHz. "(não mede)" = o motor usa números aleatórios por nota e a comparação entre duas taxas mede a diferença do sorteio, não serrilhado.
 
