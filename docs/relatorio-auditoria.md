@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.61.0 (28/12/2026, PR #166): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos |
+| Versão | 0.61.1 (28/12/2026, PR #172): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
-| Itens da auditoria em aberto | 28 (2 de 11 achados, 16 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 67, 10 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 13:05 (versão 0.61.0) |
+| Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 42 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 68, 11 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 28/12/2026 às 13:11 (versão 0.61.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 60%** (42 de 70 itens fechados).
+**Auditoria concluída: 59%** (42 de 71 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 25 | 41 | 61% |
+| Correções | 25 | 42 | 60% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **42** | **70** | **60%** |
+| **Total** | **42** | **71** | **59%** |
 
-Esperando só o teste no PC: 10 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.37, P1, P2). Com eles aprovados, o total vai a 74%.
+Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.37, 6.39, P1, P2). Com eles aprovados, o total vai a 75%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -108,6 +108,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | sem versão | 28/12/2026 | #171 | — | — | documentos e planilha no estado atual (0.61.0) |
+| 0.61.1 | 28/12/2026 | #172 | — | — | revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
 | 0.61.0 | 28/12/2026 | #166 | 613dc78 | — | FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos |
 | 0.60.0 | 28/12/2026 | #167 | 220ec16 | — | motor VPM no synth, no estilo do MOD-7 do Korg Kronos |
 | 0.59.0 | 28/12/2026 | #169 | dc95561 | — | instrumento SH-101 no synth (motor VCO SUB) |
@@ -469,6 +470,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.36 | Troca de tela em pedaços: botões e textos mudavam antes ou depois do desenho do painel, e o visor da aba anterior ficava por cima | PR #137 | **Feito** | 0.38.4 | 23/12: o HISE aplicava as mudanças e os desenhos em momentos diferentes. Agora espera os scripts e mostra de uma vez; a BOUTIQUE e o EDITAR redesenham menos. Conferido no PC em 23/12 com a 0.38.4, sem notas tocando. |
 | 6.38 | Peças do STAGE por cima das janelas: luz do PNO A no SETTINGS e áreas de clique invisíveis no SETTINGS e no EDITAR | PR #141 | **Feito** | 0.38.5 | 23/12: o HISE esquecia, ao montar a tela, quais painéis ficam na frente. Corrigido no HISE; testar-sobreposicao.js confere em todo PR. 28/12: o Kalvin informou que já foi feito. |
 | 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Testar no PC** (tarefa 143) | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. |
+| 6.39 | Volume e afinação dos motores: degrau de força no CP-70/80, FLAUTA e METAL desafinados ou mudos, corda dedilhada e ACOPLADOS com volume sorteado a cada nota | PR #172 | **Testar no PC** (tarefa 158) | 0.61.1 | 28/12: achado pelo kv-golden ensaio nos 41 motores; um teste automático para cada correção. |
 
 <!-- correcoes:fim -->
 
@@ -532,9 +534,10 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
 7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
 8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
-9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-10. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
-11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+9. Revisão de todos os motores: tocar o CP-70 e o CP-80 do fraco ao forte (sem degrau de volume), e no synth a corda dedilhada do FÍSICO e o ACOPLADOS repetindo a mesma nota (Testar no PC, tarefa 158)
+10. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
+11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
+12. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

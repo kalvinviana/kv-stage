@@ -10,7 +10,10 @@ O que se sabe que não está perfeito, medido, e o que fazer. Atualizar quando u
 | PPG | serrilhado do conversor de 8 bits | -54 dB no A6 | é de propósito (som do PPG) |
 | WAVETABLE/VETOR/PPG sem sobreamostragem | mips de oitava: perde até meia oitava do topo | A5: até 13 kHz | ECO/MAX usam mips de meia oitava (até 19 kHz) |
 | FÍSICO | filtros do laço afinados a 48 kHz | a 96 kHz, ~1,5 dB de diferença na cauda depois de 0,9 s | ok para uso; tocar a 48 kHz |
-| FÍSICO, onda FLAUTA, com o REALISMO desligado | não toca a nota: oscila perto de 24 kHz | 90 a 100% da energia acima de 15 kHz na maioria das notas | corrigido com o REALISMO ligado (0.32.0); desligado fica como era |
+| FÍSICO, corda dedilhada, última oitava | a corda tem só uns 12 pontos no laço: o volume salta de uma tecla para a vizinha | até 11 dB no Si 7 (`kv-golden ensaio`) | corda calculada a 2x no agudo |
+| FÍSICO, FLAUTA, abaixo do Lá 3 e acima do Fá 7 | o tubo pula para outro modo no grave e quase não sopra no topo | mais de 15 cents entre Dó 3 e Sol# 3; 14 dB mais baixa no Sol 7 | fora do alcance de uma flauta (Dó 4 ao Dó 7) |
+| ENSEMBLE, VETOR (círculo e caminho), GRANULAR | o volume do começo da nota muda de uma batida para a outra | 4 a 8 dB | é do instrumento: as cópias, o caminho e os grãos começam em pontos sorteados |
+| FORMANTES no agudo | a nota entra e sai das vogais | 12 dB entre Dó 7 e Dó# 7 | é do instrumento: acima das vogais sobra quase só a fundamental |
 | WURLITZER sem gravação Nord, com o REALISMO desligado | modelo quase sem harmônicos | 2 a 6 kHz abaixo de -58 dB | ligar o REALISMO, ou carregar a gravação Nord |
 | CPU com MÁXIMA e todas as camadas | alguns blocos passam de 100% no PC | 6 em 138 s (0.18.0) | ECONÔMICA no show |
 | Programas do Electro 6, Piano 4/5, Grand 2, Wave 2 | formato não decifrado | só pelos pacotes (`meta.xml`) | precisa de exemplos desses arquivos |

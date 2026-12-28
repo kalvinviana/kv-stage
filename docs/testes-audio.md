@@ -56,7 +56,7 @@ dois são medidos do mesmo jeito.
 | `faixa` | as 88 teclas: a primeira e a última que soam, teclas mudas, volume e afinação de cada uma |
 
 ```bash
-kv-golden ensaio motores                      # os 33 motores do KV (ou só alguns: ensaio motores piano)
+kv-golden ensaio motores                      # os 41 motores do KV (ou só alguns: ensaio motores piano)
 kv-golden ensaio roteiro ensaio.mid           # o MIDI para tocar em outro instrumento
 kv-golden ensaio tocar kv.wav pno_m1          # o mesmo ensaio no KV (aceita Nome=valor e piano=arquivo)
 kv-golden ensaio medir tipo=eletrico Outro=outro.wav KV=kv.wav pagina.html
@@ -68,7 +68,7 @@ não têm abafador e os três pedais agem), `eletrico` (elétricos, digitais, Cl
 tem os gráficos e os números; `.json` grava tudo para outro programa. `partes=forca,pedais` faz só essas, e tem de ser
 igual ao tocar e ao medir. A gravação pode começar até 1 s atrasada em relação ao MIDI.
 
-**Limites.** Sons que mudam ao acaso (granular, ruído, acoplados) dão OUVIR sem ter defeito. Uma tecla muito aguda que
+**Limites.** Sons que mudam ao acaso (granular, ruído, ensemble, caminhos do vetor) dão OUVIR sem ter defeito. Uma tecla muito aguda que
 morre sozinha antes do teste fica sem resposta sobre o abafador. Os testes não rodam no CI como trava. Desde a 0.40.0
 (24/12/2026) os 7 pianos passam na soltura e o piano de amostras nos três pedais.
 
