@@ -25,7 +25,7 @@ começo de `render_add` (todos os cenários acusam).
   sem limite (`mpsc::channel`): a cada ~31 mensagens o canal aloca um bloco novo, e o
   receptor libera os blocos usados. Agora são `sync_channel` com fila reservada na criação
   (64 pedidos) e `try_send` (não aloca). Se a fila estiver cheia, o pedido de IR é refeito na
-  próxima escolha; uma devolução que não couber é liberada ali mesmo (não acontece na prática).
+  próxima escolha, e a devolução de um IR ou piano fica guardada para o próximo bloco (0.50.0).
 
 ## Threads do motor
 
@@ -49,7 +49,8 @@ camada do synth, o órgão inteiro e o piano inteiro, cada um com a sua área de
 thread de áudio do HISE acorda os núcleos extras, pega trabalhos ela mesma e só espera os que
 outro núcleo já começou (nunca um que ainda está na fila); depois faz o resto do synth, soma as
 seções na mesma ordem de antes e passa no master. Sem memória pedida, sem trava: só contadores
-atômicos e `park`/`unpark`. Um erro (pânico) num núcleo extra volta para a thread de áudio e
+atômicos e `park`/`unpark`. A cada bloco os núcleos extras copiam da thread de áudio o ajuste que zera
+números minúsculos (FTZ/DAZ), para uma nota sumindo não pesar mais neles (0.50.0). Um erro (pânico) num núcleo extra volta para a thread de áudio e
 cai na guarda de sempre (`lib.rs`, `mod guard`). O teste `sem_alocacao` conta também o que os
 núcleos extras fazem durante o bloco. Pendente, se fizer diferença no PC:
 juntar as 11 de piano numa fila só (abriria os pianos um de cada vez).

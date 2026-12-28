@@ -39,7 +39,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
 - **Realismo:** em SETTINGS, o REALISMO (Desligado, Médio, Cheio; nasce Cheio) dá corpo, estéreo e variação entre
   as notas em todos os motores e usa mais CPU. Com ele ligado, os pianos da Nord tocam a gravação certa para cada
   força, e o Clavinet também toca a gravação ([`docs/realismo.md`](docs/realismo.md)).
-- **Parâmetros:** 1435, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
+- **Parâmetros:** 1743, listados em `tools/kv-nord/params.json`, cada um com o seu tier (macro do palco,
   painel do palco, só na edição fina ou escondido). A tabela só cresce no fim, para os presets antigos
   abrirem igual (um teste confere; regras em
   [`docs/compatibilidade-presets.md`](docs/compatibilidade-presets.md)).
@@ -47,7 +47,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   HISE e ferramentas usam ela; no script é a constante `KV_ROOT` do topo do `KVMotor.js`).
 - **Manutenção a cada 5 PRs:** uma rodada automática procura sobras, código sem uso, perda de CPU e documentos
   velhos, sem mudar o som, e abre um PR ([`docs/manutencao.md`](docs/manutencao.md)).
-  Na última (24/12/2026, 0.39.0) a CPU do cenário mais pesado ficou igual à da 0.32.3: 46% menos que na 0.29.0 com o
+  Na última (28/12/2026, 0.58.0) a CPU do cenário mais pesado ficou quase igual à da 0.39.0 (+0,8%): 46% menos que na 0.29.0 com o
   REALISMO desligado, e 39% menos com ele no Cheio.
 - **QA:** o que cobre testes, revisão, análise estática, regressão e CI/CD, e o que barra um PR, está em
   [`docs/qa.md`](docs/qa.md). Os alertas de segurança do GitHub (CodeQL) também são explicados lá.
@@ -206,7 +206,7 @@ ele diz qual dos dois está velho.
 ## Arrumar o PC
 
 O mapa de `C:\KV` e do repositório está em [`docs/organizacao.md`](docs/organizacao.md). Este comando mostra o que é
-sobra (backups velhos, registros, cópias antigas); com `-Aplicar` ele move tudo para `C:\KV\arquivo`, sem apagar
+sobra (backups automáticos velhos, registros, cópias antigas; as cópias `backup\antes-*` ficam); com `-Aplicar` ele move tudo para `C:\KV\arquivo`, sem apagar
 nada, e com `-Desfazer` põe de volta:
 
 ```powershell

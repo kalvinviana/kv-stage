@@ -32,7 +32,7 @@ O que garante isso, e o que fazer ao mexer na tabela de parâmetros.
 - `param_meta::tests::nomes_antigos_no_mesmo_lugar`: nome e lugar de cada parâmetro contra
   `compat/nomes-0.12.0.txt`.
 - `param_meta::tests::faixas_e_padroes_antigos_valem`: nome, lugar, faixa e padrão contra
-  `compat/tabela-0.19.0.txt`.
+  todas as tabelas congeladas (`compat/tabela-X.Y.Z.txt`, da 0.19.0 à 0.57.0).
 - kv-golden: os cenários tocam com os padrões; parâmetro novo com padrão que muda o som aparece ali.
 
 Ao lançar uma versão que **acrescenta** parâmetros, gere a tabela congelada dela e ponha no teste:

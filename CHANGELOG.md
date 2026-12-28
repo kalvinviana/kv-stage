@@ -2,6 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (28/12/2026, PR #170): manutenção, sétima rodada
+- Rodada automática depois de 21 PRs juntados (#146 a #165 e #168). O motor, o som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta 0,8% mais instruções que na 0.39.0, com o REALISMO desligado e no Cheio (o limite é 3%).
+- **PC:** o `Organizar-PC.ps1` não move mais as cópias `C:\KV\backup\antes-*`. Elas são feitas antes de uma troca, e o atalho que desfaz a troca lê dali. Conferido numa pasta de teste: simular, mover e desfazer.
+- **Documentos:** a aba PRs da planilha lista até o PR #169; o README diz 1743 parâmetros (dizia 1435); a ficha de CPU ganhou os pianos calculados novos; POLIFONIA nas quatro camadas, núcleos extras e tabelas congeladas descritos como estão no código.
+- **No PC:** nada a fazer agora. O script novo chega com o comando único de sempre.
+
 ## 0.58.0 (25/12/2026, PR #165): correções que mudam o som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro" e, sobre esta parte, "Faz as seis também". É a última parte da revisão: as correções que mudam um pouco o som.
 - **Amostras com o loop até o fim:** no piano de amostras, uma nota cujo loop vai até o último quadro da amostra (todas as amostras Nord e muitos SFZ) parava quando chegava no fim. Agora continua dando a volta no loop, sem degrau.
