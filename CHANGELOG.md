@@ -2,7 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.61.0 (28/12/2026, PR #166): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos
+## Sem versão nova (28/12/2026, PR #171): documentos e planilha no estado atual (0.61.0)
+- Pedido do Kalvin (28/12): "Tem que atualizar o estão atual do git". Nada do programa muda: motor, som, parâmetros e telas são os da 0.61.0.
+- **Feito, informado pelo Kalvin em 28/12:** trocar de programa e de timbre (tarefa 135), telas depois da revisão (139), PROGRAM 1 e tela principal (140), nada do STAGE por cima das janelas (144) e a música longa com o limite de 2,4 GHz (142). Na auditoria, as correções 6.30, 6.33, 6.34, 6.35 e 6.38.
+- **README:** esses itens saíram da lista do que falta conferir, junto com dois que já estavam conferidos no PC desde 23/12. Entraram na lista os sons novos da 0.40.0 à 0.61.0 que ainda falta ouvir.
+- **Planilha:** PRs #166, #167, #169 e #170 como juntados.
+- **Documentos:** 23 motores no `docs/simd-vozes.md` e no `docs/threads-e-alocacoes.md`, e os números de hoje no `docs/plano-mestre-status.md`.
+- **No PC:** nada a fazer.
+
+## 0.61.0 (28/12/2026, PR #166, commit 613dc78): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos
 - Pedido do Kalvin (25/12): "MOTORES DA YAMAHA MONTAGE X". A Yamaha não tem um "Montage X"; o mais novo é a MONTAGE M, com três motores: AWM2 (amostras), FM-X (8 operadores) e AN-X (analógico virtual). Esta é a primeira parte: o que faltava no FM-X. Só a técnica: nenhuma amostra, timbre, lista ou desenho da Yamaha.
 - **FORMA ESPECTRAL (BOUTIQUE > SYNTH · SOM, motor FM-X 8 OP):** cada operador pode trocar o seno por ALL 1 ou ALL 2 (todos os harmônicos), ODD 1 ou ODD 2 (só os ímpares), RES 1 ou RES 2 (um pico de harmônicos, como uma ressonância). SKIRT (0 a 7) abre os harmônicos; RESSONANCIA leva o pico das formas RES para o agudo; OPERADORES escolhe se a forma vale em todos, só nos moduladores ou só nas portadoras. As ondas são calculadas pelo KV, sem serrilhado no agudo. Uma por camada (A a D). DA VOZ, o padrão, é o som de antes.
 - **88 algoritmos:** os 32 do DX7, os 8 do KV e 48 novos desenhados aqui (pilhas com portadoras soltas, duas e três pilhas, vários moduladores numa portadora, um modulador em várias, diamantes e quase aditivo). É a mesma quantidade da MONTAGE M, sem copiar a lista da Yamaha.
@@ -10,7 +18,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Som:** os 3964 sons antigos iguais bit a bit, os dos Moogs e os das correções da 0.58.0 também; 101 cenários novos no kv-golden (os 48 algoritmos, cada forma em cada grupo de operadores, SKIRT, RESSONANCIA, algoritmos com forma, camadas B, C e D, e trocas com o som tocando). As vozes juntas (SIMD) dão o mesmo som de uma por vez, bit a bit.
 - **No PC:** precisa recompilar o nó (16 parâmetros novos, 1771 no total, com a tabela congelada `compat/tabela-0.61.0.txt`, e a faixa do ALGORITMO cresceu de 40 para 88) e exportar o `.exe`. O comando único faz tudo.
 
-## 0.60.0 (28/12/2026, PR #167): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
+## 0.60.0 (28/12/2026, PR #167, commit 220ec16): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
 - Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
 - **Motor novo, o 23º (MOTOR = VPM):** fase variável com modelador de onda, como no MOD-7 (e no Prophecy e no Z1). Um modulador mexe na fase da onda principal, e o resultado passa por um modelador.
   - **FORMA** escolhe o modelador: SENO, CHEBY (harmônicos somados), DOBRA (a onda dobra quando passa do teto), CORTE (satura) e ANEL (multiplica pelo modulador).
@@ -26,7 +34,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Som:** os 3964 sons antigos iguais bit a bit (com os pianos eletrônicos da 0.55.0, os sons dos .syx da 0.56.0, os efeitos da 0.56.1, os Moogs da 0.57.0 e as correções da 0.58.0); `blocos`, `simd`, `trocas`, `sujeira` e `verificar` passam.
 - **No PC:** precisa recompilar o nó (a lista do MOTOR cresceu) e exportar o `.exe`. O comando único faz os dois.
 
-## 0.59.0 (28/12/2026, PR #169): instrumento SH-101 no synth (motor VCO SUB)
+## 0.59.0 (28/12/2026, PR #169, commit dc95561): instrumento SH-101 no synth (motor VCO SUB)
 - Pedido do Kalvin (25/12): "Fazer os modelos no KV", os modelos da Roland FANTOM EX que o KV ainda não tinha, uma PR por modelo. Este é o primeiro, o SH-101. Feito do jeito que o SH-101 gera o som; nenhuma amostra, som de fábrica ou desenho da Roland.
 - **Motor novo VCO SUB** (motor 21 do synth): um oscilador com serra e pulso na mesma fase, cada um com o seu volume, e o sub tirado do mesmo oscilador, como no SH-101. A FORMA escolhe o sub: 1 oitava abaixo, 2 oitavas, 2 oitavas em pulso estreito, ou dois juntos. OSC CTRL é a largura do pulso (de 50% a 5%), e o envelope e o LFO mexem nela (o PWM do original).
 - **LFO dispara o envelope** (`EnvLfoTrigOn`, o LFO TRIG do SH-101): com a tecla segurada, o envelope começa de novo a cada volta do LFO. Vale em qualquer motor, e fica desligado nos sons que já existiam.
@@ -41,7 +49,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Desfeito:** o commit "Fix synth state leaking after all notes stop" (f8b3ab7, feito no ramo pelo Copilot) zerava o sorteio, o LFO e o roubo de vozes do synth a cada vez que a última tecla era solta. Mudava 138 sons antigos (o LFO recomeçava ao soltar as teclas) e quebrava 2 testes do motor. O que ele queria consertar era o teste da sujeira, consertado acima sem mudar som.
 - **No PC:** precisa recompilar o nó (parâmetros novos) e exportar o `.exe` (telas). O comando único faz tudo.
 
-## Sem versão nova (28/12/2026, PR #170): manutenção, sétima rodada
+## Sem versão nova (28/12/2026, PR #170, commit 160c337): manutenção, sétima rodada
 - Rodada automática depois de 21 PRs juntados (#146 a #165 e #168). O motor, o som, os parâmetros e as telas não mudam.
 - **CPU:** o cenário mais pesado gasta 0,8% mais instruções que na 0.39.0, com o REALISMO desligado e no Cheio (o limite é 3%).
 - **PC:** o `Organizar-PC.ps1` não move mais as cópias `C:\KV\backup\antes-*`. Elas são feitas antes de uma troca, e o atalho que desfaz a troca lê dali. Conferido numa pasta de teste: simular, mover e desfazer.

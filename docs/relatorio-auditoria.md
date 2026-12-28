@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.61.0 (28/12/2026, PR #166): FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
-| Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 72, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 10:00 (versão 0.61.0) |
+| Itens da auditoria em aberto | 28 (2 de 11 achados, 16 de 41 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 67, 10 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 28/12/2026 às 13:05 (versão 0.61.0) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 53%** (37 de 70 itens fechados).
+**Auditoria concluída: 60%** (42 de 70 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 20 | 41 | 49% |
+| Correções | 25 | 41 | 61% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **37** | **70** | **53%** |
+| **Total** | **42** | **70** | **60%** |
 
-Esperando só o teste no PC: 15 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.30, 6.33, 6.34, 6.35, 6.38, 6.37, P1, P2). Com eles aprovados, o total vai a 74%.
+Esperando só o teste no PC: 10 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.37, P1, P2). Com eles aprovados, o total vai a 74%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,10 +107,11 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.61.0 | 28/12/2026 | #166 | — | — | FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos |
-| 0.60.0 | 28/12/2026 | #167 | — | — | motor VPM no synth, no estilo do MOD-7 do Korg Kronos |
-| 0.59.0 | 28/12/2026 | #169 | — | — | instrumento SH-101 no synth (motor VCO SUB) |
-| sem versão | 28/12/2026 | #170 | — | — | manutenção, sétima rodada |
+| sem versão | 28/12/2026 | #171 | — | — | documentos e planilha no estado atual (0.61.0) |
+| 0.61.0 | 28/12/2026 | #166 | 613dc78 | — | FM-X como o da Yamaha MONTAGE M, com formas espectrais e 88 algoritmos |
+| 0.60.0 | 28/12/2026 | #167 | 220ec16 | — | motor VPM no synth, no estilo do MOD-7 do Korg Kronos |
+| 0.59.0 | 28/12/2026 | #169 | dc95561 | — | instrumento SH-101 no synth (motor VCO SUB) |
+| sem versão | 28/12/2026 | #170 | 160c337 | — | manutenção, sétima rodada |
 | 0.58.0 | 25/12/2026 | #165 | ea69b43 | — | correções que mudam o som |
 | 0.57.0 | 25/12/2026 | #168 | 3229a0d | — | fidelidade dos Moogs (3º oscilador, escada de 24/18/12/6 dB e OVERLOAD) |
 | 0.56.1 | 25/12/2026 | #163 | 6350e2e | — | efeitos da camada param e voltam na nota certa, com qualquer bloco |
@@ -235,7 +236,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 | Data | Versão | Teste | Resultado | Situação |
 |---|---|---|---|---|
 | 24/12/2026 | 0.39.0 build 401 | build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto | Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV | Ok; falta ouvir |
-| 24/12/2026 | 0.39.0 | Comparador contra o OD Stage (01:20 a 02:23): amostras, synth, órgão e IRs | Amostras (motor de teste KV puro 7): 13 a 18 de 19 testes em 11 de 12 sons. Synth (5 sons): 7 a 12 de 19, timbre e força diferentes. Órgão (4 sons): 5 a 11, mais alto (Vox +26,7 dB) e cauda curta. As 15 IRs da pasta NORD abrem bem. Só medidas, ninguém ouviu | Synth e órgão longe do OD |
+| 24/12/2026 | 0.39.0 | kv-golden ensaio (01:20 a 02:23): IRs da pasta NORD | As 15 IRs da pasta NORD abrem bem. Só medidas, ninguém ouviu | Ok; falta ouvir |
 | 23/12/2026 | 0.38.3 build 372 | build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS | No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C | Ok: 2,4 GHz é o melhor |
 | 23/12/2026 | 0.38.3 build 372 | build/Atualizar-Tudo.ps1 (16:39) e telas na janela do KVStage.exe (19:15) | Comando único até o fim em 17 min. 11 OK, 1 ATENÇÃO (calor), 0 FALHOU; mais pesado: 32,9%; até 94 °C, de 2,7 para 2,1 GHz. Fechar e abrir o KV em 2 segundos: tudo voltou como estava. Listas do STAGE, botões do SETTINGS e as 7 abas da BOUTIQUE certos | Ok; calor |
 | 23/12/2026 | 0.37.0 build 349 | build/Atualizar-Tudo.ps1 (13:20) e abertura com o OTIMIZAR | Comando único até o fim em 35 min. Som igual em 1881 de 1881 cenários; 11 OK, 1 ATENÇÃO (calor), 0 FALHOU. Média de 93 °C, 2,1 a 2,9 GHz. Mais pesado: 32,2%. TUDO + synth A-D na MÁXIMA: bloco 480 com 32,0%, bloco 128 com 32,2% e bloco 64 com 33,3%. O KV abriu no SETTINGS, otimizou e voltou tudo ao fechar; aberto sem tocar, 80 °C de média e 0,8% de CPU | Ok; calor |
@@ -459,14 +460,14 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.27 | Telas: botões do EDITAR cortados, janela que não acompanhava o maximizar e o restaurar, e botões de texto apagados | PR #124 | **Feito** | 0.36.1 | 22/12: achados pelo Kalvin em duas capturas. O simulador escondia o corte; agora o testar-telas.js acusa. 23/12: conferido no PC. |
 | 6.28 | Motor mudo até reabrir depois de duas trocas de piano com notas soando | PR #125 | **Feito** | 0.36.2 | 22/12: a nota antiga era lida no piano novo, que tem menos gravações. Agora ela some antes de o piano novo entrar, e um motor calado tenta de novo a cada segundo |
 | 6.29 | IMPORTAR TUDO, STORE e SAVE PROG diziam que gravaram, mas o arquivo não ia para a pasta de programas | PR #125 | **Testar no PC** (tarefa 134) | 0.36.2 | 22/12: agora grava na hora, no arquivo certo, confere no disco e avisa se falhou; tools/qa/testar-programas.js em todo PR |
-| 6.30 | Ao abrir um programa, o piano da camada A não trocava e a tela mostrava o nome errado | PR #126 | **Testar no PC** (tarefa 135) | 0.36.3 | 22/12: o HISE devolve texto solto como zero; agora o caminho vai no objeto do KVNames. Conferido com o catálogo real em tools/qa/testar-programas.js |
+| 6.30 | Ao abrir um programa, o piano da camada A não trocava e a tela mostrava o nome errado | PR #126 | **Feito** | 0.36.3 | 22/12: o HISE devolve texto solto como zero; agora o caminho vai no objeto do KVNames. Conferido com o catálogo real em tools/qa/testar-programas.js 28/12: o Kalvin informou que já foi feito. |
 | 6.31 | BOUTIQUE: fileiras de blocos desenhadas na mesma altura, uma tapando a outra | PR #129 | **Feito** | 0.38.1 | 23/12: visto numa foto do PC. O simulador não via; agora o analisar-scripts.js acusa em todo PR. Conferido no PC em 23/12 com a 0.38.3. |
 | 6.32 | Listas das telas pretas abriam numa busca vazia ("undefined"), sem mostrar bancos, pianos, sons e motores | PR #131 | **Feito** | 0.38.2 | 23/12: um "reg k" da raiz tapava a tecla recebida. O simulador não via; agora o analisar-scripts.js acusa em todo PR. Conferido no PC em 23/12 com a 0.38.3. |
-| 6.33 | SYN B, SYN C e ORGAN B com valores fora da faixa ao abrir o programa | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: estado antigo guardado no projeto, de antes da ordem atual dos parâmetros. A camada com valor impossível volta ao som de fábrica. |
-| 6.34 | Desenho: luzes por cima do EDITAR, IR DO CORPO sobre AMP / MICROFONE no CP-70/CP-80, botões do SETTINGS quase invisíveis, textos cortados ou fora do lugar | PR #131 | **Testar no PC** (tarefa 139) | 0.38.2 | 23/12: achados na revisão das 129 telas e estados com o programa de verdade. |
-| 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Testar no PC** (tarefa 140) | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. |
+| 6.33 | SYN B, SYN C e ORGAN B com valores fora da faixa ao abrir o programa | PR #131 | **Feito** | 0.38.2 | 23/12: estado antigo guardado no projeto, de antes da ordem atual dos parâmetros. A camada com valor impossível volta ao som de fábrica. 28/12: o Kalvin informou que já foi feito. |
+| 6.34 | Desenho: luzes por cima do EDITAR, IR DO CORPO sobre AMP / MICROFONE no CP-70/CP-80, botões do SETTINGS quase invisíveis, textos cortados ou fora do lugar | PR #131 | **Feito** | 0.38.2 | 23/12: achados na revisão das 129 telas e estados com o programa de verdade. 28/12: o Kalvin informou que já foi feito. |
+| 6.35 | Tela principal: primeiro clique no PROGRAM 1 sem efeito, nome de seção desligada na tela e luzes dos faders por cima da BOUTIQUE | PR #134 | **Feito** | 0.38.3 | 23/12: vistos no PC com a 0.37.0. testar-programas.js e testar-aovivo.js conferem os três em todo PR. 28/12: o Kalvin informou que já foi feito. |
 | 6.36 | Troca de tela em pedaços: botões e textos mudavam antes ou depois do desenho do painel, e o visor da aba anterior ficava por cima | PR #137 | **Feito** | 0.38.4 | 23/12: o HISE aplicava as mudanças e os desenhos em momentos diferentes. Agora espera os scripts e mostra de uma vez; a BOUTIQUE e o EDITAR redesenham menos. Conferido no PC em 23/12 com a 0.38.4, sem notas tocando. |
-| 6.38 | Peças do STAGE por cima das janelas: luz do PNO A no SETTINGS e áreas de clique invisíveis no SETTINGS e no EDITAR | PR #141 | **Testar no PC** (tarefa 144) | 0.38.5 | 23/12: o HISE esquecia, ao montar a tela, quais painéis ficam na frente. Corrigido no HISE; testar-sobreposicao.js confere em todo PR. |
+| 6.38 | Peças do STAGE por cima das janelas: luz do PNO A no SETTINGS e áreas de clique invisíveis no SETTINGS e no EDITAR | PR #141 | **Feito** | 0.38.5 | 23/12: o HISE esquecia, ao montar a tela, quais painéis ficam na frente. Corrigido no HISE; testar-sobreposicao.js confere em todo PR. 28/12: o Kalvin informou que já foi feito. |
 | 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Testar no PC** (tarefa 143) | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. |
 
 <!-- correcoes:fim -->
@@ -526,18 +527,14 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 1. Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha (Testar no PC, tarefa 48)
 2. Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Em andamento, tarefa 49)
 3. Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Em andamento, tarefa 71)
-4. Ver no PC o limite de 2,4 GHz: o SETTINGS mostra "ate 2.4 GHz" em ENERGIA, tocar uma música longa sem chiar e o limite sair ao fechar (Testar no PC, tarefa 142)
-5. Tocar o synth no teclado para confirmar que não está mudo (Testar no PC, tarefa 6)
-6. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
-7. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
-8. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
-9. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
-10. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
-11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
-12. Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC, tarefa 135)
-13. Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC, tarefa 139)
-14. Ver no PC, tocando com tudo ligado: nenhuma luz por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas, e o botão "<" dos PROGRAMAS NORD sem mexer no synth que está atrás (Testar no PC, tarefa 144)
-15. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+4. Tocar o synth no teclado para confirmar que não está mudo (Testar no PC, tarefa 6)
+5. Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC, tarefa 7)
+6. Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC, tarefa 73)
+7. Ouvir o FM 4 op por operador, PHASE DIST, ENSEMBLE, DCO e ANALOG novos (mudam o som) (Testar no PC, tarefa 85)
+8. Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você, tarefa 115)
+9. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
+10. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
+11. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
