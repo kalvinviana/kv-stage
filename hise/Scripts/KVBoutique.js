@@ -425,6 +425,7 @@ inline function bqSelN(p, u)
 		if (om == 1) m = 64 + WT_NAMES.length;
 		else if (om == 11 || om == 12) m = 64;
 		else if (om == 20) m = LISTS.rsSons.length;
+		else if (om == 22) m = 32;
 		else m = 8;
 	}
 	return Math.min(n, m);
@@ -439,7 +440,7 @@ inline function bqSelText(p, u, v)
 {
 	local i = Math.round(v);
 	local om = Math.round(bqGet("OscMode"));
-	if (u == "WT") return om == 1 ? wavetableName(i) : (om == 20 ? LISTS.rsSons[i % LISTS.rsSons.length] : fmtNum(i % bqSelN(p, u) + 1, 0));
+	if (u == "WT") return om == 1 ? wavetableName(i) : (om == 20 ? LISTS.rsSons[i % LISTS.rsSons.length] : (om == 22 ? vpmVar(i % 32) : fmtNum(i % bqSelN(p, u) + 1, 0)));
 	if (u == "CAB") return bqIrCaixa(0, i, "MODELADO");
 	if (u == "BODY") return bqIrCaixa(2, i, "nenhum");
 	if (u == "FMSET") return "W" + fmtNum(Math.floor(i / 8) % 8 + 1, 0) + " · A" + fmtNum(i % 8 + 1, 0);
@@ -1123,7 +1124,7 @@ inline function bqVizLive(g, x, y, w, h, title)
 // ---------- páginas do SYNTH ----------
 const var BQ_MOTOR_NOTES = ["subtrativo classico", "tabelas de onda", "FM simples", "vozes do DX7 (6 op.)", "fase, estilo CZ",
 	"harmonicos", "graos de som", "corda, arco, sopro", "4 op., estilo TX81Z", "anel e AM", "Juno-106", "PPG Wave", "Prophet VS",
-	"Roland D-50", "Casio VZ", "Solina, cordas", "vozes, vogais", "banco de filtros", "osciladores acoplados", "ruido afinado", "ressintese", "VCO + sub, estilo SH-101"];
+	"Roland D-50", "Casio VZ", "Solina, cordas", "vozes, vogais", "banco de filtros", "osciladores acoplados", "ruido afinado", "ressintese", "VCO + sub, estilo SH-101", "fase variavel, estilo MOD-7"];
 inline function bqMotors()
 {
 	local a = [];
@@ -1658,7 +1659,7 @@ inline function bqPageSynthSom(g)
 		osc = [["OscMode", "MOTOR", "L:osc"], ["Waveform", "FORMA", "W"], ["OscCtrl", "OSC CTRL", "pct"], ["Pitch", "AFINACAO", "semi"],
 			["FineTune", "AFINACAO FINA", "cent"], ["OscEnvAmount", "ENV NO OSC", "pct"], ["Analog", "DERIVA ANALOG.", "pct"]];
 	// a tabela só muda o som destes motores
-	if (om == 14 || om == 16 || om == 17 || om == 18 || om == 20) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
+	if (om == 14 || om == 16 || om == 17 || om == 18 || om == 20 || om == 22) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
 	bl.push(["OSCILADOR", osc, {}, "", 0]);
 	if (isAn) bl.push(["OSC 2 / SUB / RUIDO", BQI_OSC2, {}, "", 0]);
 	if (isAn && bqHas("Osc3Level")) bl.push(["OSC 3 / ESCADA MOOG", BQI_MOOG, {}, "", 0]);

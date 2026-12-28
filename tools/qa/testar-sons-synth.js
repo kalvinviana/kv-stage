@@ -182,9 +182,10 @@ module.exports = async ({ cfg, disco, recomecar, passar }) => {
 
   // os sons novos da 0.42.0 também estão no kv-golden, com os mesmos valores (src/cenarios.rs)
   // (e os do VCO SUB, estilo SH-101, em FABRICA_SH101)
+  // (e os do VPM, motor 22, em FABRICA_VPM)
   const rs = rs0();
   const slug = (s) => 'fab_' + s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  for (const [lista, quantos] of [['FABRICA_042', 37], ['FABRICA_SH101', 4]]) {
+  for (const [lista, quantos] of [['FABRICA_042', 37], ['FABRICA_SH101', 4], ['FABRICA_VPM', 3]]) {
     const bloco = rs.slice(rs.indexOf('pub const ' + lista), rs.indexOf('];', rs.indexOf('pub const ' + lista)));
     const golden = {};
     for (const m of bloco.matchAll(/\("(fab_[a-z0-9_]+)", &\[(.*?)\]\)/g)) {

@@ -9,7 +9,7 @@
 //! estado volta para as vozes. As contas são as mesmas e na mesma ordem (sem FMA), então o som
 //! tem de sair idêntico bit a bit; o `kv-golden simd` confere.
 //!
-//! Cobre os 22 motores (o FM-X em `fm_simd.rs`), todas as formas e filtros e a SOBREAMOSTRAGEM
+//! Cobre os 23 motores (o FM-X em `fm_simd.rs`), todas as formas e filtros e a SOBREAMOSTRAGEM
 //! desligada, ECONÔMICA e MÁXIMA. Ficam uma voz por vez, dentro do grupo: os motores GRANULAR,
 //! FÍSICO e VCO SUB, os filtros de época e o FM 4 op com ANTI-SERRILHADO. Só o arpejador ligado, a
 //! amostra Nord no lugar do oscilador e o envelope disparado pelo LFO (LFO TRIG) continuam no
@@ -1152,10 +1152,10 @@ mod tests {
         }
     }
 
-    const MOTORES: [Engine; 20] = [
+    const MOTORES: [Engine; 21] = [
         Engine::Wavetable, Engine::Fm, Engine::PhaseDist, Engine::Additive, Engine::Granular, Engine::Physical, Engine::Fm4,
         Engine::RingAm, Engine::Dco, Engine::Ppg, Engine::Vector, Engine::La, Engine::Ipd, Engine::Ensemble, Engine::Formant,
-        Engine::FilterBank, Engine::Coupled, Engine::Noise, Engine::Resynth, Engine::VcoSub,
+        Engine::FilterBank, Engine::Coupled, Engine::Noise, Engine::Resynth, Engine::VcoSub, Engine::Vpm,
     ];
 
     #[test]

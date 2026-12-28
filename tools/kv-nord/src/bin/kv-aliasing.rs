@@ -171,6 +171,10 @@ fn main() {
         ("DCO (serra+pulso)", vec![("OscMode", 10.0), ("Waveform", 2.0)]),
         ("VCO SUB (serra + pulso, sem sub)", vec![("OscMode", 21.0), ("VcoSawLevel", 1.0), ("VcoPulseLevel", 1.0), ("SubLevel", 0.0)]),
         ("VCO SUB (pulso estreito, ctrl 1)", vec![("OscMode", 21.0), ("Waveform", 1.0), ("VcoSawLevel", 0.0), ("VcoPulseLevel", 1.0), ("OscCtrl", 1.0)]),
+        ("VPM seno (razão 1, ctrl 0,6)", vec![("OscMode", 22.0), ("Waveform", 0.0), ("Wavetable", 0.0), ("OscCtrl", 0.6)]),
+        ("VPM Chebyshev (razão 2, ctrl 1)", vec![("OscMode", 22.0), ("Waveform", 1.0), ("Wavetable", 1.0), ("OscCtrl", 1.0)]),
+        ("VPM dobra (razão 1, ctrl 1)", vec![("OscMode", 22.0), ("Waveform", 2.0), ("Wavetable", 0.0), ("OscCtrl", 1.0)]),
+        ("VPM corte, modulador serra (ctrl 1)", vec![("OscMode", 22.0), ("Waveform", 3.0), ("Wavetable", 16.0), ("OscCtrl", 1.0)]),
     ];
     println!("A) nota {note} ({f0:.0} Hz), {sr} Hz: serrilhado = energia fora dos harmônicos; THD = harmônicos 2..20");
     println!("{:45} {:>10} {:>10} {:>10} {:>10}", "", "desligada", "econômica", "máxima", "THD deslig.");
