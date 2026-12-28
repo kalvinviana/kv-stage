@@ -71,19 +71,20 @@ Pronto:
 - [x] Um comando só para atualizar, compilar, testar e conferir o PC (`build/Atualizar-Tudo.ps1`)
 - [x] Botões inteiros no EDITAR, tela que acompanha o maximizar e botões de texto legíveis (0.36.1, conferido no PC em 23/12)
 - [x] Abrir direto nas configurações, com o PC já otimizado e a lista do que pesa (0.37.0, conferido no PC em 23/12)
+- [x] BOUTIQUE com cada fileira de blocos no seu lugar (0.38.1) e trocas de tela inteiras, sem pedaços da anterior (0.38.4), conferidas no PC em 23/12
+- [x] Trocar de programa e de timbre no painel com o piano, as amostras e os ajustes certos, sem importar a pasta de novo (0.36.3, informado pelo Kalvin em 28/12)
+- [x] Listas das telas pretas, botões do SETTINGS, PROGRAM 1 no primeiro clique e nada do STAGE por cima das janelas (0.38.2 a 0.38.5, informado pelo Kalvin em 28/12)
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
 - [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.59.0); precisa recompilar o nó
+- [ ] FM-X com formas espectrais e os algoritmos 41 a 88 (0.61.0); precisa recompilar o nó
+- [ ] Pianos calculados: Pianet T (0.41.0), cauda e armário (0.44.0 a 0.49.0), RMI, CP-30 e EP-30 (0.55.0); precisa recompilar o nó
+- [ ] Moogs novos, sons de fábrica por synth e IMPORTAR / EXPORTAR SONS, também em `.syx` (0.42.0, 0.56.0 e 0.57.0); qualidade FIEL e TOLERÂNCIA DAS VOZES (0.46.0 e 0.47.0); precisa recompilar o nó
+- [ ] Abafadores, sostenuto e una corda como nos instrumentos (0.40.0); precisa recompilar o nó
 - [ ] Curva de força do seu teclado no SETTINGS, com a opção Padrao (0.39.0)
-- [ ] Nada do STAGE por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas: nem luz, nem clique que passa para trás (0.38.5)
-- [ ] Trocas de tela inteiras, sem pedaços da anterior, no EDITAR, na BOUTIQUE, no SETTINGS e na volta ao STAGE (0.38.4)
-- [ ] PROGRAM 1 respondendo no primeiro clique, tela principal sem nome de seção desligada e BOUTIQUE sem luzes por cima (0.38.3)
-- [ ] Listas das telas pretas abrindo com os itens (e a busca pelo teclado), botões do SETTINGS bem visíveis e as luzes sem passar por cima do EDITAR (0.38.2)
-- [ ] BOUTIQUE com cada fileira de blocos no seu lugar, sem uma tapar a outra (0.38.1)
 - [ ] Motor VPM (estilo MOD-7 do Kronos) e os sons VPM Bell, VPM Fold Bass e VPM Ring Lead (0.60.0); precisa recompilar o nó
 - [ ] Abrir um SFZ ou Decent Sampler com round robin e ouvir as gravações se revezando, a subida e a soltura do arquivo (0.38.0)
-- [ ] Trocar de programa e de timbre no painel e ouvir o piano, as amostras e os ajustes certos, sem importar a pasta de novo (0.36.3)
 - [ ] Trocar de piano tocando sem o som sumir, e IMPORTAR TUDO, STORE e SAVE PROG gravando de verdade (0.36.2)
 - [ ] MONO e GRAVE MONO no master, para PA ou mesa de um cabo só (0.36.0); precisa recompilar o nó
 - [ ] Recursos de arpejo do Nord e dos VSTs: 32 passos, vagas, suingue, deslize, escala, gravar tocando (0.34.0); precisa recompilar o nó
@@ -111,14 +112,13 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-72 tarefas pendentes (63 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+67 tarefas pendentes (58 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 28 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
 - Oversampling nas saturações (guia 0.6.1): medir serrilhado e pôr 2x a 4x (ou ADAA) só onde serrilha (Testar no PC)
 - Medir CPU no PC com o synth ativo: 12 vozes, buffer 128 e 256, CPU do HISE + LatencyMon + HWiNFO64 por 10-15 min (Em andamento)
 - Fase 3: matriz de CPU no PC (buffers 64-512, 44,1/48 kHz, 1-16 vozes, camadas, vocoder, troca de preset), 10-15 min cada (Em andamento)
-- Ver no PC o limite de 2,4 GHz: o SETTINGS mostra "ate 2.4 GHz" em ENERGIA, tocar uma música longa sem chiar e o limite sair ao fechar (Testar no PC)
 - Tocar o synth no teclado para confirmar que não está mudo (Testar no PC)
 - Tocar as 4 camadas do synth (A, B, C, D) no teclado (Testar no PC)
 - Fase 4: revisar wavetable (mipmaps, troca de quadro), FM, PD, granular e aditivo, com ficha por algoritmo (Testar no PC)
@@ -126,9 +126,6 @@ Prioridade alta:
 - Ouvir o REALISMO em todos os motores e dizer quais ainda soam magros ou sintéticos (Aguardando você)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
-- Trocar de programa (bancos A-H e N) e de timbre no painel: piano, amostras, ajustes e nomes têm que ser os do programa (Testar no PC)
-- Ver no PC as telas depois da revisão: listas das telas pretas (clicar no meio da frase e digitar), botões do SETTINGS, EDITAR do CP-70/CP-80 e camadas SYN B, SYN C e ORGAN B ao abrir (Testar no PC)
-- Ver no PC, tocando com tudo ligado: nenhuma luz por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas, e o botão "<" dos PROGRAMAS NORD sem mexer no synth que está atrás (Testar no PC)
 
 <!-- pendencias:fim -->
 

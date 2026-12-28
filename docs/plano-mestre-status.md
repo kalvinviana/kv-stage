@@ -53,16 +53,16 @@ detalhe. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.
 | Granular ~30 grãos/s, 50–150 ms fixos | é isso mesmo | certo |
 | Unison só no Analog, motores não-Analog mono | é isso mesmo | certo |
 
-### Os mesmos números em 23/12/2026
+### Os mesmos números em 23/12 e em 28/12/2026
 
-| | 15/12 (0.12.0) | 23/12 (0.38.0) |
-|---|---|---|
-| motores do synth | 16 | 21 (`OscMode` 0–20: + FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO na 0.20.0, RESSÍNTESE na 0.21.0) |
-| parâmetros | 801 | 1435 |
-| `KVMotor.js` | 5257 linhas | 6083, mais `KVBoutique.js` com 3530 |
-| `synth.rs` / `synth_engines.rs` | 2112 / 1322 | 4001 / 2252 |
-| kv-golden | 159 cenários | 1881 assinaturas, comparadas no GitHub a cada build (o som só muda com "O som muda" no CHANGELOG) |
-| tabelas congeladas | `compat/nomes-0.12.0.txt` | uma por versão que mudou a tabela, até `compat/tabela-0.36.0.txt` |
+| | 15/12 (0.12.0) | 23/12 (0.38.0) | 28/12 (0.61.0) |
+|---|---|---|---|
+| motores do synth | 16 | 21 (`OscMode` 0–20: + FORMANTES, BANCO DE FILTROS, ACOPLADOS e RUÍDO na 0.20.0, RESSÍNTESE na 0.21.0) | 23 (+ VCO SUB na 0.59.0 e VPM na 0.60.0) |
+| parâmetros | 801 | 1435 | 1771 |
+| `KVMotor.js` | 5257 linhas | 6083, mais `KVBoutique.js` com 3530 | 6912, e 3762 |
+| `synth.rs` / `synth_engines.rs` | 2112 / 1322 | 4001 / 2252 | 4312 / 2444 |
+| kv-golden | 159 cenários | 1881 assinaturas, comparadas no GitHub a cada build (o som só muda com "O som muda" no CHANGELOG) | 4176 assinaturas |
+| tabelas congeladas | `compat/nomes-0.12.0.txt` | uma por versão que mudou a tabela, até `compat/tabela-0.36.0.txt` | até `compat/tabela-0.61.0.txt` |
 
 ## A. Documento mestre
 
