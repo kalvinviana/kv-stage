@@ -18,7 +18,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **FÍSICO, corda dedilhada:** a mesma tecla saía até 7 dB mais alta ou mais baixa de uma batida para a outra; agora varia no máximo 3 dB. O ruído do dedilhado continua diferente a cada nota.
 - **ACOPLADOS:** com razões iguais, uma nota ou outra saía 14 dB mais baixa, porque os osciladores nasciam se cancelando. Agora varia menos de 2 dB.
 - **O que é do instrumento e ficou como estava** (em `docs/limites-conhecidos.md`): o volume que respira no ENSEMBLE, no VETOR em movimento e no GRANULAR, e as vogais do FORMANTES no agudo.
-- **Som:** só mudam os sons com CP-70, CP-80, FÍSICO (corda dedilhada, FLAUTA e METAL) e ACOPLADOS. Medido na nuvem; falta ouvir no PC.
+- **O som muda** nos sons com CP-70, CP-80, FÍSICO (corda dedilhada, FLAUTA e METAL) e ACOPLADOS: 187 dos 4176 cenários do `kv-golden`, todos desses motores. Os outros 3989 saem iguais bit a bit. Medido na nuvem; falta ouvir no PC.
 - **Testes:** um para cada correção; o `kv-golden ensaio motores` ganhou o VCO SUB e o VPM.
 - **No PC:** só o motor (`kv_nord.dll`); nenhum parâmetro novo.
 
