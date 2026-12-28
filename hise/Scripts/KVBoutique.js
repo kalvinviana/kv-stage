@@ -425,7 +425,7 @@ inline function bqSelN(p, u)
 		if (om == 1) m = 64 + WT_NAMES.length;
 		else if (om == 11 || om == 12) m = 64;
 		else if (om == 20) m = LISTS.rsSons.length;
-		else if (om == 21) m = 32;
+		else if (om == 22) m = 32;
 		else m = 8;
 	}
 	return Math.min(n, m);
@@ -440,7 +440,7 @@ inline function bqSelText(p, u, v)
 {
 	local i = Math.round(v);
 	local om = Math.round(bqGet("OscMode"));
-	if (u == "WT") return om == 1 ? wavetableName(i) : (om == 20 ? LISTS.rsSons[i % LISTS.rsSons.length] : (om == 21 ? vpmVar(i % 32) : fmtNum(i % bqSelN(p, u) + 1, 0)));
+	if (u == "WT") return om == 1 ? wavetableName(i) : (om == 20 ? LISTS.rsSons[i % LISTS.rsSons.length] : (om == 22 ? vpmVar(i % 32) : fmtNum(i % bqSelN(p, u) + 1, 0)));
 	if (u == "CAB") return bqIrCaixa(0, i, "MODELADO");
 	if (u == "BODY") return bqIrCaixa(2, i, "nenhum");
 	if (u == "FMSET") return "W" + fmtNum(Math.floor(i / 8) % 8 + 1, 0) + " · A" + fmtNum(i % 8 + 1, 0);
@@ -1656,7 +1656,7 @@ inline function bqPageSynthSom(g)
 		osc = [["OscMode", "MOTOR", "L:osc"], ["Waveform", "FORMA", "W"], ["OscCtrl", "OSC CTRL", "pct"], ["Pitch", "AFINACAO", "semi"],
 			["FineTune", "AFINACAO FINA", "cent"], ["OscEnvAmount", "ENV NO OSC", "pct"], ["Analog", "DERIVA ANALOG.", "pct"]];
 	// a tabela só muda o som destes motores
-	if (om == 14 || om == 16 || om == 17 || om == 18 || om == 20 || om == 21) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
+	if (om == 14 || om == 16 || om == 17 || om == 18 || om == 20 || om == 22) osc.insert(2, ["Wavetable", "VARIACAO", "WT"]);
 	bl.push(["OSCILADOR", osc, {}, "", 0]);
 	if (isAn) bl.push(["OSC 2 / SUB / RUIDO", BQI_OSC2, {}, "", 0]);
 	if (isAn && bqHas("Osc3Level")) bl.push(["OSC 3 / ESCADA MOOG", BQI_MOOG, {}, "", 0]);

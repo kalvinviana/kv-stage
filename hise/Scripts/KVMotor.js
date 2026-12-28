@@ -287,7 +287,7 @@ const var LISTS = {
 	sub19: ["Branco", "Rosa", "Marrom", "Azul", "Afinado"],
 	sub20: ["32 parc", "16 parc", "8 parc", "Harmon", "Congel"],
 	// VPM (MOD-7): a forma escolhe o modelador; a tabela, a razão (t % 8) e a onda do modulador (t / 8)
-	sub21: ["Seno", "Cheby", "Dobra", "Corte", "Anel"],
+	sub22: ["Seno", "Cheby", "Dobra", "Corte", "Anel"],
 	vpmRazao: ["x1", "x2", "x3", "x0.5", "x4", "x1.5", "x3.5", "x7"],
 	vpmOnda: ["SEN", "TRI", "SER", "QUA"],
 	// sons do banco de fábrica da RESSÍNTESE (src/ressintese_data.bin, mesma ordem)
@@ -530,7 +530,7 @@ inline function showDisp(id)
 				else if (om == 14) c.set("text", LISTS.sub14[wv] + " R" + fmtNum(Math.round(kvGet("Wavetable")) % 8 + 1, 0));
 				else if (om >= 16 && om <= 18) c.set("text", LISTS["sub" + om][wv] + " " + fmtNum(Math.round(kvGet("Wavetable")) % 8 + 1, 0));
 				else if (om == 20) c.set("text", LISTS.rsSons[Math.round(kvGet("Wavetable")) % LISTS.rsSons.length] + " " + LISTS.sub20[wv]);
-				else if (om == 21) c.set("text", LISTS.sub21[wv] + " " + vpmVar(Math.round(kvGet("Wavetable")) % 32));
+				else if (om == 22) c.set("text", LISTS.sub22[wv] + " " + vpmVar(Math.round(kvGet("Wavetable")) % 32));
 				else c.set("text", LISTS["sub" + om][wv]);
 			}
 		}
@@ -592,11 +592,11 @@ inline function stepDisp(id, dir)
 				kvSet("Waveform", Math.floor(cc / 64));
 				kvSet("Wavetable", cc % 64);
 			}
-			else if (kvGet("OscMode") == 11 || kvGet("OscMode") == 12 || kvGet("OscMode") == 14 || kvGet("OscMode") == 20 || kvGet("OscMode") == 21)
+			else if (kvGet("OscMode") == 11 || kvGet("OscMode") == 12 || kvGet("OscMode") == 14 || kvGet("OscMode") == 20 || kvGet("OscMode") == 22)
 			{
 				// PPG / VETOR: variação (5) x tabela (64); iPD: variação (5) x razões (8);
 				// RESSÍNTESE: parciais (5) x som (4); VPM: modelador (5) x razão e onda (32)
-				local nt = kvGet("OscMode") == 14 ? 8 : (kvGet("OscMode") == 20 ? LISTS.rsSons.length : (kvGet("OscMode") == 21 ? 32 : 64));
+				local nt = kvGet("OscMode") == 14 ? 8 : (kvGet("OscMode") == 20 ? LISTS.rsSons.length : (kvGet("OscMode") == 22 ? 32 : 64));
 				local cc = Math.round(kvGet("Waveform")) * nt + (Math.round(kvGet("Wavetable")) % nt);
 				cc = (cc + dir + 5 * nt) % (5 * nt);
 				kvSet("Waveform", Math.floor(cc / nt));
@@ -918,9 +918,9 @@ const var SYN_FACTORY = [
 	{nome: "DW Digital Bell", g: "Korg", v: {OscMode: 11, Waveform: 0, Wavetable: 40, OscCtrl: 0.5, FilterType: 9, Cutoff: 5000, Decay: 2.0, Sustain: 0.3, Release: 1.5, Analog: 0.2}},
 	{nome: "Wavestation Seq", g: "Korg", v: {OscMode: 12, Waveform: 4, Wavetable: 33, OscCtrl: 0.5, FilterType: 13, Cutoff: 6000, Attack: 0.3, Sustain: 0.9, Release: 2.0}},
 	{nome: "MS-20 Scream", g: "Korg", i: "MS-20", v: {OscMode: 0, Waveform: 0, FilterType: 7, Cutoff: 900, Resonance: 0.9, FilterEnv: 0.5, Decay: 0.8, Sustain: 0.5, Release: 0.2, VoiceMode: 1, Osc2Level: 0.6, Osc2Waveform: 1, Osc2Pitch: 7, Analog: 0.6, VelAmp: 0, VelFilter: 0, HpCutoff: 300, HpRes: 0.5}},
-	{nome: "VPM Bell", g: "Korg", v: {OscMode: 21, Waveform: 0, Wavetable: 6, OscCtrl: 0.55, FilterType: 1, Cutoff: 8000, Decay: 2.5, Sustain: 0.15, Release: 1.6}},
-	{nome: "VPM Fold Bass", g: "Korg", v: {OscMode: 21, Waveform: 2, Wavetable: 0, OscCtrl: 0.6, FilterType: 2, Cutoff: 900, Resonance: 0.2, FilterEnv: 0.4, Decay: 0.35, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0.2, FEnvRelease: 0.08}},
-	{nome: "VPM Ring Lead", g: "Korg", v: {OscMode: 21, Waveform: 4, Wavetable: 9, OscCtrl: 0.5, FilterType: 13, Cutoff: 5000, Sustain: 0.8, Release: 0.2, VoiceMode: 2, Glide: 0.04, VibMode: 2, VibRate: 5.5, VibDepth: 10}},
+	{nome: "VPM Bell", g: "Korg", v: {OscMode: 22, Waveform: 0, Wavetable: 6, OscCtrl: 0.55, FilterType: 1, Cutoff: 8000, Decay: 2.5, Sustain: 0.15, Release: 1.6}},
+	{nome: "VPM Fold Bass", g: "Korg", v: {OscMode: 22, Waveform: 2, Wavetable: 0, OscCtrl: 0.6, FilterType: 2, Cutoff: 900, Resonance: 0.2, FilterEnv: 0.4, Decay: 0.35, Sustain: 0.4, Release: 0.08, VoiceMode: 1, Pitch: -12, FEnvOn: 1, FEnvDecay: 0.3, FEnvSustain: 0.2, FEnvRelease: 0.08}},
+	{nome: "VPM Ring Lead", g: "Korg", v: {OscMode: 22, Waveform: 4, Wavetable: 9, OscCtrl: 0.5, FilterType: 13, Cutoff: 5000, Sustain: 0.8, Release: 0.2, VoiceMode: 2, Glide: 0.04, VibMode: 2, VibRate: 5.5, VibDepth: 10}},
 	{nome: "PPG Wave", g: "PPG / Waldorf", i: "PPG WAVE", v: {OscMode: 11, Waveform: 1, Wavetable: 17, OscCtrl: 0.1, FilterType: 9, Cutoff: 3500, Resonance: 0.3, Decay: 1.5, Sustain: 0.5, Release: 1.0}},
 	{nome: "PPG Glass", g: "PPG / Waldorf", i: "PPG WAVE", v: {OscMode: 11, Waveform: 2, Wavetable: 40, OscCtrl: 0.9, FilterType: 9, Cutoff: 5000, Decay: 2.0, Sustain: 0.3, Release: 1.5}},
 	{nome: "Microwave Sweep", g: "PPG / Waldorf", v: {OscMode: 11, Waveform: 4, Wavetable: 49, LfoDest: 2, LfoRate: 0.2, LfoAmount: 0.4, FilterType: 10, Cutoff: 3000, Attack: 0.3, Sustain: 0.9, Release: 1.5}},

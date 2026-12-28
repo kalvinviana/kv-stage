@@ -181,7 +181,7 @@ module.exports = async ({ cfg, disco, recomecar, passar }) => {
   ok(app.eval('NAMES.synIdx[2]') == 5 && app.eval('NAMES.orgIdx[0]') == 7, 'som que não existe mais fica no número gravado');
 
   // os sons novos da 0.42.0 também estão no kv-golden, com os mesmos valores (src/cenarios.rs)
-  // (e os do VPM, motor 21, em FABRICA_VPM)
+  // (e os do VPM, motor 22, em FABRICA_VPM)
   const rs = rs0();
   const slug = (s) => 'fab_' + s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   for (const [lista, quantos] of [['FABRICA_042', 37], ['FABRICA_VPM', 3]]) {

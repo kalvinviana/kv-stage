@@ -5,7 +5,7 @@
 //! KV_NUCLEOS=1 mede num núcleo só (como antes da 0.18.0); sem ele usa os núcleos extras.
 //! KV_NUCLEOS_FIXOS=1 prende cada núcleo extra num núcleo físico diferente (só no Windows).
 //! `kv-bench simd [vozes|motores|efeitos] [filtro]` simula SIMD: vozes do synth calculadas juntas (4 ou
-//! 8 por vez), nos 22 motores e nos 3 modos da SOBREAMOSTRAGEM, e as contas dos efeitos, contra o
+//! 8 por vez), nos 23 motores e nos 3 modos da SOBREAMOSTRAGEM, e as contas dos efeitos, contra o
 //! jeito como o KV Stage toca: tempo e diferença no som. KV_SIMD=4|8 (e KV_SIMD_RAPIDO=1) liga a
 //! mesma simulação em qualquer outro cenário. Cada linha se repete até ficar firme e traz a margem medida (o
 //! método está em `src/medida.rs`); KV_BENCH_CSV=arquivo grava a tabela, KV_BENCH_VOLTAS=n muda o limite de voltas.
@@ -158,7 +158,7 @@ fn ficha() {
 }
 
 /// Motores do synth na ordem do OscMode.
-const MOTORES: [&str; 22] = [
+const MOTORES: [&str; 23] = [
     "ANALOG", "WAVETABLE", "FM 2 op", "FM-X", "PHASE DIST", "ADITIVO", "GRANULAR", "FÍSICO", "FM 4 op", "RING/AM", "DCO",
     "PPG", "VETOR", "LA", "iPD", "ENSEMBLE", "FORMANTES", "BANCO FILTROS", "ACOPLADOS", "RUÍDO", "RESSÍNTESE", "VPM",
 ];
