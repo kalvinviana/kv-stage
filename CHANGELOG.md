@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (28/12/2026, PR #173): curva de força do teclado conferida
+- Nada do programa muda: motor, som, parâmetros e telas são os da 0.61.1.
+- **Feito, informado pelo Kalvin em 28/12 ("Aqui deu certinho"):** a curva de força do teclado em SETTINGS > SEU TECLADO (tarefa 143, correção 6.37 da auditoria, 0.39.0). Ele não disse se ficou com a curva do PX-330 ou com o Padrao.
+- **README, planilha e relatório:** o item saiu da lista do que falta conferir; PR #172 como juntado.
+- **No PC:** nada a fazer.
+
 ## Sem versão nova (28/12/2026, PR #171): documentos e planilha no estado atual (0.61.0)
 - Pedido do Kalvin (28/12): "Tem que atualizar o estão atual do git". Nada do programa muda: motor, som, parâmetros e telas são os da 0.61.0.
 - **Feito, informado pelo Kalvin em 28/12:** trocar de programa e de timbre (tarefa 135), telas depois da revisão (139), PROGRAM 1 e tela principal (140), nada do STAGE por cima das janelas (144) e a música longa com o limite de 2,4 GHz (142). Na auditoria, as correções 6.30, 6.33, 6.34, 6.35 e 6.38.

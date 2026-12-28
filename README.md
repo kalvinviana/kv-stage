@@ -83,7 +83,6 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] Moogs novos, sons de fábrica por synth e IMPORTAR / EXPORTAR SONS, também em `.syx` (0.42.0, 0.56.0 e 0.57.0); qualidade FIEL e TOLERÂNCIA DAS VOZES (0.46.0 e 0.47.0); precisa recompilar o nó
 - [ ] Abafadores, sostenuto e una corda como nos instrumentos (0.40.0); precisa recompilar o nó
 - [ ] CP-70 e CP-80 sem degrau de volume do fraco ao forte, e a corda, a FLAUTA e o METAL do motor FÍSICO (0.61.1)
-- [ ] Curva de força do seu teclado no SETTINGS, com a opção Padrao (0.39.0)
 - [ ] Motor VPM (estilo MOD-7 do Kronos) e os sons VPM Bell, VPM Fold Bass e VPM Ring Lead (0.60.0); precisa recompilar o nó
 - [ ] Abrir um SFZ ou Decent Sampler com round robin e ouvir as gravações se revezando, a subida e a soltura do arquivo (0.38.0)
 - [ ] Trocar de piano tocando sem o som sumir, e IMPORTAR TUDO, STORE e SAVE PROG gravando de verdade (0.36.2)
@@ -113,7 +112,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-68 tarefas pendentes (59 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+67 tarefas pendentes (58 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 28 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
