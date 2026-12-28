@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.58.0** (25/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.59.0** (28/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -73,7 +73,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
-- [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.58.0); precisa recompilar o nó
+- [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.59.0); precisa recompilar o nó
 - [ ] Curva de força do seu teclado no SETTINGS, com a opção Padrao (0.39.0)
 - [ ] Nada do STAGE por cima do SETTINGS, do EDITAR, da BOUTIQUE e das listas: nem luz, nem clique que passa para trás (0.38.5)
 - [ ] Trocas de tela inteiras, sem pedaços da anterior, no EDITAR, na BOUTIQUE, no SETTINGS e na volta ao STAGE (0.38.4)

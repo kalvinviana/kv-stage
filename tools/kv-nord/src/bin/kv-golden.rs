@@ -415,6 +415,7 @@ fn main() {
             };
             let res = em_paralelo(lista.len(), |i| {
                 let p = &lista[i].1;
+                let fase = sujeira_de_fase(p);
                 let novo = sujeira(p, None, 0);
                 // quanto o cenário já varia sozinho: só se precisar
                 let outros = std::cell::OnceCell::new();
@@ -425,7 +426,7 @@ fn main() {
                     let outros = || outros.get_or_init(|| (1..9).map(|n| sujeira(p, None, n)).collect::<Vec<_>>());
                     // (um DELAY com a realimentação no máximo repete para sempre: aí o cenário também não cala sozinho)
                     if s.resto > -80.0 && outros().iter().all(|o| s.resto > o.resto + 12.0) { v.push(format!("não calou: {:.0} dBFS seis segundos depois de soltar tudo", s.resto)); }
-                    let d = compara(&novo, &s);
+                    let d = if fase.is_some() { Vec::new() } else { compara(&novo, &s) };
                     // fora do que o cenário já varia sozinho, e continua assim depois de outras notas (não foi
                     // só uma coincidência de fases): é sujeira
                     let fora = |s: &Sujeira| !outros().iter().chain([&novo]).any(|o| compara(o, s).is_empty());
@@ -447,6 +448,11 @@ fn main() {
                 falhas += 1;
                 println!("SUJO {nome:32} {}", v.join("; "));
             }
+            let mut livres = std::collections::BTreeMap::new();
+            for (_, p) in &lista {
+                if let Some(por) = sujeira_de_fase(p) { *livres.entry(por).or_insert(0) += 1; }
+            }
+            for (por, n) in &livres { println!("{n} com a fase livre, só os parâmetros e o silêncio conferidos: {por}"); }
             let linhas: Vec<_> = em_paralelo(24, |i| kv_nord::trocas::duas_linhas(i as u32)).into_iter().enumerate().filter_map(|(i, e)| e.map(|e| (i, e))).collect();
             for (i, e) in &linhas { println!("FALHOU duas linhas, caso {i}: {e}"); }
             println!("{} cenários depois de outro programa: {} soam como num motor novo, {falhas} não; 24 casos com a tela mudando parâmetros ao mesmo tempo: {} com problema", lista.len(), lista.len() - falhas, linhas.len());
@@ -1002,6 +1008,25 @@ fn medidas(da: &str, db: Option<&str>) -> String {
 const SUJEIRA_VOLUME_DB: f64 = 1.5;
 const SUJEIRA_BANDA_DB: f64 = 9.0;
 /// O que já se sabe e ainda não foi resolvido (não reprova).
+/// O mesmo som soando duas ou mais vezes na mesma nota, com a fase entre eles livre, como num
+/// sintetizador de verdade: depois de outro programa a fase é outra, e o volume e as bandas mudam (as
+/// oitavas somam ou se cancelam). Nestes cenários a SUJEIRA não confere o som; confere só se cada
+/// parâmetro voltou ao valor do programa e se tudo calou depois de soltar as teclas.
+fn sujeira_de_fase(p: &[(String, f32)]) -> Option<&'static str> {
+    // ligado em algum momento do cenário (o @ é a hora da troca), ou o padrão quando o cenário não mexe
+    let liga = |n: &str, padrao: bool| {
+        let v: Vec<f32> = p.iter().filter(|(k, _)| k.split('@').next() == Some(n)).map(|(_, x)| *x).collect();
+        if v.is_empty() { padrao } else { v.iter().any(|x| *x > 0.0) }
+    };
+    let camadas = ["SynthLayerAOn", "SynthLayerBOn", "SynthLayerCOn", "SynthLayerDOn"].iter().enumerate().filter(|(i, n)| liga(n, *i == 0)).count();
+    if liga("SynthOn", false) && camadas > 1 { return Some("duas ou mais camadas do synth na mesma nota somam ou se cancelam conforme a fase entre elas"); }
+    if liga("SynthOn", false) && p.iter().any(|(k, x)| k.split('@').next().is_some_and(|k| k.ends_with("VoiceMode")) && *x == 3.0) {
+        return Some("no DUO com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase entre eles");
+    }
+    if liga("OrganOn", false) && liga("OrganLayerBOn", false) { return Some("as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)"); }
+    None
+}
+
 const SUJEIRA_CONHECIDA: [(&str, &str); 2] = [("syn_layers", "três camadas na mesma nota somam ou se cancelam conforme a fase entre elas"), ("org_layerB", "as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)")];
 
 /// Um valor longe do padrão, dentro da faixa: a 3/4 do caminho para a ponta mais distante

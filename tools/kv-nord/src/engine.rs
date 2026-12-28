@@ -534,7 +534,7 @@ pub const MOOG_PARAMS: [ParamInfo; 6] = [
     p("FilterOverload", 0.0, 1.0, 0.0),
 ];
 pub const MOOG_N: usize = MOOG_PARAMS.len();
-/// VCO SUB (motor 21, estilo do SH-101, 0.58.0), um bloco por camada do synth (A sem prefixo, B/C/D com
+/// VCO SUB (motor 21, estilo do SH-101, 0.59.0), um bloco por camada do synth (A sem prefixo, B/C/D com
 /// SynB/SynC/SynD): volume da serra e do pulso no mixer (o sub é o SUB OSC da camada) e o
 /// ENV PELO LFO (o LFO dispara e solta os envelopes, como o ENV TRIG em LFO). Os padrões dão o som
 /// de antes, bit a bit: os volumes só valem no VCO SUB e o ENV PELO LFO nasce desligado.
@@ -5011,7 +5011,7 @@ pub(crate) mod tests {
         assert_eq!(idx("Osc3Level"), X_MOOG_BASE);
         assert_eq!(idx("SynBOsc3Level"), X_MOOG_BASE + MOOG_N);
         assert_eq!(idx("SynDFilterOverload"), X_VCO_BASE - 1);
-        // VCO SUB (motor 21, 0.58.0) depois, um bloco por camada
+        // VCO SUB (motor 21, 0.59.0) depois, um bloco por camada
         assert_eq!(idx("VcoSawLevel"), X_VCO_BASE);
         assert_eq!(idx("SynBVcoSawLevel"), X_VCO_BASE + VCO_N);
         assert_eq!(idx("SynDEnvLfoTrigOn"), NUM_PARAMS - 1);

@@ -63,7 +63,13 @@ pub fn historia(caso: u32) -> Historia {
             let (i, p) = if s.f() < 0.75 { synth[s.n(synth.len())] } else { &infos[s.n(infos.len())] };
             let x = p.1 + (p.2 - p.1) * s.f();
             // seletor: valor inteiro na maioria das vezes
-            par(&mut v, *i, if p.2 - p.1 > 1.5 && s.f() < 0.8 { x.round() } else { x });
+            let x = if p.2 - p.1 > 1.5 && s.f() < 0.8 { x.round() } else { x };
+            // os IRs (PianoBodyIR, LeslieIR, ...ReverbIR, ...RigCabIR) abrem o arquivo em outra linha de
+            // execução, e o som muda na hora em que ela termina: a mesma história daria dois sons. Ficam de
+            // fora, como nos cenários, mas o sorteio passa por eles igual, e as outras histórias não mudam
+            if !p.0.ends_with("IR") {
+                par(&mut v, *i, x);
+            }
         }
         // são quase 900 parâmetros: sem estes empurrões os tipos e os motores quase nunca trocariam
         if s.f() < 0.5 {
