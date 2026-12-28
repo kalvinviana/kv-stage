@@ -105,6 +105,25 @@ então vale a proporção. O custo por voz deixou de ser fixo, porque as notas s
 | ANALOG, unison máximo | 1,87 | 5,35 | 2,15 (-60%) |
 | ANALOG, máxima | 2,69 | 8,77 | 4,48 (-49%) |
 
+### Pianos calculados (0.58.0)
+
+Medido na nuvem em 28/12/2026 (manutenção, rodada 7), na dll comum, um núcleo, sem efeitos e com o REALISMO desligado: o
+valor do meio de 5 rodadas. O custo por voz varia uns 20% de uma rodada para outra. Entram os modelos novos da 0.41.0 à
+0.55.0; o CP-80 está ali para comparar. Para repetir: `KV_NUCLEOS=1 KV_BENCH_FILTRO="VOZ piano" kv-bench ficha`.
+
+| Instrumento | Por voz | 12 notas |
+|---|---|---|
+| CP-80 | 0,12 | 1,96 |
+| Pianet T | 0,10 | 1,91 |
+| Piano de cauda | 0,17 | 3,46 |
+| Piano de cauda velho, tampa a meio, microfone na plateia | 0,15 | 3,25 |
+| Piano de armário | 0,14 | 3,26 |
+| RMI Electra-Piano | 0,06 | 1,37 |
+| Yamaha CP-30 | 0,07 | 1,39 |
+| Roland EP-30 | 0,08 | 1,83 |
+
+O cauda e o armário são os pianos que mais pesam, e mesmo assim ficam abaixo de uma nota de synth.
+
 ### Com o REALISMO (0.32.3)
 
 Medido na nuvem em 22/12/2026 (manutenção, rodada 3), na dll comum e um núcleo, sem efeitos, com o SIMD: % de um

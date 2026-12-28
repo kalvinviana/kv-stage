@@ -54,11 +54,13 @@ O que ele reconhece como sobra:
 | Onde | Padrão |
 |---|---|
 | `C:\KV` | `build_log.txt`, `kvstage_exe_log*.txt`, `node_build_log*.txt`, `troca_motor_log.txt`, `HISE-*-KV.zip`, `KVStage-*.zip`, `Compilar-HISE.bat`, `backup-antes-*` |
-| `C:\KV\backup` | pastas com data além das 10 mais novas, `antes-*`, `antigos`, `kv-stage-copia-*`, `no-hise-*`, `project_info-*.xml` |
+| `C:\KV\backup` | pastas com data além das 10 mais novas, `antigos`, `kv-stage-copia-*`, `no-hise-*`, `project_info-*.xml` |
 | `C:\KV\testes` | pastas com data além das 5 mais novas |
 | `C:\KV\KVStage` | `kv_nord_novo.dll`, `kv_nord_backup_*.dll`, `backup-*`, `LEIA-ME.txt`, `PASSO_A_PASSO_1_CLIQUE.txt`, `preparar_pr_v4.*`, `versao-build.txt` |
 | `C:\KV\KVStage`, só se houver um `.git` ali | o clone velho do pacote V4: `.git`, `.github`, `.gitattributes`, `.gitignore`, `README.md`, `CHANGELOG.md`, `docs`, `tools`, `build`, `Layout` |
 | `C:\KV\KVStage\Scripts` | o protótipo dos macros do V4 (`KV_MacroSlot.js`, `pill_*.svg` e outros) |
+
+As cópias `C:\KV\backup\antes-*` ficam no lugar: são feitas antes de uma troca, e o atalho que desfaz a troca lê dali.
 
 O que não está no mapa nem nesta lista ele só mostra, como "fora do mapa", e deixa onde está.
 

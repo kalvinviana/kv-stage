@@ -8,7 +8,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **88 algoritmos:** os 32 do DX7, os 8 do KV e 48 novos desenhados aqui (pilhas com portadoras soltas, duas e três pilhas, vários moduladores numa portadora, um modulador em várias, diamantes e quase aditivo). É a mesma quantidade da MONTAGE M, sem copiar a lista da Yamaha.
 - **EDITAR > FM-X:** o ALGORITMO mostra DA VOZ no 0 e o número certo nos outros (antes mostrava um a mais).
 - **Som:** os 3964 sons antigos iguais bit a bit, os dos Moogs e os das correções da 0.58.0 também; 101 cenários novos no kv-golden (os 48 algoritmos, cada forma em cada grupo de operadores, SKIRT, RESSONANCIA, algoritmos com forma, camadas B, C e D, e trocas com o som tocando). As vozes juntas (SIMD) dão o mesmo som de uma por vez, bit a bit.
-- **No PC:** precisa recompilar o nó (16 parâmetros novos e a faixa do ALGORITMO cresceu de 40 para 88) e exportar o `.exe`. O comando único faz tudo.
+- **No PC:** precisa recompilar o nó (16 parâmetros novos, 1771 no total, com a tabela congelada `compat/tabela-0.61.0.txt`, e a faixa do ALGORITMO cresceu de 40 para 88) e exportar o `.exe`. O comando único faz tudo.
 
 ## 0.60.0 (28/12/2026, PR #167): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
 - Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
@@ -40,6 +40,13 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Testes sorteados mais firmes (nenhum som muda):** o `kv-golden sujeira` (um programa aberto depois de outro) não confere mais o som dos cenários com duas ou mais camadas do synth ligadas, com o DUO ou com a camada B do órgão: nesses, a fase entre as camadas ou entre os dois osciladores é livre, como num sintetizador de verdade, e muda depois de outro programa. Neles continua conferindo se cada parâmetro volta ao valor do programa e se tudo cala depois de soltar as teclas. Com a 0.58.0, o `syn_poly2_camadas` caía nisso. As histórias sorteadas do `trocas` e da `sujeira` deixam de mexer nos IRs, que abrem o arquivo em outra linha de execução (a mesma história dava dois sons). Passam 1000 cenários na `sujeira` e 200 histórias no `trocas`.
 - **Desfeito:** o commit "Fix synth state leaking after all notes stop" (f8b3ab7, feito no ramo pelo Copilot) zerava o sorteio, o LFO e o roubo de vozes do synth a cada vez que a última tecla era solta. Mudava 138 sons antigos (o LFO recomeçava ao soltar as teclas) e quebrava 2 testes do motor. O que ele queria consertar era o teste da sujeira, consertado acima sem mudar som.
 - **No PC:** precisa recompilar o nó (parâmetros novos) e exportar o `.exe` (telas). O comando único faz tudo.
+
+## Sem versão nova (28/12/2026, PR #170): manutenção, sétima rodada
+- Rodada automática depois de 21 PRs juntados (#146 a #165 e #168). O motor, o som, os parâmetros e as telas não mudam.
+- **CPU:** o cenário mais pesado gasta 0,8% mais instruções que na 0.39.0, com o REALISMO desligado e no Cheio (o limite é 3%).
+- **PC:** o `Organizar-PC.ps1` não move mais as cópias `C:\KV\backup\antes-*`. Elas são feitas antes de uma troca, e o atalho que desfaz a troca lê dali. Conferido numa pasta de teste: simular, mover e desfazer.
+- **Documentos:** a aba PRs da planilha lista até o PR #169; o README diz 1743 parâmetros (dizia 1435); a ficha de CPU ganhou os pianos calculados novos; POLIFONIA nas quatro camadas, núcleos extras e tabelas congeladas descritos como estão no código.
+- **No PC:** nada a fazer agora. O script novo chega com o comando único de sempre.
 
 ## 0.58.0 (25/12/2026, PR #165, commit ea69b43): correções que mudam o som
 - Pedido do Kalvin (25/12): "faça revisao de codigo e falhas no programa inteiro" e, sobre esta parte, "Faz as seis também". É a última parte da revisão: as correções que mudam um pouco o som.
