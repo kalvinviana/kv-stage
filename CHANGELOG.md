@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.59.0 (25/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
+## 0.59.0 (28/12/2026): motor VPM no synth, no estilo do MOD-7 do Korg Kronos
 - Pedido do Kalvin (25/12): "MOTORES DE SYNTH KORG KRONOS 3". Primeira das seis partes que faltavam (comparação na página da Korg): o jeito de fazer som do MOD-7.
 - **Motor novo, o 22º (MOTOR = VPM):** fase variável com modelador de onda, como no MOD-7 (e no Prophecy e no Z1). Um modulador mexe na fase da onda principal, e o resultado passa por um modelador.
   - **FORMA** escolhe o modelador: SENO, CHEBY (harmônicos somados), DOBRA (a onda dobra quando passa do teto), CORTE (satura) e ANEL (multiplica pelo modulador).
