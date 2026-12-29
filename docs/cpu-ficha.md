@@ -148,7 +148,7 @@ núcleo. O programa nasce com o REALISMO Cheio. Para repetir: `KV_NUCLEOS=1 KV_R
 | Instrumento | 12 notas, desligado | 12 notas, Cheio |
 |---|---|---|
 | synth ANALOG | 1,61 | 1,86 (1,2x) |
-| synth WAVETABLE | 3,12 | 6,82 (2,2x) |
+| synth WAVETABLE (0.61.2) | 1,91 | 2,94 (1,5x) |
 | synth FM 2 op | 1,98 | 3,19 (1,6x) |
 | synth FM-X | 2,88 | 4,40 (1,5x) |
 | synth PHASE DIST | 1,78 | 3,03 (1,7x) |
@@ -158,8 +158,8 @@ núcleo. O programa nasce com o REALISMO Cheio. Para repetir: `KV_NUCLEOS=1 KV_R
 | synth FM 4 op | 2,85 | 5,85 (2,1x) |
 | synth RING/AM | 1,99 | 3,30 (1,7x) |
 | synth DCO | 1,62 | 2,09 (1,3x) |
-| synth PPG | 3,17 | 10,31 (3,3x) |
-| synth VETOR | 3,69 | 13,60 (3,7x) |
+| synth PPG (0.61.2) | 1,96 | 3,12 (1,6x) |
+| synth VETOR (0.61.2) | 2,10 | 3,51 (1,7x) |
 | synth LA | 1,84 | 4,11 (2,2x) |
 | synth iPD | 2,24 | 4,07 (1,8x) |
 | synth ENSEMBLE | 2,63 | 5,26 (2,0x) |
@@ -182,8 +182,18 @@ núcleo. O programa nasce com o REALISMO Cheio. Para repetir: `KV_NUCLEOS=1 KV_R
 | órgão Pipe 1 (com Leslie) | 4,64 | 4,75 (1,0x) |
 | órgão Pipe 2 (com Leslie) | 3,49 | 5,09 (1,5x) |
 
-O VETOR e o PPG são os que mais pesam com ele (tarefa 125). No VETOR as instruções sobem só 1,7 vez e o tempo 3,7 vezes:
-provavelmente é espera pela memória, na leitura das tabelas das duas cópias de cada nota.
+O VETOR e o PPG eram os que mais pesavam com ele. A 0.61.2 (tarefa 125) corrigiu a causa: a leitura das tabelas estava numa
+closure do Rust, que o compilador deixava fora da rotina AVX2 na dll comum, e cada conta virava uma chamada de função. Não era
+espera pela memória: mudar a distância entre as tabelas não fez diferença. Antes e agora, medidos juntos em 29/12/2026 (nuvem, 12
+notas, um núcleo, o menor de 6 medidas):
+
+| Synth | dll comum, desligado | dll comum, Cheio | dll AVX2, desligado | dll AVX2, Cheio |
+|---|---|---|---|---|
+| WAVETABLE | 3,11 → 1,91 | 6,76 → 2,94 (-57%) | 1,86 → 1,88 | 2,87 → 2,91 |
+| PPG | 3,13 → 1,96 | 6,86 → 3,12 (-55%) | 1,87 → 1,87 | 2,96 → 3,06 |
+| VETOR | 3,49 → 2,10 | 7,98 → 3,51 (-56%) | 2,58 → 2,04 | 5,10 → 3,41 (-33%) |
+
+O PC do Kalvin usa a dll AVX2: ali o ganho é do VETOR. As outras linhas da tabela de cima ainda são as de 22/12.
 
 Resumo (sem o SIMD): uma nota do synth custa de 0,3 a 0,6 ponto, umas 5 a 10 vezes uma nota de piano modelado
 ou de órgão. Por isso o pior caso do PC é o synth com as 4 camadas (A a D), cada uma com até 12 notas

@@ -11,6 +11,15 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **O som muda** só no PANIC: dos 4176 cenários do `kv-golden`, 4174 saem iguais bit a bit e mudam os 2 que mandam CC 120 e CC 123 com o pedal pisado. A CPU, os parâmetros, as telas e os programas salvos não mudam.
 - **No PC:** atualizar o motor (sem parâmetro novo). Tocar um piano calculado com o pedal pisado e apertar PANIC: tem de calar na hora.
 
+## 0.61.2 (29/12/2026, PR #180): VETOR, PPG e WAVETABLE mais leves
+- Tarefa 125, pedida na manutenção de 22/12: o VETOR e o PPG eram os motores que mais pesavam com o REALISMO ligado.
+- **O som é igual, bit a bit:** as 4176 assinaturas do `kv-golden hashes` são as da 0.61.1, e os 4608 casos do `kv-golden simd` saem iguais com 1, 4 e 8 notas por vez.
+- **Causa:** não era espera pela memória, como se pensava. A leitura das tabelas estava num trecho que o compilador deixava fora da rotina AVX2 na dll comum, e cada conta virava uma chamada de função. Com o REALISMO, cada nota lê as tabelas 3 vezes.
+- **CPU na nuvem, 12 notas, REALISMO no Cheio, dll comum:** VETOR de 7,98% para 3,51% de um núcleo, PPG de 6,86% para 3,12% e WAVETABLE de 6,76% para 2,94%.
+- **Na dll AVX2, que é a do PC do Kalvin,** esse trecho já saía certo: o ganho é só do VETOR, de 5,10% para 3,41% (agora lê os dois pontos vizinhos de cada tabela de uma vez). PPG e WAVETABLE ficam como estavam (diferença de até 0,1 ponto).
+- **Teste novo no GitHub:** `tools/qa/simd-inteiro.sh` acusa em todo PR se alguma conta voltar a sair da rotina AVX2.
+- **No PC:** atualizar o motor quando quiser; nada para ouvir, nenhum parâmetro novo.
+
 ## Sem versão nova (28/12/2026, PR #175): a atualização do PC parava ao gerar o KVStage.exe
 - Achado no PC do Kalvin em 28/12, às 22:05: o Atualizar-Tudo parou em "o HISE nao preparou o codigo". O HISE recusava o `KVMotor.js`, na parte do EDITAR que importa um som `.syx` do synth, porque uma variável estava declarada de um jeito que ele só aceita em outro tipo de função.
 - O erro estava no principal desde a 0.43.0 (25/12). Nenhuma atualização feita depois dela conseguia gerar o `KVStage.exe`.

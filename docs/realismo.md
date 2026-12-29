@@ -38,8 +38,8 @@ Os dados do Rhodes e do Wurlitzer saem do `ep_analise.py`, e os dos tubos, do `t
 
 - **Soma em mono:** o grave abaixo de 130 Hz perde até 0,3 dB; as outras faixas, até 2,5 dB (órgão B3, que já era assim
   por causa da Leslie).
-- **CPU na nuvem, 12 notas, sem efeitos:** a maioria dos motores gasta até o dobro. As maiores: RESSÍNTESE 13,7%, VETOR 9,4%,
-  BANCO DE FILTROS 9,0% de um núcleo. Refazer: `KV_REALISMO=1 KV_BENCH_FILTRO="VOZ " kv-bench ficha`.
+- **CPU na nuvem, 12 notas, sem efeitos:** a maioria dos motores gasta até o dobro. As maiores: RESSÍNTESE 13,7% e
+  BANCO DE FILTROS 9,0% de um núcleo (o VETOR gastava 9,4%; a 0.61.2 cortou mais da metade, ver [`cpu-ficha.md`](cpu-ficha.md)). Refazer: `KV_REALISMO=1 KV_BENCH_FILTRO="VOZ " kv-bench ficha`.
 - **Distorção da mixagem:** abaixo de -140 dB (a primeira versão tinha -14 dB no grave, e o Kalvin ouviu como ruído).
 - O Kalvin ouviu a primeira versão nas demos em 22/12: "melhorou, mas precisamos de mais realismo". Falta ouvir a segunda e tocar no PC.
 
