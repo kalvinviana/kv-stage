@@ -92,7 +92,12 @@ proporção. A medida do PC está mais abaixo.
 | RESSÍNTESE | 15,11 → 6,00 (-60%) | 17,69 → 6,85 (-61%) | 19,65 → 7,44 (-62%) | -64% |
 
 Os que menos ganham são o FM-X, o VETOR e o iPD: passam boa parte do tempo em senos da biblioteca C ou
-lendo tabelas, que continuam sendo feitos um por um.
+lendo tabelas, que continuam sendo feitos um por um. (A tabela é de antes da 0.61.2, que deixou a leitura das
+tabelas do VETOR mais leve: [`cpu-ficha.md`](cpu-ficha.md).)
+
+**Cuidado ao mexer:** conta com `V` (F4 ou F8) nunca vai dentro de uma closure. O compilador pode deixar a closure fora da
+rotina AVX2, e aí cada conta vira uma chamada: o som é o mesmo, mas custa várias vezes mais. Use uma função
+`#[inline(always)]` ou uma macro. O `tools/qa/simd-inteiro.sh` confere em todo PR.
 
 ### Efeitos
 
