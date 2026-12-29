@@ -652,7 +652,8 @@ pub struct KvSynth {
     pub osc_env_on: bool,
     /// KB HOLD: o arpejo continua depois de soltar as teclas (um acorde novo troca o anterior)
     pub arp_hold: bool,
-    keys_down: usize,
+    /// teclas apertadas agora (bit = nota): a mesma nota repetida com o pedal no fundo conta uma vez só
+    teclas: u128,
     pub filter_on: bool,
     pub filter: Filter,
     /// filtros de época: false = LEVE (2 passadas), true = ALTA (3 passadas, 2x)
@@ -896,7 +897,7 @@ impl KvSynth {
             osc_env: 0.0,
             osc_env_on: true,
             arp_hold: false,
-            keys_down: 0,
+            teclas: 0,
             filter_on: true,
             filter: Filter::Lp24,
             filter_hq: false,
@@ -1347,10 +1348,10 @@ impl KvSynth {
         let vel = f32::from(velocity.min(127)) / 127.0;
         // KB HOLD: o primeiro toque depois de soltar tudo começa um acorde novo
         let segura = self.arp != Arp::Off && self.arp_segurando();
-        if segura && self.keys_down == 0 && !self.arp_mais.soma {
+        if segura && self.teclas == 0 && !self.arp_mais.soma {
             self.held.clear();
         }
-        self.keys_down += 1;
+        self.teclas |= 1 << (note & 127);
         let tinha = self.held.len();
         self.held.retain(|x| x.0 != note);
         self.arp_mudou = true;
@@ -1375,7 +1376,7 @@ impl KvSynth {
     }
 
     pub fn note_off(&mut self, note: u8) {
-        self.keys_down = self.keys_down.saturating_sub(1);
+        self.teclas &= !(1 << (note & 127));
         if self.arp != Arp::Off && self.arp_segurando() {
             return;
         }
@@ -1426,6 +1427,12 @@ impl KvSynth {
         }
     }
 
+    /// As teclas que o arpejador está tocando.
+    #[cfg(test)]
+    pub fn teclas_do_arpejo(&self) -> Vec<u8> {
+        self.held.iter().map(|x| x.0).collect()
+    }
+
     fn arp_sorte(&mut self) -> f32 {
         self.arp_rng ^= self.arp_rng << 13;
         self.arp_rng ^= self.arp_rng >> 17;
@@ -1468,7 +1475,7 @@ impl KvSynth {
         if (k == 20 || k == 21) && self.arp != Arp::Off {
             self.arp_mudou = true;
         }
-        if k == 23 && self.arp_mais.fora_do_hold && self.keys_down == 0 {
+        if k == 23 && self.arp_mais.fora_do_hold && self.teclas == 0 {
             self.held.clear();
             self.arp_stop();
         }
@@ -2030,14 +2037,14 @@ impl KvSynth {
     /// Liga/desliga o KB HOLD; ao desligar sem teclas seguras, o arpejo para.
     pub fn set_arp_hold(&mut self, on: bool) {
         self.arp_hold = on;
-        if !on && self.keys_down == 0 {
+        if !on && self.teclas == 0 {
             self.held.clear();
             self.arp_stop();
         }
     }
 
     pub fn all_notes_off(&mut self) {
-        self.keys_down = 0;
+        self.teclas = 0;
         self.held.clear();
         self.arp_note = None;
         self.arp_sons.clear();
