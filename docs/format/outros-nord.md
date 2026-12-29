@@ -10,13 +10,13 @@ Fatos do formato (posições e tamanhos) publicados por três projetos, sem copi
 [DelphiXE5/Clavia-Nord-Parser](https://github.com/DelphiXE5/Clavia-Nord-Parser) (mapa independente do Grand 2, com
 programas de exemplo) e [jmoo/drawbar](https://github.com/jmoo/drawbar) (tamanhos dos arquivos).
 
-| Teclado | O que foi conferido | O que falta |
+| Teclado | O que foi conferido no PC do Kalvin (29/12/2026) | O que falta |
 |---|---|---|
-| Piano 4 | pianos de programas de verdade batem com nomes da pasta do Kalvin (6 de 6) | amostras, efeitos |
-| Piano 5 | pianos de programas de verdade batem com nomes da pasta | amostras; a que seção vai cada efeito |
-| Grand 2 | pianos idem; um programa de fábrica e variações dele, nos testes | amostras |
-| Electro 6 | só o mapa publicado | tudo, num arquivo de verdade |
-| Wave 2 | só o mapa publicado; não há pacote na pasta | tudo, num arquivo de verdade |
+| Electro 6 | 32 programas de 2 pacotes: os 64 timbres são os da lista | ouvir |
+| Piano 4 | 6 programas: os 12 timbres | ouvir |
+| Piano 5 | 25 programas: os 100 timbres; efeitos do piano (fontes 0 a 2) e do synth (3 a 5) | ouvir |
+| Grand 2 | 20 programas: os 80 timbres | ouvir |
+| Wave 2 | 25 programas, todos da divisão antiga: posição do timbre e slots ligados | reler com a 0.63.1 e ouvir; um arquivo de verdade da divisão nova |
 
 Para conferir num pacote: `kv-nord-info ARQUIVO`. Ele compara os timbres que cada programa pede com a lista do
 `meta.xml` do mesmo pacote.
@@ -33,6 +33,7 @@ fim. O corpo é: versão do formato (`be32`) e uma fila de blocos, cada um com 1
 | Piano 5 | 237 | 12, 39, 31, 31, 57, 57 |
 | Grand 2 | 185 | 10, 5, 13, 13, 21, 21, 5, 20, 20, 21, 21 |
 | Wave 2 | 1044 | 63, e quatro vezes: 54, 32, 14, 45, 25, 14, 11, 27, 9, 3 |
+| Wave 2, sistema antigo (formato 2.01) | 1007 | 58, e quatro vezes: 54, 29, 14, 45, 25, 14, 11, 26, 9 |
 
 Outra divisão = arquivo recusado (Electro 6 de sistema 1.xx, por exemplo); fica valendo o `meta.xml`.
 
@@ -64,7 +65,8 @@ divisão, que o KV não lê.
 | b2 e b3, pianos A e B | volume 2:7, oitava 9:4s, categoria 16:3, timbre 26:32 |
 | b4 e b5, synths A e B | volume 2:7, oitava 9:4s, timbre 31:32, ataque 63:7, DECAY/RELEASE 70:7s, unison 79:2, vozes 103:2, glide 105:2 |
 
-A ordem das fontes dos efeitos é provável (0 a 2 piano, 3 a 5 synth, 6 todas). Com uma seção só ligada, o efeito
+Fontes dos efeitos: 0 a 2 piano, 3 a 5 synth, 6 todas. A separação entre piano e synth bate com os programas de uma
+seção só; qual camada é cada número ainda é provável, e o KV aplica o efeito na seção inteira. Com uma seção só ligada, o efeito
 vai para ela.
 
 ## Grand 2
@@ -79,7 +81,9 @@ vai para ela.
 
 ## Wave 2
 
-Bloco geral: slots ligados 2:4 (bit de baixo = slot A) e volume de cada slot em 52 + 47 × slot. Cada slot tem 10
+As posições valem para as duas divisões.
+
+Bloco geral: slot em foco 0:2, slots ligados 2:4 (gravado como máscara menos 1; bit de baixo da máscara = slot A) e volume de cada slot em 52 + 47 × slot. Cada slot tem 10
 blocos:
 
 | Bloco do slot | Campos |

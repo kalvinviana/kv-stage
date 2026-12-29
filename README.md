@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4, e também programas do Stage 3, Electro 6, Piano 4/5, Grand 2 e Wave 2. Uso pessoal.
 
-**Versão atual: 0.63.0** (29/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.63.1** (29/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -78,7 +78,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
-- [ ] Programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 com volumes, efeitos e órgão do próprio arquivo (0.63.0, [`docs/format/outros-nord.md`](docs/format/outros-nord.md)); precisa reler a pasta NORD
+- [ ] Programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 com volumes, efeitos e órgão do próprio arquivo (0.63.0 e 0.63.1; timbres conferidos no PC em 29/12, falta ouvir; [`docs/format/outros-nord.md`](docs/format/outros-nord.md)); precisa reler a pasta NORD
 - [ ] EDITAR com seletores em visor preto, lista ao clicar no meio e régua MUTE no Clavinet (0.62.0)
 - [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.59.0); precisa recompilar o nó
 - [ ] FM-X com formas espectrais e os algoritmos 41 a 88 (0.61.0); precisa recompilar o nó
