@@ -14,10 +14,10 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Hoje |  |
 |---|---|
 | Versão | 0.64.0 (29/12/2026, PR #181): Clavinet e órgão B3 comparados com gravações reais |
-| Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
+| Último teste no PC | 29/12/2026, motor da 0.63.0 (kv-nord-info, build 548), kv-nord-info nos 6 pacotes da pasta NORD que não são de Stage: 83 de 83 programas do Electro 6, Piano 4, Piano 5 e Grand 2 lidos e 256 de 256 timbres iguais; Wave 2: 0 de 25, corrigido na 0.63.1. Só leitura, ninguém ouviu |
 | Itens da auditoria em aberto | 31 (2 de 11 achados, 19 de 45 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 71, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 11:15 (versão 0.64.0) |
+| Planilha | Atualizada em 29/12/2026 às 16:01 (versão 0.64.0) |
 
 <!-- situacao:fim -->
 
@@ -109,6 +109,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 |---|---|---|---|---|---|
 | sem versão | 29/12/2026 | #183 | — | — | código dividido em arquivos por assunto |
 | 0.64.0 | 29/12/2026 | #181 | — | — | Clavinet e órgão B3 comparados com gravações reais |
+| 0.63.1 | 29/12/2026 | #184 | — | — | programas do Wave 2 lidos certo |
 | 0.63.0 | 29/12/2026 | #177 | — | — | programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 |
 | 0.62.0 | 29/12/2026 | #178 | — | — | EDITAR com seletores em visor preto |
 | 0.61.5 | 29/12/2026 | #182 | — | — | trocar a cauda pelo armário depois do silêncio |
@@ -247,6 +248,7 @@ O histórico completo, com cada detalhe, está no [CHANGELOG.md](../CHANGELOG.md
 
 | Data | Versão | Teste | Resultado | Situação |
 |---|---|---|---|---|
+| 29/12/2026 | motor da 0.63.0 (kv-nord-info, build 548) | kv-nord-info nos 6 pacotes da pasta NORD que não são de Stage | 83 de 83 programas do Electro 6, Piano 4, Piano 5 e Grand 2 lidos e 256 de 256 timbres iguais; Wave 2: 0 de 25, corrigido na 0.63.1. Só leitura, ninguém ouviu | Ok; Wave 2 a repetir |
 | 24/12/2026 | 0.39.0 build 401 | build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto | Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV | Ok; falta ouvir |
 | 24/12/2026 | 0.39.0 | kv-golden ensaio (01:20 a 02:23): IRs da pasta NORD | As 15 IRs da pasta NORD abrem bem. Só medidas, ninguém ouviu | Ok; falta ouvir |
 | 23/12/2026 | 0.38.3 build 372 | build/Medir-Calor.ps1, duas rodadas (17:27 e 20:03), KV aberto no SETTINGS | No ritmo de tocar o cenário mais pesado. Como hoje: 85,7 e 84,1 °C em média, pico de 94 °C. Limite de 2,4 GHz: 72,7 e 67,8 °C, pico de 88 e 82 °C, mesmo uso (32%). Limite de 2,0 GHz: 64,4 °C, uso de 38,5% e pior bloco de 93,5%. Mínimo de 5% sem limite: 87,4 °C | Ok: 2,4 GHz é o melhor |
@@ -456,7 +458,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.10 | Registrar as decisões e o atraso de cada seção em docs/decisoes.md | Decisões da seção 9 | **Em parte** | — | CPU, atrasos e onde ficam a fita e o trafo já estão no docs/decisoes.md (PR #68). As decisões da seção 9 entram quando forem tomadas |
 | 6.11 | Visual do EDITAR (seletores e visor preto) | PR #178 | **Testar no PC** (tarefa 23) | 0.62.0 | 29/12: esboço aprovado pelo Kalvin; o som não muda |
 | 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | **Testar no PC** (tarefa 84) | 0.27.0 | Igual ao esboço 3 (KVBoutique.js); desde a 0.29.0 se ajusta à janela |
-| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | PR #177 | **Testar no PC** (tarefa 22) | 0.63.0 | Lidos por dentro. Pianos conferidos em programas de verdade do Piano 4/5 e do Grand 2; Electro 6, Wave 2, amostras e efeitos faltam. |
+| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | PR #177 e #184 | **Testar no PC** (tarefa 22) | 0.63.1 | Timbres conferidos no PC em 29/12 (83 programas, 256 timbres). Wave 2 corrigido na 0.63.1. Falta ouvir. |
 | 6.14 | Direção e oitavas do arpejo e afinação fina do .ns4p | 2 ou 3 arquivos .ns4p | **Testar no PC** (tarefa 20) | — | — |
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
 | 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Feito** | — | PR #90: os scripts ficam só em hise/Scripts/; o protótipo dos macros foi para layout/macros-v4/. O PC já usava hise/Scripts (conferido em 21/12) |

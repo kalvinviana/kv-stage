@@ -78,7 +78,7 @@ Pronto:
 
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
-- [ ] Programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 com volumes, efeitos e órgão do próprio arquivo (0.63.0, [`docs/format/outros-nord.md`](docs/format/outros-nord.md)); precisa reler a pasta NORD
+- [ ] Programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 com volumes, efeitos e órgão do próprio arquivo (0.63.0 e 0.63.1; timbres conferidos no PC em 29/12, falta ouvir; [`docs/format/outros-nord.md`](docs/format/outros-nord.md)); precisa reler a pasta NORD
 - [ ] EDITAR com seletores em visor preto, lista ao clicar no meio e régua MUTE no Clavinet (0.62.0)
 - [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.59.0); precisa recompilar o nó
 - [ ] Clavinet e B3 ajustados por gravações reais, com o REALISMO ligado (0.64.0)
