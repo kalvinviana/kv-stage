@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4 (e parte do Stage 3). Uso pessoal.
 
-**Versão atual: 0.61.1** (28/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.64.0** (29/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -78,6 +78,7 @@ Pronto:
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
 - [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.59.0); precisa recompilar o nó
+- [ ] Clavinet e B3 ajustados por gravações reais, com o REALISMO ligado (0.64.0)
 - [ ] FM-X com formas espectrais e os algoritmos 41 a 88 (0.61.0); precisa recompilar o nó
 - [ ] Pianos calculados: Pianet T (0.41.0), cauda e armário (0.44.0 a 0.49.0), RMI, CP-30 e EP-30 (0.55.0); precisa recompilar o nó
 - [ ] Moogs novos, sons de fábrica por synth e IMPORTAR / EXPORTAR SONS, também em `.syx` (0.42.0, 0.56.0 e 0.57.0); qualidade FIEL e TOLERÂNCIA DAS VOZES (0.46.0 e 0.47.0); precisa recompilar o nó
@@ -112,7 +113,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-68 tarefas pendentes (59 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+69 tarefas pendentes (60 no PC, 5 esperando decisão sua, 4 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 

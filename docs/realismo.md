@@ -22,12 +22,12 @@ SETTINGS nasce Cheio (1), igual para todos os programas.
 | Synth, cada nota | corte do filtro até 0,1 oitava diferente | `cut_var` em `synth.rs` |
 | Synth, cada nota (2ª parte) | afinação anda devagar (até 1,6 cent), o corte do filtro respira e tocar forte abre o filtro | `cents` e `vel_oct` em `synth.rs` e `synth_simd.rs` |
 | Rhodes, Wurlitzer e CP | cada batida tem dureza, volume e parciais um pouco diferentes; o abafador faz barulho conforme a corda ainda soa | `note_on` e `damp` em `cp.rs` |
-| Clavinet | segunda corda por nota (queda em dois tempos), rigidez da corda, pancada da ponta, corda solta ao tirar o dedo, bobina do captador | `clav.rs` |
+| Clavinet | posição dos captadores, queda de cada parcial, pancada e volume por tecla medidos num D6; segunda corda por nota (queda em dois tempos), rigidez da corda, corda solta ao tirar o dedo, bobina do captador | `clav.rs` |
 | Pianos Nord (`.npno`) | a gravação escolhida é a que foi tocada no volume da nota: `att` conta quantos passos de 0,375 dB ela está abaixo da mais forte. O KB TOUCH muda volume e timbre juntos | `nivel_da_forca` e `camada_do_nivel` em `piano.rs` |
 | Pianos e elétricos em SFZ | valem as faixas de força do arquivo | `camada_do_arquivo` em `piano.rs` |
 | Clavinet com gravação Nord | toca a gravação no lugar do modelo; as chaves de captador e tom não mexem nela | `ep_rec_slot` em `engine.rs` |
 | Órgãos de tubos | parciais medidos em 42 tubos gravados, ar no ataque, tubo grave que demora a encher, vento e lugar no estéreo (sem a Leslie) | `tubo_data.bin`, `dividers` em `organ.rs` |
-| B3 | mais vazamento entre rodas, teclas que dividem o sinal, corneta da Leslie com 5 caminhos dentro da caixa, cada um com o seu Doppler | `leslie` em `organ.rs` |
+| B3 | clique de uns 12 ms, vazamento das rodas graves, balanço de cada roda e 2º harmônico medidos em Hammonds; mais vazamento entre rodas, teclas que dividem o sinal, corneta da Leslie com 5 caminhos dentro da caixa, cada um com o seu Doppler | `leslie` em `organ.rs` |
 | Vox e Farfisa | 12 osciladores com divisores presos na fase, pares baixos no Vox, filtros fixos no Farfisa | `vida` e `dividers` em `organ.rs` |
 | Mixagem (todos) | grave abaixo de 130 Hz no centro, reflexões de 5 a 40 ms, corpo (200 a 500 Hz) e presença. Só contas lineares: saturar a mixagem inteira distorce os acordes | `corpo.rs` |
 
@@ -49,9 +49,25 @@ Erro médio por terço de oitava contra as gravações Nord do Kalvin (8 teclas,
 regular os modelos: nenhum dado delas entra no repositório. Clavinet de 10,1 para 7,3 dB; CP-80 de 6,6 para 6,1 dB.
 O passo de 0,375 dB do `att` saiu do 2º harmônico do Rhodes, que cresce com a força: 0,30 a 0,38 dB por passo.
 
+## Clavinet e B3 contra gravações livres (0.64.0)
+
+| Medida | Gravação | KV antes | KV agora |
+|---|---|---|---|
+| Clavinet, diferença média por terço de oitava | - | 12,3 dB | 6,0 dB |
+| Clavinet, fundamental do Mi 6 cai 60 dB em | 3,0 s | 1,0 s | 2,1 s |
+| B3, clique da tecla | 8 a 16 ms | 4 ms | uns 12 ms |
+| B3, rodas graves da mesma nota | -28 a -38 dB | não havia | -35 a -37 dB |
+
+- **Clavinet:** Hohner D6, 73 teclas, som gravado de 80 a 320 ms por tecla. Refazer: `tools/kv-nord/motor_x_gravacao.py`.
+  Os médios das notas graves ainda duram mais que na gravação. Ela tem uma força só: o timbre por força não foi medido.
+- **B3:** 12 notas de um Hammond sem modelo informado e uma de um M100, pelas prévias em mp3. São órgãos da mesma
+  família, não um B3 confirmado.
+- Notas secas do motor para comparar: `kv-notas <pasta> clav 0 28,40,52 100` ou `kv-notas <pasta> b3 888000000 48,60`
+  (`KV_REALISMO=0` desliga o REALISMO).
+
 ## O que falta
 
-- B3, Vox e Farfisa seguem a física do instrumento, sem gravação para comparar.
+- Vox e Farfisa seguem a física do instrumento, sem gravação para comparar (tarefa 161).
 - As chaves do Clavinet (captadores, tom, mute) não agem na gravação.
 - As cópias da RESSÍNTESE custam caro; se pesar no PC, usar o REALISMO Médio não adianta (o custo é o mesmo): desligar.
 - Mais adiante: comparar os motores com VSTs externos no PC, com a mesma frase MIDI e o mesmo volume (tarefa 117).

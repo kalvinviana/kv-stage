@@ -107,6 +107,11 @@ pub struct KvOrgan {
     im: Vec<f32>,
     rot_c: Vec<f32>,
     rot_s: Vec<f32>,
+    /// eixo de cada nota (as rodas de uma nota giram juntas): cos, sin, passo cos, passo sin
+    eixo: [[f32; 12]; 4],
+    /// REALISMO: roda fora de centro (volume no passo do eixo) e 2º harmônico, medidos
+    torta: Vec<f32>,
+    h2_real: Vec<f32>,
     wheel_level: Vec<f32>,
     h2: Vec<f32>,
     h3: Vec<f32>,
@@ -257,6 +262,9 @@ impl KvOrgan {
             im: vec![0.0; WHEELS],
             rot_c: vec![1.0; WHEELS],
             rot_s: vec![0.0; WHEELS],
+            eixo: [[1.0; 12], [0.0; 12], [1.0; 12], [0.0; 12]],
+            torta: vec![0.0; WHEELS],
+            h2_real: vec![0.0; WHEELS],
             wheel_level: vec![1.0; WHEELS],
             h2: vec![0.0; WHEELS],
             h3: vec![0.0; WHEELS],
@@ -338,12 +346,20 @@ impl KvOrgan {
             // rodas graves (1..12) não são senoides puras
             o.h2[w] = if w < 12 { 0.03 } else { 0.006 };
             o.h3[w] = if w < 12 { 0.09 } else { 0.012 * (1.0 - t) };
+            // medido (docs/realismo.md): bandas laterais de -48 a -27 dB nas rodas de muitos
+            // dentes; 2º harmônico de -32 dB no Dó 5 a -42 dB no Mi 7
+            o.torta[w] = (0.008 + 0.055 * rnd(w as u32, 31).powi(2)) * ((w / 12) as f32 / 4.0).min(1.0);
+            o.h2_real[w] = if w < 12 { 0.03 } else { (0.025 * 2f32.powf((48.0 - w as f32) / 17.0)).clamp(0.007, 0.03) };
         }
         o.retune();
         o
     }
 
     fn retune(&mut self) {
+        for (n, g) in GEAR.iter().enumerate() {
+            let a = TAU * 20.0 * *g as f32 * self.bend / self.sr;
+            (self.eixo[2][n], self.eixo[3][n]) = (a.cos(), a.sin());
+        }
         for w in 0..WHEELS {
             // divisores e tubos: temperamento igual; cada tubo levemente desafinado
             let et = 32.703_2 * 2f32.powf(w as f32 / 12.0);
@@ -441,6 +457,11 @@ impl KvOrgan {
             // os 9 contatos fecham espalhados em ~0,5-3 ms, cada vez de um jeito
             c.wait = (sr * 0.0004 + rnd(seed, b as u32) * sr * 0.0026) as i32;
             c.bounce = (sr * 0.0006 * rnd(seed, 20 + b as u32)) as i32;
+            if self.realismo > 0.0 && self.model == OrganModel::B3 {
+                // medido: o clique dura de 8 a 16 ms, não 4
+                c.wait = (sr * (0.0004 + 0.0075 * rnd(seed, b as u32).powf(1.4))) as i32;
+                c.bounce = (sr * (0.002 + 0.006 * rnd(seed, 20 + b as u32))) as i32;
+            }
             if !c.closed {
                 c.level = 0.0;
             }
@@ -537,6 +558,8 @@ impl KvOrgan {
         let b3 = self.model == OrganModel::B3;
         let tubo = real && matches!(self.model, OrganModel::Pipe1 | OrganModel::Pipe2);
         let ramp = if real && self.model == OrganModel::Vox { 1.0 / (0.0018 * sr) } else { ramp };
+        // contato de verdade não abre e fecha num instante: o clique perde o chiado de cima
+        let ramp = if real && b3 { ramp.min(1.0 / (1.0 + 0.00012 * sr)) } else { ramp };
         let mut rng = self.rng;
         // só as teclas vivas, em ordem crescente (a mesma ordem de antes)
         let mut live = self.live;
@@ -638,14 +661,59 @@ impl KvOrgan {
                 re[w] = c * rc[w] - s * rs[w];
                 im[w] = c * rs[w] + s * rc[w];
             }
-            let (bus, h2, h3, lvl) = (&self.bus[..WHEELS], &self.h2[..WHEELS], &self.h3[..WHEELS], &self.wheel_level[..WHEELS]);
-            for w in 0..WHEELS {
-                let g = bus[w];
-                if g != 0.0 {
+            if real {
+                // medido: as duas rodas mais graves da mesma nota aparecem a uns -35 dB
+                let mut nota = [0f32; 12];
+                for o in self.bus[24..WHEELS].chunks(12) {
+                    for (soma, b) in nota.iter_mut().zip(o) {
+                        *soma += b;
+                    }
+                }
+                for (n, b) in self.bus[..24].iter_mut().enumerate() {
+                    *b += nota[n % 12] * 0.018 * self.leak * self.realismo;
+                }
+            }
+            let (bus, h3, lvl) = (&self.bus[..WHEELS], &self.h3[..WHEELS], &self.wheel_level[..WHEELS]);
+            if real {
+                // roda fora de centro: o volume anda uma vez por volta do eixo
+                let [ec, es, pc, ps] = &mut self.eixo;
+                for n in 0..12 {
+                    let (c, s) = (ec[n], es[n]);
+                    ec[n] = c * pc[n] - s * ps[n];
+                    es[n] = c * ps[n] + s * pc[n];
+                }
+                let es = *es;
+                let mut anda = [0f32; 96];
+                for a in anda.chunks_exact_mut(12) {
+                    a.copy_from_slice(&es);
+                }
+                // com o vazamento quase todas soam: conta todas, sem desvio (vetorizável)
+                let (h2, torta, anda) = (&self.h2_real[..WHEELS], &self.torta[..WHEELS], &anda[..WHEELS]);
+                let mut saida = [0f32; 96];
+                let sai = &mut saida[..WHEELS];
+                let forca = self.realismo;
+                for w in 0..WHEELS {
                     let (nr, ni) = (re[w], im[w]);
-                    // senoide + harmônicos (cos 2θ = 2c²-1, sin 3θ = 3s-4s³)
                     let v = ni + h2[w] * (2.0 * nr * nr - 1.0) + h3[w] * (3.0 * ni - 4.0 * ni * ni * ni);
-                    x += v * g * lvl[w];
+                    sai[w] = v * bus[w] * (1.0 + forca * torta[w] * anda[w]) * lvl[w];
+                }
+                let mut soma = [0f32; 12];
+                for o in saida.chunks_exact(12) {
+                    for n in 0..12 {
+                        soma[n] += o[n];
+                    }
+                }
+                x += soma.iter().sum::<f32>();
+            } else {
+                let h2 = &self.h2[..WHEELS];
+                for w in 0..WHEELS {
+                    let g = bus[w];
+                    if g != 0.0 {
+                        let (nr, ni) = (re[w], im[w]);
+                        // senoide + harmônicos (cos 2θ = 2c²-1, sin 3θ = 3s-4s³)
+                        let v = ni + h2[w] * (2.0 * nr * nr - 1.0) + h3[w] * (3.0 * ni - 4.0 * ni * ni * ni);
+                        x += v * g * lvl[w];
+                    }
                 }
             }
             if real {
@@ -660,6 +728,11 @@ impl KvOrgan {
                 let m = (self.re[w] * self.re[w] + self.im[w] * self.im[w]).sqrt();
                 self.re[w] /= m;
                 self.im[w] /= m;
+            }
+            for n in 0..12 {
+                let m = (self.eixo[0][n] * self.eixo[0][n] + self.eixo[1][n] * self.eixo[1][n]).sqrt();
+                self.eixo[0][n] /= m;
+                self.eixo[1][n] /= m;
             }
         }
         // ruído de fundo bem baixo (vazamento geral das rodas) com teclas abaixadas
@@ -964,6 +1037,33 @@ mod tests {
     use super::*;
 
     const SR: f32 = 48_000.0;
+
+    #[test]
+    fn realismo_do_b3_segue_as_medidas() {
+        let mut o = KvOrgan::new(SR);
+        o.set_realismo(1.0);
+        o.rotary = false;
+        o.drive = 0.0;
+        o.drawbars = [0.0, 0.0, 8.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        o.note_on(64);
+        let (x, _) = render(&mut o, 48_000);
+        let agudo = |x: &[f32]| x.windows(3).map(|w| (w[0] - 2.0 * w[1] + w[2]).powi(2)).sum::<f32>();
+        // o clique ainda soa entre 5 e 10 ms (medido: 8 a 16 ms) e já acabou em 30 ms
+        let (c, fim) = (agudo(&x[240..480]), agudo(&x[1440..1680]));
+        assert!(c > fim * 2.0, "{c} {fim}");
+        // a roda Mi 1 vaza a uns -35 dB da nota (medido: -28 a -38)
+        let nivel = |f: f32| {
+            let (mut a, mut b) = (0f32, 0f32);
+            for (i, v) in x[9600..].iter().enumerate() {
+                let p = (f64::from(f) * f64::from(i as u32) / f64::from(SR)).fract() as f32 * TAU;
+                a += v * p.sin();
+                b += v * p.cos();
+            }
+            (a * a + b * b).sqrt()
+        };
+        let db = 20.0 * (nivel(wheel_freq(4) as f32) / nivel(wheel_freq(40) as f32)).log10();
+        assert!((-42.0..-28.0).contains(&db), "{db}");
+    }
 
     fn render(o: &mut KvOrgan, n: usize) -> (Vec<f32>, Vec<f32>) {
         let mut l = Vec::with_capacity(n);

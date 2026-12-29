@@ -84,6 +84,8 @@ struct Voice {
     bate: [f32; 4],
     ruido_lp: f32,
     ruido_a: f32,
+    /// volume da nota depois da saturação do captador (REALISMO; sem ele fica em 1)
+    vol: f32,
     /// sorteio do ruído desta nota (cada nota tem o seu: o som não depende do tamanho do bloco)
     rng: u32,
 }
@@ -96,6 +98,20 @@ fn noise(rng: &mut u32) -> f32 {
     *rng ^= *rng >> 17;
     *rng ^= *rng << 5;
     (*rng as f32 / u32::MAX as f32) * 2.0 - 1.0
+}
+
+/// Perda da corda com a frequência (REALISMO), medida num D6: ver `docs/realismo.md`.
+const PERDA: f32 = 7.0e-9;
+/// Metade da distância entre os dois captadores, em relação ao centro deles.
+const AFASTA: f32 = 0.03;
+
+/// Centro dos captadores, em fração da corda, por tecla (REALISMO). Medido num D6 pelos parciais
+/// que somem: o captador fica reto e a corda encurta, então ele anda para o meio dela no agudo.
+fn captador(tecla: f32) -> f32 {
+    const P: [(f32, f32); 6] = [(28.0, 0.182), (46.0, 0.19), (58.0, 0.218), (72.0, 0.252), (86.0, 0.333), (96.0, 0.335)];
+    let i = P.iter().rposition(|p| tecla >= p.0).unwrap_or(0).min(P.len() - 2);
+    let x = ((tecla - P[i].0) / (P[i + 1].0 - P[i].0)).clamp(0.0, 1.0);
+    P[i].1 + (P[i + 1].1 - P[i].1) * x
 }
 
 /// Dois passa-tudo iguais em série: atraso menor nos agudos, como na corda rígida.
@@ -228,7 +244,14 @@ impl KvClav {
         // filtro do laço: brilho cai do grave ao agudo; mais forte = mais brilho na excitação
         let cv = self.var;
         let lp_a = (0.07 + 0.3 * t - 0.1 * self.brightness + cv.escuro).clamp(0.01, 0.8);
-        let lp_a = if self.realismo > 0.0 { lp_a * 0.6 } else { lp_a };
+        let lp_a = if self.realismo > 0.0 {
+            // medido num D6: a queda de cada parcial depende da frequência dele, não da tecla. O
+            // filtro age uma vez por volta, então na nota aguda ele tem de ser mais fraco
+            let x = PERDA * sr * sr / f0 * 4f32.powf(0.5 - self.brightness);
+            ((1.0 + 2.0 * x - (1.0 + 4.0 * x).sqrt()) / (2.0 * x) + cv.escuro).clamp(0.002, 0.8)
+        } else {
+            lp_a
+        };
         // MUTE: a régua de feltro encurta o som e tira o brilho
         let mute = self.mute.clamp(0.0, 1.0);
         let lp_a = (lp_a + 0.45 * mute).min(0.92);
@@ -237,7 +260,7 @@ impl KvClav {
         let fl = total.floor().max(4.0);
         let (len, d) = if total - fl >= 0.5 { (fl as usize, total - fl) } else { (fl as usize - 1, total - fl + 1.0) };
         let frac_ap = (1.0 - d) / (1.0 + d);
-        let t60 = (6.0 * ((if self.realismo > 0.0 { 4.0 } else { 0.9f32 }) / 6.0).powf(t)) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute) * cv.sustenta;
+        let t60 = (if self.realismo > 0.0 { 8.0 * 0.3f32.powf(t) } else { 6.0 * (0.9f32 / 6.0).powf(t) }) * 2.5f32.powf((self.sustain - 0.5) * 2.0) * (1.0 - 0.93 * mute) * cv.sustenta;
         let g = 10f32.powf(-3.0 / (t60 * f0));
         let td = 0.05 * 3f32.powf((self.damper - 0.5) * 2.0);
         let g_damped = 10f32.powf(-3.0 / (td * f0));
@@ -258,8 +281,10 @@ impl KvClav {
         }
         buf[..len + 2].fill(0.0);
         let width = ((1.0 - 0.6 * v) * 0.18 + 0.02) * len as f32;
-        let (width, ex) = if self.realismo > 0.0 { (width.max(0.4 * sr / 1000.0), 2.3) } else { (width, 1.3) };
+        let (width, ex) = if self.realismo > 0.0 { ((0.035 + 0.12 * (1.0 - v).powf(1.5)) * (440.0 / f0).powf(0.3) * sr / 1000.0, 2.3) } else { (width, 1.3) };
         let pos = 0.12 * len as f32;
+        // a volta com REALISMO é uns 3 pontos mais curta que a reserva: a pancada não pode cair nesse pedaço
+        let pos = if self.realismo > 0.0 { pos.max(5.5 + 1.5 * width).min(0.6 * len as f32) } else { pos };
         for (i, b) in buf.iter_mut().enumerate().take(len) {
             let x = (i as f32 - pos) / width.max(1.0);
             *b = (-x * x).exp() * v.powf(ex) * 0.9;
@@ -268,9 +293,15 @@ impl KvClav {
         let mut rng = self.seed();
         let ruido = if self.realismo > 0.0 { 0.0075 * v } else { 0.05 };
         for b in buf.iter_mut().take(len) {
-            *b += noise(&mut rng) * ruido * v * (0.5 + self.brightness) * cv.ruido;
+            *b += noise(&mut rng) * ruido * if self.realismo > 0.0 { 0.35 } else { 1.0 } * v * (0.5 + self.brightness) * cv.ruido;
         }
-        let (pa, pb) = ((len as f32 * (0.07 * cv.cap_a)) as usize, (len as f32 * (0.16 * cv.cap_b)) as usize);
+        let (pa, pb) = if self.realismo > 0.0 {
+            let c = captador(kf);
+            let l = sr / f0;
+            ((l * c * (1.0 - AFASTA) * (0.5 + 0.5 * cv.cap_a)).round() as usize, (l * c * (1.0 + AFASTA) * (0.5 + 0.5 * cv.cap_b)).round() as usize)
+        } else {
+            ((len as f32 * (0.07 * cv.cap_a)) as usize, (len as f32 * (0.16 * cv.cap_b)) as usize)
+        };
         let nl = self.noise_level * cv.ruido;
         let mut nova = Voice::default();
         if self.realismo > 0.0 {
@@ -280,7 +311,7 @@ impl KvClav {
             }
             let w0 = TAU * f0 / sr;
             // corda grave encapada: mais rígida
-            let rig = -(0.42 - 0.3 * t) * r;
+            let rig = -(0.6 - 0.75 * t).max(0.02) * r;
             // atraso exato de um passa-tudo de 1 polo nesta nota, em amostras
             let pd_ap = |c: f32| ((w0.sin() * (1.0 - c * c)).atan2((1.0 + c * c) * w0.cos() + 2.0 * c)) / w0;
             let pd_lp = (lp_a * w0.sin()).atan2(1.0 - lp_a * w0.cos()) / w0;
@@ -341,6 +372,7 @@ impl KvClav {
             click_mul: (-1.0 / (0.002 * sr)).exp(),
             rng,
             b2,
+            vol: 1.0,
             ..nova
         };
         if self.realismo > 0.0 {
@@ -348,6 +380,8 @@ impl KvClav {
             vc.len = nova_len;
             vc.frac_ap = nova_ap;
             vc.g = nova_g;
+            // a pancada curta deixa o grave mais fraco: devolve o volume por tecla e por força de antes
+            vc.vol = 10f32.powf((11.0 - 0.136 * (kf - 28.0)) / 20.0) * v.powf(0.6);
         }
     }
 
@@ -448,7 +482,9 @@ impl KvClav {
                 v.buf[v.w] = if y.abs() < 1e-20 { 0.0 } else { y };
                 // captadores perto do cavalete: diferença entre dois pontos da corda
                 let at = |d: usize| v.buf[(v.w + blen - d.min(blen - 1)) % blen];
-                let a = y - at(v.pick_a);
+                // no REALISMO os dois leem a mesma corda parada, centrados no mesmo instante
+                let ce = if real > 0.0 { (v.pick_b - v.pick_a.min(v.pick_b)) / 2 } else { 0 };
+                let a = if real > 0.0 { at(ce) - at(ce + v.pick_a) } else { y - at(v.pick_a) };
                 let b = y - at(v.pick_b);
                 let mut o = match pickup {
                     0 => b,
@@ -465,7 +501,7 @@ impl KvClav {
                     let y2 = ap * if v.damping { v.g_damped } else { v.g2 };
                     v.b2[v.w2] = if y2.abs() < 1e-20 { 0.0 } else { y2 };
                     let at = |d: usize| v.b2[(v.w2 + blen - d.min(blen - 1)) % blen];
-                    let (a, b) = (y2 - at(v.pick_a), y2 - at(v.pick_b));
+                    let (a, b) = (at(ce) - at(ce + v.pick_a), y2 - at(v.pick_b));
                     o += match pickup {
                         0 => b,
                         1 => a * 1.6,
@@ -474,7 +510,7 @@ impl KvClav {
                     };
                     v.w2 = (v.w2 + 1) % blen;
                     // a corda anda perto do ímã: a volta de cima e a de baixo não são iguais
-                    o += 0.35 * real * o * o;
+                    o += 0.45 * real * o * o;
                     if v.bate[2] > 1e-6 {
                         v.bate[0] = (v.bate[0] + v.bate[1]).fract();
                         o += (TAU * v.bate[0]).sin() * v.bate[2];
@@ -492,7 +528,7 @@ impl KvClav {
                     v.click *= v.click_mul;
                 }
                 // captador magnético: leve saturação
-                *o_i += (o * drive).ftanh() / drive * 0.6;
+                *o_i += (o * drive).ftanh() / drive * 0.6 * v.vol;
                 // silêncio contado amostra a amostra: a voz desliga na mesma amostra com qualquer bloco
                 if y.abs() < 1e-5 && v.click < 1e-6 {
                     v.quiet += 1;
@@ -579,6 +615,48 @@ mod tests {
             c.note_off(key);
             render(&mut c, 48_000);
             assert_eq!(c.active_voices(), 0, "tecla {key} não parou");
+        }
+    }
+
+    #[test]
+    fn realismo_segue_as_medidas_do_d6() {
+        let nota = |key: u8| {
+            let mut c = KvClav::new(SR);
+            c.realismo = 1.0;
+            c.drive = 0.0;
+            c.note_on(key, 100);
+            render(&mut c, 48_000)
+        };
+        let f = |key: u8| 440.0 * 2f32.powf((f32::from(key) - 69.0) / 12.0);
+        // Sib 4: o captador fica a 1/4 da corda e o 4º parcial quase some (-34 dB na gravação)
+        let x = &nota(70)[2400..12_000];
+        let (p2, p4) = (mag(x, 2.0 * f(70)), mag(x, 4.0 * f(70)));
+        assert!(p4 < p2 * 0.15, "{p2} {p4}");
+        // Mi 6: a fundamental ainda soa depois de 0,8 s (T60 de 2 a 3 s; antes era 1 s)
+        let x = nota(88);
+        let (a, b) = (mag(&x[4800..9600], f(88)), mag(&x[38_400..43_200], f(88)));
+        assert!(b > a * 0.05, "{a} {b}");
+    }
+
+    #[test]
+    fn realismo_toca_em_todas_as_teclas_modelos_e_taxas() {
+        for sr in [44_100.0, 96_000.0] {
+            for v in &CLAV_VARIANTES {
+                let mut c = KvClav::new(sr);
+                c.realismo = 1.0;
+                c.set_variant(*v);
+                for key in (24u8..=108).step_by(3) {
+                    for (forca, mute, brilho) in [(127u8, 0.0, 1.0), (20, 1.0, 0.0)] {
+                        (c.mute, c.brightness) = (mute, brilho);
+                        c.note_on(key, forca);
+                        let x = render(&mut c, 2400);
+                        let pico = x.iter().fold(0f32, |a, v| a.max(v.abs()));
+                        assert!(pico.is_finite() && pico < 1.5 && pico > 1e-4, "{} {sr} tecla {key} força {forca}: {pico}", v.nome);
+                        c.note_off(key);
+                        render(&mut c, 9600);
+                    }
+                }
+            }
         }
     }
 

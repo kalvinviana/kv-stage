@@ -2,6 +2,17 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.64.0 (29/12/2026, PR #181): Clavinet e órgão B3 comparados com gravações reais
+- Tarefa 116, pedido do Kalvin de 29/12. Os dois motores tinham sido feitos pela física, sem gravação livre para comparar. Só valem as mudanças com o REALISMO ligado: com ele desligado, o som é o de antes, bit a bit.
+- **O som muda** no Clavinet e no B3 com o REALISMO ligado (o programa já abre no Cheio).
+- **Clavinet,** contra um Hohner D6 gravado (73 teclas): a posição dos captadores, a duração de cada harmônico, a pancada e o volume por tecla seguem a gravação. A diferença média de timbre caiu de 12,3 para 6,0 dB. A nota aguda dura uns 2 s em vez de 1 s (a gravação, 3 s).
+- **B3,** contra 13 notas de órgãos Hammond gravados: o clique da tecla dura uns 12 ms em vez de 4 e é mais macio, as rodas graves da mesma nota vazam a uns -35 dB, cada roda balança um pouco a cada volta do eixo e o 2º harmônico das rodas agudas segue o medido.
+- **Limites da medida:** a gravação do Clavinet tem uma força só, então a mudança de timbre com a força não foi conferida. As do órgão são de um Hammond sem modelo informado e de um M100, não de um B3 confirmado, e foram medidas nas prévias em mp3.
+- **Vox e Farfisa não mudam:** a única gravação livre do Vox que achei não pôde ser baixada, e do Farfisa não achei nenhuma (tarefa 161).
+- **CPU:** 0,3% a mais com o REALISMO desligado e 0,4% no Cheio, no cenário mais pesado.
+- **Ferramentas:** `kv-notas` grava notas secas do Clavinet e dos órgãos; `motor_x_gravacao.py` compara o Clavinet com a gravação. As fontes estão em `docs/creditos.md`.
+- **No PC:** só o motor (`kv_nord.dll`); nenhum parâmetro novo. Falta o Kalvin ouvir.
+
 ## Sem versão nova (28/12/2026, PR #175): a atualização do PC parava ao gerar o KVStage.exe
 - Achado no PC do Kalvin em 28/12, às 22:05: o Atualizar-Tudo parou em "o HISE nao preparou o codigo". O HISE recusava o `KVMotor.js`, na parte do EDITAR que importa um som `.syx` do synth, porque uma variável estava declarada de um jeito que ele só aceita em outro tipo de função.
 - O erro estava no principal desde a 0.43.0 (25/12). Nenhuma atualização feita depois dela conseguia gerar o `KVStage.exe`.
