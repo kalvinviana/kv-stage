@@ -4,7 +4,7 @@
 // tela PROGRAM: banco (inclusive os bancos N da pasta NORD) e programa
 inline function progSlots(b)
 {
-	if (b < 8) return 10;
+	if (b < 8 || fabBank(b) >= 0) return 10;
 	return Math.min(10, NORD_PROGS.length - (b - 8) * 10);
 }
 inline function openProgram(b, n)
@@ -156,8 +156,9 @@ inline function tlBanks()
 	rows.push(tlRow(0, "BANCOS DO KV", "", "", 0, "", false));
 	for (b = 0; b < bankCount(); b++)
 	{
-		if (b == 8) rows.push(tlRow(0, "PASTA NORD", "", "", 0, "", false));
-		rows.push(tlRow(1, "Banco " + bankName(b), tlCount(progSlots(b)), "", ["bank", b], "", b == bank));
+		if (fabBank(b) == 0) rows.push(tlRow(0, "FABRICA", "", "", 0, "", false));
+		else if (b == 8) rows.push(tlRow(0, "PASTA NORD", "", "", 0, "", false));
+		rows.push(tlRow(1, bankTitle(b), tlCount(progSlots(b)), "", ["bank", b], "", b == bank));
 	}
 	return rows;
 }
@@ -282,12 +283,18 @@ inline function tlFavRows(t)
 				b = 8 + Math.floor(ni / 10);
 				n = ni % 10;
 			}
+			else if (k.indexOf("K") == 0)
+			{
+				local fi = parseInt(k.substring(1, k.length)) - 1;
+				b = 8 + nordBanks() + Math.floor(fi / 10);
+				n = fi % 10;
+			}
 			else
 			{
 				b = BANKS.indexOf(k.substring(0, 1));
 				n = parseInt(k.substring(1, k.length)) - 1;
 			}
-			if (b >= 0 && b < bankCount() && n >= 0 && n < progSlots(b)) rows.push(tlProgRow(b, n, "Banco " + bankName(b)));
+			if (b >= 0 && b < bankCount() && n >= 0 && n < progSlots(b)) rows.push(tlProgRow(b, n, bankTitle(b)));
 		}
 		else if (t == "pno")
 		{
@@ -322,7 +329,7 @@ inline function tlTitle(key)
 {
 	local k = key[0];
 	if (k == "banks") return "Bancos";
-	if (k == "bank") return "Banco " + bankName(key[1]);
+	if (k == "bank") return bankTitle(key[1]);
 	if (k == "pnoCats") return LAYER.pno == 1 ? "Pianos (camada B)" : "Pianos";
 	if (k == "pnoCat") return key[1];
 	if (k == "grps") return key[1] == "syn" ? "Sons do synth" : "Sons do orgao";
@@ -344,7 +351,7 @@ inline function tlPool()
 	{
 		for (i = 0; i < bankCount(); i++)
 			for (n = 0; n < progSlots(i); n++)
-				if (i >= 8 || progFile(i, n).isFile()) P.push(tlProgRow(i, n, "Banco " + bankName(i)));
+				if (i >= 8 || progFile(i, n).isFile()) P.push(tlProgRow(i, n, bankTitle(i)));
 	}
 	else if (s == 1)
 	{

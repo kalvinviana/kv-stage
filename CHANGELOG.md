@@ -2,6 +2,17 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.65.0 (29/12/2026, PR #188): 200 programas de fábrica, com motores juntos e um banco por década
+- Pedidos do Kalvin de 29/12: "criar presets de todos modulos", "faça junçoes dos motores" e "se inspire dos anos 80 ate 2026".
+- **Bancos K1 a K20 na tela PROGRAM**, depois dos bancos da pasta NORD, com 10 programas cada. Juntos usam os 23 motores do synth e todos os pianos, órgãos, filtros e efeitos.
+- **Junções:** nos bancos K15 a K20, quase todos os programas somam de 2 a 5 motores. São um banco para os anos 80, 90, 2000, 2010 e 2020 a 2026, e um só de junções.
+- **Como abrem:** pela seta, pela lista, pela busca e pelos favoritos. A linha de baixo da tela diz o que ouvir ou mexer. Os bancos K não recebem gravação; o STORE copia o programa para A a H.
+- **Volume igualado pela medida:** 193 dos 200 ficam entre -13,5 e -10,5 LUFS no pico de 400 ms. Lista, medidas e uso em `docs/programas-de-fabrica.md`.
+- **Músicas de teste:** `tools/banda/decadas.py` toca uma música por década só com esses programas, com bateria gravada e batida de bateristas de verdade.
+- **Teste novo** `testar-fabrica.js`: dados, módulos usados, cada programa abrindo igual depois de qualquer outro, STORE, LOAD, favoritos, lista e busca.
+- Som dos motores, parâmetros e programas salvos não mudam. O motor não muda, então a CPU de quem não usa os bancos K é a mesma.
+- **No PC:** rodar o Atualizar-Tudo, que copia o script novo e gera o `KVStage.exe` (tarefa 165). Ninguém ouviu os programas ainda.
+
 ## 0.64.1 (29/12/2026, PR #187): a lista do visor fecha quando uma janela abre
 - Pedido do Kalvin de 29/12, com foto: a lista de pianos ficava aberta por cima do EDITAR do piano e cobria os efeitos.
 - **Causa:** a lista fica na frente de tudo para cobrir os textos do visor, e nada a fechava quando outra janela abria.

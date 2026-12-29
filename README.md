@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4, e também programas do Stage 3, Electro 6, Piano 4/5, Grand 2 e Wave 2. Uso pessoal.
 
-**Versão atual: 0.64.1** (29/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.65.0** (29/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -27,6 +27,8 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
   e sub de 1 ou 2 oitavas, no estilo do SH-101 da Roland) e VPM (fase variável
   com modelador, no estilo do MOD-7 do Korg Kronos). Todos
   estão explicados em [`docs/motores.md`](docs/motores.md).
+- **Programas de fábrica:** 200, nos bancos K1 a K20 da tela PROGRAM, para tocar todos os módulos. Seis bancos juntam motores,
+  com um para cada década, dos anos 80 a 2026 ([`docs/programas-de-fabrica.md`](docs/programas-de-fabrica.md)).
 - **Telas:** STAGE (o painel de tocar), EDITAR (ajustes finos de cada seção, com as escolhas em visor preto e o
   valor embaixo de cada knob) e BOUTIQUE (todos os ajustes
   do motor, em 7 abas; abre pelo botão ABRIR BOUTIQUE no rodapé do EDITAR).
@@ -79,6 +81,7 @@ Pronto:
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
 - [ ] Programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 com volumes, efeitos e órgão do próprio arquivo (0.63.0 e 0.63.1; timbres conferidos no PC em 29/12, falta ouvir; [`docs/format/outros-nord.md`](docs/format/outros-nord.md)); precisa reler a pasta NORD
+- [ ] 200 programas de fábrica nos bancos K1 a K20: todos os módulos, junções de motores e um banco por década, dos anos 80 a 2026 (0.65.0; [`docs/programas-de-fabrica.md`](docs/programas-de-fabrica.md))
 - [ ] Lista do visor (programas, pianos, synth e órgão) fechando ao abrir o EDITAR, o SETTINGS ou a BOUTIQUE (0.64.1)
 - [ ] EDITAR com seletores em visor preto, lista ao clicar no meio e régua MUTE no Clavinet (0.62.0)
 - [ ] Instrumento SH-101 no synth (motor VCO SUB) e os sons 101 Sub Bass, 101 Saw Lead, 101 PWM Sweep e 101 LFO Gate (0.59.0); precisa recompilar o nó
@@ -121,7 +124,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-72 tarefas pendentes (67 no PC, 5 esperando decisão sua, 0 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 32 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+73 tarefas pendentes (68 no PC, 5 esperando decisão sua, 0 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 32 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -141,6 +144,7 @@ Prioridade alta:
 - Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar (Testar no PC)
 - Código dividido em arquivos por assunto: gerar o KVStage.exe com o Atualizar-Tudo e abrir o programa, o EDITAR, a BOUTIQUE e o SETTINGS (Testar no PC)
 - Lista do visor aberta por cima do EDITAR: abrir a lista do piano, do synth, do órgão e da tela principal e tocar em EDITAR, SETTINGS e BOUTIQUE; a lista tem de fechar (Testar no PC)
+- Programas de fábrica (bancos K1 a K20): gerar o KVStage.exe, abrir os bancos pela seta e pela lista, ouvir e dizer quais ficam, quais mudam e quais saem (Testar no PC)
 
 <!-- pendencias:fim -->
 

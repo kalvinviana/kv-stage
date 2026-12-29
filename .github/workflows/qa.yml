@@ -44,6 +44,8 @@ jobs:
         run: node tools/qa/testar-teclado.js
       - name: IMPORTAR TUDO, STORE e SAVE PROG gravam cada programa
         run: node tools/qa/testar-programas.js
+      - name: Programas de fábrica (bancos K)
+        run: node tools/qa/testar-fabrica.js
       - name: Sons de fábrica do synth, instrumentos e EXPORTAR / IMPORTAR (.kvsyn)
         run: node tools/qa/testar-sons-synth.js
       - name: Nenhuma sombra ou brilho dos botões cortado

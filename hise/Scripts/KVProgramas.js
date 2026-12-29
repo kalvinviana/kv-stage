@@ -188,6 +188,7 @@ EditOrgan.setControlCallback(onEditButton);
 // Cada programa é um preset do HISE (pasta UserPresets): A01, A02 ... H10. O nome de cada um
 // (os timbres ligados na hora de gravar, ou o nome do programa Nord) fica em kvnord\programas-kv.json.
 // Os bancos N1, N2... são da pasta NORD e não recebem gravação (seriam apagados no próximo IMPORTAR TUDO).
+// Os bancos K1, K2... são de fábrica (KVPresets.js) e também não: o STORE copia o programa para A a H.
 const var BANKS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 // depois do H vêm os bancos N1, N2... com os programas Nord importados (IMPORTAR TUDO no
 // SETTINGS), 10 por banco, na ordem da pasta. Arquivos N0001.preset...; nomes em
@@ -202,8 +203,23 @@ inline function loadNordProgs()
 	if (isDefined(o) && isDefined(o.lista)) for (e in o.lista) NORD_PROGS.push(e);
 }
 loadNordProgs();
-inline function bankCount() { return 8 + Math.ceil(NORD_PROGS.length / 10); }
-inline function bankName(b) { return b < 8 ? BANKS[b] : "N" + fmtNum(b - 7, 0); }
+// por último vêm os bancos K1, K2... com os programas de fábrica (KVPresets.js)
+inline function nordBanks() { return Math.ceil(NORD_PROGS.length / 10); }
+inline function fabBank(b) { return b - 8 - nordBanks(); } // 0 = K1; negativo = não é de fábrica
+inline function bankCount() { return 8 + nordBanks() + fabCount(); }
+inline function bankName(b)
+{
+	if (b < 8) return BANKS[b];
+	local k = fabBank(b);
+	return k >= 0 ? "K" + fmtNum(k + 1, 0) : "N" + fmtNum(b - 7, 0);
+}
+// "Banco A", "Banco N3" ou "K1 PIANOS"
+inline function bankTitle(b)
+{
+	local k = fabBank(b);
+	local t = bankName(b);
+	return k >= 0 ? t + " " + KV_FAB[k].nome : "Banco " + t;
+}
 inline function nordProgNum(i)
 {
 	local t = fmtNum(i + 1, 0);
@@ -227,15 +243,21 @@ inline function loadProgNames()
 }
 loadProgNames();
 
-inline function progName(b, n) { return b < 8 ? BANKS[b] + (n < 9 ? "0" : "") + fmtNum(n + 1, 0) : nordProgNum((b - 8) * 10 + n); }
-inline function progFile(b, n)
+inline function progName(b, n)
 {
-	return FileSystem.getFolder(FileSystem.UserPresets).getChildFile(progName(b, n) + ".preset");
+	if (b < 8) return BANKS[b] + (n < 9 ? "0" : "") + fmtNum(n + 1, 0);
+	local num = nordProgNum((b - 8) * 10 + n);
+	if (fabBank(b) < 0) return num;
+	num = nordProgNum(fabBank(b) * 10 + n);
+	return "K" + num.substring(1, num.length); // K0001...
 }
+inline function presetFile(nome) { return FileSystem.getFolder(FileSystem.UserPresets).getChildFile(nome + ".preset"); }
+inline function progFile(b, n) { return presetFile(progName(b, n)); }
 // o que aparece na linha 2: "A03 Royal Grand + Pad", "A04 (vazio)" ou o nome do programa Nord
 inline function progLabel(b, n)
 {
 	local ni = (b - 8) * 10 + n;
+	if (fabBank(b) >= 0) return KV_FAB[fabBank(b)].progs[n].nome;
 	if (b >= 8 && ni < NORD_PROGS.length) return NORD_PROGS[ni].nome;
 	local k = progName(b, n);
 	if (!progFile(b, n).isFile()) return k + " (vazio)";
@@ -253,7 +275,7 @@ inline function progAutoName()
 }
 inline function showProgram(msg)
 {
-	kvTela("Screen_1_L1", "<  Banco " + bankName(bank) + "  >");
+	kvTela("Screen_1_L1", "<  " + bankTitle(bank) + "  >");
 	local n = PST.mode == "store" ? PST.dest : program;
 	local t = "- -";
 	if (PST.mode == "store" && n < 0) t = "escolha 1 a 10";
@@ -264,7 +286,8 @@ inline function showProgram(msg)
 	for (i = 0; i < 10; i++) Content.getComponent(PROG_LED[i]).setValue(i == n ? 1 : 0);
 }
 HOOK.progMsg = function(msg) { showProgram(msg); };
-inline function progNoStore() { showProgram("Banco " + bankName(bank) + " é da pasta NORD: grave em A a H"); }
+inline function bankSoLe() { return "Banco " + bankName(bank) + (fabBank(bank) >= 0 ? " é de fábrica" : " é da pasta NORD") + ": grave em A a H"; }
+inline function progNoStore() { showProgram(bankSoLe()); }
 inline function storeStart(name)
 {
 	PST.mode = "store";
@@ -355,6 +378,12 @@ inline function nordProgAoVivo(b, n)
 inline function progOpen(n)
 {
 	program = n;
+	if (fabBank(bank) >= 0)
+	{
+		fabAplica(fabBank(bank), n);
+		showProgram(KV_FAB[fabBank(bank)].progs[n].u);
+		return;
+	}
 	local f = progFile(bank, n);
 	if (f.isFile())
 	{
@@ -387,7 +416,7 @@ inline function progBank(dir)
 	{
 		PST.dest = -1;
 		program = -1;
-		showProgram(bank >= 8 ? "Banco " + bankName(bank) + " é da pasta NORD: grave em A a H" : "GRAVAR: escolha o número (NO cancela)");
+		showProgram(bank >= 8 ? bankSoLe() : "GRAVAR: escolha o número (NO cancela)");
 	}
 	else
 	{
@@ -422,7 +451,8 @@ inline function onProgramCmd(component, value)
 	else if (id == "Btn_LOAD_1")
 	{
 		if (PST.mode != "") progCancel("");
-		if (program >= 0 && progFile(bank, program).isFile())
+		if (program >= 0 && fabBank(bank) >= 0) progOpen(program);
+		else if (program >= 0 && progFile(bank, program).isFile())
 		{
 			Engine.loadUserPreset(progFile(bank, program));
 			showProgram("mudanças desfeitas");

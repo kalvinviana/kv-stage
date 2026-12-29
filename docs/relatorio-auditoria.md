@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.64.1 (29/12/2026, PR #187): a lista do visor fecha quando uma janela abre |
+| Versão | 0.65.0 (29/12/2026, PR #188): 200 programas de fábrica, com motores juntos e um banco por década |
 | Último teste no PC | 29/12/2026, motor da 0.63.0 (kv-nord-info, build 548), kv-nord-info nos 6 pacotes da pasta NORD que não são de Stage: 83 de 83 programas do Electro 6, Piano 4, Piano 5 e Grand 2 lidos e 256 de 256 timbres iguais; Wave 2: 0 de 25, corrigido na 0.63.1. Só leitura, ninguém ouviu |
 | Itens da auditoria em aberto | 32 (2 de 11 achados, 20 de 46 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 72, 16 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 18:47 (versão 0.64.1) |
+| Tarefas pendentes | 73, 17 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 29/12/2026 às 19:15 (versão 0.65.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.65.0 | 29/12/2026 | #188 | — | — | 200 programas de fábrica, com motores juntos e um banco por década |
 | 0.64.1 | 29/12/2026 | #187 | — | — | a lista do visor fecha quando uma janela abre |
 | sem versão | 29/12/2026 | #186 | — | — | a gravação livre do Vox não serve de referência |
 | sem versão | 29/12/2026 | #183 | — | — | código dividido em arquivos por assunto |
@@ -561,7 +562,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 14. Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar (Testar no PC, tarefa 161)
 15. Código dividido em arquivos por assunto: gerar o KVStage.exe com o Atualizar-Tudo e abrir o programa, o EDITAR, a BOUTIQUE e o SETTINGS (Testar no PC, tarefa 163)
 16. Lista do visor aberta por cima do EDITAR: abrir a lista do piano, do synth, do órgão e da tela principal e tocar em EDITAR, SETTINGS e BOUTIQUE; a lista tem de fechar (Testar no PC, tarefa 164)
-17. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+17. Programas de fábrica (bancos K1 a K20): gerar o KVStage.exe, abrir os bancos pela seta e pela lista, ouvir e dizer quais ficam, quais mudam e quais saem (Testar no PC, tarefa 165)
+18. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

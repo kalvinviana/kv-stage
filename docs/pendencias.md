@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 29/12/2026 às 18:47 (versão 0.64.1). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 19:15 (versão 0.65.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**72 pendentes.**
+**73 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (67)
+## No PC: tocar, ouvir e atualizar (68)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -26,6 +26,7 @@ Planilha: Atualizada em 29/12/2026 às 18:47 (versão 0.64.1). A aba 'O que falt
 | 161 | Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar | Alta | Testar no PC | 7 Performance e integração | PR #182 · 0.61.5 | 29/12: defeito antigo achado na medida do Clavinet e do B3. Um teste automático repete o caso. Precisa atualizar o motor (sem parâmetro novo). |
 | 163 | Código dividido em arquivos por assunto: gerar o KVStage.exe com o Atualizar-Tudo e abrir o programa, o EDITAR, a BOUTIQUE e o SETTINGS | Alta | Testar no PC | 7 Performance e integração | PR #183 | 29/12, pedido do Kalvin ("Revisar o código deixar estruturado organizado"). Nada muda no som nem nas telas. O simulador passou; falta o HISE de verdade ler os arquivos novos. |
 | 164 | Lista do visor aberta por cima do EDITAR: abrir a lista do piano, do synth, do órgão e da tela principal e tocar em EDITAR, SETTINGS e BOUTIQUE; a lista tem de fechar | Alta | Testar no PC | 7 Performance e integração | PR #187 · 0.64.1 | 29/12, pedido do Kalvin com foto ("corrigir isso em todos os modulos"). Corrigido nos scripts, com teste automático das 32 combinações. Precisa gerar o KVStage.exe. |
+| 165 | Programas de fábrica (bancos K1 a K20): gerar o KVStage.exe, abrir os bancos pela seta e pela lista, ouvir e dizer quais ficam, quais mudam e quais saem | Alta | Testar no PC | 7 Performance e integração | PR #188 · 0.65.0 | 29/12, pedidos do Kalvin ("criar presets de todos modulos", "faça junçoes dos motores", "se inspire dos anos 80 ate 2026"). 200 programas, volume igualado por medida, teste automático. Ninguém ouviu ainda. Medir a CPU dos mais pesados (K20 Corda e Vidro). Só scripts: não precisa recompilar o nó. |
 | 104 | Ouvir a FLAUTA e o METAL do motor FÍSICO: tocam a nota certa, com o REALISMO ligado ou desligado | Média | Testar no PC | 4 Motores de síntese | PR #99, #172 · 0.32.0, 0.61.1 | 22/12: a FLAUTA oscilava perto de 24 kHz e só tocava a nota com o REALISMO. 28/12: toca a nota sempre, também com pouca força (do Dó 4 ao Sol 6, até 15 cents de erro no teste automático), e o METAL deixou de desafinar do Lá 3 para cima. O preset Emulator Flute usa a FLAUTA. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
 | 116 | Medir o Clavinet e o B3 em gravações reais; ouvir os dois com o REALISMO ligado | Média | Testar no PC | 4 Motores de síntese | PR #181 · 0.64.0 | 29/12: Clavinet comparado com um Hohner D6 gravado (73 teclas; diferença de timbre de 12,3 para 6,0 dB) e B3 com 13 notas de órgãos Hammond (clique, vazamento, balanço das rodas e 2º harmônico). Com o REALISMO desligado o som é o de antes. Ninguém ouviu ainda. Só o motor muda, sem parâmetro novo. Vox e Farfisa ficaram na tarefa 162. Órgãos de tubos já saem de gravações desde 22/12 (VSCO 2, CC0). |
