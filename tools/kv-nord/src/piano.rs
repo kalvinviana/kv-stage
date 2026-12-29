@@ -626,13 +626,11 @@ impl Bank {
                 continue;
             }
             let locc64 = num("locc64", 0.0);
-            let hicc64 = num("hicc64", 127.0);
             let kind = if trigger.starts_with("release") {
                 KIND_RELEASE
             } else if locc64 >= 64.0 {
                 KIND_DAMPER
             } else {
-                let _ = hicc64;
                 KIND_NORMAL
             };
             let modo = get("loop_mode").or(get("loopmode")).map(str::to_lowercase);
@@ -1326,8 +1324,8 @@ impl KvPiano {
     }
 
     /// Devolve um banco que o synth largou: é liberado fora da thread de áudio.
-    pub fn recycle(&self, bank: Arc<Bank>) {
-        let _ = self.jobs.try_send(Job::Drop(bank));
+    pub fn recycle(&mut self, bank: Arc<Bank>) {
+        self.solta(bank);
     }
 
     pub fn current_loaded(&self) -> bool {

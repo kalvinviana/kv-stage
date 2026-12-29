@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 29/12/2026 às 09:00 (versão 0.61.2). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 09:18 (versão 0.61.4). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**67 pendentes.**
+**68 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (59)
+## No PC: tocar, ouvir e atualizar (60)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -22,6 +22,7 @@ Planilha: Atualizada em 29/12/2026 às 09:00 (versão 0.61.2). A aba 'O que falt
 | 106 | Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor | Alta | Testar no PC | 6 Instrumentos | PR #97 · 0.31.0 | Pedido do Kalvin de 22/12: os motores soam baixo com os faders no máximo. Reforço de 0 a +12 dB depois do MASTER, igual para todos os programas. Recompilar o nó do HISE e exportar o .exe. Medidas em docs/volume-motores.md. |
 | 134 | Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE | Alta | Testar no PC | 7 Performance e integração | PR #125 · 0.36.2 | 22/12: os 936 programas importados e os A01 a A03 não estavam no disco. O HISE gravava com atraso e fora da pasta. O que foi gravado antes pelo .exe se perdeu e precisa ser feito de novo. 23/12: no PC (0.37.0) os bancos N abrem do catálogo, e o STORE gravou H09 e H10 na pasta certa. Falta importar tudo de novo. |
 | 159 | Atualização do PC: o HISE parava ao preparar o KVStage.exe (script do importar .syx do EDITAR). Rodar o Atualizar-Tudo de novo | Alta | Testar no PC | 7 Performance e integração | PR #175 | 28/12: parou às 22:05 no PC do Kalvin, "Cannot define local variables outside of inline functions". O erro estava no principal desde a 0.43.0. O hise-check acusa em todo PR. |
+| 160 | PANIC com o pedal no fundo: tem de calar qualquer piano na hora. KB HOLD do arpejo: depois de repetir notas com o pedal, um acorde novo troca o antigo | Alta | Testar no PC | 7 Performance e integração | PR #176 · 0.61.4 | 29/12, pedido do Kalvin ("Revisar o código deixar estruturado organizado"). Defeitos achados na revisão do motor, com um teste automático para cada um. O som das notas não muda. Precisa atualizar o motor (sem parâmetro novo). |
 | 104 | Ouvir a FLAUTA e o METAL do motor FÍSICO: tocam a nota certa, com o REALISMO ligado ou desligado | Média | Testar no PC | 4 Motores de síntese | PR #99, #172 · 0.32.0, 0.61.1 | 22/12: a FLAUTA oscilava perto de 24 kHz e só tocava a nota com o REALISMO. 28/12: toca a nota sempre, também com pouca força (do Dó 4 ao Sol 6, até 15 cents de erro no teste automático), e o METAL deixou de desafinar do Lá 3 para cima. O preset Emulator Flute usa a FLAUTA. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
 | 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. |
