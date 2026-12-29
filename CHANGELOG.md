@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.61.4 (29/12/2026, PR #176): revisão do código do motor
+- Pedido do Kalvin (29/12): "Revisar o código deixar estruturado organizado". Esta parte corrige os defeitos achados na leitura do motor; a divisão dos arquivos grandes vem em outro PR, sem mudar nada do som.
+- **PANIC com o pedal no fundo:** os 12 pianos calculados continuavam soando até acabar sozinhos. Agora o PANIC (também o que chega do teclado, CC 120 e 123) levanta o pedal de sustain e o sostenuto antes de soltar as notas. O pedal volta a valer quando for pisado de novo.
+- **KB HOLD do arpejo:** repetir uma nota com o pedal no fundo deixava o synth contando uma tecla a mais, e daí em diante um acorde novo se somava ao antigo em vez de trocar. Agora cada tecla conta uma vez só.
+- **Achados lendo, sem ter acontecido em teste:** um piano grande podia ser apagado da memória na hora do áudio, com a fila cheia; as gravações dos pianos elétricos não eram cortadas depois de um erro do motor; e um erro ao ler um `.syx` agora vai para o diário, como nos outros pedidos.
+- **Limpeza:** uma função repetida no órgão, uma conta que não fazia nada no FM e comentários que estavam em cima da função errada.
+- **O som muda** só no PANIC: dos 4176 cenários do `kv-golden`, 4174 saem iguais bit a bit e mudam os 2 que mandam CC 120 e CC 123 com o pedal pisado. A CPU, os parâmetros, as telas e os programas salvos não mudam.
+- **No PC:** atualizar o motor (sem parâmetro novo). Tocar um piano calculado com o pedal pisado e apertar PANIC: tem de calar na hora.
+
 ## Sem versão nova (28/12/2026, PR #175): a atualização do PC parava ao gerar o KVStage.exe
 - Achado no PC do Kalvin em 28/12, às 22:05: o Atualizar-Tudo parou em "o HISE nao preparou o codigo". O HISE recusava o `KVMotor.js`, na parte do EDITAR que importa um som `.syx` do synth, porque uma variável estava declarada de um jeito que ele só aceita em outro tipo de função.
 - O erro estava no principal desde a 0.43.0 (25/12). Nenhuma atualização feita depois dela conseguia gerar o `KVStage.exe`.

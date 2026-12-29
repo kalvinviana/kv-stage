@@ -462,7 +462,7 @@ pub unsafe extern "C" fn kve_load_piano(e: *const engine::KvEngine, path: *const
             if s.starts_with("SCAN|SYX|") || s.starts_with("SCAN|JUNO|") || s.starts_with("SCAN|DX7|") {
                 let dir = paths::kvnord();
                 let shared = e.shared.clone();
-                std::thread::spawn(move || syx::pedido(&s, &dir, Some(&shared.fm_bank)));
+                std::thread::spawn(move || guard::run("SYX", (), || syx::pedido(&s, &dir, Some(&shared.fm_bank))));
                 return;
             }
             if s.starts_with("SCAN|") {
