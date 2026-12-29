@@ -10,7 +10,7 @@ const SCR = process.argv[2] || path.join(__dirname, '../../hise/Scripts');
 // o que o HISE oferece aos scripts; um nome fora daqui e que nenhum script define é erro de digitação
 const DO_HISE = ['Content', 'Engine', 'Synth', 'Settings', 'FileSystem', 'Message', 'Console', 'Colours', 'Buffer', 'isDefined', 'include'];
 // cada grupo é um script só para o HISE (os includes entram no mesmo espaço de nomes)
-const GRUPOS = [['KVInterface.js', 'KVParams.js', 'KVMotor.js', 'KVBoutique.js']];
+const GRUPOS = [require('./ordem-scripts')(SCR)];
 const REGRAS = ['no-undef', 'no-dupe-keys', 'no-dupe-args', 'no-dupe-else-if', 'no-duplicate-case', 'no-unreachable', 'no-self-assign',
   'no-self-compare', 'no-func-assign', 'valid-typeof', 'no-cond-assign', 'no-sparse-arrays', 'use-isnan', 'no-unsafe-negation', 'no-constant-condition'];
 
@@ -100,7 +100,7 @@ const comum = (s) => s.replace(/\binline function\b/g, 'function').replace(/\bco
   .replace(/\bfor\s*\((\w+) = /g, 'for (var $1 = ');
 
 const esquecidos = fs.readdirSync(SCR).filter((f) => f.endsWith('.js') && !GRUPOS.flat().includes(f));
-let erros = esquecidos.map((f) => `${f}: script novo, ponha em GRUPOS no tools/qa/analisar-scripts.js`);
+let erros = esquecidos.map((f) => `${f}: nenhum script inclui este arquivo (include no Interface.js)`);
 const globais = Object.fromEntries(DO_HISE.map((n) => [n, 'readonly']));
 for (const grupo of GRUPOS) {
   let tudo = '';

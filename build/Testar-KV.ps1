@@ -436,11 +436,12 @@ try {
         }
     }
     $exe = Join-Path $KV 'Binaries\Compiled\App\KVStage.exe'
-    $js = Join-Path $KV 'Scripts\KVMotor.js'
+    # o script mais novo da pasta (as telas sao varios arquivos)
+    $js = @(Get-ChildItem -File (Join-Path $KV 'Scripts') -Filter '*.js' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | ForEach-Object { $_.FullName }) | Select-Object -Last 1
     if (Test-Path $exe) {
         $dExe = (Get-Item $exe).LastWriteTime
         Info "KVStage.exe de $($dExe.ToString('dd/MM/yyyy HH:mm'))"
-        if ((Test-Path $js) -and (Get-Item $js).LastWriteTime -gt $dExe.AddMinutes(1)) {
+        if ($js -and (Get-Item $js).LastWriteTime -gt $dExe.AddMinutes(1)) {
             $dJs = (Get-Item $js).LastWriteTime
             Nota 'ATENCAO' "os scripts sao de $($dJs.ToString('dd/MM/yyyy HH:mm')), mais novos que o KVStage.exe. Se o SETTINGS do programa nao mostra a versao de agora, gere o .exe de novo no HISE: Export > Compile DSP networks as dll, salve, feche e abra o HISE, e Export > Export as Standalone Application."
         } else {
