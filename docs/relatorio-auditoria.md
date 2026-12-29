@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.61.1 (28/12/2026, PR #172): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
+| Versão | 0.62.0 (29/12/2026, PR #177): EDITAR com seletores em visor preto |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 43 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 68, 12 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 22:28 (versão 0.61.1) |
+| Planilha | Atualizada em 29/12/2026 às 08:33 (versão 0.62.0) |
 
 <!-- situacao:fim -->
 
@@ -35,7 +35,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Decisões do Kalvin | 5 | 12 | 42% |
 | **Total** | **43** | **72** | **60%** |
 
-Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, P1, P2). Com eles aprovados, o total vai a 75%.
+Esperando só o teste no PC: 12 (6.11, 6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, P1, P2). Com eles aprovados, o total vai a 76%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,7 +107,8 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| sem versão | 28/12/2026 | #175 | — | — | a atualização do PC parava ao gerar o KVStage.exe |
+| 0.62.0 | 29/12/2026 | #177 | — | — | EDITAR com seletores em visor preto |
+| sem versão | 28/12/2026 | #175 | 18cd00d | — | a atualização do PC parava ao gerar o KVStage.exe |
 | sem versão | 28/12/2026 | #174 | f4a2cf5 | — | manutenção, oitava rodada |
 | sem versão | 28/12/2026 | #173 | 45d61af | — | curva de força do teclado conferida |
 | sem versão | 28/12/2026 | #171 | 5a94a3a | — | documentos e planilha no estado atual (0.61.0) |
@@ -446,7 +447,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | **Em parte** | — | Feita na nuvem: kv-bench ficha, resultado em docs/cpu-ficha.md. Falta rodar no PC (uns 30 min) |
 | 6.9 | Versão gravada dentro do preset | — | **Feito** | 0.18.8 | Cada programa guarda a versão que o gravou e avisa ao abrir um de versão mais nova. Falta conferir no PC |
 | 6.10 | Registrar as decisões e o atraso de cada seção em docs/decisoes.md | Decisões da seção 9 | **Em parte** | — | CPU, atrasos e onde ficam a fita e o trafo já estão no docs/decisoes.md (PR #68). As decisões da seção 9 entram quando forem tomadas |
-| 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | **A fazer** (tarefa 23) | — | — |
+| 6.11 | Visual do EDITAR (seletores e visor preto) | PR #177 | **Testar no PC** (tarefa 23) | 0.62.0 | 29/12: esboço aprovado pelo Kalvin; o som não muda |
 | 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | **Testar no PC** (tarefa 84) | 0.27.0 | Igual ao esboço 3 (KVBoutique.js); desde a 0.29.0 se ajusta à janela |
 | 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | **A fazer** (tarefa 22) | — | — |
 | 6.14 | Direção e oitavas do arpejo e afinação fina do .ns4p | 2 ou 3 arquivos .ns4p | **Testar no PC** (tarefa 20) | — | — |
