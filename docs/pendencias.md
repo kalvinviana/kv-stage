@@ -2,7 +2,7 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 29/12/2026 às 16:01 (versão 0.64.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 18:35 (versão 0.64.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **71 pendentes.**
 
@@ -81,7 +81,7 @@ Planilha: Atualizada em 29/12/2026 às 16:01 (versão 0.64.0). A aba 'O que falt
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
-| 162 | Medir o Vox Continental e o Farfisa em gravações reais | Média | Aguardando você | 4 Motores de síntese | main 0.32.0 | 29/12: o Vox tem uma gravação livre no Wikimedia Commons (Vox_Continental.ogg), mas o site recusa o download da nuvem: o Kalvin baixa e manda na conversa. Farfisa: nenhuma gravação livre achada; serve uma feita por quem tem o órgão e autorize o uso. Os VSTs não servem: os gravados têm licença que não permite criar outro instrumento (lida a da Native Instruments) e os calculados são imitações. |
+| 162 | Medir o Vox Continental e o Farfisa em gravações reais | Média | Aguardando você | 4 Motores de síntese | PR #186 | 29/12: a única gravação livre do Vox achada (Vox_Continental.ogg, Wikimedia Commons) foi baixada pelo PC e medida. Não serve: 15 notas afinadas com erro de até 0,03 cent e fase parada por 24 s, sinal de instrumento digital, não dos 12 osciladores analógicos. O motor ficou como estava. Farfisa: nenhuma gravação livre achada. Para seguir, falta uma gravação de quem tem um dos órgãos e autorize o uso. Os VSTs não servem: os gravados têm licença que não permite criar outro instrumento (lida a da Native Instruments) e os calculados são imitações. |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
