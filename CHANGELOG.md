@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (29/12/2026, PR #186): a gravação livre do Vox não serve de referência
+- Tarefa 162. O Kalvin liberou o download da gravação do Wikimedia Commons, que o site recusava para a nuvem. Antes de ajustar o motor, a gravação foi conferida.
+- **Resultado:** as 15 notas medidas seguem o temperamento igual com erro de até 0,03 cent, e a fase delas não anda em 24 s. Um Vox Continental dos anos 60 tem 12 osciladores analógicos, que variam sozinhos bem mais que isso. O som parece vir de um instrumento digital, embora a página diga que é um Vox original.
+- **O motor não muda:** copiar essa gravação seria copiar uma imitação. O Vox e o Farfisa continuam pela física do instrumento.
+- **Hammond conferido do mesmo jeito:** nas gravações usadas no B3 (0.64.0) os harmônicos fogem do temperamento por alguns cents, cada um para um lado. Não há sinal de relógio digital.
+- **Regra nova em `docs/realismo.md`:** conferir a afinação e a fase de uma gravação antes de usá-la.
+- Só documentos: som, CPU, telas e programas salvos são os mesmos.
+
 ## Sem versão nova (29/12/2026, PR #183): código dividido em arquivos por assunto
 - Pedido do Kalvin (29/12): "Revisar o código deixar estruturado organizado". Só muda o lugar do código: motor, som, CPU, parâmetros, telas e programas salvos são os da 0.64.0.
 - **Motor:** os 7 maiores arquivos viraram um arquivo principal e uma pasta de partes. O `engine.rs` foi de 5456 linhas para 443, o `synth.rs` de 4317 para 1552 e o `nordlib.rs` de 2218 para 110.

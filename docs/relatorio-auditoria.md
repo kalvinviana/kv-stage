@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 29/12/2026, motor da 0.63.0 (kv-nord-info, build 548), kv-nord-info nos 6 pacotes da pasta NORD que não são de Stage: 83 de 83 programas do Electro 6, Piano 4, Piano 5 e Grand 2 lidos e 256 de 256 timbres iguais; Wave 2: 0 de 25, corrigido na 0.63.1. Só leitura, ninguém ouviu |
 | Itens da auditoria em aberto | 31 (2 de 11 achados, 19 de 45 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 71, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 16:01 (versão 0.64.0) |
+| Planilha | Atualizada em 29/12/2026 às 18:35 (versão 0.64.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 29/12/2026 | #186 | — | — | a gravação livre do Vox não serve de referência |
 | sem versão | 29/12/2026 | #183 | — | — | código dividido em arquivos por assunto |
 | 0.64.0 | 29/12/2026 | #181 | — | — | Clavinet e órgão B3 comparados com gravações reais |
 | 0.63.1 | 29/12/2026 | #184 | — | — | programas do Wave 2 lidos certo |

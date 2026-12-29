@@ -67,7 +67,12 @@ O passo de 0,375 dB do `att` saiu do 2º harmônico do Rhodes, que cresce com a 
 
 ## O que falta
 
-- Vox e Farfisa seguem a física do instrumento, sem gravação para comparar (tarefa 162).
+- Vox e Farfisa seguem a física do instrumento, sem gravação para comparar (tarefa 162). A única gravação livre do Vox
+  achada ([Vox_Continental.ogg](https://commons.wikimedia.org/wiki/File:Vox_Continental.ogg), de Ritchie333,
+  CC BY-SA 4.0) foi medida em 29/12/2026 e descartada: 15 notas no temperamento igual com erro de até 0,03 cent e fase
+  parada por 24 s, o que 12 osciladores analógicos não fazem. Parece um instrumento digital.
+- Antes de usar uma gravação nova como referência: medir a afinação de cada nota e comparar a fase com um relógio exato
+  ao longo da gravação. Se nada varia, o som é digital e não serve para medir um instrumento analógico.
 - As chaves do Clavinet (captadores, tom, mute) não agem na gravação.
 - As cópias da RESSÍNTESE custam caro; se pesar no PC, usar o REALISMO Médio não adianta (o custo é o mesmo): desligar.
 - Mais adiante: comparar os motores com VSTs externos no PC, com a mesma frase MIDI e o mesmo volume (tarefa 117).
