@@ -71,6 +71,7 @@ node tools/qa/testar-botoes.js organ     # só as telas com "organ" no nome
 node tools/qa/testar-aovivo.js           # luzes do STAGE e visores da BOUTIQUE, com um motor de mentira
 node tools/qa/testar-sobreposicao.js     # nada do STAGE por cima do EDITAR, do SETTINGS, da BOUTIQUE nem das listas, com tudo tocando
 node tools/qa/testar-programas.js        # IMPORTAR TUDO, STORE e SAVE PROG gravam, e cada programa abre com os seus timbres
+node tools/qa/testar-fabrica.js         # os programas de fábrica (bancos K): dados, módulos usados, abrir, STORE, lista e busca
 node tools/qa/testar-abertura.js         # abre no SETTINGS, otimiza o PC e mostra o que pesa
 node tools/qa/testar-teclado.js          # curvas de força do SEU TECLADO: tabela, listas e volta ao abrir
 python3 tools/qa/sombras.py              # sombras e brilhos dos botões cortados (numpy e pillow)

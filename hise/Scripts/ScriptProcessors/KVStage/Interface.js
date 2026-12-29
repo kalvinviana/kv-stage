@@ -5,6 +5,7 @@ include("KVNord.js");
 include("KVEditar.js");
 include("KVEditarSynth.js");
 include("KVEditarPagina.js");
+include("KVPresets.js");
 include("KVProgramas.js");
 include("KVListas.js");
 include("KVTeclado.js");

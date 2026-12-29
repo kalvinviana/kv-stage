@@ -489,12 +489,12 @@ ImportTimer.setTimerCallback(function()
 		program = 0;
 		if (progFile(8, 0).isFile()) Engine.loadUserPreset(progFile(8, 0));
 		if (NORD_IMPORT.falhas > 0) showProgram(fmtNum(NORD_IMPORT.falhas, 0) + " de " + fmtNum(lista.length, 0) + " programas NAO foram gravados: confira o disco");
-		else showProgram(fmtNum(lista.length, 0) + " programas Nord importados (bancos N1-N" + fmtNum(bankCount() - 8, 0) + ")");
+		else showProgram(fmtNum(lista.length, 0) + " programas Nord importados (bancos N1-N" + fmtNum(nordBanks(), 0) + ")");
 		SettingsPanel.repaint();
 		return;
 	}
 	applyNordProgram(CAT.programas[ni], false);
-	if (!presetGrava(progFile(8 + Math.floor(ni / 10), ni % 10))) NORD_IMPORT.falhas += 1;
+	if (!presetGrava(presetFile(nordProgNum(ni)))) NORD_IMPORT.falhas += 1;
 	NORD_IMPORT.i = ni + 1;
 	kvTela("Screen_1_L6", "Importando " + fmtNum(ni + 1, 0) + " / " + fmtNum(CAT.programas.length, 0));
 });

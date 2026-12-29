@@ -1,0 +1,221 @@
+# banco | nome da linha 1
+## PIANOS
+Cauda de Concerto; pno PianoModel=8 PianoMicPos=1 PianoResonance=0.6 hall:0.2; cauda aberta, ouvida da plateia
+Cauda Intima; pno PianoModel=8 PianoLid=0.35 PianoTimbre=0 PianoWarmth=0.7 room:0.16; tampa quase fechada, toque leve
+Cauda Pop; pno PianoModel=8 PianoTimbre=2 PianoMicPos=2 PianoDynComp=2 comp:0.35 stage:0.14; brilhante e firme, corta na banda
+Cauda Barroca; pno PianoModel=8 PianoTemper=1 PianoMicPos=1 PianoLid=0.7 hall:0.24; afinacao Werckmeister III
+Armario da Sala; pno PianoModel=9 room:0.15; piano de armario de casa
+Armario Velho; pno PianoModel=9 PianoAge=0.85 PianoPedalNoise=0.9 PianoReleaseNoise=0.8 fita:2 room:0.18; gasto, com barulho de tecla e fita
+Armario Feltro; pno PianoModel=9 PianoTimbre=0 PianoMicPos=2 PianoWarmth=0.85 PianoReleaseNoise=0.9 PianoTouch=0 hall:0.22; toque bem de leve: feltro perto das cordas
+Honky Tonk; pno PianoModel=9 PianoUnison=3 PianoAge=0.6 PianoTimbre=2 detune:0.5:0.35 room:0.15; bar antigo, cordas desafinadas
+Piano Balada Fita; pno PianoModel=8 PianoTimbre=1 chorus:0.35:0.2 fita:2 hall:0.26:1; fita e coro leve
+Piano Catedral; pno PianoModel=8 PianoMicPos=1 PianoTimbre=0 delay:1:0.35:0.18:1 cathedral:0.42:2; notas longas e pausas
+## RHODES E WURLI
+Rhodes Mk I Limpo; pno PianoModel=1 RhodesVariant=2 twin:0.1 room:0.12; Mk I 71-75, late quando toca forte
+Rhodes Phaser 76; pno PianoModel=1 RhodesVariant=3 EpBark=0.6 phaser:0.35:0.5 twin:0.25 room:0.16; phaser lento
+Rhodes Mk II Coro; pno PianoModel=1 RhodesVariant=4 EpBell=0.7 chorus:0.6:0.5 hall:0.2; sino claro com chorus
+Rhodes Sujo; pno PianoModel=1 RhodesVariant=2 EpBark=0.8 EpHardness=0.65 pedal:0.6 spring:0.18; pedal de drive, toque forte
+Suitcase Estereo; pno PianoModel=2 suitcase:4.6:0.7 comp:0.3 stage:0.16; o balanco estereo do Suitcase
+Suitcase Noturno; pno PianoModel=2 EpHardness=0.3 suitcase:2.2:0.5 delay:0.75:0.35:0.2:1 hall:0.28:1; macio, com eco em pingue-pongue
+Wurli 200A Tremolo; pno PianoModel=3 trem:5.6:0.5 small:0.25 spring:0.14; tremolo do proprio Wurlitzer
+Wurli Rock; pno PianoModel=3 WurliVariant=5 EpBark=0.75 pedal:0.5 rig:5:0.35:4:0.35:1 PianoRigPreTone=0.4 room:0.14; amplificador forcado
+Wurli 112 Antigo; pno PianoModel=3 WurliVariant=1 trafo:3 spring:0.22; pre a valvula, escuro
+Pianet Compacto; pno PianoModel=7 trem:5:0.3 jc:0.15 spring:0.14; Hohner Pianet T
+## CLAV E ELETRICOS
+CP-70 Coro; pno PianoModel=5 chorus:0.7:0.45 comp:0.35 hall:0.2; o CP dos anos 80
+CP-80 Palco; pno PianoModel=6 twin:0.15 comp:0.3 stage:0.2; CP-80 direto, com palco
+CP-80 Eco; pno PianoModel=6 flanger:0.2:0.25 delay:0.75:0.4:0.28:1 hall:0.24; eco pontuado, toque em colcheias
+Clav D6 Funk; pno PianoModel=4 ClavPickup=3 ClavTreble=1 comp:0.5:1 small:0.2 room:0.1; seco, para groove
+Clav Auto Wah; pno PianoModel=4 ClavPickup=2 awah:4:0.65 comp:0.5:1 pedal:0.2 room:0.1; quanto mais forte, mais o wah abre
+Clav Mute Phaser; pno PianoModel=4 ClavMute=0.45 ClavPickup=3 phaser:0.4:0.5 comp:0.5:1 room:0.12; cordas abafadas
+RMI Electra; pno PianoModel=10 jc:0.1 room:0.14; Electra-Piano, sem forca nas teclas
+RMI Cravo; pno PianoModel=10 PianoElecVoice=1 chorus:0.4:0.25 hall:0.2; a voz CRAVO
+CP-30 Eletronico; pno PianoModel=11 ensemble:0.5:0.35 hall:0.18; Yamaha CP-30 com ensemble
+EP-30 Anos 70; pno PianoModel=12 phaser:0.3:0.4 spring:0.16; Roland EP-30 com phaser
+## ORGAO B3
+B3 Jazz; org OrganModel=0 db:888000000 PercOn=1 PercThird=1 PercFast=1 VibOn=1 VibType=5 RotaryDrive=0.15 room:0.14; percussao na 3a, Leslie lenta
+B3 Gospel; org OrganModel=0 db:888800008 VibOn=1 VibType=5 RotaryFast=1 RotaryDrive=0.35 hall:0.15; Leslie rapida: troque para lenta no fim da frase
+B3 Rock; org OrganModel=0 db:888604000 PercOn=1 RotaryFast=0 RotaryDrive=0.75 pedal:0.45 spring:0.12; Leslie forcada
+B3 Balada; org OrganModel=0 db:838000000 VibOn=1 VibType=2 RotaryDrive=0.1 hall:0.22; poucos registros
+B3 Cheio; org OrganModel=0 db:888888888 RotaryFast=1 RotaryDrive=0.3 comp:0.3 stage:0.12; todos os registros abertos
+B3 Assobio; org OrganModel=0 db:800000568 VibOn=1 VibType=5 RotaryDrive=0.12 hall:0.2; grave e agudo, sem meio
+B3 Reggae; org OrganModel=0 db:808000000 PercOn=1 PercFast=1 RotaryDrive=0.2 delay:0.75:0.45:0.3:0 spring:0.2; toque no contratempo
+B3 Dub Fase; org OrganModel=0 db:880800000 RotaryOn=0 phaser:0.25:0.6 delay:0.75:0.55:0.35:1 spring:0.25; sem Leslie, com phaser e eco
+B3 Dois Teclados; org OrganModel=0 db:888000000 PercOn=1 PercThird=1 RotaryDrive=0.2 room:0.14 / OrganModel=0 db:808040003 VibOn=1 VibType=4 ~0.6; camadas A e B somadas
+B3 Coral Lento; org OrganModel=0 db:848440000 VibOn=1 VibType=3 RotaryDrive=0.1 cathedral:0.3; acordes longos
+## VOX, FARFISA E TUBOS
+Vox Continental 65; org OrganModel=1 db:686650000 VibOn=1 VibType=2 RotaryOn=0 jc:0.3 spring:0.18; rock dos anos 60
+Vox Ska; org OrganModel=1 db:608400000 RotaryOn=0 small:0.35 room:0.12; seco, no contratempo
+Vox Psicodelico; org OrganModel=1 db:888800000 VibOn=1 VibType=2 RotaryOn=0 vibe:0.9:0.55 delay:0.75:0.45:0.28:1 spring:0.22; vibe e eco
+Farfisa Compacta; org OrganModel=2 db:880600000 VibOn=1 VibType=1 RotaryOn=0 spring:0.16; Farfisa direta
+Farfisa Espacial; org OrganModel=2 db:888800000 VibOn=1 VibType=1 RotaryOn=0 phaser:0.3:0.6 pan:0.4:0.35 delay:0.75:0.5:0.32:1 hall:0.24; phaser, pan e eco
+Farfisa e Vox; org OrganModel=2 db:880600000 VibOn=1 VibType=1 RotaryOn=0 trem:5.5:0.3 spring:0.18 / OrganModel=1 db:680600000 ~0.6; os dois juntos
+Tubos Capela; org OrganModel=3 db:608500000 RotaryOn=0 cathedral:0.32; poucos tubos
+Tubos Pleno; org OrganModel=3 db:888888888 RotaryOn=0 cathedral:0.38; todos os tubos
+Tubos Grande Orgao; org OrganModel=4 db:848460000 RotaryOn=0 cathedral:0.36:3; segundo orgao de tubos
+Tubos Misterio; org OrganModel=4 db:880000000 RotaryOn=0 spin:0.4:0.3 cathedral:0.42:2; grave e escuro
+## MOTORES 1
+Analog Super Serra; syn OscMode=0 Waveform=1 OscCtrl=0.45 FilterType=6 Cutoff=3800 FilterEnv=0.2 Attack=0.03 Decay=1.5 Sustain=0.8 Release=0.5 MorphWheelCutoff=0.5 chorus:0.6:0.4 hall:0.25; ANALOG: a roda abre o filtro
+Wavetable Viajante; syn OscMode=1 Wavetable=17 OscCtrl=0.3 LfoDest=2 LfoRate=0.15 LfoAmount=0.6 FilterType=13 Cutoff=5500 Attack=0.2 Release=1 MorphWheelCtrl=0.6 ensemble:0.5:0.4 hall:0.28; WAVETABLE: a roda anda na tabela
+FM 2 Eletrico; syn OscMode=2 Waveform=0 OscCtrl=0.22 EnvOscCtrl=0.25 FEnvOn=1 FEnvDecay=0.5 FEnvSustain=0.1 FEnvRelease=0.3 Decay=2.4 Sustain=0.2 Release=0.4 chorus:0.8:0.5 room:0.18; FM 2 OP: eletrico de dois operadores
+FM-X Tine; syn OscMode=3 FmPatch=0 FmGrain=1 detune:0.6:0.5 comp:0.35 hall:0.28; FM-X: 8 operadores
+Phase Dist Resson; syn OscMode=4 Waveform=4 OscCtrl=0.45 LfoDest=2 LfoRate=0.23 LfoAmount=0.6 FilterOn=0 Attack=0.05 Release=0.5 MorphWheelCtrl=0.5 flanger:0.25:0.4 hall:0.22; PHASE DIST: ressonancia do CZ
+Aditivo Coral; syn OscMode=5 Waveform=4 OscCtrl=0.4 FilterType=13 Cutoff=7000 Attack=0.4 Release=1.2 MorphWheelCtrl=0.5 ensemble:0.4:0.4 cathedral:0.3:3; ADITIVO: a roda da brilho
+Granular Nuvem; syn OscMode=6 Waveform=0 OscCtrl=0.25 FilterType=13 Cutoff=5500 Attack=0.4 Release=1.5 MorphWheelCtrl=0.6 phaser:0.12:0.35 cathedral:0.38:2; GRANULAR: nuvem de vozes
+Fisico Violao; syn OscMode=7 Waveform=0 OscCtrl=0.55 FilterOn=0 Release=0.25 comp:0.35 room:0.2; FISICO: corda dedilhada
+FM 4 Metalico; syn OscMode=8 Waveform=2 Wavetable=4 OscCtrl=0.22 Decay=1.8 Sustain=0.1 Release=0.9 MorphAtCtrl=0.4 delay:0.75:0.35:0.22:1 hall:0.24; FM 4 OP: sino do TX81Z
+Ring Robo; syn OscMode=9 Waveform=2 OscCtrl=0.142857 FilterType=8 Cutoff=3000 Resonance=0.3 Attack=0.01 Release=0.35 MorphWheelCtrl=0.5 delay:0.75:0.35:0.24:1 hall:0.2; RING/AM: a roda muda o anel
+## MOTORES 2
+DCO Coro 106; syn OscMode=10 Waveform=3 OscCtrl=0.4 LfoDest=2 LfoRate=0.6 LfoAmount=0.4 FilterType=6 Cutoff=3200 Attack=0.2 Release=0.9 Analog=0.1 HpCutoff=90 SubLevel=0.2 chorus:0.8:0.6 hall:0.2; DCO: o coro do Juno
+PPG Azul; syn OscMode=11 Waveform=1 Wavetable=18 OscCtrl=0.15 FilterType=9 Cutoff=3200 Resonance=0.25 Attack=0.05 Decay=2 Sustain=0.6 Release=0.8 chorus:0.5:0.4 hall:0.26; PPG: a tabela sobe com o envelope
+Vetor Circular; syn OscMode=12 Waveform=1 Wavetable=9 OscCtrl=0.4 FilterType=10 Cutoff=4800 Attack=0.4 Release=1.5 ensemble:0.4:0.35 hall:0.32; VETOR: quatro ondas em circulo
+LA Fantasia; syn OscMode=13 Waveform=4 OscCtrl=0.7 FilterType=13 Cutoff=7500 Decay=2.5 Sustain=0.6 Release=1.8 Analog=0.1 detune:0.5:0.5 hall:0.34:1; LA: ataque de sino e corpo de synth
+iPD Guitarra; syn OscMode=14 Waveform=0 Wavetable=3 OscCtrl=0.55 FilterOn=0 Decay=0.6 Sustain=0.15 Release=0.1 wah:1.2:0.5 delay:0.75:0.25:0.18:1 room:0.12; iPD: o estilo do Casio VZ
+Ensemble Solina; syn OscMode=15 Waveform=0 OscCtrl=0.9 FilterType=0 Cutoff=6500 Attack=0.35 Release=1.2 VelAmp=0 phaser:0.18:0.5 hall:0.26 fita:2; ENSEMBLE: maquina de cordas com phaser
+Formantes Coro; syn OscMode=16 Waveform=4 Wavetable=2 OscCtrl=0.05 FilterType=13 Cutoff=8000 Attack=0.2 Release=0.9 VibMode=2 VibDepth=10 MorphWheelCtrl=0.9 chorus:0.5:0.4 cathedral:0.3; FORMANTES: a roda vai de A a U
+Banco de Filtros; syn OscMode=17 Waveform=0 Wavetable=2 OscCtrl=0.65 Attack=0.01 Decay=2 Sustain=0.5 Release=0.9 MorphWheelCtrl=0.3 chorus:0.3:0.35 hall:0.3; BANCO DE FILTROS: 12 ressonadores
+Acoplados Caos; syn OscMode=18 Waveform=0 Wavetable=1 OscCtrl=0.28 FilterType=13 Cutoff=5500 Attack=0.05 Release=0.8 MorphWheelCtrl=0.6 detune:0.7:0.5 hall:0.28; ACOPLADOS: a roda aumenta o acoplamento
+Ruido Afinado; syn OscMode=19 Waveform=4 OscCtrl=0.95 Attack=0.08 Release=0.8 comp:0.8 chorus:0.4:0.4 hall:0.34; RUIDO: sopro que toca notas
+## MOTORES 3
+Ressintese Piano; syn OscMode=20 Waveform=0 Wavetable=0 FilterType=0 Cutoff=6500 Release=0.4 room:0.18 fita:2; RESSINTESE: 32 parciais de um piano real
+Ressintese Wurli; syn OscMode=20 Waveform=0 Wavetable=2 FilterType=0 Cutoff=5000 Release=0.3 trem:4.8:0.35 small:0.15 room:0.18; RESSINTESE do Wurlitzer
+Ressintese Gelo; syn OscMode=20 Waveform=4 Wavetable=0 OscCtrl=0.35 FilterType=1 Cutoff=3200 Attack=0.6 Release=1.6 comp:0.6 ensemble:0.4:0.4 cathedral:0.32; o piano congelado no tempo
+VCO Sub 101; syn som=101_Saw_Lead delay:0.75:0.3:0.2:1 room:0.15; VCO SUB: o estilo do SH-101
+VCO Sub PWM; syn som=101_PWM_Sweep VoiceMode=0 chorus:0.5:0.4 hall:0.24; pulso que abre e fecha, em acordes
+VPM Sino; syn som=VPM_Bell delay:0.75:0.35:0.22:1 hall:0.28; VPM: o estilo do MOD-7
+VPM Anel; syn som=VPM_Ring_Lead delay:0.75:0.3:0.2:1 hall:0.22; VPM com modelador em anel
+FM-X Espectral; syn OscMode=3 FmPatch=4 FmxForm=5 FmxResonance=0.45 FmxFormOps=2 Attack=0.05 Release=0.6 chorus:0.4:0.4 hall:0.3; FM-X com forma espectral
+Fisico Arco; syn OscMode=7 Waveform=1 OscCtrl=0.4 FilterType=13 Cutoff=6000 Attack=0.08 Release=0.3 VibMode=2 VibDepth=14 hall:0.28; FISICO: corda de arco
+Fisico Marimba; syn OscMode=7 Waveform=4 OscCtrl=0.4 FilterOn=0 Release=0.4 stage:0.22; FISICO: marimba
+## BAIXOS
+Baixo Mini Gordo; syn som=Mini_Fat_Bass comp:0.45; escada Moog, dois osciladores e sub
+Baixo Taurus; syn som=Taurus_Beat_Bass Pitch=-12 comp:0.4; pedaleira de baixo
+Baixo Acido 303; syn som=303_Acid MorphWheelCutoff=0.5 pedal:0.5 comp:0.6:1 delay:0.75:0.35:0.18:1; a roda abre o filtro
+Baixo Juno; syn som=Juno_Bass chorus:0.5:0.2 comp:0.45; DCO com sub
+Baixo FM Solido; syn OscMode=3 FmPatch=1 FmGrain=1 VoiceMode=1 comp:0.5; o baixo do DX7
+Baixo CZ; syn OscMode=4 Waveform=0 OscCtrl=0.15 EnvOscCtrl=0.7 FEnvOn=1 FEnvDecay=0.16 FEnvSustain=0.1 FEnvRelease=0.05 FilterOn=0 Decay=0.6 Sustain=0.5 Release=0.06 VoiceMode=1 Pitch=-12 comp:0.5:1; estalado, phase distortion
+Baixo Lately; syn OscMode=8 Waveform=0 Wavetable=0 OscCtrl=0.45 Decay=0.7 Sustain=0.5 Release=0.06 VoiceMode=1 Pitch=-12 comp:0.5:1; FM de 4 operadores
+Baixo Dubstep; syn OscMode=18 Waveform=3 Wavetable=1 OscCtrl=0.35 LfoDest=2 LfoRate=4.667 LfoAmount=0.7 FilterType=7 Cutoff=1600 Resonance=0.3 Release=0.08 VoiceMode=2 Glide=0.05 Pitch=-12 MorphWheelCtrl=0.4 rig:4:0.5:2:0.5:1 comp:0.5; osciladores acoplados com wobble
+Baixo de Corda; syn OscMode=7 Waveform=0 OscCtrl=0.25 FilterType=1 Cutoff=1600 Release=0.1 VoiceMode=0 Pitch=-12 comp:0.45 room:0.08; modelo fisico
+Baixo MS-20; syn som=MS-20_Bass rig:1:0.35:5:0.3:1 comp:0.45; filtro do MS-20 e amplificador
+## SOLOS
+Solo Mini; syn som=Mini_Lead_70 VibMode=3 VibDepth=25 delay:0.75:0.35:0.22:1 hall:0.16; a roda faz o vibrato
+Solo Voyager; syn som=Voyager_Lead VibMode=2 VibDepth=16 MorphAtCutoff=0.4 delay:0.75:0.3:0.2:1 hall:0.16; o aftertouch abre o filtro
+Solo Sync P5; syn som=P5_Sync_Lead MorphWheelCtrl=0.6 delay:0.75:0.3:0.2:1 stage:0.16; a roda varre o sync
+Solo MS-20 Grito; syn som=MS-20_Scream pedal:0.3 delay:0.75:0.35:0.2:1 room:0.12; filtro no limite
+Solo CS-80; syn som=CS-80_Blade VoiceMode=0 delay:1:0.35:0.2:1 cathedral:0.3; Yamaha CS-80, aftertouch no vibrato
+Solo Odyssey Duo; syn som=Odyssey_Duo delay:0.75:0.3:0.2:1 hall:0.18; duas notas, uma para cada oscilador
+Solo Guitarra FM; syn OscMode=8 Waveform=1 Wavetable=0 OscCtrl=0.4 Attack=0.01 Decay=2 Sustain=0.7 Release=0.15 VoiceMode=2 Glide=0.04 VibMode=2 VibDepth=22 rig:6:0.6:5:0.5:1 delay:0.75:0.35:0.22:1 hall:0.18; FM com pedal e caixa
+Solo Vocal; syn OscMode=16 Waveform=1 Wavetable=6 OscCtrl=0 FilterType=13 Cutoff=9000 Attack=0.05 Release=0.25 VoiceMode=2 Glide=0.07 VibMode=2 VibDepth=24 MorphWheelCtrl=0.8 delay:1:0.25:0.16:1 cathedral:0.25; a roda muda a vogal
+Solo Flauta; syn OscMode=7 Waveform=2 OscCtrl=0.4 FilterOn=0 Attack=0.05 Release=0.25 VibMode=2 VibDepth=14 delay:1:0.25:0.14:1 hall:0.28; modelo fisico de flauta
+Solo Trompete; syn OscMode=7 Waveform=3 OscCtrl=0.45 FilterType=13 Cutoff=6500 Attack=0.04 Release=0.15 VoiceMode=2 Glide=0.03 VibMode=2 VibDepth=12 hall:0.24; modelo fisico de metal
+## PADS E CORDAS
+Pad Jupiter; syn som=Jupiter_Pad MorphWheelCutoff=0.4 chorus:0.5:0.35 hall:0.32; a roda abre o filtro
+Pad Matrix; syn som=Matrix_Pad ensemble:0.4:0.35 cathedral:0.3; filtro que respira
+Pad VS Vidro; syn som=VS_Glass_Pad ensemble:0.35:0.3 cathedral:0.32; Prophet VS
+Pad D-50 Sopro; syn som=LA_Breath_Pad detune:0.5:0.4 hall:0.34; sopro no ataque
+Pad Fairlight; syn som=Fairlight_Choir chorus:0.4:0.35 hall:0.34; vozes em graos
+Pad SY Onda; syn som=SY_Wave_Pad ensemble:0.4:0.35 hall:0.32; wavetable lenta
+Cordas Memory; syn som=Memory_Strings chorus:0.6:0.35 hall:0.28; analogicas grandes
+Cordas Solina; syn som=Solina_Ensemble phaser:0.15:0.4 hall:0.28; maquina de cordas
+Metais OB; syn som=OB_Brass chorus:0.4:0.25 hall:0.22; metais do Oberheim
+Metais Memory; syn som=Memory_Poly_Brass hall:0.22; metais do Memorymoog
+## ARPEJOS
+Arpejo Sobe Desce; bpm 116; syn OscMode=0 Waveform=2 OscCtrl=0.4 FilterType=10 Cutoff=1200 Resonance=0.3 FilterEnv=0.6 Decay=0.25 Sustain=0 Release=0.2 ArpMode=3 ArpRange=2 ArpSyncMode=4 ArpPattern=1 MorphWheelCutoff=0.6 delay:0.75:0.45:0.3:1 stage:0.18; segure um acorde; a roda abre o filtro
+Arpejo PPG Galope; bpm 120; syn OscMode=11 Waveform=2 Wavetable=57 OscCtrl=0.3 FilterType=9 Cutoff=4200 Resonance=0.35 FilterEnv=0.4 Decay=0.25 Sustain=0.05 Release=0.15 ArpMode=2 ArpRange=2 ArpSyncMode=4 ArpPattern=3 comp:0.6:1 delay:0.75:0.45:0.3:1 hall:0.15; segure um acorde
+Arpejo Sinos; bpm 96; syn OscMode=5 Waveform=3 OscCtrl=0.45 FilterOn=0 Decay=1.2 Sustain=0 Release=0.8 ArpMode=1 ArpRange=2 ArpSyncMode=2 ArpPattern=7 ArpPatternLength=6 delay:1.5:0.4:0.28:1 cathedral:0.28; sinos aditivos com salto
+Arpejo Clave Marimba; bpm 112; syn OscMode=7 Waveform=4 OscCtrl=0.4 FilterOn=0 Release=0.4 ArpMode=1 ArpRange=2 ArpSyncMode=4 ArpPattern=5 stage:0.22; ritmo de clave
+Arpejo Aleatorio; bpm 124; syn OscMode=1 Wavetable=49 OscCtrl=0.5 FilterType=5 Cutoff=2000 FilterEnv=0.6 Decay=0.18 Sustain=0 Release=0.15 ArpMode=4 ArpRange=3 ArpSyncMode=4 ArpHuman=0.2 LfoDest=2 LfoRate=0.3 LfoAmount=0.7 delay:0.75:0.5:0.32:1 hall:0.15; notas sorteadas
+Portao Trance; bpm 132; syn OscMode=0 Waveform=1 OscCtrl=0.5 FilterType=1 Cutoff=5500 Release=0.12 ArpMode=6 ArpSyncMode=4 ArpPattern=3 MorphWheelCutoff=0.5 delay:0.75:0.4:0.28:1 hall:0.2; GATE: o acorde pica no tempo
+Portao Vetor; bpm 108; syn OscMode=12 Waveform=4 Wavetable=33 OscCtrl=0.5 FilterType=13 Cutoff=5500 Release=0.1 ArpMode=6 ArpSyncMode=4 ArpPattern=8 pan:0.6:0.7 delay:0.75:0.45:0.3:1 hall:0.15; sequencia de ondas no estereo
+Poly Stab; bpm 122; syn OscMode=10 Waveform=2 OscCtrl=0.3 FilterType=6 Cutoff=1800 Resonance=0.25 FilterEnv=0.5 Decay=0.35 Sustain=0.2 Release=0.1 ArpMode=5 ArpSyncMode=4 ArpPattern=4 comp:0.5:1 chorus:0.8:0.4 delay:0.75:0.35:0.22:1; POLY: acorde inteiro em tresillo
+Arpejo Acido; bpm 126; syn som=303_Acid ArpMode=11 ArpRange=2 ArpSyncMode=4 ArpPattern=1 ArpSwing=0.15 MorphWheelCutoff=0.5 pedal:0.3 delay:0.75:0.35:0.2:1; a roda abre o filtro
+Arpejo com Pad; bpm 104; syn OscMode=13 Waveform=2 OscCtrl=0.9 FilterType=13 Cutoff=6500 Decay=0.5 Sustain=0.05 Release=0.4 ArpMode=1 ArpRange=3 ArpSyncMode=4 delay:0.75:0.4:0.28:1 hall:0.28 / OscMode=15 Waveform=0 OscCtrl=0.8 Cutoff=4000 Attack=0.6 Release=1.2 ~0.7; dedilhado na A, cordas na B
+## EFEITOS
+Vocoder Vogais; syn OscMode=0 Waveform=1 OscCtrl=0.4 Attack=0.02 Release=0.3 VocOn=1 VocBands=20 VocVowel=0.3 VocFormant=0.1 delay:0.75:0.35:0.22:1 hall:0.24; VOCODER falando pelas vogais do KV
+Anel Metalico; syn OscMode=0 Waveform=0 FilterType=3 Cutoff=1800 Resonance=0.2 Release=0.3 RingDepth=0.6 RingSpeed=220 ring:0.5:0.4 delay:0.75:0.4:0.25:1 hall:0.2; modulador em anel
+Pump de Pista; bpm 124; syn OscMode=0 Waveform=1 OscCtrl=0.5 FilterType=1 Cutoff=4500 Release=0.3 pump:2.067:0.75 hall:0.24; o volume respira em 124 BPM
+Orgao Rotativo; syn OscMode=5 Waveform=2 OscCtrl=0.4 Attack=0.01 Release=0.1 rotary:0.3 room:0.14; synth pela caixa giratoria
+Filtro no Pedal; syn OscMode=0 Waveform=0 Unison=2 UniDetune=12 FilterType=2 Cutoff=700 Resonance=0.45 Release=0.3 MorphPedalCutoff=0.8 MorphWheelCutoff=0.6 lp:0.1 delay:0.75:0.35:0.22:1 hall:0.18; o pedal de expressao ou a roda abre o filtro
+Radio Antigo; pno PianoModel=9 PianoAge=0.6 hp:0.35 rig:3:0.5:1:0.4:3 PianoRigMicPos=0.9 spring:0.2; passa-altas e amplificador pequeno
+Fita Gasta; pno PianoModel=2 vibe:0.7:0.35 fita:6 trafo:4 spring:0.18; fita forcada e transformador
+Eco Infinito; syn OscMode=13 Waveform=1 OscCtrl=0.8 FilterType=13 Cutoff=6000 Decay=1 Sustain=0.1 Release=0.5 delay:0.75:0.72:0.42:1 cathedral:0.35:2; uma nota e espere
+Cabine Pequena; pno PianoModel=3 WurliVariant=8 wah:1.2:0.5 small:0.3 booth:0.35; wah com a sala BOOTH
+Giro Lento; syn OscMode=15 Waveform=1 OscCtrl=0.7 FilterType=4 Cutoff=350 Attack=0.2 Release=0.9 spin:0.5:0.6 stage:0.25; o som gira devagar
+## CAMADAS E DIVISOES
+Piano com Pad; pno PianoModel=8 hall:0.18 | syn som=Jupiter_Pad ~0.45 hall:0.3; piano na frente, pad atras
+Rhodes com Cordas; pno PianoModel=1 RhodesVariant=3 chorus:0.5:0.3 room:0.15 | syn som=Solina_Ensemble ~0.5 hall:0.3; anos 70
+Suitcase e Sinos; pno PianoModel=2 suitcase:3:0.5 stage:0.15 | syn OscMode=2 Waveform=4 OscCtrl=0.3 Decay=2 Sustain=0 Release=1.2 ~0.35 delay:0.75:0.35:0.25:1 hall:0.25; sino FM no ataque
+Cauda e Coral; pno PianoModel=8 PianoTimbre=0 hall:0.22 | syn OscMode=16 Waveform=4 Wavetable=3 OscCtrl=0.1 Attack=0.5 Release=1.2 ~0.55 cathedral:0.34; piano com vozes
+Baixo e Rhodes; pno PianoModel=1 RhodesVariant=3 PianoKeyLow=60 phaser:0.3:0.35 room:0.15 | syn som=Mini_Bass SynthKeyHigh=59 Pitch=0 comp:0.4; DIVIDIDO: baixo ate o Si 3, Rhodes do Do 4 em diante
+Baixo e B3; org OrganModel=0 db:888000000 PercOn=1 PercThird=1 OrganKeyLow=60 RotaryDrive=0.2 room:0.14 | syn OscMode=7 Waveform=0 OscCtrl=0.25 FilterType=1 Cutoff=1500 Release=0.1 SynthKeyHigh=59 comp:0.45; DIVIDIDO: baixo de corda e orgao
+Clav e Solo; pno PianoModel=4 ClavPickup=3 PianoKeyHigh=59 PianoOctave=1 comp:0.5:1 room:0.1 | syn som=Voyager_Lead SynthKeyLow=60 delay:0.75:0.3:0.2:1 hall:0.16; DIVIDIDO: Clavinet na esquerda, solo na direita
+Quatro Camadas; syn som=Jupiter_Pad ensemble:0.4:0.3 hall:0.3 / som=Solina_Ensemble ~0.6 / som=D-50_Fantasia ~0.6 / OscMode=0 Waveform=4 Pitch=-12 Attack=0.1 Release=0.8 ~0.6; SYN A, B, C e D juntos
+Gospel Completo; pno PianoModel=8 PianoTimbre=2 hall:0.18 | org OrganModel=0 db:888000000 VibOn=1 VibType=5 RotaryDrive=0.2 ~0.35 hall:0.16 | syn som=Memory_Strings ~0.3 hall:0.28; piano, orgao e cordas
+Tudo Ligado; pno PianoModel=6 chorus:0.6:0.3 hall:0.18 | org OrganModel=3 db:808400000 RotaryOn=0 ~0.3 cathedral:0.28 | syn som=OB_Brass ~0.4 hall:0.22 / som=VFX_Choir ~0.4 / som=Polymoog_Strings ~0.35; as tres secoes: o teste de CPU
+## ANOS 80
+Balada FM e Cauda; pno PianoModel=8 PianoTimbre=1 hall:0.22 | syn OscMode=3 FmPatch=0 FmGrain=1 ~0.8 detune:0.6:0.5 hall:0.3 / OscMode=10 Waveform=0 OscCtrl=0.4 FilterType=6 Cutoff=1800 Attack=0.4 Release=1.2 ~0.3; FM-X, piano de cauda e um fundo de DCO: a balada de 1986
+Synthpop 83; syn som=Juno_Pad chorus:0.8:0.5 hall:0.24 / som=PPG_Glass ~0.5 / OscMode=0 Waveform=2 OscCtrl=0.4 FilterType=6 Cutoff=2600 FilterEnv=0.4 Decay=0.35 Sustain=0.2 Release=0.25 ~0.6; DCO, PPG e ANALOG em acordes curtos ou longos
+Metais de Arena; syn som=OB_Brass chorus:0.5:0.35 stage:0.24 / som=CZ_Brass ~0.6 / OscMode=8 Waveform=3 Wavetable=0 OscCtrl=0.3 Attack=0.02 Release=0.2 ~0.35; ANALOG, PHASE DIST e FM 4: acordes de arena
+Cordas de Fita 84; syn som=Fairlight_Choir chorus:0.4:0.35 cathedral:0.3 / som=Polymoog_Strings ~0.7 / OscMode=15 Waveform=1 OscCtrl=0.7 Cutoff=5000 Attack=0.3 Release=1.1 ~0.5; GRANULAR, ANALOG e ENSEMBLE: a orquestra dos primeiros samplers
+Sino Digital 87; syn som=D-50_Fantasia detune:0.4:0.4 hall:0.34 / som=DX_Glass_Bell ~0.45 / som=VS_Glass_Pad ~0.45; LA, FM e VETOR: sino na frente e ar atras
+Baixo e Metal 85; syn som=DX_Solid_Bass SynthKeyHigh=59 comp:0.4:1 stage:0.14 / som=Mini_Bass ~0.45; DIVIDIDO: baixo FM com ANALOG, ate o Si 3
+Noite Neon; syn som=Jupiter_Pad MorphWheelCutoff=0.4 chorus:0.7:0.5 hall:0.34:1 / som=CS-80_Blade VoiceMode=0 ~0.45 / OscMode=20 Waveform=4 Wavetable=0 OscCtrl=0.4 Attack=0.8 Release=1.6 ~0.4; ANALOG, CS-80 e RESSINTESE: trilha de cidade a noite
+CP e FM; pno PianoModel=5 chorus:0.7:0.4 comp:0.35 hall:0.2 | syn OscMode=2 Waveform=0 OscCtrl=0.2 EnvOscCtrl=0.25 FEnvOn=1 FEnvDecay=0.5 FEnvSustain=0.1 Decay=2.2 Sustain=0.1 Release=0.4 ~0.45 chorus:0.8:0.4 hall:0.24; CP-70 com FM 2 por cima
+Solo de Teclado 82; syn som=P5_Sync_Lead MorphWheelCtrl=0.5 delay:0.75:0.32:0.22:1 stage:0.18 / OscMode=4 Waveform=4 OscCtrl=0.4 VoiceMode=2 Glide=0.04 Release=0.15 ~0.35; ANALOG em sync com PHASE DIST; a roda abre o sync
+Orgao New Wave; org OrganModel=1 db:688600000 VibOn=1 VibType=2 RotaryOn=0 chorus:0.7:0.4 spring:0.16 | syn som=CZ_Reso ~0.35 chorus:0.6:0.4 room:0.16; Vox com PHASE DIST
+## ANOS 90
+Piano House 91; pno PianoModel=8 PianoTimbre=2 PianoDynComp=2 PianoMicPos=2 comp:0.6:1 room:0.18 | syn OscMode=5 Waveform=2 OscCtrl=0.4 Decay=0.5 Sustain=0.3 Release=0.12 ~0.3 comp:0.5:1 room:0.16; piano comprimido com ADITIVO: acordes no contratempo
+Orgao Garage; org OrganModel=0 db:800800000 PercOn=1 PercFast=1 RotaryOn=0 comp:0.5:1 room:0.14 | syn OscMode=2 Waveform=0 OscCtrl=0.12 Decay=0.35 Sustain=0.2 Release=0.08 ~0.6 comp:0.4:1 room:0.12; B3 sem Leslie com FM 2: o baixo e o acorde da pista
+Rave Hoover; syn OscMode=10 Waveform=3 OscCtrl=0.6 LfoDest=2 LfoRate=3 LfoAmount=0.5 SubLevel=0.5 FilterType=1 Cutoff=5000 Release=0.2 VoiceMode=2 Glide=0.09 chorus:1:0.6 room:0.2 / OscMode=0 Waveform=1 OscCtrl=0.8 Pitch=-12 VoiceMode=2 Glide=0.09 Release=0.2 ~0.6 / OscMode=18 Waveform=0 OscCtrl=0.3 VoiceMode=2 Glide=0.12 Release=0.2 ~0.3; DCO, ANALOG e ACOPLADOS: ligue as notas
+Trance 98; bpm 136; syn OscMode=0 Waveform=1 OscCtrl=0.6 FilterType=1 Cutoff=6500 FilterEnv=0.2 Decay=0.5 Sustain=0.6 Release=0.4 MorphWheelCutoff=-0.6 delay:0.75:0.42:0.28:1 hall:0.24 / OscMode=1 Wavetable=17 OscCtrl=0.4 FilterType=13 Cutoff=6000 Release=0.5 ~0.5 / OscMode=10 Waveform=2 Pitch=-12 Release=0.3 ~0.4; ANALOG, WAVETABLE e DCO; a roda fecha o filtro
+Rhodes Acid Jazz; pno PianoModel=1 RhodesVariant=3 EpBark=0.6 phaser:0.35:0.35 twin:0.2 room:0.15 | syn som=Solina_Ensemble ~0.35 hall:0.24; Rhodes e ENSEMBLE: acordes com nona
+RnB Cristal; pno PianoModel=2 suitcase:3.4:0.4 hall:0.22 | syn som=JD_Bell_Piano ~0.5 chorus:0.5:0.35 hall:0.28 / som=JV_Strings ~0.35; Suitcase, sino digital e cordas: a balada R&B
+Trip Hop; pno PianoModel=3 WurliVariant=1 trem:4.4:0.4 fita:4 spring:0.24 | syn OscMode=20 Waveform=4 Wavetable=2 OscCtrl=0.3 FilterType=1 Cutoff=1600 Attack=0.5 Release=1.4 ~0.45 fita:4 hall:0.3 / OscMode=19 Waveform=4 OscCtrl=0.8 Attack=0.3 Release=1 ~0.2; Wurlitzer em fita, RESSINTESE e RUIDO
+Coral de Workstation; pno PianoModel=8 PianoTimbre=1 hall:0.2 | syn som=VFX_Choir ~0.55 chorus:0.4:0.3 hall:0.32 / som=SY_Wave_Pad ~0.4; piano, vozes e onda: o preset 1 de todo teclado dos anos 90
+Baixo Jungle; syn OscMode=0 Waveform=0 OscCtrl=0 FilterType=1 Cutoff=500 Pitch=-12 VoiceMode=2 Glide=0.06 Release=0.1 comp:0.5 trafo:4 / OscMode=17 Waveform=0 Wavetable=2 OscCtrl=0.4 VoiceMode=2 Glide=0.06 Release=0.1 ~0.3 / OscMode=8 Waveform=0 OscCtrl=0.35 Pitch=-12 VoiceMode=2 Glide=0.06 Decay=0.8 Sustain=0.5 Release=0.1 ~0.5; ANALOG, BANCO DE FILTROS e FM 4
+Eurodance 95; bpm 134; syn OscMode=0 Waveform=0 Unison=2 UniDetune=14 FilterType=1 Cutoff=6000 Decay=0.4 Sustain=0.5 Release=0.15 delay:0.75:0.3:0.2:1 hall:0.18 / som=TX_FM_Bass Pitch=0 VoiceMode=0 ~0.5 / OscMode=4 Waveform=1 OscCtrl=0.5 Release=0.15 ~0.4; ANALOG, FM 4 e PHASE DIST: riff de pista
+## ANOS 2000
+Super Serra 2002; bpm 128; syn OscMode=0 Waveform=1 OscCtrl=0.65 FilterType=1 Cutoff=8000 Release=0.35 MorphWheelCutoff=-0.6 delay:0.75:0.35:0.22:1 hall:0.26 / OscMode=11 Waveform=1 Wavetable=18 OscCtrl=0.4 Release=0.4 ~0.4 / OscMode=0 Waveform=2 Pitch=-12 Release=0.3 ~0.5; ANALOG, PPG e pulso grave: acordes grandes
+Electro Sujo 2006; syn OscMode=0 Waveform=0 Unison=1 UniDetune=10 FilterType=7 Cutoff=2200 Resonance=0.3 FilterEnv=0.3 Decay=0.25 Sustain=0.5 Release=0.08 VoiceMode=2 Glide=0.03 rig:4:0.5:2:0.4:1 comp:0.6:1 / OscMode=9 Waveform=2 OscCtrl=0.2857 VoiceMode=2 Glide=0.03 Release=0.08 ~0.4 / OscMode=0 Waveform=2 Pitch=-12 VoiceMode=2 Glide=0.03 Release=0.08 ~0.6; ANALOG e RING/AM com pedal
+Rhodes Neo Soul; pno PianoModel=1 RhodesVariant=3 EpHardness=0.35 trem:3.6:0.3 fita:3 room:0.16 | syn OscMode=0 Waveform=3 FilterType=1 Cutoff=900 Attack=0.03 Release=0.25 ~0.35 room:0.2; Rhodes macio e ANALOG escuro: acordes com nona e decima terceira
+Piano Pop 2005; pno PianoModel=8 PianoTimbre=2 PianoDynComp=1 comp:0.45 stage:0.16 | syn OscMode=16 Waveform=4 Wavetable=2 OscCtrl=0.2 Attack=0.4 Release=1 ~0.3 hall:0.3 / som=JX_Strings ~0.4; piano, FORMANTES e DCO: refrao de radio
+Worship 2008; pno PianoModel=8 PianoTimbre=0 PianoWarmth=0.6 delay:0.75:0.3:0.12:1 hall:0.26 | syn som=Soft_Pad ~0.6 ensemble:0.35:0.35 cathedral:0.38 / OscMode=6 Waveform=0 OscCtrl=0.2 FilterType=13 Cutoff=3500 Attack=0.9 Release=2 ~0.4; piano, ANALOG e GRANULAR
+Minimal Dub; bpm 122; syn OscMode=10 Waveform=0 OscCtrl=0.3 FilterType=2 Cutoff=900 Resonance=0.4 FilterEnv=0.5 Decay=0.2 Sustain=0 Release=0.2 delay:0.75:0.6:0.36:1 cathedral:0.2:2 / OscMode=17 Waveform=0 Wavetable=2 OscCtrl=0.5 Decay=0.3 Sustain=0 Release=0.2 ~0.5; DCO e BANCO DE FILTROS: acorde curto e o eco faz o resto
+Hip Hop Synth 2001; syn OscMode=7 Waveform=0 OscCtrl=0.8 FilterOn=0 Release=0.15 comp:0.5:1 room:0.1 / OscMode=0 Waveform=2 OscCtrl=0.2 FilterType=1 Cutoff=3000 Decay=0.3 Sustain=0.2 Release=0.08 ~0.6 / OscMode=13 Waveform=4 OscCtrl=0.8 Decay=0.6 Sustain=0 Release=0.2 ~0.35; FISICO, ANALOG e LA: corda beliscada seca
+Trilha Hibrida; syn OscMode=7 Waveform=1 OscCtrl=0.35 FilterType=13 Cutoff=4500 Attack=0.25 Release=0.8 hall:0.36:1 / som=Memory_Strings ~0.6 / OscMode=18 Waveform=0 OscCtrl=0.25 Pitch=-12 FilterType=1 Cutoff=700 Attack=0.3 Release=0.8 ~0.6 / OscMode=19 Waveform=4 OscCtrl=0.9 Attack=0.8 Release=1.2 ~0.2; FISICO de arco, ANALOG, ACOPLADOS e RUIDO
+Indie Rock 2004; org OrganModel=2 db:880640000 VibOn=1 VibType=1 RotaryOn=0 pedal:0.25 spring:0.18 | pno PianoModel=3 WurliVariant=5 EpBark=0.6 pedal:0.35 spring:0.16; Farfisa com Wurlitzer sujo
+Solo Serra Portamento; syn OscMode=0 Waveform=1 OscCtrl=0.4 FilterType=1 Cutoff=5500 VoiceMode=2 Glide=0.07 VibMode=3 VibDepth=25 Release=0.18 delay:0.75:0.38:0.24:1 hall:0.2 / OscMode=5 Waveform=2 OscCtrl=0.4 VoiceMode=2 Glide=0.07 Release=0.18 ~0.35; ANALOG com ADITIVO; a roda faz o vibrato
+## ANOS 2010
+Queda Festival 2012; bpm 128; syn OscMode=0 Waveform=1 OscCtrl=0.7 FilterType=1 Cutoff=9000 Release=0.2 pump:2.133:0.55 comp:0.5:1 hall:0.22 / OscMode=1 Wavetable=17 OscCtrl=0.6 Release=0.2 ~0.5 / OscMode=0 Waveform=0 Pitch=-12 Release=0.2 ~0.6 / OscMode=19 Waveform=4 OscCtrl=0.7 Release=0.2 ~0.2; quatro motores com o volume respirando em 128 BPM
+Baixo Rosnado 2011; syn OscMode=18 Waveform=3 Wavetable=1 OscCtrl=0.4 LfoDest=2 LfoRate=4.667 LfoAmount=0.7 FilterType=7 Cutoff=1800 Resonance=0.3 VoiceMode=2 Glide=0.04 Pitch=-12 Release=0.08 MorphWheelCtrl=0.4 rig:4:0.5:2:0.45:1 comp:0.6:1 / OscMode=16 Waveform=1 Wavetable=6 OscCtrl=0.3 LfoDest=2 LfoRate=4.667 LfoAmount=0.8 VoiceMode=2 Glide=0.04 Pitch=-12 Release=0.08 ~0.5 / OscMode=0 Waveform=3 Pitch=-12 FilterType=1 Cutoff=300 VoiceMode=2 Glide=0.04 Release=0.08 ~0.8; ACOPLADOS, FORMANTES e grave ANALOG
+Vocal Picado 2015; bpm 100; syn OscMode=16 Waveform=1 Wavetable=6 OscCtrl=0.2 VoiceMode=2 Glide=0.05 Attack=0.01 Decay=0.4 Sustain=0.5 Release=0.12 MorphWheelCtrl=0.8 delay:0.75:0.35:0.24:1 hall:0.26 / OscMode=6 Waveform=0 OscCtrl=0.3 VoiceMode=2 Glide=0.05 Release=0.2 ~0.5 / OscMode=7 Waveform=2 OscCtrl=0.4 VoiceMode=2 Glide=0.05 Release=0.12 ~0.4; FORMANTES, GRANULAR e flauta FISICA; a roda muda a vogal
+Tropical 2016; bpm 104; syn OscMode=7 Waveform=4 OscCtrl=0.45 FilterOn=0 Release=0.3 delay:0.75:0.3:0.18:1 hall:0.2 / OscMode=7 Waveform=2 OscCtrl=0.4 Attack=0.03 Decay=0.4 Sustain=0.3 Release=0.2 ~0.35 / OscMode=13 Waveform=4 OscCtrl=0.8 Decay=0.5 Sustain=0 Release=0.4 ~0.35; marimba e flauta FISICAS com LA
+Future Bass 2017; bpm 150; syn OscMode=0 Waveform=1 OscCtrl=0.55 FilterType=1 Cutoff=5000 LfoDest=1 LfoRate=7.5 LfoAmount=0.35 Release=0.3 MorphWheelCutoff=0.4 comp:0.5 hall:0.28 / OscMode=12 Waveform=1 Wavetable=9 OscCtrl=0.5 Release=0.4 ~0.5 / OscMode=5 Waveform=3 OscCtrl=0.4 Decay=0.8 Sustain=0.2 Release=0.4 ~0.3; ANALOG tremulo, VETOR e ADITIVO
+Synthwave 2014; bpm 104; syn som=Jupiter_Pad chorus:0.7:0.5 hall:0.3 fita:3 / som=OB-X_Stab ~0.5 / OscMode=10 Waveform=0 Pitch=-12 FilterType=2 Cutoff=700 Release=0.3 ~0.5; ANALOG e DCO em fita: os anos 80 vistos de 2014
+Piano Feltro e Ar; pno PianoModel=9 PianoTimbre=0 PianoMicPos=2 PianoWarmth=0.85 PianoReleaseNoise=0.9 fita:2 hall:0.26 | syn OscMode=6 Waveform=0 OscCtrl=0.3 FilterType=13 Cutoff=3000 Attack=0.8 Release=2 ~0.35 cathedral:0.4:2 / OscMode=20 Waveform=4 Wavetable=0 OscCtrl=0.35 FilterType=1 Cutoff=2500 Attack=0.7 Release=1.6 ~0.4; piano de feltro, GRANULAR e o piano congelado
+Trap Sino 2016; bpm 140; syn som=VPM_Bell delay:0.75:0.3:0.18:1 hall:0.3 / OscMode=20 Waveform=0 Wavetable=0 Decay=0.8 Sustain=0 Release=0.4 ~0.5 fita:4 / OscMode=7 Waveform=2 OscCtrl=0.4 Attack=0.05 Release=0.3 ~0.3; VPM, RESSINTESE e flauta FISICA: melodias menores
+House Profundo 2013; bpm 122; pno PianoModel=2 EpHardness=0.4 comp:0.4 room:0.18 | syn OscMode=2 Waveform=0 OscCtrl=0.15 Decay=0.4 Sustain=0.2 Release=0.15 ~0.6 chorus:0.5:0.3 hall:0.2 / OscMode=10 Waveform=0 FilterType=6 Cutoff=1200 Release=0.2 ~0.35; Suitcase, FM 2 e DCO
+Indie Coro 2012; syn OscMode=10 Waveform=3 OscCtrl=0.4 FilterType=6 Cutoff=3000 Release=0.5 vibe:0.8:0.35 spring:0.24 fita:4 / OscMode=16 Waveform=4 Wavetable=2 OscCtrl=0.3 Attack=0.15 Release=0.7 ~0.5 / OscMode=1 Wavetable=9 OscCtrl=0.4 Release=0.6 ~0.4; DCO, FORMANTES e WAVETABLE com a afinacao balancando
+## ANOS 2020 A 2026
+Pop Neon 2020; bpm 171; syn OscMode=0 Waveform=2 OscCtrl=0.3 FilterType=6 Cutoff=4000 FilterEnv=0.3 Decay=0.4 Sustain=0.5 Release=0.2 chorus:0.7:0.4 stage:0.2 / OscMode=10 Waveform=0 Release=0.25 ~0.6 / OscMode=2 Waveform=0 OscCtrl=0.25 Decay=0.8 Sustain=0.1 Release=0.3 ~0.4; ANALOG, DCO e FM 2: riff rapido e brilhante
+Hyper Vidro; syn OscMode=12 Waveform=4 Wavetable=33 OscCtrl=0.6 Decay=0.6 Sustain=0.3 Release=0.3 comp:0.6:1 room:0.2 / OscMode=8 Waveform=2 Wavetable=4 OscCtrl=0.3 Decay=0.8 Sustain=0.05 Release=0.4 ~0.5 / OscMode=0 Waveform=1 OscCtrl=0.8 Release=0.2 ~0.4; VETOR, FM 4 e ANALOG: brilhante e comprimido
+Amapiano Log; bpm 113; syn OscMode=2 Waveform=0 OscCtrl=0.3 EnvOscCtrl=0.4 FEnvOn=1 FEnvDecay=0.12 FEnvSustain=0 Decay=0.7 Sustain=0.15 Release=0.12 VoiceMode=2 Glide=0.05 Pitch=-12 comp:0.55:1 trafo:4 room:0.1 / OscMode=7 Waveform=4 OscCtrl=0.3 VoiceMode=2 Glide=0.05 Pitch=-12 Release=0.15 ~0.6; FM 2 com marimba FISICA: baixo que parece tambor
+Afro House Pluck; bpm 122; syn OscMode=7 Waveform=0 OscCtrl=0.6 FilterOn=0 Release=0.2 delay:0.75:0.42:0.28:1 hall:0.24 / OscMode=5 Waveform=3 OscCtrl=0.35 Decay=0.35 Sustain=0 Release=0.3 ~0.4 / OscMode=16 Waveform=4 Wavetable=2 OscCtrl=0.5 Attack=0.05 Release=0.4 ~0.3; corda FISICA, ADITIVO e FORMANTES
+Lo-Fi 2021; bpm 82; pno PianoModel=9 PianoAge=0.6 PianoTimbre=0 PianoPedalNoise=0.7 fita:6 lp:0.2 room:0.2 | syn OscMode=20 Waveform=0 Wavetable=2 FilterType=1 Cutoff=1800 Release=0.3 ~0.5 vibe:0.5:0.3 fita:5 room:0.2; piano velho e RESSINTESE do Wurlitzer em fita gasta
+Melodic Techno 2022; bpm 124; syn OscMode=1 Wavetable=17 OscCtrl=0.35 LfoDest=2 LfoRate=0.12 LfoAmount=0.5 FilterType=2 Cutoff=1600 Resonance=0.3 FilterEnv=0.4 Decay=0.5 Sustain=0.3 Release=0.5 MorphWheelCutoff=0.6 delay:0.75:0.5:0.32:1 cathedral:0.26:2 / OscMode=18 Waveform=0 OscCtrl=0.3 FilterType=1 Cutoff=1500 Release=0.5 ~0.4 / OscMode=0 Waveform=0 Pitch=-12 FilterType=2 Cutoff=500 Release=0.3 ~0.5; WAVETABLE, ACOPLADOS e ANALOG; a roda abre o filtro
+Ambiente 2023; syn OscMode=6 Waveform=0 OscCtrl=0.35 FilterType=13 Cutoff=4000 Attack=1.2 Release=2.5 delay:1.5:0.5:0.25:1 cathedral:0.45:2 / OscMode=7 Waveform=1 OscCtrl=0.3 FilterType=13 Cutoff=3000 Attack=0.6 Release=1.5 ~0.4 / OscMode=20 Waveform=4 Wavetable=0 OscCtrl=0.4 Attack=1 Release=2 ~0.5; GRANULAR, arco FISICO e RESSINTESE: notas longas
+Baixo 808 e Fita; bpm 140; syn OscMode=0 Waveform=3 Pitch=-12 FilterOn=0 Decay=2 Sustain=0.3 Release=0.25 VoiceMode=2 Glide=0.08 trafo:8 fita:5 comp:0.4 / OscMode=2 Waveform=0 OscCtrl=0.3 EnvOscCtrl=0.5 FEnvOn=1 FEnvDecay=0.05 FEnvSustain=0 Pitch=-12 Decay=0.2 Sustain=0 Release=0.1 VoiceMode=2 Glide=0.08 ~0.6; ANALOG com ataque de FM 2 e transformador
+Drum and Bass 2024; bpm 174; syn OscMode=18 Waveform=0 Wavetable=1 OscCtrl=0.35 FilterType=7 Cutoff=1500 VoiceMode=2 Glide=0.03 Pitch=-12 Release=0.1 MorphWheelCtrl=0.5 rig:4:0.4:2:0.35:1 comp:0.6:1 / OscMode=1 Wavetable=49 OscCtrl=0.4 LfoDest=2 LfoRate=1.45 LfoAmount=0.6 VoiceMode=2 Glide=0.03 Pitch=-12 FilterType=1 Cutoff=2500 Release=0.1 ~0.5 / OscMode=0 Waveform=3 Pitch=-12 VoiceMode=2 Glide=0.03 Release=0.1 ~0.8; ACOPLADOS, WAVETABLE e grave ANALOG
+Cinema 2026; pno PianoModel=8 PianoMicPos=1 PianoTimbre=0 hall:0.3 | org OrganModel=4 db:880400000 RotaryOn=0 ~0.18 cathedral:0.42 | syn OscMode=7 Waveform=1 OscCtrl=0.35 FilterType=13 Cutoff=4000 Attack=0.4 Release=1.2 ~0.4 cathedral:0.4 / OscMode=6 Waveform=0 OscCtrl=0.25 Attack=0.8 Release=2 ~0.35 / OscMode=18 Waveform=0 OscCtrl=0.2 Pitch=-12 FilterType=1 Cutoff=500 Attack=0.3 Release=1 ~0.4; piano, tubos, arco FISICO, GRANULAR e ACOPLADOS
+## JUNCOES
+Corda e Vidro; syn OscMode=7 Waveform=0 OscCtrl=0.5 FilterOn=0 Release=0.4 delay:0.75:0.32:0.2:1 hall:0.28 / OscMode=5 Waveform=3 OscCtrl=0.4 Decay=1.5 Sustain=0 Release=1 ~0.4 / OscMode=6 Waveform=0 OscCtrl=0.3 Attack=0.5 Release=1.4 ~0.35; FISICO no ataque, ADITIVO no brilho, GRANULAR na cauda
+FM com Fita Viva; syn OscMode=3 FmPatch=0 FmGrain=1 chorus:0.5:0.35 fita:3 hall:0.22 / OscMode=20 Waveform=0 Wavetable=2 Release=0.3 ~0.7 / OscMode=2 Waveform=0 OscCtrl=0.2 Pitch=12 Decay=0.8 Sustain=0 Release=0.3 ~0.25; FM-X, RESSINTESE do Wurlitzer e FM 2: um eletrico que nunca existiu
+Muro de Motores; syn OscMode=0 Waveform=1 OscCtrl=0.5 FilterType=1 Cutoff=5000 Attack=0.05 Release=0.6 ensemble:0.4:0.35 hall:0.28 / OscMode=11 Waveform=1 Wavetable=18 OscCtrl=0.3 Attack=0.1 Release=0.7 ~0.6 / OscMode=12 Waveform=1 Wavetable=9 OscCtrl=0.4 Attack=0.2 Release=0.8 ~0.6 / OscMode=10 Waveform=3 OscCtrl=0.4 Pitch=-12 Attack=0.05 Release=0.6 ~0.6; ANALOG, PPG, VETOR e DCO no mesmo acorde
+Voz e Metal; syn OscMode=16 Waveform=4 Wavetable=2 OscCtrl=0.1 Attack=0.06 Release=0.5 MorphWheelCtrl=0.8 chorus:0.4:0.3 cathedral:0.28 / OscMode=9 Waveform=2 OscCtrl=0.142857 FilterType=8 Cutoff=2500 Release=0.5 ~0.35 / OscMode=8 Waveform=2 Wavetable=4 OscCtrl=0.2 Decay=1.6 Sustain=0 Release=0.8 ~0.35; FORMANTES, RING/AM e FM 4; a roda muda a vogal
+Orgao Hibrido; org OrganModel=0 db:888000000 VibOn=1 VibType=5 RotaryDrive=0.25 hall:0.16 | syn OscMode=5 Waveform=2 OscCtrl=0.4 Attack=0.01 Release=0.12 ~0.4 rotary:0.25 hall:0.16 / OscMode=17 Waveform=0 Wavetable=2 OscCtrl=0.5 Attack=0.02 Release=0.2 ~0.5; B3 com ADITIVO e BANCO DE FILTROS
+Marimba de Outro Mundo; syn OscMode=7 Waveform=4 OscCtrl=0.4 FilterOn=0 Release=0.5 delay:0.75:0.36:0.24:1 hall:0.28 / OscMode=12 Waveform=4 Wavetable=33 OscCtrl=0.4 Decay=0.8 Sustain=0 Release=0.5 ~0.4 / OscMode=17 Waveform=0 Wavetable=2 OscCtrl=0.6 Decay=1 Sustain=0 Release=0.6 ~0.5; FISICO, VETOR e BANCO DE FILTROS
+Solo de Dois Mundos; syn OscMode=7 Waveform=3 OscCtrl=0.45 FilterType=13 Cutoff=6000 Attack=0.03 Release=0.15 VoiceMode=2 Glide=0.04 VibMode=2 VibDepth=16 delay:0.75:0.32:0.2:1 hall:0.22 / som=Mini_Lead_70 VoiceMode=2 Glide=0.04 VibMode=2 VibDepth=16 ~0.6; metal FISICO com ANALOG
+Rhodes com Alma FM; pno PianoModel=1 RhodesVariant=4 EpBell=0.6 chorus:0.5:0.35 hall:0.2 | syn OscMode=3 FmPatch=0 FmGrain=1 ~0.5 detune:0.5:0.4 hall:0.24 / OscMode=15 Waveform=0 OscCtrl=0.8 Cutoff=4000 Attack=0.6 Release=1.2 ~0.3; Rhodes, FM-X e ENSEMBLE
+Baixo Tres Motores; syn OscMode=0 Waveform=0 FilterType=2 Cutoff=500 Resonance=0.25 FilterEnv=0.4 Decay=0.35 Sustain=0.5 Release=0.07 SubLevel=0.4 VoiceMode=1 Pitch=-12 comp:0.5:1 / OscMode=7 Waveform=0 OscCtrl=0.3 VoiceMode=1 Pitch=-12 Release=0.08 ~0.6 / OscMode=4 Waveform=0 OscCtrl=0.15 EnvOscCtrl=0.6 FEnvOn=1 FEnvDecay=0.12 FEnvSustain=0 VoiceMode=1 Pitch=-12 Decay=0.5 Sustain=0.3 Release=0.06 ~0.4; ANALOG no peso, corda FISICA nos dedos, PHASE DIST no estalo
+Nuvem de Caos; syn OscMode=18 Waveform=0 Wavetable=1 OscCtrl=0.3 FilterType=13 Cutoff=4000 Attack=0.6 Release=1.5 MorphWheelCtrl=0.6 phaser:0.12:0.4 cathedral:0.36:2 / OscMode=6 Waveform=0 OscCtrl=0.4 Attack=0.8 Release=2 ~0.6 / OscMode=19 Waveform=4 OscCtrl=0.95 Attack=0.6 Release=1.4 ~0.3; ACOPLADOS, GRANULAR e RUIDO afinado; a roda bagunca

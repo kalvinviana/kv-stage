@@ -74,7 +74,8 @@ nome só pode ser usado depois do arquivo que o cria. Arquivo novo entra lá, e 
 | `KVSons.js` | sons do synth e do órgão, coluna de efeitos e escolha do piano |
 | `KVNord.js` | catálogo da pasta NORD, abrir um programa e a marca de alteração (*) |
 | `KVEditar.js`, `KVEditarSynth.js`, `KVEditarPagina.js` | o painel EDITAR |
-| `KVProgramas.js` | sons em arquivo e os PROGRAMAS dos bancos A a H |
+| `KVPresets.js` | os programas de fábrica, bancos K (gerado por `tools/programas/gerar.py`, não editar) |
+| `KVProgramas.js` | sons em arquivo e os PROGRAMAS dos bancos A a H, N (pasta NORD) e K (fábrica) |
 | `KVListas.js` | setas e listas das telas |
 | `KVTeclado.js` | rodas, teclado da tela e programas da pasta NORD |
 | `KVSettings.js` | SETTINGS, SEU TECLADO, OTIMIZAR O PC, janela e driver de áudio |
