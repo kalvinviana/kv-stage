@@ -20,10 +20,11 @@ use std::path::{Path, PathBuf};
 pub const SEP: &str = "::";
 
 /// Extensões de backups e pacotes da Nord (todos são ZIP).
-pub const ARCHIVES: [&str; 9] =
-    ["ns4b", "ns4pbundle", "ns3fb", "np4pbundle", "np5pbundle", "ne6pbundle", "ng2pbundle", "ns3b", "ne6b"];
+pub const ARCHIVES: [&str; 14] = [
+    "ns4b", "ns4pbundle", "ns3fb", "np4pbundle", "np5pbundle", "ne6pbundle", "ng2pbundle", "nw2pbundle", "ns3b", "ne6b", "np4b", "np5b", "ng2b", "nw2b",
+];
 /// Extensões de programas Nord (o Stage 4 primeiro).
-pub const PROGRAMS: [&str; 7] = ["ns4p", "ns3p", "ns3f", "np4p", "np5p", "ne6p", "ng2p"];
+pub const PROGRAMS: [&str; 8] = ["ns4p", "ns3p", "ns3f", "np4p", "np5p", "ne6p", "ng2p", "nw2p"];
 
 // ------------------------------------------------------------------ ZIP (sem compressão)
 
@@ -335,7 +336,7 @@ pub fn name_hash(stem: &str) -> u32 {
 }
 
 /// Bits lidos do mais significativo para o menos (como o Nord grava os programas).
-fn bits(b: &[u8], at: usize, n: usize) -> u32 {
+pub(crate) fn bits(b: &[u8], at: usize, n: usize) -> u32 {
     let mut v = 0u32;
     for i in at..at + n {
         let byte = b.get(i / 8).copied().unwrap_or(0);
@@ -372,6 +373,9 @@ pub struct Ns4Program {
     pub levels: [f32; 7],
     /// efeitos de cada seção já nos parâmetros do KV ("PianoDelayOn", "OrganRotaryFast"...)
     pub fx: Vec<(String, f32)>,
+    /// os valores de `synth_kv` valem também na camada com amostra (teclados em que o synth é só
+    /// de amostras: oitava, ataque, queda, filtro)
+    pub som_na_amostra: bool,
 }
 
 /// Bloco de efeitos de uma camada do Nord (0x36, 55 bytes: MOD 1, MOD 2, AMP/EQ, compressor,
@@ -427,16 +431,16 @@ fn fx_block_kv(b: &[u8], sec: &str, out: &mut Vec<(String, f32)>) {
 
 /// Curva de 128 passos por pontos a cada 16 (interpolação logarítmica), como os botões do Nord:
 /// ataque 0,5 ms..45 s, decaimento/soltura 3 ms..45 s, corte 14 Hz..32 kHz, LFO 0,03..523 Hz.
-fn curve(anchors: &[f32; 9], raw: u32) -> f32 {
+pub(crate) fn curve(anchors: &[f32; 9], raw: u32) -> f32 {
     let x = (raw.min(127) as f32) / 16.0;
     let i = (x.floor() as usize).min(7);
     let t = if i == 7 { (raw.min(127) as f32 - 112.0) / 15.0 } else { x - i as f32 };
     (anchors[i].ln() + (anchors[i + 1].ln() - anchors[i].ln()) * t).exp()
 }
-const ATTACK_MS: [f32; 9] = [0.5, 7.3, 54.0, 269.0, 1020.0, 3210.0, 8720.0, 21000.0, 45000.0];
-const DECAY_MS: [f32; 9] = [3.0, 23.0, 120.0, 467.0, 1490.0, 4100.0, 10000.0, 23000.0, 45000.0];
-const CUTOFF_HZ: [f32; 9] = [14.0, 35.0, 87.0, 220.0, 554.0, 1400.0, 3500.0, 8900.0, 32000.0];
-const LFO_HZ: [f32; 9] = [0.03, 0.1, 0.35, 1.2, 4.1, 14.0, 48.0, 165.0, 523.0];
+pub(crate) const ATTACK_MS: [f32; 9] = [0.5, 7.3, 54.0, 269.0, 1020.0, 3210.0, 8720.0, 21000.0, 45000.0];
+pub(crate) const DECAY_MS: [f32; 9] = [3.0, 23.0, 120.0, 467.0, 1490.0, 4100.0, 10000.0, 23000.0, 45000.0];
+pub(crate) const CUTOFF_HZ: [f32; 9] = [14.0, 35.0, 87.0, 220.0, 554.0, 1400.0, 3500.0, 8900.0, 32000.0];
+pub(crate) const LFO_HZ: [f32; 9] = [0.03, 0.1, 0.35, 1.2, 4.1, 14.0, 48.0, 165.0, 523.0];
 /// tamanhos das categorias WAVE do Nord (Bells/Tines, Acoustic, Digital, Organ, Keys)
 const WAVE_CATS: [u32; 5] = [6, 6, 14, 10, 10];
 /// família de wavetables do KV mais parecida com cada categoria WAVE do Nord (as ondas do Nord
@@ -445,9 +449,9 @@ const WAVE_CATS: [u32; 5] = [6, 6, 14, 10, 10];
 const WAVE_CAT_FAMILY: [u32; 5] = [5, 2, 7, 4, 6];
 /// DETUNE (cents de ponta a ponta) de cada nível de UNISON do Nord: aproximado, na faixa dos
 /// analógicos (5 a 15)
-const NORD_UNI_DETUNE: [f32; 4] = [crate::synth::UNI_DETUNE_DEFAULT, 6.0, 10.0, 15.0];
+pub(crate) const NORD_UNI_DETUNE: [f32; 4] = [crate::synth::UNI_DETUNE_DEFAULT, 6.0, 10.0, 15.0];
 
-fn signed(v: u32, n: usize) -> i32 {
+pub(crate) fn signed(v: u32, n: usize) -> i32 {
     let sh = 32 - n as u32;
     ((v << sh) as i32) >> sh
 }
@@ -641,7 +645,7 @@ fn arpejo_ns4(syn: &[u8], ly: usize, v: &mut Vec<(&'static str, f32)>) {
 }
 
 /// Nome do parâmetro de MORPH do KV (fonte Wheel/At/Pedal + destino).
-fn morph_name(src: &str, dest: &str) -> &'static str {
+pub(crate) fn morph_name(src: &str, dest: &str) -> &'static str {
     const N: [[&str; 6]; 3] = [
         ["MorphWheelCutoff", "MorphWheelRes", "MorphWheelCtrl", "MorphWheelFEnv", "MorphWheelLfo", "MorphWheelVol"],
         ["MorphAtCutoff", "MorphAtRes", "MorphAtCtrl", "MorphAtFEnv", "MorphAtLfo", "MorphAtVol"],
@@ -961,9 +965,16 @@ fn ns3_synth_kv(b: &[u8], at: &dyn Fn(usize) -> usize) -> Vec<(&'static str, f32
     v
 }
 
-/// Programa do Stage 4 ou do Stage 3 (os outros teclados ainda não são lidos: só pelo pacote).
+/// Programa do Stage 4, do Stage 3 ou dos outros teclados (nordoutros.rs).
 pub fn parse_program(b: &[u8]) -> Option<Ns4Program> {
-    parse_ns4p(b).or_else(|| parse_ns3f(b))
+    let mut p = parse_ns4p(b).or_else(|| parse_ns3f(b)).or_else(|| crate::nordoutros::parse(b))?;
+    // a oitava do programa anterior não pode ficar: quem não lê a sua volta para 0
+    for k in ["PianoOctave", "OrganOctave"] {
+        if !p.fx.iter().any(|x| x.0 == k) {
+            p.fx.push((k.into(), 0.0));
+        }
+    }
+    Some(p)
 }
 
 const PIANO_TYPES: [&str; 6] = ["Grand", "Upright", "Electric", "Clav", "Digital", "Misc"];
@@ -1066,7 +1077,7 @@ pub fn match_key(stem: &str) -> String {
     words.join(" ")
 }
 
-fn stem_of(name: &str) -> String {
+pub(crate) fn stem_of(name: &str) -> String {
     Path::new(name).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
 
@@ -1164,7 +1175,7 @@ fn read_prefix(path: &Path, n: usize) -> Vec<u8> {
 }
 
 /// `meta.xml` dos pacotes: programa -> timbres que ele usa.
-fn bundle_deps(xml: &str) -> Vec<(String, Vec<String>)> {
+pub(crate) fn bundle_deps(xml: &str) -> Vec<(String, Vec<String>)> {
     let mut out = Vec::new();
     for part in xml.split("<file ").skip(1) {
         let tag = part.split('>').next().unwrap_or("");
@@ -1370,9 +1381,10 @@ impl Walk<'_> {
         self.cat.pacotes.push(pack);
     }
 
-    /// Liga cada programa aos timbres. Programas do Stage 4: pelo hash do nome guardado no
-    /// programa (o do mesmo backup/pacote primeiro). Pacotes de outros teclados: pela lista do
-    /// `meta.xml`, achando o mesmo som em outro tamanho/versão em qualquer lugar da pasta.
+    /// Liga cada programa aos timbres. Programas lidos por dentro: pelo hash do nome guardado no
+    /// programa (o do mesmo backup/pacote primeiro). Os que não foram lidos, e o timbre que não
+    /// está na pasta: pela lista do `meta.xml`, achando o mesmo som em outro tamanho/versão em
+    /// qualquer lugar da pasta.
     fn resolve(&mut self) {
         use std::collections::HashMap;
         let index = |list: &[Sound]| {
@@ -1398,12 +1410,28 @@ impl Walk<'_> {
         let bytes = std::mem::take(&mut self.pending_bytes);
         let bases = std::mem::take(&mut self.pending_base);
         for (((mut prog, deps, _), b), base) in pending.into_iter().zip(bytes).zip(bases) {
+            // timbre da lista do pacote: o próprio arquivo, ou o mesmo som em outro tamanho/versão
+            let da_lista = |d: &str| -> Option<String> {
+                if d.contains(SEP) {
+                    return Some(d.to_string());
+                }
+                let list = if ext_of(d) == "npno" { &self.cat.pianos } else { &self.cat.amostras };
+                let key = match_key(&stem_of(d));
+                list.iter().find(|s| match_key(&stem_of(split(&s.path).1.unwrap_or(&s.path))) == key).map(|s| s.path.clone())
+            };
             if let Some(ns4) = parse_program(&b) {
+                // o timbre que o número pede não está na pasta: o meta.xml do pacote diz o nome
+                // (um timbre só desse tipo na lista: é ele, mesmo com o nome trocado)
+                let pelo_pacote = |h: u32, ext: &str| -> Option<&String> {
+                    let do_tipo: Vec<&String> = deps.iter().filter(|d| ext_of(d).starts_with(ext)).collect();
+                    do_tipo.iter().find(|d| name_hash(&stem_of(d)) == h).or(if do_tipo.len() == 1 { do_tipo.first() } else { None }).copied()
+                };
                 // uma entrada por camada ("" = camada sem arquivo), na ordem A, B (, C)
                 for (on, cat, h) in ns4.piano {
-                    let f = if on && h != 0 { pick(&pi, h, &base) } else { None };
+                    let dep = if on && h != 0 { pelo_pacote(h, "npno") } else { None };
+                    let f = if on && h != 0 { pick(&pi, h, &base).or_else(|| da_lista(dep?)) } else { None };
                     if on && f.is_none() {
-                        prog.faltando.push(format!("piano {}", PIANO_TYPES[(cat as usize).min(5)]));
+                        prog.faltando.push(dep.map_or_else(|| format!("piano {}", PIANO_TYPES[(cat as usize).min(5)]), |d| display_name(&stem_of(d))));
                     }
                     prog.pianos.push(f.unwrap_or_default());
                 }
@@ -1411,9 +1439,10 @@ impl Walk<'_> {
                     prog.piano_cat = PIANO_TYPES[(ns4.piano[0].1 as usize).min(5)].into();
                 }
                 for (on, h) in ns4.synth {
-                    let f = if on && h != 0 { pick(&si, h, &base) } else { None };
+                    let dep = if on && h != 0 { pelo_pacote(h, "nsmp") } else { None };
+                    let f = if on && h != 0 { pick(&si, h, &base).or_else(|| da_lista(dep?)) } else { None };
                     if on && h != 0 && f.is_none() {
-                        prog.faltando.push("amostra do synth".into());
+                        prog.faltando.push(dep.map_or_else(|| "amostra do synth".to_string(), |d| display_name(&stem_of(d))));
                     }
                     prog.amostras.push(f.unwrap_or_default());
                 }
@@ -1428,13 +1457,7 @@ impl Walk<'_> {
                 if !is_piano && !is_sample {
                     continue;
                 }
-                let list = if is_piano { &self.cat.pianos } else { &self.cat.amostras };
-                let found = if d.contains(SEP) {
-                    Some(d.clone())
-                } else {
-                    let key = match_key(&stem_of(&d));
-                    list.iter().find(|s| match_key(&stem_of(split(&s.path).1.unwrap_or(&s.path))) == key).map(|s| s.path.clone())
-                };
+                let found = da_lista(&d);
                 match (found, is_piano) {
                     (Some(f), true) => prog.pianos.push(f),
                     (Some(f), false) => prog.amostras.push(f),
@@ -1565,7 +1588,7 @@ impl Catalog {
                         let lv = n.levels.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(", ");
                         let fx = n.fx.iter().map(|(k, v)| format!("{}: {v}", js(k))).collect::<Vec<_>>().join(", ");
                         format!(
-                            "{{\"secoes\": [{}, {}, {}], \"pno\": [{}, {}], \"syn\": [{}, {}, {}], \"org\": [{}], \"synv\": [{}], \"niveis\": [{}], \"fx\": {{{}}}}}",
+                            "{{\"secoes\": [{}, {}, {}], \"pno\": [{}, {}], \"syn\": [{}, {}, {}], \"org\": [{}], \"synv\": [{}], \"niveis\": [{}], \"fx\": {{{}}}, \"somNaAmostra\": {}}}",
                             b(n.pno_on),
                             b(n.syn_on),
                             b(n.org_on),
@@ -1577,7 +1600,8 @@ impl Catalog {
                             org.join(", "),
                             synv.join(", "),
                             lv,
-                            fx
+                            fx,
+                            b(n.som_na_amostra)
                         )
                     }
                 };

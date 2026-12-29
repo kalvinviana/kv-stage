@@ -138,6 +138,13 @@ fn programas_estragados_nao_derrubam() {
             let _ = crate::nordlib::parse_program(b);
         }));
     }
+    use crate::nordoutros::tests::{ne6p, np4p, np5p, nw2p};
+    for (nome, bom) in [("ne6p", ne6p("A", "B")), ("np4p", np4p("A", "B")), ("np5p", np5p("A", "B")), ("nw2p", nw2p("A"))] {
+        assert!(crate::nordlib::parse_program(&bom.b).is_some(), "{nome}");
+        conferir(sem_panico(nome, &bom.b, 43, 3000, &|b| {
+            let _ = crate::nordlib::parse_program(b);
+        }));
+    }
 }
 
 #[test]

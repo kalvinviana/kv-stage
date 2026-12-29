@@ -26,6 +26,7 @@ pub mod trocas;
 pub mod efeitos_sim;
 pub mod medida;
 pub mod nordlib;
+pub mod nordoutros;
 #[cfg(test)]
 mod fuzz_leitores;
 pub mod fontes;

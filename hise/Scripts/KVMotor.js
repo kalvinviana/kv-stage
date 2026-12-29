@@ -4563,7 +4563,7 @@ inline function choosePianoFolder()
 // um backup (.ns4b) ou pacote (.ns4pbundle...) sozinho: os timbres e programas dele, sem extrair
 inline function chooseNordBackup()
 {
-	FileSystem.browse(FileSystem.getFolder(FileSystem.UserHome), false, "*.ns4b;*.ns4pbundle;*.np4pbundle;*.np5pbundle;*.ne6pbundle;*.ng2pbundle;*.ns3fb", function(f)
+	FileSystem.browse(FileSystem.getFolder(FileSystem.UserHome), false, "*.ns4b;*.ns4pbundle;*.np4pbundle;*.np5pbundle;*.ne6pbundle;*.ng2pbundle;*.nw2pbundle;*.ns3fb", function(f)
 	{
 		if (!isDefined(f) || !f.isFile()) return;
 		PIANO_DIR_FILE.writeString(f.toString(0));
@@ -5908,7 +5908,7 @@ pushAll();
 // ---------- PROGRAMAS NORD: um programa da pasta NORD vira um programa novo do KV ----------
 // Programas do Stage 4 (.ns4p, soltos ou dentro de backups): o motor lê as seções e camadas
 // ligadas, o piano e as amostras (pelo hash do nome, achados na pasta) e o órgão (modelo,
-// drawbars, percussão, vibrato). Pacotes de outros teclados: o piano e as amostras do meta.xml.
+// drawbars, percussão, vibrato). Programa que o motor não leu por dentro: o piano e as amostras do meta.xml.
 // Timbre que não está na pasta: o piano elétrico cai no modelo do KV (Rhodes, Wurlitzer,
 // Clavinet, CP), o acústico no primeiro piano do mesmo tipo; a camada do synth no motor do synth.
 // Camada de oscilador: o motor traduz o som do Nord (oscilador, filtro, envelopes, LFO, vibrato,
@@ -6009,11 +6009,13 @@ inline function applyNordProgram(p, arm)
 		if (k2 >= 0)
 		{
 			applySound("syn", nf + k2);
-			// a amostra Nord também toca com o arpejo do programa
+			// a amostra Nord também toca com o arpejo do programa; nos teclados em que o synth é só de
+			// amostras (Electro 6, Piano 4/5, Grand 2, Wave 2), com o resto do som também
+			local tudo = has && isDefined(p.ns4.somNaAmostra) && p.ns4.somNaAmostra > 0;
 			if (has && isDefined(p.ns4.synv))
 			{
 				KV_BULK.on = true;
-				for (n in p.ns4.synv[l]) if (n.indexOf("Arp") == 0) kvSet(n, p.ns4.synv[l][n]);
+				for (n in p.ns4.synv[l]) if (tudo || n.indexOf("Arp") == 0) kvSet(n, p.ns4.synv[l][n]);
 				KV_BULK.on = false;
 				KVState.setValue(kvValues);
 			}
