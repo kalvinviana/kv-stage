@@ -7,7 +7,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Motor:** os 7 maiores arquivos viraram um arquivo principal e uma pasta de partes. O `engine.rs` foi de 5456 linhas para 443, o `synth.rs` de 4317 para 1552 e o `nordlib.rs` de 2218 para 110.
 - **Telas:** o `KVMotor.js` (7175 linhas) virou 10 arquivos e o `KVBoutique.js` (3762) virou 6, incluídos pelo `Interface.js` na mesma ordem. O maior tem 993 linhas.
 - **Onde está cada parte:** mapa novo em `docs/arquitetura-audio.md`.
-- **Conferido:** as mesmas linhas antes e depois, os 4176 cenários do `kv-golden` iguais bit a bit, e todas as telas e botões no simulador.
+- **Conferido:** as mesmas linhas antes e depois, os 4178 cenários do `kv-golden` iguais bit a bit, e todas as telas e botões no simulador.
 - **Testes:** a análise dos scripts e o simulador das telas leem a lista de arquivos do `Interface.js`. O `Testar-KV.ps1` compara o `KVStage.exe` com o script mais novo da pasta, e não só com o `KVMotor.js`.
 - **No PC:** rodar o Atualizar-Tudo, que copia os scripts novos e gera o `KVStage.exe`. O HISE de verdade ainda não leu os arquivos divididos: só o PC confere isso.
 
