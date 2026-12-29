@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.61.2 (29/12/2026, PR #178): VETOR, PPG e WAVETABLE mais leves
+## 0.61.2 (29/12/2026, PR #180): VETOR, PPG e WAVETABLE mais leves
 - Tarefa 125, pedida na manutenção de 22/12: o VETOR e o PPG eram os motores que mais pesavam com o REALISMO ligado.
 - **O som é igual, bit a bit:** as 4176 assinaturas do `kv-golden hashes` são as da 0.61.1, e os 4608 casos do `kv-golden simd` saem iguais com 1, 4 e 8 notas por vez.
 - **Causa:** não era espera pela memória, como se pensava. A leitura das tabelas estava num trecho que o compilador deixava fora da rotina AVX2 na dll comum, e cada conta virava uma chamada de função. Com o REALISMO, cada nota lê as tabelas 3 vezes.
