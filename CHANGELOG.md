@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.62.0 (29/12/2026, PR #178): EDITAR com seletores em visor preto
+- Esboço aprovado pelo Kalvin em 29/12 (tarefa 23, correção 6.11 da auditoria). O motor, o som, os parâmetros e os programas salvos não mudam.
+- **Escolhas em visor preto:** ano e modelo, tipo de calor, forma, destino, motor, filtro e o TIPO do pré, do amplificador e do microfone deixam de ser knobs. As pontas < > trocam, e o meio abre a lista por cima da página.
+- **Liga e desliga em visor com luz verde:** FITA, TRAFO, MONO, vocoder, envelope próprio do filtro, HOLD e o LIGADO do AMP, com um clique (antes era preciso arrastar o knob).
+- **Valor embaixo de cada knob** em todas as páginas (só a do synth tinha), com a unidade certa (%, dB, Hz, ms), e knobs maiores onde cabe.
+- **MUTE do Clavinet:** régua desenhada, no lugar do deslizador padrão do HISE.
+- **Knobs no ponto certo:** depois de abrir a página do synth, alguns knobs das outras páginas ficavam com a agulha fora do lugar.
+- **Testes:** o `testar-botoes.js` clica nas pontas, na lista e no liga/desliga de cada visor. As 10 páginas também foram abertas no KVStage de verdade, na versão para Linux, sem erro de script.
+- **No PC:** exportar o `.exe` (o Atualizar-Tudo faz isso) e olhar as páginas do EDITAR.
 ## 0.61.5 (29/12/2026, PR #182): trocar a cauda pelo armário depois do silêncio
 - Defeito antigo, achado em 29/12 na medida do Clavinet e do B3: com o SOUNDBOARD ligado, tocar o piano calculado CAUDA, ficar uns segundos em silêncio, trocar para o ARMARIO e tocar fazia o motor falhar. A proteção segurava o programa aberto, mas cortava o som.
 - **Causa:** o tampo do armário usa uma memória mais curta que o da cauda, e a posição de leitura não voltava ao começo na troca. Agora volta sempre.
@@ -17,7 +26,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **O som muda** só no PANIC: dos 4176 cenários do `kv-golden`, 4174 saem iguais bit a bit e mudam os 2 que mandam CC 120 e CC 123 com o pedal pisado. A CPU, os parâmetros, as telas e os programas salvos não mudam.
 - **No PC:** atualizar o motor (sem parâmetro novo). Tocar um piano calculado com o pedal pisado e apertar PANIC: tem de calar na hora.
 
-## 0.61.2 (29/12/2026, PR #180): VETOR, PPG e WAVETABLE mais leves
+## 0.61.2 (29/12/2026, PR #180, commit 3a5fa50): VETOR, PPG e WAVETABLE mais leves
 - Tarefa 125, pedida na manutenção de 22/12: o VETOR e o PPG eram os motores que mais pesavam com o REALISMO ligado.
 - **O som é igual, bit a bit:** as 4176 assinaturas do `kv-golden hashes` são as da 0.61.1, e os 4608 casos do `kv-golden simd` saem iguais com 1, 4 e 8 notas por vez.
 - **Causa:** não era espera pela memória, como se pensava. A leitura das tabelas estava num trecho que o compilador deixava fora da rotina AVX2 na dll comum, e cada conta virava uma chamada de função. Com o REALISMO, cada nota lê as tabelas 3 vezes.
@@ -26,7 +35,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Teste novo no GitHub:** `tools/qa/simd-inteiro.sh` acusa em todo PR se alguma conta voltar a sair da rotina AVX2.
 - **No PC:** atualizar o motor quando quiser; nada para ouvir, nenhum parâmetro novo.
 
-## Sem versão nova (28/12/2026, PR #175): a atualização do PC parava ao gerar o KVStage.exe
+## Sem versão nova (28/12/2026, PR #175, commit 18cd00d): a atualização do PC parava ao gerar o KVStage.exe
 - Achado no PC do Kalvin em 28/12, às 22:05: o Atualizar-Tudo parou em "o HISE nao preparou o codigo". O HISE recusava o `KVMotor.js`, na parte do EDITAR que importa um som `.syx` do synth, porque uma variável estava declarada de um jeito que ele só aceita em outro tipo de função.
 - O erro estava no principal desde a 0.43.0 (25/12). Nenhuma atualização feita depois dela conseguia gerar o `KVStage.exe`.
 - **`hise-check`:** passa a acusar esse caso em todo PR.
