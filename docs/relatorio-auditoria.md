@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.64.0 (29/12/2026, PR #181): Clavinet e órgão B3 comparados com gravações reais |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
-| Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 43 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 68, 12 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 09:48 (versão 0.64.0) |
+| Itens da auditoria em aberto | 31 (2 de 11 achados, 19 de 45 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 70, 14 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 29/12/2026 às 10:13 (versão 0.64.0) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 60%** (43 de 72 itens fechados).
+**Auditoria concluída: 58%** (43 de 74 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 26 | 43 | 60% |
+| Correções | 26 | 45 | 58% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **43** | **72** | **60%** |
+| **Total** | **43** | **74** | **58%** |
 
-Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, P1, P2). Com eles aprovados, o total vai a 75%.
+Esperando só o teste no PC: 15 (6.11, 6.12, 6.13, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, 6.41, 6.42, P1, P2). Com eles aprovados, o total vai a 78%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -108,8 +108,13 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
 | 0.64.0 | 29/12/2026 | #181 | — | — | Clavinet e órgão B3 comparados com gravações reais |
-| 0.61.2 | 29/12/2026 | #180 | — | — | VETOR, PPG e WAVETABLE mais leves |
-| sem versão | 28/12/2026 | #175 | — | — | a atualização do PC parava ao gerar o KVStage.exe |
+| 0.63.0 | 29/12/2026 | #177 | — | — | programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 |
+| 0.62.0 | 29/12/2026 | #178 | — | — | EDITAR com seletores em visor preto |
+| 0.61.5 | 29/12/2026 | #182 | — | — | trocar a cauda pelo armário depois do silêncio |
+| 0.61.4 | 29/12/2026 | #176 | — | — | revisão do código do motor |
+| 0.61.3 | 29/12/2026 | #179 | — | — | órgão com o mesmo volume nas camadas A e B juntas |
+| 0.61.2 | 29/12/2026 | #180 | 3a5fa50 | — | VETOR, PPG e WAVETABLE mais leves |
+| sem versão | 28/12/2026 | #175 | 18cd00d | — | a atualização do PC parava ao gerar o KVStage.exe |
 | sem versão | 28/12/2026 | #174 | f4a2cf5 | — | manutenção, oitava rodada |
 | sem versão | 28/12/2026 | #173 | 45d61af | — | curva de força do teclado conferida |
 | sem versão | 28/12/2026 | #171 | 5a94a3a | — | documentos e planilha no estado atual (0.61.0) |
@@ -448,9 +453,9 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.8 | Medir e anotar a CPU de cada efeito e de cada voz | Etapa 3 (feita) | **Em parte** | — | Feita na nuvem: kv-bench ficha, resultado em docs/cpu-ficha.md. Falta rodar no PC (uns 30 min) |
 | 6.9 | Versão gravada dentro do preset | — | **Feito** | 0.18.8 | Cada programa guarda a versão que o gravou e avisa ao abrir um de versão mais nova. Falta conferir no PC |
 | 6.10 | Registrar as decisões e o atraso de cada seção em docs/decisoes.md | Decisões da seção 9 | **Em parte** | — | CPU, atrasos e onde ficam a fita e o trafo já estão no docs/decisoes.md (PR #68). As decisões da seção 9 entram quando forem tomadas |
-| 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | **A fazer** (tarefa 23) | — | — |
+| 6.11 | Visual do EDITAR (seletores e visor preto) | PR #178 | **Testar no PC** (tarefa 23) | 0.62.0 | 29/12: esboço aprovado pelo Kalvin; o som não muda |
 | 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | **Testar no PC** (tarefa 84) | 0.27.0 | Igual ao esboço 3 (KVBoutique.js); desde a 0.29.0 se ajusta à janela |
-| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | **A fazer** (tarefa 22) | — | — |
+| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | PR #177 | **Testar no PC** (tarefa 22) | 0.63.0 | Lidos por dentro. Pianos conferidos em programas de verdade do Piano 4/5 e do Grand 2; Electro 6, Wave 2, amostras e efeitos faltam. |
 | 6.14 | Direção e oitavas do arpejo e afinação fina do .ns4p | 2 ou 3 arquivos .ns4p | **Testar no PC** (tarefa 20) | — | — |
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
 | 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Feito** | — | PR #90: os scripts ficam só em hise/Scripts/; o protótipo dos macros foi para layout/macros-v4/. O PC já usava hise/Scripts (conferido em 21/12) |
@@ -477,6 +482,8 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Feito** | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. 28/12: o Kalvin testou e respondeu "Aqui deu certinho" (não disse se ficou com a curva do PX-330 ou com o Padrao). |
 | 6.39 | Volume e afinação dos motores: degrau de força no CP-70/80, FLAUTA e METAL desafinados ou mudos, corda dedilhada e ACOPLADOS com volume sorteado a cada nota | PR #172 | **Testar no PC** (tarefa 158) | 0.61.1 | 28/12: achado pelo kv-golden ensaio nos 41 motores; um teste automático para cada correção. |
 | 6.40 | Script que o HISE recusa: local dentro de uma function comum (importar .syx) parava a geração do KVStage.exe | PR #175 | **Testar no PC** (tarefa 159) | 0.61.1 | 28/12: achado na atualização do PC. O hise-check passa a acusar esse caso em todo PR. |
+| 6.41 | PANIC não calava os pianos calculados com o pedal no fundo, e o KB HOLD do arpejo contava uma tecla a mais ao repetir notas com o pedal | PR #176 | **Testar no PC** (tarefa 160) | 0.61.4 | 29/12: achado na revisão do código do motor. Um teste automático para cada defeito. |
+| 6.42 | O motor falhava ao trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos de silêncio | PR #182 | **Testar no PC** (tarefa 161) | 0.61.5 | 29/12: a posição de leitura do tampo não voltava ao começo na troca. Um teste automático para o caso. |
 
 <!-- correcoes:fim -->
 
@@ -544,7 +551,9 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 10. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
 11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
 12. Atualização do PC: o HISE parava ao preparar o KVStage.exe (script do importar .syx do EDITAR). Rodar o Atualizar-Tudo de novo (Testar no PC, tarefa 159)
-13. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+13. PANIC com o pedal no fundo: tem de calar qualquer piano na hora. KB HOLD do arpejo: depois de repetir notas com o pedal, um acorde novo troca o antigo (Testar no PC, tarefa 160)
+14. Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar (Testar no PC, tarefa 161)
+15. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

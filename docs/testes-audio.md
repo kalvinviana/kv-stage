@@ -36,8 +36,8 @@ Ficou de fora: a assinatura digital da referência (o git já guarda quem mudou 
 formato de plugin, que só valem para VST.
 
 **Limites.** O `analisar` acha um estalo quando ele se destaca do que toca em volta; num som cheio, um estalo pequeno
-passa. O `sujeira` não vê o que dura só a primeira nota, e dois cenários com camadas na mesma nota ficam numa lista de
-conhecidos, porque o volume deles depende da fase entre as camadas.
+passa. O `sujeira` não vê o que dura só a primeira nota, e os cenários com camadas do synth na mesma nota só têm os
+parâmetros e o silêncio conferidos, porque o volume deles depende da fase entre as camadas.
 
 ## Ensaio de um som
 

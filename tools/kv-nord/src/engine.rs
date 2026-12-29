@@ -1570,6 +1570,7 @@ impl OrganJob<'_> {
         for l in 0..2 {
             live[l] = !skip && g[l].viva();
         }
+        KvOrgan::acerta_fases(self.b3, self.b3_b, [live[0], live[1]]);
         {
             let w = &mut *self.fx.w;
             for l in 0..2 {
@@ -2743,7 +2744,7 @@ impl KvEngine {
                     _ => OrganModel2::B3,
                 };
                 if m != self.b3.model {
-                    self.b3.all_off();
+                    self.b3.all_notes_off();
                 }
                 self.b3.set_model(m);
             }
@@ -3215,10 +3216,6 @@ impl KvEngine {
         self.sec[s].keys_down = 0;
     }
 
-    /// O modelo que o `cp.rs` toca: CP-70/80 e, com o REALISMO, o Rhodes e o Wurlitzer medidos.
-    /// O piano de cauda e o de armário calculados usam os mesmos botões do piano de amostras:
-    /// STR RES e RESONANCE (cordas soltas e duplex), SOUNDBOARD (tampo), ruído do pedal e da
-    /// tecla. O meio pedal fica sempre ligado neles.
     /// Temperamento e tom (Acústicos 3): o desvio de cada nota da oitava vai para a cauda e o armário.
     fn cp_temper(&mut self) {
         let t = usize::from(self.pno_temper);
@@ -3232,6 +3229,9 @@ impl KvEngine {
         self.cp.afina_cordas();
     }
 
+    /// O piano de cauda e o de armário calculados usam os mesmos botões do piano de amostras:
+    /// STR RES e RESONANCE (cordas soltas e duplex), SOUNDBOARD (tampo), ruído do pedal e da
+    /// tecla. O meio pedal fica sempre ligado neles.
     fn cp_acustico2(&mut self) {
         let res = if self.piano.str_res { self.piano.resonance } else { 0.0 };
         self.cp.simpatia = res;
@@ -3241,6 +3241,7 @@ impl KvEngine {
         self.cp.ruido_tecla = self.piano.release_noise;
     }
 
+    /// O modelo que o `cp.rs` toca: CP-70/80 e, com o REALISMO, o Rhodes e o Wurlitzer medidos.
     fn apply_cp_model(&mut self) {
         self.cp.set_model(match self.piano_model {
             5 => CpModel::Cp70,
@@ -3407,13 +3408,17 @@ impl KvEngine {
         self.panic();
         self.piano.corta_tudo();
         self.piano_b.corta_tudo();
-        for p in self.syn_smp.iter_mut() {
+        for p in self.ep_rec.iter_mut().chain(self.syn_smp.iter_mut()) {
             p.corta_tudo();
         }
     }
 
     /// PANIC: solta todas as notas de todas as seções e camadas.
     pub fn panic(&mut self) {
+        // os pedais saem antes: com o pedal no fundo, soltar as teclas não cala os pianos
+        for cc in [64, 66] {
+            self.aplica_cc(cc, 0);
+        }
         for s in 0..3 {
             self.all_notes_off(s);
         }
@@ -5237,6 +5242,61 @@ pub(crate) mod tests {
         assert_eq!([e.va.arp_plen, e.syn_l[0].arp_plen, e.syn_l[1].arp_plen, e.syn_l[2].arp_plen], [12, 12, 5, 12]);
     }
 
+    /// Volume (dB) da mesma nota nas camadas A e B, com a B ligada em horas diferentes: devolve o maior
+    /// menos o menor entre as horas, a pior das notas.
+    fn varia_a_mais_b(ajustes: &[(&str, f32)], antes: &str, depois: &str) -> f32 {
+        let notas = [40u8, 52, 60, 67, 79];
+        let mut faixa = [(f32::MAX, f32::MIN); 5];
+        for hora in [0usize, 3, 12, 33] {
+            let mut e = only(SEC_ORGAN);
+            e.set_param(idx("OrganLayerAOn"), 0.0);
+            for (n, v) in ajustes {
+                e.set_param(idx(n), *v);
+            }
+            e.set_param(idx(antes), 1.0);
+            let mut toca = |e: &mut KvEngine, k: u8, blocos: usize| {
+                e.note_on(k, 100);
+                let mut soma = 0f64;
+                for _ in 0..blocos {
+                    let (mut l, mut r) = ([0f32; 256], [0f32; 256]);
+                    e.render_add(&mut l, &mut r);
+                    soma += l.iter().chain(&r).map(|x| f64::from(*x).powi(2)).sum::<f64>();
+                }
+                e.note_off(k);
+                (10.0 * (soma / (blocos * 512) as f64).max(1e-20).log10()) as f32
+            };
+            toca(&mut e, 55, 5 + hora);
+            e.set_param(idx(depois), 1.0);
+            toca(&mut e, 57, 40);
+            for (k, f) in notas.iter().zip(&mut faixa) {
+                let v = toca(&mut e, *k, 40);
+                *f = (f.0.min(v), f.1.max(v));
+            }
+        }
+        faixa.iter().map(|f| f.1 - f.0).fold(0.0, f32::max)
+    }
+
+    /// O vento, os contatos e a Leslie já mexem um pouco no volume de um órgão sozinho; as duas camadas
+    /// juntas não podem variar mais que ele.
+    #[test]
+    fn orgao_a_mais_b_com_o_mesmo_volume() {
+        let mut ruins = Vec::new();
+        for (real, a, b) in [(0.0, 0.0, 0.0), (0.0, 1.0, 1.0), (1.0, 0.0, 0.0), (1.0, 1.0, 1.0), (1.0, 2.0, 2.0), (1.0, 3.0, 3.0), (1.0, 1.0, 2.0)] {
+            for (rot, vib) in [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0)] {
+                let aj = [("Realism", real), ("OrganModel", a), ("OrgBOrganModel", b), ("RotaryOn", rot), ("VibOn", vib), ("OrgBVibOn", vib), ("VibType", 5.0), ("OrgBVibType", 5.0)];
+                let so = varia_a_mais_b(&aj, "OrganLayerAOn", "OrganLayerAOn");
+                for (antes, depois) in [("OrganLayerAOn", "OrganLayerBOn"), ("OrganLayerBOn", "OrganLayerAOn")] {
+                    let v = varia_a_mais_b(&aj, antes, depois);
+                    eprintln!("real {real} modelos {a}+{b} leslie {rot} vibrato {vib} {depois} depois: sozinho {so:.2}, juntas {v:.2} dB");
+                    if v > so + 1.0 {
+                        ruins.push((real, a, b, rot, vib, depois, so, v));
+                    }
+                }
+            }
+        }
+        assert!(ruins.is_empty(), "{ruins:?}");
+    }
+
     #[test]
     fn orgao_b_piano_b_solo_transpose_panic() {
         let mut e = only(SEC_ORGAN);
@@ -5259,6 +5319,50 @@ pub(crate) mod tests {
         e.set_param(E_PANIC, 1.0);
         render(&mut e, 0.01);
         assert_eq!(e.sec[SEC_ORGAN].keys_down, 0);
+    }
+
+    /// Repetir uma nota com o pedal no fundo não pode deixar o synth contando uma tecla a mais: o KB HOLD
+    /// deixava de começar um acorde novo depois disso.
+    #[test]
+    fn repetir_a_nota_no_pedal_nao_prende_o_kb_hold() {
+        let mut e = only(SEC_SYNTH);
+        e.set_param(idx("ArpMode"), 1.0);
+        e.controller(64, 127);
+        for _ in 0..3 {
+            e.note_on(60, 100);
+            e.note_off(60);
+        }
+        e.controller(64, 0);
+        e.set_param(idx("ArpHold"), 1.0);
+        for n in [64, 67] {
+            e.note_on(n, 100);
+            e.note_off(n);
+        }
+        assert_eq!(e.va.teclas_do_arpejo(), vec![67], "o 2º toque começa um acorde novo");
+    }
+
+    /// PANIC com o pedal no fundo cala todos os pianos (o som de antes seguia até acabar sozinho).
+    #[test]
+    fn panic_com_o_pedal_no_fundo_cala_todos_os_pianos() {
+        let mut falhas = Vec::new();
+        for real in [0.0, 1.0] {
+            for m in 1..=12 {
+                let mut e = only(SEC_PIANO);
+                e.set_param(idx("PianoModel"), m as f32);
+                e.set_param(X_REALISMO, real);
+                e.controller(64, 127);
+                e.note_on(48, 110);
+                let (a, _) = render(&mut e, 0.3);
+                e.set_param(E_PANIC, 1.0);
+                render(&mut e, 1.0);
+                let (b, _) = render(&mut e, 0.2);
+                let (x, y) = (rms(&a), rms(&b));
+                if x < 1e-4 || y > 0.02 * x {
+                    falhas.push(format!("modelo {m} realismo {real}: {x:.5} -> {y:.5}"));
+                }
+            }
+        }
+        assert!(falhas.is_empty(), "{falhas:#?}");
     }
 
     /// `.nsmp4` mínimo: uma amostra mono (onda quadrada de 220 Hz), sem mapa de zonas.

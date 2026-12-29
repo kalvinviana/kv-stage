@@ -2103,7 +2103,7 @@ const var EDIT_PAGES = {
 		["PianoRelease", "RELEASE"], ["PianoSustain", "CAUDA"], ["PianoReleaseNoise", "SOM SOLTURA"],
 		["PianoResonance", "RESSONANCIA"], ["PianoSoundboard", "TAMPO"], ["PianoPedalNoise", "RUIDO PEDAL"],
 		["PianoWidth", "ESTEREO"], ["PianoBassMono", "GRAVE CENTRO"],
-		["PianoWarmth", "CALOR"], ["PianoWarmthChar", "VALV / FITA / TRAFO", 1], ["MasterWarmth", "CALOR MASTER"]
+		["PianoWarmth", "CALOR"], ["PianoWarmthChar", "TIPO DE CALOR", 1], ["MasterWarmth", "CALOR MASTER"]
 	],
 	"ep": [
 		["EpHardness", "MARTELO"], ["EpBark", "ROSNADO"], ["EpPickup", "CAPTADOR"], ["EpBell", "SINO"],
@@ -2116,16 +2116,16 @@ const var EDIT_PAGES = {
 	],
 	"organ": [
 		["OrganClick", "CLIQUE"], ["OrganLeak", "VAZAMENTO"], ["OrganPercLevel", "PERC VOLUME"], ["OrganPercDecay", "PERC DECAY"],
-		["OrganWarmth", "CALOR"], ["OrganWarmthChar", "VALV / FITA / TRAFO", 1],
-		["LeslieSlow", "LENTO"], ["LeslieFast", "RAPIDO"], ["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA / TAMBOR"],
+		["OrganWarmth", "CALOR"], ["OrganWarmthChar", "TIPO DE CALOR", 1],
+		["LeslieSlow", "LENTO"], ["LeslieFast", "RAPIDO"], ["LeslieAccel", "ACELERACAO"], ["LeslieBalance", "CORNETA/TAMBOR"],
 		["LeslieMics", "MICROFONES"], ["RotaryDrive", "SATURACAO"]
 	],
 	// SYNTH: a página do som é por instrumento (SYN_INST, mais abaixo); esta é a SAIDA do synth
 	"synthx": [
-		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "VALV / FITA / TRAFO", 1],
+		["Analog", "ANALOGICO"], ["SynthWarmth", "CALOR"], ["SynthWarmthChar", "TIPO DE CALOR", 1],
 		["FmBright", "FM BRILHO"], ["FmGrain", "FM GRAO"],
 		["SynthPolyphony", "POLIFONIA", 1],
-		["VocOn", "LIGA", 1], ["VocSourceMode", "VOGAIS / MIC", 1], ["VocVowel", "VOGAL"], ["VocBands", "BANDAS", 1],
+		["VocOn", "LIGA", 1], ["VocSourceMode", "FONTE", 1], ["VocVowel", "VOGAL"], ["VocBands", "BANDAS", 1],
 		["VocFormant", "FORMANTE"], ["VocSibilance", "SIBILANCIA"], ["VocResponse", "RESPOSTA"], ["VocMix", "MISTURA"]
 	],
 	// CLASSICOS: o que os synths de época têm a mais (DETUNE do unison, envelope do filtro,
@@ -2136,21 +2136,21 @@ const var EDIT_PAGES = {
 		["FEnvRelease", "RELEASE"], ["FEnvInvertOn", "INVERTIDO", 1],
 		["KeyTrack", "TECLADO"], ["VelFilter", "FORCA NO FILTRO"], ["FilterDrive", "DRIVE"], ["HpCutoff", "PASSA-ALTAS"], ["HpRes", "RES PASSA-ALTAS"],
 		["RingDepth", "ANEL"], ["RingSpeed", "VELOCIDADE"], ["RingEnv", "ENV NO ANEL"],
-		["Osc2Level", "OSC 2 NIVEL"], ["Osc2Waveform", "SERRA PULSO TRI SENO ANEL", 1], ["Osc2Pitch", "OSC 2 SEMITONS", 1], ["Osc2Detune", "OSC 2 CENTS"],
+		["Osc2Level", "OSC 2 NIVEL"], ["Osc2Waveform", "OSC 2 FORMA", 1], ["Osc2Pitch", "OSC 2 SEMITONS", 1], ["Osc2Detune", "OSC 2 CENTS"],
 		["SubLevel", "SUB OSC"], ["NoiseLevel", "RUIDO"], ["EnvOscCtrl", "ENV NO OSC CTRL"],
-		["VelAmp", "FORCA NO VOLUME"], ["Accent", "ACENTO 303"], ["GlideMode", "GLIDE SEMPRE / LIGADO", 1], ["NotePrioMode", "ULTIMA / GRAVE / AGUDA", 1]
+		["VelAmp", "FORCA NO VOLUME"], ["Accent", "ACENTO 303"], ["GlideMode", "GLIDE", 1], ["NotePrioMode", "PRIORIDADE", 1]
 	],
 	// MORPH / ARPEJO: o arpejador seguindo o TEMPO e o MORPH (a roda, o aftertouch e o pedal
 	// de expressão movem vários ajustes ao mesmo tempo; 0 = não move, + abre, - fecha)
 	"synthm": [
-		["ArpSyncMode", "LIVRE 1/4 1/8 1/8T 1/16 1/16T 1/32 1/2 1/2T 1/4T 1/1 1/1T 1/1. 1/2. 1/4. 1/8. 1/16. 1/32. 1/32T 1/64 1/64T", 1],
+		["ArpSyncMode", "NO TEMPO", 1],
 		["MorphWheelCutoff", "CORTE"], ["MorphWheelRes", "RESSONANCIA"], ["MorphWheelCtrl", "OSC CTRL"], ["MorphWheelFEnv", "ENV FILTRO"], ["MorphWheelLfo", "LFO"], ["MorphWheelVol", "VOLUME"],
 		["MorphAtCutoff", "CORTE"], ["MorphAtRes", "RESSONANCIA"], ["MorphAtCtrl", "OSC CTRL"], ["MorphAtFEnv", "ENV FILTRO"], ["MorphAtLfo", "LFO"], ["MorphAtVol", "VOLUME"],
 		["MorphPedalCutoff", "CORTE"], ["MorphPedalRes", "RESSONANCIA"], ["MorphPedalCtrl", "OSC CTRL"], ["MorphPedalFEnv", "ENV FILTRO"], ["MorphPedalLfo", "LFO"], ["MorphPedalVol", "VOLUME"]
 	],
 	// MASTER: fita (estilo Studer/Ampex), transformador estilo Neve e o CALOR do master
 	"master": [
-		["TapeOn", "FITA", 1], ["TapeSpeedMode", "15 / 30 IPS", 1], ["TapeDrive", "NIVEL FITA"], ["TapeMix", "MISTURA"],
+		["TapeOn", "FITA", 1], ["TapeSpeedMode", "VELOCIDADE", 1], ["TapeDrive", "NIVEL FITA"], ["TapeMix", "MISTURA"],
 		["TrafoOn", "TRAFO NEVE", 1], ["TrafoDrive", "DRIVE"], ["MasterWarmth", "CALOR MASTER"]
 	]
 };
@@ -2170,7 +2170,7 @@ const var EDIT_GROUPS = {
 // motor todo (DRIVE e saída do synth, motores FM/PD, válvula do AMP, pré do órgão)
 if (isDefined(KVP["OversampleMode"]))
 {
-	EDIT_PAGES["master"].push(["OversampleMode", "SOBREAMOSTR. DESL / ECO / MAX", 1]);
+	EDIT_PAGES["master"].push(["OversampleMode", "SOBREAMOSTRAGEM", 1]);
 	EDIT_GROUPS["master"].push(["QUALIDADE", 1, "k"]);
 }
 // MONO e GRAVE MONO do master (desligados por padrão), quando os parâmetros existem: para mesa
@@ -2178,29 +2178,29 @@ if (isDefined(KVP["OversampleMode"]))
 if (isDefined(KVP["MasterMonoOn"]))
 {
 	EDIT_PAGES["master"].push(["MasterMonoOn", "MONO", 1]);
-	EDIT_PAGES["master"].push(["MasterBassMonoHz", "GRAVE MONO HZ", 1]);
+	EDIT_PAGES["master"].push(["MasterBassMonoHz", "GRAVE MONO", 1]);
 	EDIT_GROUPS["master"].push(["MONO", 2, "k"]);
 }
 // FILTRO LEVE/ALTA/FIEL do synth, quando o parâmetro existe (motores dos clássicos)
 if (isDefined(KVP["SynthFilterQuality"]))
 {
-	EDIT_PAGES["synthx"].insert(6, ["SynthFilterQuality", "FILTRO LEVE / ALTA / FIEL", 1]);
-	EDIT_GROUPS["synthx"][2][1] = 2;
+	EDIT_PAGES["synthx"].insert(3, ["SynthFilterQuality", "QUALIDADE FILTRO", 1]);
+	EDIT_GROUPS["synthx"][0][1] = 4;
 }
 // TOLERANCIA DAS VOZES do synth (0 = todas iguais), quando o parâmetro existe: cada placa de
 // voz com a sua pequena diferença de afinação, corte, envelope e volume, como num synth de verdade
 if (isDefined(KVP["SynthVoiceTolerance"]))
 {
 	EDIT_PAGES["synthx"].insert(1, ["SynthVoiceTolerance", "TOLERANCIA VOZES"]);
-	EDIT_GROUPS["synthx"][0][1] = 4;
+	EDIT_GROUPS["synthx"][0][1] = EDIT_GROUPS["synthx"][0][1] + 1;
 }
 // ANO / MODELO dos pianos elétricos (Rhodes, Wurlitzer, Clavinet), quando o parâmetro existe
 if (isDefined(KVP["RhodesVariant"]))
 {
-	EDIT_PAGES["ep"].insert(0, ["WurliVariant", "WURLI: MODELO", 1]);
-	EDIT_PAGES["ep"].insert(0, ["RhodesVariant", "RHODES: ANO", 1]);
+	EDIT_PAGES["ep"].insert(0, ["WurliVariant", "WURLITZER", 1]);
+	EDIT_PAGES["ep"].insert(0, ["RhodesVariant", "RHODES", 1]);
 	EDIT_GROUPS["ep"].insert(0, ["ANO / MODELO", 2, "k"]);
-	EDIT_PAGES["clav"].push(["ClavVariant", "D6 C E7 DUO I/II", 1]);
+	EDIT_PAGES["clav"].push(["ClavVariant", "CLAVINET", 1]);
 	EDIT_GROUPS["clav"].push(["MODELO", 1, "k"]);
 }
 const var EDIT_TITLES = {"piano": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "synthx": "SYNTH - SAIDA", "synthc": "SYNTH - CLASSICOS", "synthm": "SYNTH - MORPH / ARPEJO", "master": "MASTER"};
@@ -2219,7 +2219,7 @@ const var EDIT_SUBS = {
 const var AMP_FIELDS = [
 	["RigOn", "LIGADO", 1], ["RigPreType", "TIPO", 1], ["RigPreDrive", "DRIVE"], ["RigPreTone", "TOM"],
 	["RigPreMix", "MISTURA"], ["RigAmpType", "TIPO", 1], ["RigAmpGain", "GANHO"], ["RigAmpMix", "MISTURA"],
-	["RigMicType", "TIPO", 1], ["RigMicPos", "CENTRO / BORDA"], ["RigMicMix", "MISTURA"], ["RigLevel", "VOLUME"]
+	["RigMicType", "TIPO", 1], ["RigMicPos", "CENTRO/BORDA"], ["RigMicMix", "MISTURA"], ["RigLevel", "VOLUME"]
 ];
 // blocos do AMP na página: [nome, índices em AMP_FIELDS]
 const var AMP_GROUPS = [["PRE", [1, 2, 3, 4]], ["AMPLIFICADOR", [5, 6, 7]], ["MICROFONE", [8, 9, 10]], ["SAIDA", [0, 11]]];
@@ -2252,6 +2252,32 @@ inline function ampLoadUser()
 }
 ampLoadUser();
 reg ampPresetIndex = 0;
+// ---------- visores do EDITAR ----------
+// Ajuste de escolha (lista ou liga/desliga) é um visor preto; ajuste contínuo é knob com o valor num
+// visor embaixo. L = lista do seletor, B = liga/desliga, F = formato do valor (o que falta aqui é %).
+LISTS["edCalor"] = ["VALVULA", "FITA", "TRAFO"];
+LISTS["edRhodes"] = ["PADRAO", "SPARKLETOP 69-70", "MK I 71-75", "MK I 76-79", "MK II 79-83", "MK V 84", "MK 7", "MK 8", "PIANO BASS"];
+LISTS["edWurli"] = ["PADRAO (200A)", "112 / 112A", "120", "140 / 140A", "140B", "200", "200A TARDIO", "270", "206 / 214 ESCOLA"];
+LISTS["edClav"] = ["D6", "C", "E7", "DUO", "I / II"];
+LISTS["edFonte"] = ["VOGAIS", "MICROFONE"];
+LISTS["edFita"] = ["15 IPS", "30 IPS"];
+LISTS["edSobre"] = ["DESLIGADA", "ECONOMICA", "MAXIMA"];
+const var ED_LISTA = {"PianoWarmthChar": "edCalor", "OrganWarmthChar": "edCalor", "SynthWarmthChar": "edCalor", "RhodesVariant": "edRhodes",
+	"WurliVariant": "edWurli", "ClavVariant": "edClav", "VocSourceMode": "edFonte", "TapeSpeedMode": "edFita", "OversampleMode": "edSobre",
+	"SynthFilterQuality": "synQual", "Osc2Waveform": "osc2Wave", "GlideMode": "glideMode", "NotePrioMode": "notePrio", "ArpSyncMode": "arpSync"};
+const var ED_LIGA = ["VocOn", "FEnvOn", "FEnvInvertOn", "TapeOn", "TrafoOn", "MasterMonoOn"];
+const var ED_FMT = {"EpBass": "db", "EpTreble": "db", "TapeDrive": "db", "TrafoDrive": "db", "RigLevel": "db", "LeslieSlow": "hz2", "LeslieFast": "hz2",
+	"FmBright": "semi", "SynthPolyphony": "int", "VocBands": "int", "VocFormant": "spct", "UniDetune": "cent", "FineTune": "cent", "Osc2Pitch": "semi", "Osc2Detune": "cent",
+	"FEnvAttack": "time", "FEnvDecay": "time", "FEnvRelease": "time", "HpCutoff": "hz", "RingSpeed": "hz1", "RingEnv": "spct", "EnvOscCtrl": "spct",
+	"MasterBassMonoHz": "hzd", "RigPreTone": "spct"};
+inline function edFormat(id, v)
+{
+	local f = isDefined(ED_FMT[id]) ? ED_FMT[id] : (id.indexOf("Morph") == 0 ? "spct" : "pct");
+	if (f == "db") return (v > 0 ? "+" : "") + fmtNum(v, 1) + " dB";
+	if (f == "hz2") return fmtNum(v, 2) + " Hz";
+	if (f == "hzd") return v < 20 ? "DESLIG." : fmtNum(v, 0) + " Hz";
+	return formatValue({fmt: f}, v);
+}
 // seção do AMP e cadeia de efeitos (índice em FX_CHAIN) de cada página
 const var EDIT_AMP_SEC = {"piano": "Piano", "ep": "Piano", "clav": "Piano", "synthx": "Synth", "organ": "Organ"};
 const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2, "synthc": 2, "synthm": 2, "organ": 3, "master": 0};
@@ -2393,7 +2419,7 @@ EditPanel.setPaintRoutine(function(g)
 		g.drawRoundedRectangle([b[0], b[1], b[2], b[3]], 8, st == 1 || st == 2 || st == 4 ? 2 : 1);
 		g.setFont("Arial Bold", 12);
 		g.setColour(st == 3 ? 0x80FFFFFF : 0xFFFFFFFF);
-		g.drawAlignedText(b[4], [b[0], b[1] + 6, b[2], 16], "centred");
+		g.drawFittedText(b[4], [b[0] + 6, b[1] + 6, b[2] - 12, 16], "centred", 1, 0.7);
 		if (st == 1)
 		{
 			g.setColour(0xFF111111);
@@ -2626,18 +2652,46 @@ makeRocker(4, "CAPTADOR", "AB");
 makeRocker(5, "FASE", "CD");
 
 // régua MUTE (desliza da esquerda para a direita, como a alavanca do D6)
-const var D6Mute = Content.addKnob("D6Mute", 0, 0);
+const var D6Mute = Content.addPanel("D6Regua", 0, 0);
 D6Mute.set("parentComponent", "EditPanel");
-D6Mute.setPosition(0, 0, 150, 50);
-D6Mute.set("style", "Horizontal");
-D6Mute.set("text", "MUTE");
-D6Mute.set("min", 0);
-D6Mute.set("max", 1);
+D6Mute.setPosition(0, 0, 192, 156);
 D6Mute.set("saveInPreset", false);
-D6Mute.set("itemColour", 0xFFD52B2B);
+D6Mute.set("allowCallbacks", "Clicks, Hover & Dragging");
 D6Mute.set("visible", false);
-inline function onD6Mute(component, value) { kvSet("ClavMute", value); }
-D6Mute.setControlCallback(onD6Mute);
+D6Mute.setPaintRoutine(function(g)
+{
+	var w = this.getWidth();
+	var v = kvGet("ClavMute");
+	var t = 0;
+	g.setFont("Arial Bold", 11);
+	g.setColour(0xFFFFFFFF);
+	g.drawAlignedText("SOLTO", [6, 14, 80, 14], "left");
+	g.drawAlignedText("ABAFADO", [w - 86, 14, 80, 14], "right");
+	g.setColour(0xFF0E0E0E);
+	g.fillRoundedRectangle([4, 34, w - 8, 46], 6);
+	g.setColour(0xFF000000);
+	g.fillRoundedRectangle([16, 53, w - 32, 8], 4);
+	g.setColour(0xFFD52B2B);
+	g.fillRoundedRectangle([16, 53, 12 + v * (w - 56), 8], 4);
+	g.setColour(0xFF6A6A6A);
+	g.fillRoundedRectangle([16 + v * (w - 56), 38, 24, 38], 4);
+	g.setColour(0xFFF2F2F2);
+	g.fillRect([27 + v * (w - 56), 42, 2, 30]);
+	g.setColour(0xA0FFFFFF);
+	for (t = 0; t <= 10; t++) g.fillRect([28 + t * (w - 56) / 10 - 0.5, 86, 1, t % 5 == 0 ? 9 : 5]);
+	g.setColour(0xFF0B0B0B);
+	g.fillRoundedRectangle([w / 2 - 38, 106, 76, 20], 3);
+	g.setFont("Source Code Pro", 12);
+	g.setColour(0xFFF2F2F2);
+	g.drawAlignedText(fmtNum(v * 100, 0) + " %", [w / 2 - 38, 106, 76, 20], "centred");
+});
+D6Mute.setMouseCallback(function(event)
+{
+	if (event.doubleClick) kvSet("ClavMute", KVP_RANGE[KVP["ClavMute"]][2]);
+	else if (event.clicked || event.drag) kvSet("ClavMute", Math.range((event.x - 28) / (this.getWidth() - 56), 0, 1));
+	else return;
+	this.repaint();
+});
 
 // ---------- botões da página ----------
 inline function makeEditButtonIn(id, text, x, y, w, h)
@@ -2669,6 +2723,186 @@ const var EditClose = makeEditButtonIn("EditClose", "FECHAR", 1004, 642, 138, 36
 const var AmpPrev = makeEditButtonIn("AmpPrev", "<", 760, 432, 40, 28);
 const var AmpNext = makeEditButtonIn("AmpNext", ">", 806, 432, 40, 28);
 const var AmpSave = makeEditButtonIn("AmpSave", "SALVAR PRESET", 856, 432, 160, 28);
+
+// ---------- seletores em visor preto ----------
+// Cada seletor cobre um knob escondido (o knob continua sendo o dono do valor e da função):
+// pontas < > = anterior / próximo, meio = lista; o de duas posições liga e desliga com um clique.
+const var ED_SELS = [];
+const var ED_LISTA_ABERTA = {k: undefined, itens: [], cols: 1, lin: 1, x: 0, y: 0, cw: 150, titulo: "", valor: 0};
+inline function edSelPasso(k, d)
+{
+	local a = k.get("min");
+	local n = k.get("max") - a + 1;
+	edSelPoe(k, a + (Math.round(k.getValue()) - a + d + n) % n);
+}
+for (i = 0; i < 32; i++)
+{
+	var es = Content.addPanel("EditSel" + i, 0, 0);
+	es.set("parentComponent", "EditPanel");
+	es.set("saveInPreset", false);
+	es.set("allowCallbacks", "Clicks, Hover & Dragging");
+	es.set("visible", false);
+	es.data.k = undefined;
+	es.data.nome = "";
+	es.data.liga = false;
+	es.data.sobre = -1;
+	es.setPaintRoutine(function(g)
+	{
+		var w = this.getWidth();
+		var h = this.getHeight();
+		if (!isDefined(this.data.k)) return;
+		var ligado = this.data.liga && this.data.k.getValue() > 0.5;
+		g.setColour(0xFF0B0B0B);
+		g.fillRoundedRectangle([0, 0, w, h], 4);
+		g.setColour(this.data.sobre >= 0 ? 0x80FFFFFF : 0x2EFFFFFF);
+		g.drawRoundedRectangle([0, 0, w, h], 4, 1);
+		if (this.data.liga)
+		{
+			g.setColour(ligado ? 0xFF3BE05A : 0xFF3A3A3A);
+			g.fillEllipse([10, h / 2 - 4, 8, 8]);
+			g.setFont("Source Code Pro", 12);
+			g.setColour(ligado ? 0xFFF2F2F2 : 0xFFA8A8A8);
+			g.drawFittedText(ligado ? "LIGADO" : "DESLIGADO", [24, 0, w - 30, h], "left", 1, 0.7);
+			return;
+		}
+		g.setFont("Arial Bold", 13);
+		g.setColour(this.data.sobre == 0 ? 0xFFFF5A50 : 0xFFB8B8B8);
+		g.drawAlignedText("<", [0, 0, 22, h], "centred");
+		g.setColour(this.data.sobre == 2 ? 0xFFFF5A50 : 0xFFB8B8B8);
+		g.drawAlignedText(">", [w - 22, 0, 22, h], "centred");
+		g.setFont("Source Code Pro", 12);
+		g.setColour(0xFFF2F2F2);
+		g.drawFittedText(edSelTexto(this.data.k, this.data.k.getValue()), [22, 0, w - 44, h], "centred", 1, 0.65);
+	});
+	es.setMouseCallback(function(event)
+	{
+		var w = this.getWidth();
+		var onde = event.x < 26 ? 0 : (event.x > w - 26 ? 2 : 1);
+		if (!isDefined(this.data.k)) return;
+		if (event.hover != (this.data.sobre >= 0) || (event.hover && onde != this.data.sobre)) { this.data.sobre = event.hover ? onde : -1; this.repaint(); }
+		if (!event.clicked) return;
+		if (this.data.liga) edSelPoe(this.data.k, this.data.k.getValue() > 0.5 ? 0 : 1);
+		else if (onde == 1) edListaAbre(this);
+		else edSelPasso(this.data.k, onde - 1);
+	});
+	ED_SELS.push(es);
+}
+const var ED_USO = {sel: 0, vpos: []};
+inline function edSelsSome()
+{
+	for (q in ED_SELS) q.set("visible", false);
+	ED_USO.sel = 0;
+}
+inline function edSelPlace(k, nome, liga, x, y, w, h)
+{
+	local q = ED_SELS[ED_USO.sel];
+	if (!isDefined(q)) return;
+	ED_USO.sel = ED_USO.sel + 1;
+	q.data.k = k;
+	q.data.nome = nome;
+	q.data.liga = liga;
+	q.setPosition(x, y, w, h);
+	q.set("visible", true);
+	k.set("visible", false);
+	q.repaint();
+}
+// ---------- distribuição dos blocos em fileiras (as páginas de ajustes e a do synth) ----------
+// tipos: 0 knob, 1 visor de escolha. Dois visores do mesmo bloco dividem uma coluna, um sobre o outro.
+// devolve as colunas [tipo, largura mínima, [itens]]
+const var ED_SEL_W = 138;
+inline function edCols(tipos, kc, sw)
+{
+	local c = [];
+	local meia = -1;
+	local i = 0;
+	for (i = 0; i < tipos.length; i++)
+	{
+		if (tipos[i] == 0) c.push([0, kc, [i]]);
+		else if (meia >= 0) { c[meia][2].push(i); meia = -1; }
+		else { meia = c.length; c.push([1, sw, [i]]); }
+	}
+	return c;
+}
+inline function edSoma(cols)
+{
+	local t = 16;
+	for (c in cols) t += c[1];
+	return t;
+}
+// bl: lista de {cols, w}; cols vazio = bloco de largura fixa. x0 e x1 = limites da fileira.
+// põe row, x e w em cada bloco, com a sobra dividida entre as colunas; devolve o número de fileiras
+inline function edFlow(bl, x0, x1)
+{
+	local x = x0;
+	local row = 0;
+	local i = 0;
+	local r = 0;
+	for (b in bl)
+	{
+		if (b.cols.length > 0) b.w = edSoma(b.cols);
+		if (x > x0 && x + b.w > x1) { row++; x = x0; }
+		b.row = row;
+		x += b.w + 12;
+	}
+	for (r = 0; r <= row; r++)
+	{
+		local n = 0;
+		local usado = x0 - 12;
+		for (b in bl) if (b.row == r) { n += b.cols.length; usado += b.w + 12; }
+		local sobra = x1 - usado;
+		local add = n > 0 ? Math.max(0, Math.min(130, Math.floor(sobra / n))) : 0;
+		local resto = add < 130 ? sobra - add * n : 0;
+		x = x0;
+		for (b in bl)
+		{
+			if (b.row == r)
+			{
+				for (c in b.cols)
+				{
+					c[1] = c[1] + add + (resto > 0 ? 1 : 0);
+					if (resto > 0) resto--;
+				}
+				if (b.cols.length > 0) b.w = edSoma(b.cols);
+				b.x = x;
+				x += b.w + 12;
+			}
+		}
+	}
+	return row + 1;
+}
+// lugar de cada item de um bloco: [x, y, largura, altura, x do nome, y do nome, tipo], na ordem dos itens
+inline function edCells(cols, bx, by, bh, ks, lh, n)
+{
+	local out = [];
+	local x = bx + 8;
+	local i = 0;
+	local meio = bh < 124 ? 0 : Math.floor((bh - 126) / 2);
+	local vh = bh < 124 ? 21 : 24;
+	for (i = 0; i < n; i++) out.push([]);
+	for (c in cols)
+	{
+		if (c[0] == 0)
+		{
+			local topo = by + 25 + Math.floor((bh - 25 - ks - lh - 27) / 2);
+			out[c[2][0]] = [x + Math.floor((c[1] - ks) / 2), topo, ks, ks, x + 2, topo + ks + 3, c[1] - 4, 0];
+		}
+		else
+		{
+			local sw = Math.min(c[1] - 10, 190);
+			local sx = x + Math.floor((c[1] - sw) / 2);
+			if (c[2].length == 1) out[c[2][0]] = [sx, by + Math.floor(bh / 2) - 1, sw, vh, sx, by + Math.floor(bh / 2) - 17, sw, 1];
+			else
+			{
+				local y1 = by + (bh < 124 ? 38 : 40 + Math.floor(meio / 2));
+				local y2 = by + (bh < 124 ? 80 : 88 + meio);
+				out[c[2][0]] = [sx, y1, sw, vh, sx, y1 - 15, sw, 1];
+				out[c[2][1]] = [sx, y2, sw, vh, sx, y2 - 15, sw, 1];
+			}
+		}
+		x += c[1];
+	}
+	return out;
+}
 
 // ---------- SYNTH: uma página do EDITAR para cada instrumento clássico ----------
 // O seletor INSTRUMENTO (no alto à direita) escolhe o clássico da camada em edição: ele põe o motor
@@ -2810,7 +3044,7 @@ const var FILTER_MODEL = [
 const var SYN_INST = [
 	{n: "LIVRE", e: -1, f: -1, flt: 1, b: [
 		["OSCILADOR", [["osc", "MOTOR"], ["wave", "FORMA"], ["table", "TABELA"], ["ctrl", "OSC CTRL"], ["pitch", "AFINACAO"], ["oenv", "ENV AMT"], ["analog", "ANALOGICO"]], "osc"],
-		["@F", [["fon", "LIGA"], ["ftype", "TIPO"], ["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["qual", "LEVE / ALTA"]], "flt"],
+		["@F", [["fon", "LIGA"], ["ftype", "TIPO"], ["cut", "@C"], ["res", "@R"], ["fenv", "@E"], ["qual", "QUALIDADE"]], "flt"],
 		["ENVELOPE", [["att", "ATTACK"], ["dec", "DECAY"], ["sus", "SUSTAIN"], ["rel", "RELEASE"]], "env"],
 		["LFO", [["lshape", "FORMA"], ["lrate", "RATE"], ["lamt", "AMOUNT"], ["ldest", "DESTINO"]], "lfo"],
 		["VOZ", [["voice", "MODO"], ["glide", "GLIDE"], ["uni", "UNISON"]], "voz"],
@@ -3018,6 +3252,7 @@ const var SY_Y0 = 96;
 const var SY_BOX_H = 114;
 const var SY_ROW = 124;
 const var SY_SLOT_W = 551;
+const var SY_KC = 72; // coluna mínima de um knob
 // estado: instrumento e vagas de cada camada (-1 = vazia; senão instrumento * 16 + bloco)
 const var KVSynEdit = Content.addPanel("KVSynEdit", 0, 0);
 KVSynEdit.setPosition(0, 0, 1, 1);
@@ -3108,12 +3343,17 @@ inline function synOptionText(code)
 }
 // monta a página: caixas [x, y, larg, alt, título, estilo, extra] (estilo 0 normal, 1 emprestado,
 // 2 vaga vazia, 3 trocado, 4 escolhendo) e knobs [item, nome, x, y]
+// é de escolha (visor preto) ou contínuo (knob)?
+inline function synTipo(id)
+{
+	local it = SYN_IT[id];
+	return (isDefined(it.e) && isDefined(it.e.list)) || (isDefined(it.f) && it.f != "ctrl") ? 1 : 0;
+}
 inline function synPlan(ci, om, ft, slots, pick, opts)
 {
 	local plan = {boxes: [], knobs: [], slotY: -1, rows: 0};
-	local x = SY_X0;
+	local bl = [];
 	local y = SY_Y0;
-	local rows = 1;
 	local s = 0;
 	local j = 0;
 	local swapped = {"osc": "", "flt": ""};
@@ -3130,25 +3370,33 @@ inline function synPlan(ci, om, ft, slots, pick, opts)
 		local sw = (b[2] == "osc" || b[2] == "flt") ? swapped[b[2]] : "";
 		if (vis.length > 0)
 		{
-			local n = vis.length;
-			if (sw != "" && n < 3) n = 3;
-			local bw = n * EK_COL + 20;
-			if (x + bw > SY_X1) { x = SY_X0; y += SY_ROW; rows++; }
-			if (sw != "")
-				plan.boxes.push([x, y, bw, SY_BOX_H, synTitle(b[0], b[2] == "flt" ? SYN_INST[ci].f : ft), 3, "TROCADO PELO DO " + sw]);
-			else
-			{
-				plan.boxes.push([x, y, bw, SY_BOX_H, synTitle(b[0], ft), 0, ""]);
-				for (j = 0; j < vis.length; j++)
-					plan.knobs.push([vis[j][0], synLabel(vis[j][1], ft), x + 10 + j * EK_COL, y + 24]);
-			}
-			x += bw + 12;
+			local tipos = [];
+			for (it in vis) tipos.push(sw != "" ? 0 : synTipo(it[0]));
+			if (sw != "") while (tipos.length < 3) tipos.push(0);
+			bl.push({cols: [], tipos: tipos, w: 0, row: 0, x: 0, vis: sw != "" ? [] : vis,
+				box: sw != "" ? [synTitle(b[0], b[2] == "flt" ? SYN_INST[ci].f : ft), 3, "TROCADO PELO DO " + sw] : [synTitle(b[0], ft), 0, ""]});
 		}
 	}
-	plan.rows = rows;
+	// com as vagas embaixo cabem 3 fileiras: se passar, aperta as colunas (knob, visor)
+	for (m in [[SY_KC, ED_SEL_W], [68, 122], [64, 108]])
+		if (plan.rows == 0 || (ci > 0 && plan.rows > 3))
+		{
+			for (b in bl) b.cols = edCols(b.tipos, m[0], m[1]);
+			plan.rows = edFlow(bl, SY_X0, SY_X1);
+		}
+	// LIVRE não tem as vagas embaixo: com até 4 fileiras cabem knobs maiores
+	local alta = ci == 0 ? (plan.rows <= 3 ? 150 : 124) : SY_BOX_H;
+	plan.ks = alta == 150 ? 60 : EK_SIZE;
+	for (b in bl)
+	{
+		y = SY_Y0 + b.row * (alta + 10);
+		plan.boxes.push([b.x, y, b.w, alta, b.box[0], b.box[1], b.box[2]]);
+		local cel = edCells(b.cols, b.x, y, alta, plan.ks, 14, b.vis.length);
+		for (j = 0; j < b.vis.length; j++) plan.knobs.push([b.vis[j][0], synLabel(b.vis[j][1], ft), cel[j]]);
+	}
 	if (ci == 0) return plan;
 	// as duas vagas do EMPRESTAR, numa fileira embaixo
-	y += SY_ROW;
+	y = SY_Y0 + plan.rows * SY_ROW;
 	plan.slotY = y;
 	for (s = 0; s < 2; s++)
 	{
@@ -3158,87 +3406,20 @@ inline function synPlan(ci, om, ft, slots, pick, opts)
 			local src = SYN_INST[Math.floor(slots[s] / 16)];
 			local sb = synSlotBlock(slots[s]);
 			plan.boxes.push([sx, y, SY_SLOT_W, SY_BOX_H, synTitle(sb[0], ft), 1, "EMPRESTADO DO " + src.n]);
-			local c = 0;
-			for (it in sb[1])
-				if (synShow(it[0], om))
-				{
-					plan.knobs.push([it[0], synLabel(it[1], ft), sx + 10 + c * EK_COL, y + 24]);
-					c++;
-				}
+			local vs = [];
+			local ts = [];
+			for (it in sb[1]) if (synShow(it[0], om)) { vs.push(it); ts.push(synTipo(it[0])); }
+			local cs = edCols(ts, SY_KC, ED_SEL_W);
+			// a caixa é fixa: a sobra (ou a falta) é dividida entre as colunas
+			local dif = cs.length > 0 ? Math.min(56, Math.floor((SY_SLOT_W - edSoma(cs)) / cs.length)) : 0;
+			for (c in cs) c[1] = c[1] + dif;
+			local ce = edCells(cs, sx, y, SY_BOX_H, EK_SIZE, 14, vs.length);
+			for (j = 0; j < vs.length; j++) plan.knobs.push([vs[j][0], synLabel(vs[j][1], ft), ce[j]]);
 		}
 		else if (pick[s] >= 0 && opts[s].length > 0)
 			plan.boxes.push([sx, y, SY_SLOT_W, SY_BOX_H, "EMPRESTAR: ESCOLHA O BLOCO", 4, synOptionText(opts[s][pick[s]])]);
 		else
 			plan.boxes.push([sx, y, SY_SLOT_W, SY_BOX_H, "VAGA " + (s + 1), 2, ""]);
-	}
-	return plan;
-}
-// abre as colunas de cada fileira até a largura da página, para os nomes não encostarem um no
-// outro. As quebras de fileira não mudam. Cada knob ganha no fim a largura da coluna dele.
-inline function synSpread(plan)
-{
-	local n = [];
-	local add = [];
-	local col = [];
-	local used = 0;
-	local cols = 0;
-	local i = 0;
-	local j = 0;
-	local bx = 0;
-	for (i = 0; i < plan.boxes.length; i++)
-	{
-		n.push(Math.round((plan.boxes[i][2] - 20) / EK_COL));
-		add.push(0);
-		col.push(EK_COL);
-	}
-	for (i = 0; i < plan.boxes.length; i++)
-	{
-		if (plan.boxes[i][1] == plan.slotY)
-		{
-			// vaga do EMPRESTAR: a caixa é fixa, só os knobs de dentro se abrem
-			cols = 0;
-			for (kn in plan.knobs)
-				if (kn[3] == plan.slotY + 24 && kn[2] >= plan.boxes[i][0] && kn[2] < plan.boxes[i][0] + SY_SLOT_W) cols++;
-			if (cols > 0) col[i] = Math.min(EK_COL + 36, Math.floor((SY_SLOT_W - 20) / cols));
-		}
-		else
-		{
-			used = 0;
-			cols = 0;
-			for (j = 0; j < plan.boxes.length; j++)
-				if (plan.boxes[j][1] == plan.boxes[i][1])
-				{
-					used = Math.max(used, plan.boxes[j][0] + plan.boxes[j][2]);
-					cols = cols + n[j];
-				}
-			add[i] = Math.max(0, Math.min(36, Math.floor((SY_X1 - used) / cols)));
-			col[i] = EK_COL + add[i];
-		}
-	}
-	// primeiro os knobs (pela posição antiga da caixa), depois as caixas
-	local nx = [];
-	for (i = 0; i < plan.boxes.length; i++)
-	{
-		bx = plan.boxes[i][0];
-		for (j = 0; j < i; j++)
-			if (plan.boxes[j][1] == plan.boxes[i][1]) bx = bx + n[j] * add[j];
-		nx.push(bx);
-	}
-	for (kn in plan.knobs)
-	{
-		for (i = 0; i < plan.boxes.length; i++)
-		{
-			if (kn.length == 4 && kn[3] == plan.boxes[i][1] + 24 && kn[2] >= plan.boxes[i][0] && kn[2] < plan.boxes[i][0] + plan.boxes[i][2])
-			{
-				kn[2] = nx[i] + 10 + Math.round((kn[2] - plan.boxes[i][0] - 10) / EK_COL) * col[i];
-				kn.push(col[i]);
-			}
-		}
-	}
-	for (i = 0; i < plan.boxes.length; i++)
-	{
-		plan.boxes[i][0] = nx[i];
-		plan.boxes[i][2] = plan.boxes[i][2] + n[i] * add[i];
 	}
 	return plan;
 }
@@ -3351,7 +3532,7 @@ inline function synVals()
 	for (i = 0; i < SYN_ED.items.length; i++)
 	{
 		local it = SYN_IT[SYN_ED.items[i]];
-		vals.push([SYN_ED.vpos[i][0], SYN_ED.vpos[i][1], SYN_ED.vpos[i][2], synFmt(it, kvGet(it.p))]);
+		if (SYN_ED.vpos[i][2] > 0) vals.push([SYN_ED.vpos[i][0], SYN_ED.vpos[i][1], SYN_ED.vpos[i][2], synFmt(it, kvGet(it.p))]);
 	}
 	EditPanel.data.vals = vals;
 }
@@ -3373,6 +3554,7 @@ inline function synLayout()
 	local s = 0;
 	local idx = 0;
 	for (kk in EDIT_KNOBS) kk.set("visible", false);
+	edSelsSome();
 	synHideExtra();
 	SYN_ED.layer = l;
 	for (s = 0; s < 2; s++)
@@ -3380,7 +3562,7 @@ inline function synLayout()
 		SYN_ED.opts[s] = ci > 0 && SYN_ED.slots[l][s] < 0 ? synOptions(ci, SYN_ED.slots[l], s) : [];
 		if (SYN_ED.pick[s] >= SYN_ED.opts[s].length) SYN_ED.pick[s] = -1;
 	}
-	local plan = synSpread(synPlan(ci, om, ft, SYN_ED.slots[l], SYN_ED.pick, SYN_ED.opts));
+	local plan = synPlan(ci, om, ft, SYN_ED.slots[l], SYN_ED.pick, SYN_ED.opts);
 	local labels = [];
 	SYN_ED.items = [];
 	SYN_ED.vpos = [];
@@ -3396,12 +3578,22 @@ inline function synLayout()
 			k.set("defaultValue", r[2]);
 			k.set("stepSize", isDefined(it.s) ? it.s : ((r[1] - r[0]) > 20 ? 1 : 0.01));
 			k.set("middlePosition", isDefined(it.m) ? it.m : (r[0] + r[1]) / 2);
-			knobTamanho(k, e[2] + (e[4] - EK_SIZE) / 2, e[3], EK_SIZE, TIRA56);
+			local ce = e[2];
 			k.setValue(kvGet(it.p));
-			k.set("visible", true);
-			labels.push([e[2] + 3, e[3] + EK_SIZE + 3, e[4] - 6, e[1], 14]);
 			SYN_ED.items.push(e[0]);
-			SYN_ED.vpos.push([e[2] + (e[4] - Math.min(e[4] - 6, 84)) / 2, e[3] + EK_SIZE + 19, Math.min(e[4] - 6, 84)]);
+			if (ce[7] == 1)
+			{
+				edSelPlace(k, e[1], isDefined(it.e) && isDefined(it.e.list) && it.e.list == "onoff", ce[0], ce[1], ce[2], ce[3]);
+				SYN_ED.vpos.push([0, 0, 0]);
+				labels.push([ce[4], ce[5], ce[6], e[1], 14]);
+			}
+			else
+			{
+				knobTamanho(k, ce[0], ce[1], ce[2], TIRA56);
+				k.set("visible", true);
+				labels.push([ce[4], ce[5], ce[6], e[1], 14]);
+				SYN_ED.vpos.push([ce[4] + (ce[6] - Math.min(ce[6] - 2, 84)) / 2, ce[5] + 15, Math.min(ce[6] - 2, 84)]);
+			}
 			idx++;
 		}
 	}
@@ -3642,13 +3834,10 @@ inline function ampInfo()
 {
 	if (!isDefined(EDIT_AMP_SEC[editPage])) { EditPanel.data.ampLine = ""; return; }
 	local s = ampSection();
-	local pre = AMP_PRE_NAMES[Math.round(kvGet(s + "RigPreType"))];
-	local cab = AMP_CAB_NAMES[Math.round(kvGet(s + "RigAmpType"))];
-	local mic = AMP_MIC_NAMES[Math.round(kvGet(s + "RigMicType"))];
 	local on = kvGet(s + "RigOn") > 0.5 ? "" : "  (DESLIGADO)";
 	local ip = ampFind(s);
 	if (ip >= 0) ampPresetIndex = ip;
-	EditPanel.data.ampLine = (ip >= 0 ? ampPreset(ip).nome : "Ajuste livre") + on + "  |  " + pre + " > " + cab + " > " + mic;
+	EditPanel.data.ampLine = (ip >= 0 ? ampPreset(ip).nome : "Ajuste livre") + (ip == 0 ? "" : on);
 }
 inline function ampRefreshKnobs()
 {
@@ -3656,7 +3845,9 @@ inline function ampRefreshKnobs()
 	local i = 0;
 	for (i = 0; i < AMP_FIELDS.length; i++) AMP_KNOBS[i].setValue(kvGet(s + AMP_FIELDS[i][0]));
 	ampInfo();
+	edVals();
 	EditPanel.repaint();
+	for (q in ED_SELS) if (q.get("visible")) q.repaint();
 }
 inline function ampApplyPreset(i)
 {
@@ -3701,6 +3892,7 @@ inline function onAmpKnob(component, value)
 	if (i < 0 || !isDefined(EDIT_AMP_SEC[editPage])) return;
 	kvSet(ampSection() + AMP_FIELDS[i][0], value);
 	ampInfo();
+	edVals();
 	EditPanel.repaint();
 }
 for (k in AMP_KNOBS) k.setControlCallback(onAmpKnob);
@@ -3849,15 +4041,16 @@ IrBodyMix.setControlCallback(onIrBodyMix);
 inline function irWidth(t) { return t == 2 ? 266 : 206; }
 // onde está cada seletor (x, y) na página aberta; -1 = não aparece
 const var IR_POS = [[-1, -1], [-1, -1], [-1, -1]];
-inline function irPlace(t, x, y, boxes, labels)
+inline function irPlace(t, x, y0, boxes, labels, alt)
 {
+	local y = y0 + Math.floor((alt - 126) / 3);
 	local w = irWidth(t);
 	local k = 0;
 	IR_POS[t][0] = x;
 	IR_POS[t][1] = y;
-	boxes.push([x, y, w, 126, IR_TITLES[t]]);
-	labels.push([x, y + 24, 206, "PASTA"]);
-	labels.push([x, y + 72, 206, "IR"]);
+	boxes.push([x, y0, w, alt, IR_TITLES[t]]);
+	labels.push([x, y + 25, 206, "PASTA"]);
+	labels.push([x, y + 73, 206, "IR"]);
 	IR_BTNS[t * 4].setPosition(x + 8, y + 40, 24, 24);
 	IR_BTNS[t * 4 + 1].setPosition(x + 174, y + 40, 24, 24);
 	IR_BTNS[t * 4 + 2].setPosition(x + 8, y + 88, 24, 24);
@@ -4019,8 +4212,9 @@ EditPanel.setTimerCallback(function()
 		synVals();
 		synHeader();
 	}
+	else edVals();
 	s = editTexto();
-	if (novo || s != EDIT_VISTO.t) { EDIT_VISTO.t = s; this.repaint(); }
+	if (novo || s != EDIT_VISTO.t) { EDIT_VISTO.t = s; this.repaint(); for (q in ED_SELS) if (q.get("visible")) q.repaint(); }
 });
 
 // ---------- montar a página ----------
@@ -4031,14 +4225,13 @@ inline function editHideAll()
 	for (r in D6_ROCKERS) r.set("visible", false);
 	D6Mute.set("visible", false);
 	irHide();
+	edSelsSome();
+	edListaFecha();
 	synHideExtra();
+	ED_USO.vpos = [];
 	EditPanel.data.vals = [];
 	EditPanel.data.head = {};
 }
-// tamanho dos knobs dos ajustes finos: o maior que deixa a página inteira sem cortar nada
-// (os blocos da esquerda vão de x 28 a 744 e de y 96 até o AMP, em 426). [knob, coluna]
-const var EK_SIZES = [[64, 88], [60, 84], [58, 80], [52, 76], [EK_SIZE, EK_COL]];
-const var EK_NOW = {size: EK_SIZE, col: EK_COL};
 // blocos da página. O CP-70 e o CP-80 não usam ANO / MODELO (é do Rhodes e do Wurlitzer): sem ele, o IR DO CORPO, que só
 // eles têm, cabe na segunda fileira em vez de cair por cima do AMP
 inline function editSemAno(page) { return page == "ep" && isDefined(KVP["RhodesVariant"]) && Math.round(kvGet("PianoModel")) >= 5; }
@@ -4050,177 +4243,126 @@ inline function editGrupos(page)
 	for (g in todos) if (g[0] != "ANO / MODELO") o.push(g);
 	return o;
 }
-inline function editFits(page, ks, kc)
+// tipo do item: 1 = visor de escolha, 0 = knob
+inline function edTipo(id) { return isDefined(ED_LISTA[id]) || ED_LIGA.indexOf(id) >= 0 ? 1 : 0; }
+// monta os blocos da página (sem lugar ainda): colunas, itens e os blocos de IR
+inline function edBlocos(page, kc)
 {
-	local x = 28;
-	local y = 96;
-	local rowH = 0;
-	local limit = isDefined(EDIT_AMP_SEC[page]) ? 424 : 630;
+	local bl = [];
+	local idx = editSemAno(page) ? 2 : 0; // os dois de ANO / MODELO são os primeiros da lista
+	local j = 0;
 	for (g in editGrupos(page))
 	{
-		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : kc);
-		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : ks + 34);
-		local bw = g[1] * cw + 16;
-		local bh = ih + 34;
-		if (x + bw > 744) { x = 28; y += rowH + 12; rowH = 0; }
-		if (x + bw > 744) return false;
-		x += bw + 12;
-		if (bh > rowH) rowH = bh;
-		// IR da Leslie: bloco de 206 logo depois da LESLIE (ou na fileira de baixo)
-		if (page == "organ" && g[0] == "LESLIE")
+		local b = {cols: [], w: 0, row: 0, x: 0, nome: g[0], tipo: g[2], de: idx, n: g[1], ir: -1};
+		if (g[2] == "r") b.w = g[1] * 68 + 16;
+		else if (g[2] == "m") b.w = 252;
+		else
 		{
-			if (x + 206 > 744) { x = 28; y += rowH + 12; rowH = 0; }
-			x += 218;
-			if (126 > rowH) rowH = 126;
+			local tipos = [];
+			for (j = 0; j < g[1]; j++) tipos.push(edTipo(EDIT_PAGES[page][idx + j][0]));
+			b.cols = edCols(tipos, kc, ED_SEL_W);
+			idx += g[1];
 		}
+		bl.push(b);
+		if (g[0] == "LESLIE") bl.push({cols: [], w: 206, row: 0, x: 0, nome: "", tipo: "ir", de: 0, n: 0, ir: 1});
 	}
-	// IRs do motor (corpo do piano / do CP) continuam a fileira, como no editLayout
-	for (st in irSideBlocks(page))
-	{
-		if (x + irWidth(st) > 744) { x = 28; y += rowH + 12; rowH = 0; }
-		x += irWidth(st) + 12;
-		if (126 > rowH) rowH = 126;
-	}
-	return y + rowH <= limit;
+	for (st in irSideBlocks(page)) bl.push({cols: [], w: irWidth(st), row: 0, x: 0, nome: "", tipo: "ir", de: 0, n: 0, ir: st});
+	return bl;
 }
-inline function editPickSize(page)
-{
-	for (sz in EK_SIZES)
-	{
-		if (editFits(page, sz[0], sz[1]) || sz[0] == EK_SIZE)
-		{
-			EK_NOW.size = sz[0];
-			EK_NOW.col = sz[1];
-			return;
-		}
-	}
-}
-// quanto cada coluna de knob pode abrir na fileira dela, usando a sobra até x 744 (as quebras de
-// fileira são as mesmas do editFits); sem isso os nomes ficam colados e sobra espaço à direita
-inline function editSpread(page, ks, kc)
-{
-	local x = 28;
-	local row = 0;
-	local rows = [];
-	local ends = [28];
-	local cols = [0];
-	local add = [];
-	local i = 0;
-	for (g in editGrupos(page))
-	{
-		local bw = g[1] * (g[2] == "r" ? 70 : (g[2] == "m" ? 170 : kc)) + 16;
-		if (x + bw > 744) { x = 28; row++; ends.push(28); cols.push(0); }
-		rows.push(row);
-		if (g[2] != "r" && g[2] != "m") cols[row] = cols[row] + g[1];
-		x += bw + 12;
-		ends[row] = x - 12;
-		if (g[0] == "LESLIE")
-		{
-			if (x + 206 > 744) { x = 28; row++; ends.push(28); cols.push(0); }
-			x += 218;
-			ends[row] = x - 12;
-		}
-	}
-	for (st in irSideBlocks(page))
-	{
-		if (x + irWidth(st) > 744) { x = 28; row++; ends.push(28); cols.push(0); }
-		x += irWidth(st) + 12;
-		ends[row] = x - 12;
-	}
-	for (i = 0; i < rows.length; i++)
-		add.push(cols[rows[i]] > 0 ? Math.max(0, Math.min(36, Math.floor((744 - ends[rows[i]]) / cols[rows[i]]))) : 0);
-	return add;
-}
-// distribui os blocos da esquerda (x 28..744) em fileiras e põe cada controle no lugar
+// tamanhos tentados, do maior para o menor: [knob, coluna, altura do nome, altura do bloco]
+const var ED_TAM = [[64, 92, 14, 150], [62, 80, 14, 150], [58, 72, 14, 150], [56, 72, 14, 126], [50, 72, 14, 126]];
+const var ED_CLAV = [56, 72, 14, 122]; // as chaves do D6 são altas: a fileira de baixo é mais baixa
+// distribui os blocos (x 28..744) e põe cada controle no lugar
 inline function editLayout(page)
 {
 	local list = EDIT_PAGES[page];
 	local boxes = [];
 	local labels = [];
-	local x = 28;
-	local y = 96;
-	local rowH = 0;
-	local idx = editSemAno(page) ? 2 : 0; // os dois knobs de ANO / MODELO são os primeiros da lista
+	local vpos = [];
+	local temAmp = isDefined(EDIT_AMP_SEC[page]);
+	local limite = temAmp ? 424 : 636;
 	local rock = 0;
 	local j = 0;
-	local lesEnd = 456;
-	local lesY = 222;
-	editPickSize(page);
-	local ks = EK_NOW.size;
-	local add = editSpread(page, ks, EK_NOW.col);
-	local gi = 0;
-	for (g in editGrupos(page))
+	local t = [];
+	local bl = [];
+	local tops = [];
+	local certo = false;
+	for (sz in ED_TAM)
 	{
-		local n = g[1];
-		local cw = g[2] == "r" ? 70 : (g[2] == "m" ? 170 : EK_NOW.col + add[gi]);
-		gi++;
-		local ih = g[2] == "r" ? 162 : (g[2] == "m" ? 110 : ks + 34);
-		local bw = n * cw + 16;
-		local bh = ih + (g[2] == "r" ? 28 : 34); // as chaves do D6 já são altas
-		if (x + bw > 744) { x = 28; y += rowH + 12; rowH = 0; }
-		boxes.push([x, y, bw, bh, g[0]]);
-		for (j = 0; j < n; j++)
+		if (!certo)
 		{
-			local cx = x + 8 + j * cw;
-			local cy = y + 26;
-			if (g[2] == "r")
+			t = page == "clav" ? ED_CLAV : sz;
+			bl = edBlocos(page, t[1]);
+			local nr = edFlow(bl, 28, 744);
+			local y = 96;
+			tops = [];
+			for (j = 0; j < nr; j++)
 			{
-				D6_ROCKERS[rock].setPosition(cx + 2, cy, 66, 162);
+				tops.push(y);
+				y += (page == "clav" && j == 0 ? 186 : t[3]) + (nr > 3 ? 10 : 12);
+			}
+			certo = y - (nr > 3 ? 10 : 12) <= limite;
+		}
+	}
+	edSelsSome();
+	for (b in bl)
+	{
+		local by = tops[b.row];
+		local bh = page == "clav" && b.row == 0 ? 186 : t[3];
+		if (b.ir >= 0) irPlace(b.ir, b.x, by, boxes, labels, bh);
+		else boxes.push([b.x, by, b.w, bh, b.nome]);
+		if (b.tipo == "r")
+			for (j = 0; j < b.n; j++)
+			{
+				D6_ROCKERS[rock].setPosition(b.x + 9 + j * 68, by + 24, 66, 162);
 				D6_ROCKERS[rock].set("visible", true);
 				rock++;
 			}
-			else if (g[2] == "m")
+		else if (b.tipo == "m")
+		{
+			D6Mute.setPosition(b.x + 10, by + 24, b.w - 20, 156);
+			D6Mute.set("visible", true);
+			D6Mute.repaint();
+		}
+		else if (b.tipo == "k")
+		{
+			local cel = edCells(b.cols, b.x, by, bh, t[0], t[2], b.n);
+			for (j = 0; j < b.n; j++)
 			{
-				D6Mute.setPosition(cx + 10, cy + 30, 150, 50);
-				D6Mute.setValue(kvGet("ClavMute"));
-				D6Mute.set("visible", true);
-			}
-			else
-			{
-				local k = EDIT_KNOBS[idx];
-				local e = list[idx];
+				local e = list[b.de + j];
+				local k = EDIT_KNOBS[b.de + j];
 				local r = KVP_RANGE[KVP[e[0]]];
+				local ce = cel[j];
 				k.set("min", r[0]);
 				k.set("max", r[1]);
 				k.set("defaultValue", r[2]);
 				k.set("stepSize", e.length > 2 ? e[2] : ((r[1] - r[0]) > 20 ? 1 : 0.01));
-				knobTamanho(k, cx + (cw - ks) / 2, cy + 2, ks, TIRA56);
+				// a página do synth muda o meio do knob: aqui ele volta ao centro da faixa
+				k.set("middlePosition", (r[0] + r[1]) / 2);
 				k.setValue(kvGet(e[0]));
-				k.set("visible", true);
-				labels.push([cx + 3, cy + ks + 5, cw - 6, e[1], 26]);
-				idx++;
+				if (ce[7] == 1) edSelPlace(k, e[1], !isDefined(ED_LISTA[e[0]]), ce[0], ce[1], ce[2], ce[3]);
+				else
+				{
+					knobTamanho(k, ce[0], ce[1], ce[2], TIRA56);
+					k.set("visible", true);
+					vpos.push([e[0], ce[4] + (ce[6] - Math.min(ce[6] - 4, 76)) / 2, ce[5] + t[2] + 1, Math.min(ce[6] - 4, 76)]);
+				}
+				labels.push([ce[4], ce[5], ce[6], e[1], ce[7] == 1 ? 14 : t[2]]);
 			}
 		}
-		x += bw + 12;
-		if (bh > rowH) rowH = bh;
-		// o IR da Leslie vem logo depois do bloco LESLIE (na mesma fileira, se couber)
-		if (g[0] == "LESLIE")
-		{
-			if (x + 206 > 744) { x = 28; y += rowH + 12; rowH = 0; }
-			lesEnd = x - 12;
-			lesY = y;
-			x += 218;
-			if (126 > rowH) rowH = 126;
-		}
 	}
-	// IRs do motor (Leslie, corpo) continuam a fileira dos blocos
-	for (st in irSideBlocks(page))
-	{
-		local sw = irWidth(st);
-		if (x + sw > 744) { x = 28; y += rowH + 12; rowH = 0; }
-		irPlace(st, x, y, boxes, labels);
-		x += sw + 12;
-		if (126 > rowH) rowH = 126;
-	}
-	// AMP / MICROFONE embaixo (menos no MASTER)
-	if (isDefined(EDIT_AMP_SEC[page]))
+	// AMP / MICROFONE embaixo (menos no MASTER): o TIPO de cada etapa é um visor, os knobs ficam embaixo
+	if (temAmp)
 	{
 		local s = EDIT_AMP_SEC[page];
 		local ax = 42;
-		for (ag in AMP_GROUPS)
+		local g2 = 0;
+		for (g2 = 0; g2 < AMP_GROUPS.length; g2++)
 		{
-			local bw2 = ag[1].length * 64 + 16;
-			boxes.push([ax, 466, bw2, 126, ag[0]]);
+			local ag = AMP_GROUPS[g2];
+			local bw = [254, 210, 210, 158][g2];
+			local cw = (bw - 12) / (ag[1].length - 1);
+			boxes.push([ax, 466, bw, 126, ag[0]]);
 			for (j = 0; j < ag[1].length; j++)
 			{
 				local fi = ag[1][j];
@@ -4231,20 +4373,37 @@ inline function editLayout(page)
 				ak.set("max", r2[1]);
 				ak.set("defaultValue", r2[2]);
 				ak.set("stepSize", f.length > 2 ? f[2] : 0.01);
-				ak.setPosition(ax + 8 + j * 64 + (64 - AK_SIZE) / 2, 494, AK_SIZE, AK_SIZE);
 				ak.setValue(kvGet(s + f[0]));
-				ak.set("visible", true);
-				labels.push([ax + 8 + j * 64, 494 + AK_SIZE + 4, 64, f[1], 26]);
+				if (j == 0) edSelPlace(ak, ag[0], f[0] == "RigOn", ax + 10, 490, bw - 20, 24);
+				else
+				{
+					local cx = ax + 6 + (j - 1) * cw;
+					knobTamanho(ak, cx + (cw - AK_SIZE) / 2, 519, AK_SIZE, TIRA40);
+					ak.set("visible", true);
+					labels.push([cx + 1, 555, cw - 2, f[1], 14]);
+					vpos.push([s + f[0], cx + (cw - 66) / 2, 570, 66]);
+				}
 			}
-			ax += bw2 + 12;
+			ax += bw + 12;
 		}
-		// IR do falante, à direita do AMP
-		irPlace(0, 922, 466, boxes, labels);
+		irPlace(0, 922, 466, boxes, labels, 126);
 	}
-	// IR da Leslie, ao lado do bloco LESLIE
-	if (page == "organ") irPlace(1, lesEnd + 12, lesY, boxes, labels);
+	ED_USO.vpos = vpos;
+	edVals();
 	EditPanel.data.boxes = boxes;
 	EditPanel.data.labels = labels;
+}
+// visores dos knobs das páginas de ajustes
+inline function edVals()
+{
+	local v = [];
+	for (q in ED_USO.vpos)
+	{
+		local id = q[0];
+		local rig = id.indexOf("Rig");
+		v.push([q[1], q[2], q[3], edFormat(rig > 0 ? id.substring(rig, id.length) : id, kvGet(id))]);
+	}
+	EditPanel.data.vals = v;
 }
 
 // rodapé do EDITAR: a página do synth tem 8 botões, as outras no máximo 6; cada caso tem as suas
@@ -4314,6 +4473,8 @@ inline function onEditKnob(component, value)
 	if (i >= 0 && i < list.length) kvSet(list[i][0], value);
 	// os visores do painel que ficam à vista também mostram o resultado
 	refreshDisplays();
+	edVals();
+	EditPanel.repaint();
 }
 // os botões ganham a função mais abaixo (onEditKnobSet, depois do settings.json)
 
@@ -4563,7 +4724,7 @@ inline function choosePianoFolder()
 // um backup (.ns4b) ou pacote (.ns4pbundle...) sozinho: os timbres e programas dele, sem extrair
 inline function chooseNordBackup()
 {
-	FileSystem.browse(FileSystem.getFolder(FileSystem.UserHome), false, "*.ns4b;*.ns4pbundle;*.np4pbundle;*.np5pbundle;*.ne6pbundle;*.ng2pbundle;*.ns3fb", function(f)
+	FileSystem.browse(FileSystem.getFolder(FileSystem.UserHome), false, "*.ns4b;*.ns4pbundle;*.np4pbundle;*.np5pbundle;*.ne6pbundle;*.ng2pbundle;*.nw2pbundle;*.ns3fb", function(f)
 	{
 		if (!isDefined(f) || !f.isFile()) return;
 		PIANO_DIR_FILE.writeString(f.toString(0));
@@ -5908,7 +6069,7 @@ pushAll();
 // ---------- PROGRAMAS NORD: um programa da pasta NORD vira um programa novo do KV ----------
 // Programas do Stage 4 (.ns4p, soltos ou dentro de backups): o motor lê as seções e camadas
 // ligadas, o piano e as amostras (pelo hash do nome, achados na pasta) e o órgão (modelo,
-// drawbars, percussão, vibrato). Pacotes de outros teclados: o piano e as amostras do meta.xml.
+// drawbars, percussão, vibrato). Programa que o motor não leu por dentro: o piano e as amostras do meta.xml.
 // Timbre que não está na pasta: o piano elétrico cai no modelo do KV (Rhodes, Wurlitzer,
 // Clavinet, CP), o acústico no primeiro piano do mesmo tipo; a camada do synth no motor do synth.
 // Camada de oscilador: o motor traduz o som do Nord (oscilador, filtro, envelopes, LFO, vibrato,
@@ -6009,11 +6170,13 @@ inline function applyNordProgram(p, arm)
 		if (k2 >= 0)
 		{
 			applySound("syn", nf + k2);
-			// a amostra Nord também toca com o arpejo do programa
+			// a amostra Nord também toca com o arpejo do programa; nos teclados em que o synth é só de
+			// amostras (Electro 6, Piano 4/5, Grand 2, Wave 2), com o resto do som também
+			local tudo = has && isDefined(p.ns4.somNaAmostra) && p.ns4.somNaAmostra > 0;
 			if (has && isDefined(p.ns4.synv))
 			{
 				KV_BULK.on = true;
-				for (n in p.ns4.synv[l]) if (n.indexOf("Arp") == 0) kvSet(n, p.ns4.synv[l][n]);
+				for (n in p.ns4.synv[l]) if (tudo || n.indexOf("Arp") == 0) kvSet(n, p.ns4.synv[l][n]);
 				KV_BULK.on = false;
 				KVState.setValue(kvValues);
 			}
@@ -6227,6 +6390,106 @@ inline function onEditKnobSet(component, value)
 	if (SET_PARAMS.indexOf(EDIT_PAGES[editPage][i][0]) >= 0) settingsSave();
 }
 for (k in EDIT_KNOBS) k.setControlCallback(onEditKnobSet);
+
+// ---------- seletor em visor: texto, troca e a lista ----------
+inline function edSelTexto(k, v)
+{
+	local i = AMP_KNOBS.indexOf(k);
+	local n = Math.round(v);
+	if (i >= 0) return AMP_FIELDS[i][0] == "RigPreType" ? AMP_PRE_NAMES[n] : (AMP_FIELDS[i][0] == "RigAmpType" ? AMP_CAB_NAMES[n] : AMP_MIC_NAMES[n]);
+	i = EDIT_KNOBS.indexOf(k);
+	if (editPage == "synth") return i < SYN_ED.items.length ? synFmt(SYN_IT[SYN_ED.items[i]], v) : "";
+	return LISTS[ED_LISTA[EDIT_PAGES[editPage][i][0]]][n];
+}
+inline function edSelPoe(k, v)
+{
+	k.setValue(v);
+	if (AMP_KNOBS.indexOf(k) >= 0) onAmpKnob(k, v);
+	else onEditKnobSet(k, v);
+	for (q in ED_SELS) if (q.get("visible")) q.repaint();
+}
+// a lista abre por cima da página: um clique escolhe, um clique fora fecha
+const var EditLista = Content.addPanel("EditLista", 0, 0);
+EditLista.set("parentComponent", "EditPanel");
+EditLista.setPosition(0, 0, EDIT_W, EDIT_H);
+EditLista.set("saveInPreset", false);
+EditLista.set("allowCallbacks", "Clicks, Hover & Dragging");
+EditLista.set("visible", false);
+EditLista.setZLevel("AlwaysOnTop");
+EditLista.data.sobre = -1;
+EditLista.setPaintRoutine(function(g)
+{
+	var L = ED_LISTA_ABERTA;
+	var n = 0;
+	g.setColour(0x66000000);
+	g.fillRoundedRectangle([0, 0, this.getWidth(), this.getHeight()], 10);
+	var w = L.cols * L.cw + 12;
+	var h = L.lin * 25 + 38;
+	g.setColour(0xFF0B0B0B);
+	g.fillRoundedRectangle([L.x, L.y, w, h], 6);
+	g.setColour(0x80FFFFFF);
+	g.drawRoundedRectangle([L.x, L.y, w, h], 6, 1);
+	g.setFont("Arial Bold", 11);
+	g.setColour(0xFFFF5A50);
+	g.drawAlignedText(L.titulo, [L.x + 14, L.y + 8, w - 28, 16], "left");
+	g.setFont("Source Code Pro", 12);
+	for (n = 0; n < L.itens.length; n++)
+	{
+		var cx = L.x + 6 + Math.floor(n / L.lin) * L.cw;
+		var cy = L.y + 30 + (n % L.lin) * 25;
+		var atual = n == L.valor;
+		if (atual || n == this.data.sobre)
+		{
+			g.setColour(atual ? 0xFFF2F2F2 : 0xFF333333);
+			g.fillRoundedRectangle([cx, cy, L.cw - 2, 23], 3);
+		}
+		g.setColour(atual ? 0xFF111111 : 0xFFF2F2F2);
+		g.drawFittedText(L.itens[n], [cx + 8, cy, L.cw - 18, 23], "left", 1, 0.7);
+	}
+});
+inline function edListaFecha() { EditLista.set("visible", false); ED_LISTA_ABERTA.k = undefined; }
+inline function edListaAbre(q)
+{
+	local L = ED_LISTA_ABERTA;
+	local k = q.data.k;
+	local a = k.get("min");
+	local n = Math.round(k.get("max") - a) + 1;
+	local maior = q.data.nome.length;
+	local i = 0;
+	L.k = k;
+	L.titulo = q.data.nome;
+	L.valor = Math.round(k.getValue() - a);
+	L.itens = [];
+	for (i = 0; i < n; i++)
+	{
+		local tx = edSelTexto(k, a + i);
+		if (!isDefined(tx)) tx = "" + (a + i);
+		L.itens.push(tx);
+		if (tx.length > maior) maior = tx.length;
+	}
+	L.lin = n <= 12 ? n : Math.min(24, Math.max(8, Math.ceil(n / 4)));
+	L.cols = Math.ceil(n / L.lin);
+	L.cw = Math.range(maior * 8 + 22, 110, Math.floor(1120 / L.cols));
+	L.cw = L.cols == 1 ? Math.max(L.cw, q.getWidth() - 12) : L.cw;
+	L.x = Math.min(q.get("x"), EDIT_W - 16 - L.cols * L.cw - 12);
+	L.y = q.get("y") + q.getHeight() + 4;
+	if (L.y + L.lin * 25 + 38 > EDIT_H - 10) L.y = Math.max(10, EDIT_H - 10 - L.lin * 25 - 38);
+	EditLista.data.sobre = -1;
+	EditLista.set("visible", true);
+	EditLista.repaint();
+}
+EditLista.setMouseCallback(function(event)
+{
+	var L = ED_LISTA_ABERTA;
+	var c = Math.floor((event.x - L.x - 6) / L.cw);
+	var r = Math.floor((event.y - L.y - 30) / 25);
+	var n = c >= 0 && c < L.cols && r >= 0 && r < L.lin && c * L.lin + r < L.itens.length ? c * L.lin + r : -1;
+	if (n != this.data.sobre) { this.data.sobre = n; this.repaint(); }
+	if (!event.clicked) return;
+	var alvo = L.k;
+	edListaFecha();
+	if (n >= 0 && isDefined(alvo)) edSelPoe(alvo, alvo.get("min") + n);
+});
 inline function onEditRestoreSet(component, value)
 {
 	onEditRestore(component, value);

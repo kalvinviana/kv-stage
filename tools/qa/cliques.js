@@ -160,7 +160,24 @@ module.exports = async (sim) => {
         testar(`${id} lista`, () => clicar(x, y));
       } else if (/^D6Rocker/.test(id)) {
         testar(`${id} as duas metades`, () => { const v = retrato(); clicar(x, y0 + 50); if (retrato() === v) clicar(x, y0 + 110); });
-      } else if (id == 'JanelaCanto') testar(id, () => arrastar(x, y, -200, -250));
+      } else if (/^EditSel\d+$/.test(id)) {
+        // seletor em visor: pontas < > e a lista no meio; o de duas posições liga e desliga com um clique
+        if (c0.data.liga) testar(`${id} liga e desliga`, () => clicar(x, y));
+        else {
+          testar(`${id} seta <`, () => clicar(x0 + 10, y));
+          testar(`${id} seta >`, () => clicar(x0 + w - 10, y));
+          testar(`${id} lista`, () => {
+            const v = porId[id].data.k.v;
+            clicar(x, y);
+            if (!porId.EditLista.props.visible) throw new Error('a lista não abriu');
+            const [lx, ly] = canto(porId.EditLista), L = app.eval('ED_LISTA_ABERTA'), i = L.valor == 0 ? L.itens.length - 1 : 0;
+            clicar(lx + L.x + 6 + Math.floor(i / L.lin) * L.cw + 20, ly + L.y + 30 + (i % L.lin) * 25 + 11);
+            if (porId.EditLista.props.visible) throw new Error('a lista não fechou');
+            if (porId[id].data.k && porId[id].data.k.v === v) throw new Error('a lista não trocou o valor');
+          });
+        }
+      } else if (id == 'D6Regua') testar(`${id} arrastar`, () => { const v = retrato(); clicar(x, y); if (retrato() === v) clicar(x + 40, y); });
+      else if (id == 'JanelaCanto') testar(id, () => arrastar(x, y, -200, -250));
       else if (id == 'Keyboard') continue;
       else erro(id, `painel sem teste (tipo ${c0.tipo})`);
     }
