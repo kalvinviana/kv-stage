@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.64.1 (29/12/2026, PR #187): a lista do visor fecha quando uma janela abre
+- Pedido do Kalvin de 29/12, com foto: a lista de pianos ficava aberta por cima do EDITAR do piano e cobria os efeitos.
+- **Causa:** a lista fica na frente de tudo para cobrir os textos do visor, e nada a fechava quando outra janela abria.
+- **Correção em todos os módulos:** a lista da tela principal, do piano, do synth e do órgão fecha ao abrir o EDITAR de qualquer módulo, o SETTINGS ou a BOUTIQUE. Também não volta quando a janela fecha.
+- **Teste novo** em `testar-sobreposicao.js`: as 4 listas com cada uma das 8 janelas. Antes da correção, as 32 combinações falhavam.
+- Som, CPU, parâmetros e programas salvos não mudam.
+- **No PC:** rodar o Atualizar-Tudo (tarefa 164). A correção passou no simulador das telas; falta ver no `KVStage.exe`.
+
 ## Sem versão nova (29/12/2026, PR #186): a gravação livre do Vox não serve de referência
 - Tarefa 162. O Kalvin liberou o download da gravação do Wikimedia Commons, que o site recusava para a nuvem. Antes de ajustar o motor, a gravação foi conferida.
 - **Resultado:** as 15 notas medidas seguem o temperamento igual com erro de até 0,03 cent, e a fase delas não anda em 24 s. Um Vox Continental dos anos 60 tem 12 osciladores analógicos, que variam sozinhos bem mais que isso. O som parece vir de um instrumento digital, embora a página diga que é um Vox original.

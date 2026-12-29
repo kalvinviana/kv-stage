@@ -397,6 +397,7 @@ SetTecModelo.setControlCallback(onSetTecModelo);
 
 inline function settingsShow()
 {
+	TL.close();
 	tecladoMostra();
 	SetSaida.setValue(Math.range(Math.round(kvGet("OutputBoost") / 3), 0, 4) + 1);
 	SetReal.setValue(Math.range(Math.round(kvGet("Realism") * 2), 0, 2) + 1);
