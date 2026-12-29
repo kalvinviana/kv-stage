@@ -340,8 +340,15 @@ fn spectrum(t: usize, x: f32, h: usize) -> f32 {
     }
 }
 
+/// Lugares de cada mip: o ciclo e, no fim, a amostra 0 repetida (a leitura pega `i` e `i + 1` de
+/// uma vez, sem dar a volta).
+const PASSO_MIP: usize = N + 1;
+/// Distância entre dois quadros e entre duas tabelas.
+const PASSO_QUADRO: usize = MIPS * PASSO_MIP;
+const PASSO_TABELA: usize = FRAMES * PASSO_QUADRO;
+
 pub struct Wavetables {
-    /// [tabela][quadro][mip][N]
+    /// [tabela][quadro][mip][PASSO_MIP]
     data: Vec<f32>,
     count: usize,
 }
@@ -402,7 +409,7 @@ pub fn user_wavetable_names() -> Vec<String> {
 
 impl Wavetables {
     fn idx(t: usize, f: usize, m: usize) -> usize {
-        ((t * FRAMES + f) * MIPS + m) * N
+        t * PASSO_TABELA + f * PASSO_QUADRO + m * PASSO_MIP
     }
 
     /// Espectros (re, im por harmônico 1..N/2-1) de cada quadro: as 64 tabelas do KV e depois as
@@ -430,7 +437,7 @@ impl Wavetables {
     fn build() -> Self {
         let spectra = Self::spectra();
         let count = spectra.len();
-        let mut data = vec![0f32; count * FRAMES * MIPS * N];
+        let mut data = vec![0f32; count * PASSO_TABELA];
         let mut re = vec![0f32; N];
         let mut im = vec![0f32; N];
         for (t, frames) in spectra.iter().enumerate() {
@@ -449,13 +456,14 @@ impl Wavetables {
                     fft(&mut re, &mut im, true);
                     let o = Self::idx(t, f, m);
                     data[o..o + N].copy_from_slice(&re);
+                    data[o + N] = re[0];
                 }
                 // normaliza o quadro pelo pico do mip 0
                 let o0 = Self::idx(t, f, 0);
                 let pk = data[o0..o0 + N].iter().fold(0f32, |a, v| a.max(v.abs())).max(1e-6);
                 for m in 0..MIPS {
                     let o = Self::idx(t, f, m);
-                    for v in &mut data[o..o + N] {
+                    for v in &mut data[o..=o + N] {
                         *v /= pk;
                     }
                 }
@@ -491,11 +499,10 @@ impl Wavetables {
         let fr = p - f0 as f32;
         let ph = phase * N as f32;
         let i = ph as usize % N;
-        let j = (i + 1) % N;
         let a = ph - ph.floor();
         let rd = |f: usize| {
             let o = Self::idx(t, f, m);
-            self.data[o + i] * (1.0 - a) + self.data[o + j] * a
+            self.data[o + i] * (1.0 - a) + self.data[o + i + 1] * a
         };
         rd(f0) * (1.0 - fr) + rd(f0 + 1) * fr
     }
@@ -520,11 +527,10 @@ impl Wavetables {
         let fr = p - f0 as f32;
         let ph = phase * N as f32;
         let i = ph as usize % N;
-        let j = (i + 1) % N;
         let a = ph - ph.floor();
         let rd = |f: usize, m: usize| {
             let o = Self::idx(t, f, m);
-            self.data[o + i] * (1.0 - a) + self.data[o + j] * a
+            self.data[o + i] * (1.0 - a) + self.data[o + i + 1] * a
         };
         let y = rd(f0, m) * (1.0 - fr) + rd(f0 + 1, m) * fr;
         // troca gradual de mip (dez/2026): no último quarto de oitava antes de este mip deixar de

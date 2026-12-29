@@ -105,6 +105,8 @@ jobs:
           cargo run -q --release --bin kv-params > params.json
           python3 gen_hise.py params.json ../../hise
           git diff --exit-code --stat
+      - name: Contas em SIMD inteiras dentro da rotina AVX2
+        run: tools/qa/simd-inteiro.sh
       - name: CPU do cenário mais pesado contra o main (só em PR)
         if: github.event_name == 'pull_request'
         run: |
