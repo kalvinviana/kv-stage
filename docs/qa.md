@@ -54,7 +54,7 @@ Cada PR passa sozinho; o defeito costuma aparecer na soma. Antes de levar uma ve
 1. `python3 tools/qa/conjunto.py claude/ramo-1 claude/ramo-2 ...` junta os ramos num lugar temporário, na ordem, e
    mostra conflitos, versões fora de ordem e linhas da planilha que voltariam atrás.
 2. Com os ramos juntos: `kv-golden hashes` contra o main, `blocos`, `simd`, `trocas 200`, `cargo test --release`,
-   `node tools/qa/testar-telas.js`, `node tools/qa/testar-botoes.js` e `tools/qa/cpu.sh`.
+   `node tools/qa/testar-telas.js`, `node tools/qa/testar-botoes.js`, `tools/qa/cpu.sh` e `tools/qa/simd-inteiro.sh`.
 3. Leitura do que os PRs mudam, procurando o que um estraga no outro.
 4. O defeito achado vai para a conversa do PR dele e volta ao passo 1 depois de corrigido.
 5. No PC: `build/Atualizar-Tudo.ps1`. O som e o toque quem aprova é o Kalvin.
@@ -76,6 +76,7 @@ node tools/qa/testar-teclado.js          # curvas de força do SEU TECLADO: tabe
 python3 tools/qa/sombras.py              # sombras e brilhos dos botões cortados (numpy e pillow)
 powershell -File tools\qa\testar-corrigir-hise.ps1   # no Windows: as correções entram no HISE 4.1.0 e se desfazem
 tools/qa/cpu.sh                          # CPU contra o main (precisa do valgrind)
+tools/qa/simd-inteiro.sh                 # contas em SIMD dentro da rotina AVX2 (Linux)
 ```
 
 ## O que não é coberto
