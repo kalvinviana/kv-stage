@@ -13,7 +13,7 @@ no repositório) está em [`docs/pendencias.md`](docs/pendencias.md).
 
 ## Como funciona
 
-- **Interface:** scripts do HISE (`hise/Scripts/KVMotor.js` e outros). O projeto de verdade fica no PC,
+- **Interface:** scripts do HISE (`hise/Scripts/`, um arquivo por assunto; mapa em [`docs/arquitetura-audio.md`](docs/arquitetura-audio.md#onde-está-cada-parte-do-código)). O projeto de verdade fica no PC,
   em `C:\KV\KVStage`; o repositório guarda uma cópia.
 - **Som:** motor próprio em Rust (`tools/kv-nord`), que vira a `kv_nord.dll` usada pelo HISE.
   Faz piano, pianos elétricos (Rhodes, Suitcase, Wurlitzer, CP-70, CP-80 e Pianet T), pianos eletrônicos
@@ -87,6 +87,7 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] Moogs novos, sons de fábrica por synth e IMPORTAR / EXPORTAR SONS, também em `.syx` (0.42.0, 0.56.0 e 0.57.0); qualidade FIEL e TOLERÂNCIA DAS VOZES (0.46.0 e 0.47.0); precisa recompilar o nó
 - [ ] Abafadores, sostenuto e una corda como nos instrumentos (0.40.0); precisa recompilar o nó
 - [ ] Órgão com as camadas A e B juntas e o volume igual de nota para nota (0.61.3)
+- [ ] Gerar o `KVStage.exe` com os scripts divididos em vários arquivos e abrir o EDITAR, a BOUTIQUE e o SETTINGS (nada muda nas telas)
 - [ ] Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar, sem o som falhar (0.61.5)
 - [ ] PANIC com o pedal no fundo calando todos os pianos, e o KB HOLD do arpejo começando um acorde novo depois de repetir notas com o pedal (0.61.4)
 - [ ] CP-70 e CP-80 sem degrau de volume do fraco ao forte, e a corda, a FLAUTA e o METAL do motor FÍSICO (0.61.1)
@@ -119,7 +120,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-70 tarefas pendentes (65 no PC, 5 esperando decisão sua, 0 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 31 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+71 tarefas pendentes (66 no PC, 5 esperando decisão sua, 0 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 31 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -137,6 +138,7 @@ Prioridade alta:
 - Atualização do PC: o HISE parava ao preparar o KVStage.exe (script do importar .syx do EDITAR). Rodar o Atualizar-Tudo de novo (Testar no PC)
 - PANIC com o pedal no fundo: tem de calar qualquer piano na hora. KB HOLD do arpejo: depois de repetir notas com o pedal, um acorde novo troca o antigo (Testar no PC)
 - Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar (Testar no PC)
+- Código dividido em arquivos por assunto: gerar o KVStage.exe com o Atualizar-Tudo e abrir o programa, o EDITAR, a BOUTIQUE e o SETTINGS (Testar no PC)
 
 <!-- pendencias:fim -->
 
@@ -465,7 +467,7 @@ Para músicas em banda, com bateria e baixo gravados e o KV nos teclados, veja [
 
 ## Tela Boutique
 
-O código está em `hise/Scripts/KVBoutique.js`. As imagens de cada aba, em janela normal, larga e pequena,
+O código está em `hise/Scripts/KVBoutique*.js`. As imagens de cada aba, em janela normal, larga e pequena,
 estão em `layout/boutique-tela/`, desenhadas pelos próprios scripts num simulador (`sim-telas.js`, que também
 desenha o STAGE e o EDITAR e aponta textos colados), e o esboço que serviu de modelo em
 `layout/boutique-esboco-3/`. Cada pasta tem um `LEIA-ME.txt` (na primeira, dentro de `codigo/`).

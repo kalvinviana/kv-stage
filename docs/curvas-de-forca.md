@@ -5,7 +5,7 @@ troca a força que o teclado manda pela que o KV Stage usa, para o som responder
 
 ## Como funciona
 
-- **Onde entra:** no `onNoteOn` do `Interface.js`, que chama `kvForcaNota` (`KVMotor.js`) antes de a nota chegar ao
+- **Onde entra:** no `onNoteOn` do `Interface.js`, que chama `kvForcaNota` (`KVSettings.js`) antes de a nota chegar ao
   motor. Vale para todos os sons e não mexe na resposta de cada um: é uma etapa antes dela.
 - **Padrao:** a força passa como veio. É como o programa nasce.
 - **Onde fica guardada:** no `settings.json`, pelo nome do teclado. Não é parâmetro do motor e não vai nos programas.
@@ -48,5 +48,5 @@ suposição, não foi medido.
 
 ## Acrescentar um teclado
 
-Uma linha em `TECLADOS` (`hise/Scripts/KVMotor.js`): marca, modelo, forças que o teclado manda e forças que o KV usa, sempre
+Uma linha em `TECLADOS` (`hise/Scripts/KVSettings.js`): marca, modelo, forças que o teclado manda e forças que o KV usa, sempre
 subindo e terminando em 127. Depois `node tools/qa/testar-teclado.js`.

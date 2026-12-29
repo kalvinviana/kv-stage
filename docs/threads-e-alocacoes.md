@@ -43,7 +43,7 @@ As paradas ficam esperando no canal (não gastam CPU).
 
 ### Núcleos extras (0.18.0)
 
-O bloco de áudio é dividido em trabalhos independentes (`Job` em `engine.rs`): o som de cada
+O bloco de áudio é dividido em trabalhos independentes (`Job` em `engine/secoes.rs`): o som de cada
 camada do synth, o órgão inteiro e o piano inteiro, cada um com a sua área de trabalho
 (`SecWork`). O compilador confere que dois trabalhos nunca mexem na mesma parte do motor. A
 thread de áudio do HISE acorda os núcleos extras, pega trabalhos ela mesma e só espera os que

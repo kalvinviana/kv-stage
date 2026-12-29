@@ -16,8 +16,8 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Versão | 0.64.0 (29/12/2026, PR #181): Clavinet e órgão B3 comparados com gravações reais |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 31 (2 de 11 achados, 19 de 45 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 70, 14 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 10:13 (versão 0.64.0) |
+| Tarefas pendentes | 71, 15 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 29/12/2026 às 11:15 (versão 0.64.0) |
 
 <!-- situacao:fim -->
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| sem versão | 29/12/2026 | #183 | — | — | código dividido em arquivos por assunto |
 | 0.64.0 | 29/12/2026 | #181 | — | — | Clavinet e órgão B3 comparados com gravações reais |
 | 0.63.0 | 29/12/2026 | #177 | — | — | programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 |
 | 0.62.0 | 29/12/2026 | #178 | — | — | EDITAR com seletores em visor preto |
@@ -553,7 +554,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 12. Atualização do PC: o HISE parava ao preparar o KVStage.exe (script do importar .syx do EDITAR). Rodar o Atualizar-Tudo de novo (Testar no PC, tarefa 159)
 13. PANIC com o pedal no fundo: tem de calar qualquer piano na hora. KB HOLD do arpejo: depois de repetir notas com o pedal, um acorde novo troca o antigo (Testar no PC, tarefa 160)
 14. Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar (Testar no PC, tarefa 161)
-15. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+15. Código dividido em arquivos por assunto: gerar o KVStage.exe com o Atualizar-Tudo e abrir o programa, o EDITAR, a BOUTIQUE e o SETTINGS (Testar no PC, tarefa 163)
+16. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
