@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 28/12/2026 às 22:28 (versão 0.61.1). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 08:35 (versão 0.63.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **68 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (59)
+## No PC: tocar, ouvir e atualizar (60)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -59,6 +59,7 @@ Planilha: Atualizada em 28/12/2026 às 22:28 (versão 0.61.1). A aba 'O que falt
 | 117 | Comparar os motores do KV com VSTs externos, no PC | Baixa | A fazer | 4 Motores de síntese | — | Pedido do Kalvin de 22/12: "mais pra frente". Mesma frase MIDI e mesmo volume no KV e no VST, gravar os dois e comparar timbre, ataque, cauda, estéreo e soma em mono. Falta escolher os VSTs; sugeridos: Diva (synths), Keyscape (pianos elétricos) e B-3X (órgão). As gravações dos VSTs não entram no git. |
 | 20 | Conferir com o Nord o arpejo e a afinação fina dos programas Stage 4 | Baixa | Testar no PC | 6 Instrumentos | PR #111 · 0.33.0 | 22/12: o arpejo inteiro passou a ser lido (direção, zigzag, oitavas, tempo e os 16 passos). Comparar ao lado do teclado: nota curta contra ligada, esquerda contra direita, a velocidade fora do MST CLK e a afinação fina. O andamento do programa não foi achado no arquivo. |
 | 16 | Conferir se ainda há nomes cortados no EDITAR (VALV/FITA/TRAFO, CENTRO/BORDA, FILTRO LEVE/ALTA, CORNETA/TAMBOR) | Baixa | Testar no PC | 7 Performance e integração | PR #13 | O PR #13 (knobs menores) deve ter resolvido; o teste de 15/12 foi antes dele chegar ao PC. |
+| 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | Testar no PC | 7 Performance e integração | PR #177 · 0.63.0 | 29/12: leitura pronta e testada na nuvem; só os pianos do Piano 4/5 e do Grand 2 foram conferidos em programas de verdade. No PC: atualizar, IMPORTAR TUDO, passar o kv-nord-info nos 5 pacotes (83 programas) e tocar alguns de cada teclado. Mapa e o que é provável: docs/format/outros-nord.md. |
 | 87 | Testar no PC: marcas de alteração (*), mesmo som com qualquer bloco, ASIO ocupado | Baixa | Testar no PC | 7 Performance e integração | PR #49, #55, #62, #106 | 22/12: driver ocupado refeito na 0.32.3, porque a troca automática da 0.18.2 não acontecia na abertura. Rodar o Atualizar-KV.ps1, exportar o .exe e abrir o KV com o navegador tocando na UR22. 21/12: 0.18.2, 0.18.4 e 0.19.0 já no main. |
 | 57 | Modo BELL do Nord | Baixa | Testar no PC | 8 Recursos novos | — | Guia de síntese 15/12. Coberto pelo ADITIVO (sino) e pelo FM/FM-X. Ouvir se chega perto dos Bell do Nord. |
 | 58 | Modo NOISE do Nord como forma própria (ruído com cor) | Baixa | Testar no PC | 8 Recursos novos | PR #69 · 0.20.0 | Guia de síntese 15/12. Já existe ruído no mixer (NoiseLevel, 0.9.0), mas não como forma do oscilador. 21/12: motor RUÍDO no synth (OscMode 19). WAVs em /mnt/project-files/modos-novos/. |
@@ -79,12 +80,11 @@ Planilha: Atualizada em 28/12/2026 às 22:28 (versão 0.61.1). A aba 'O que falt
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (5)
+## No repositório (dá para fazer sem o PC) (4)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
 | 125 | Deixar o VETOR e o PPG mais leves com o REALISMO ligado | Média | A fazer | 3 Desempenho | main 0.32.3 | 22/12, manutenção: com 12 notas e o REALISMO no Cheio, o VETOR vai de 3,69% para 13,60% de um núcleo na nuvem, e o PPG de 3,17% para 10,31%. No VETOR as instruções sobem só 1,7 vez: provavelmente é espera pela memória na leitura das tabelas das cópias. O som tem de ficar igual. |
 | 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
 | 123 | Órgão: camada B sempre na mesma fase da A | Baixa | A fazer | 3 Desempenho | kv-golden sujeira | 22/12: achado pelo kv-golden sujeira. Com as duas camadas do órgão na mesma nota, o volume varia de nota para nota (até uns 4 dB) conforme a hora em que a camada B foi ligada, porque as rodas dela começam em outra fase. Num órgão de verdade as rodas são as mesmas. Muda o som: o Kalvin precisa ouvir antes. |
-| 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |

@@ -2,6 +2,17 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.63.0 (29/12/2026, PR #177): programas do Electro 6, Piano 4/5, Grand 2 e Wave 2
+- Pedido do Kalvin (29/12), tarefa 22, correção 6.13 da auditoria. Antes, desses teclados o KV só sabia quais timbres o pacote trazia (`meta.xml`), e o resto ficava neutro.
+- **Agora o KV lê o programa por dentro** (`src/nordoutros.rs`): seções e camadas ligadas, piano e amostra de cada camada, volumes, oitava, ataque, queda, unison, efeitos, órgão do Electro 6 (modelo, drawbars, percussão, vibrato, Leslie) e osciladores, filtro, envelopes, LFO, arpejo e MORPH do Wave 2.
+- **Synth de amostras:** nesses teclados a oitava, o ataque, a queda e o filtro do programa passam a valer também na amostra.
+- **Pacotes do Wave 2** (`.nw2pbundle`) e backups `.np4b`, `.np5b`, `.ng2b` e `.nw2b` entram na leitura.
+- **Timbre que falta na pasta:** aparece com o nome dele, quando o pacote diz qual é.
+- **Também nos Stage 3 e 4:** o programa que não traz a oitava do piano ou do órgão volta para 0, em vez de ficar com a do programa anterior.
+- **Conferido:** o número dos pianos em programas de verdade do Piano 4, do Piano 5 e do Grand 2 bate com nomes de pianos da pasta. **Ainda não:** Electro 6, Wave 2, as amostras e o som de todos eles (tarefa 22). O que é provável ou não é lido está em `docs/format/outros-nord.md`.
+- Som dos motores, parâmetros e telas não mudam.
+- **No PC:** atualizar e usar IMPORTAR TUDO para reler a pasta NORD. O `kv-nord-info` num pacote mostra quantos timbres batem com a lista dele.
+
 ## Sem versão nova (28/12/2026, PR #175): a atualização do PC parava ao gerar o KVStage.exe
 - Achado no PC do Kalvin em 28/12, às 22:05: o Atualizar-Tudo parou em "o HISE nao preparou o codigo". O HISE recusava o `KVMotor.js`, na parte do EDITAR que importa um som `.syx` do synth, porque uma variável estava declarada de um jeito que ele só aceita em outro tipo de função.
 - O erro estava no principal desde a 0.43.0 (25/12). Nenhuma atualização feita depois dela conseguia gerar o `KVStage.exe`.

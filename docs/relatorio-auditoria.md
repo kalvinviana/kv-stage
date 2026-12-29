@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.61.1 (28/12/2026, PR #172): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
+| Versão | 0.63.0 (29/12/2026, PR #177): programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
 | Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 43 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 68, 12 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 22:28 (versão 0.61.1) |
+| Planilha | Atualizada em 29/12/2026 às 08:35 (versão 0.63.0) |
 
 <!-- situacao:fim -->
 
@@ -35,7 +35,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Decisões do Kalvin | 5 | 12 | 42% |
 | **Total** | **43** | **72** | **60%** |
 
-Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, P1, P2). Com eles aprovados, o total vai a 75%.
+Esperando só o teste no PC: 12 (6.12, 6.13, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, P1, P2). Com eles aprovados, o total vai a 76%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.63.0 | 29/12/2026 | #177 | — | — | programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 |
 | sem versão | 28/12/2026 | #175 | — | — | a atualização do PC parava ao gerar o KVStage.exe |
 | sem versão | 28/12/2026 | #174 | f4a2cf5 | — | manutenção, oitava rodada |
 | sem versão | 28/12/2026 | #173 | 45d61af | — | curva de força do teclado conferida |
@@ -448,7 +449,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.10 | Registrar as decisões e o atraso de cada seção em docs/decisoes.md | Decisões da seção 9 | **Em parte** | — | CPU, atrasos e onde ficam a fita e o trafo já estão no docs/decisoes.md (PR #68). As decisões da seção 9 entram quando forem tomadas |
 | 6.11 | Visual do EDITAR (seletores e visor preto) | Foto ou desenho do Kalvin | **A fazer** (tarefa 23) | — | — |
 | 6.12 | Tela Boutique a partir do esboço 3 | Decisão sobre a Boutique | **Testar no PC** (tarefa 84) | 0.27.0 | Igual ao esboço 3 (KVBoutique.js); desde a 0.29.0 se ajusta à janela |
-| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Arquivos de exemplo | **A fazer** (tarefa 22) | — | — |
+| 6.13 | Ler presets do Electro 6, Piano 4/5, Grand 2 e Wave 2 | PR #177 | **Testar no PC** (tarefa 22) | 0.63.0 | Lidos por dentro. Pianos conferidos em programas de verdade do Piano 4/5 e do Grand 2; Electro 6, Wave 2, amostras e efeitos faltam. |
 | 6.14 | Direção e oitavas do arpejo e afinação fina do .ns4p | 2 ou 3 arquivos .ns4p | **Testar no PC** (tarefa 20) | — | — |
 | 6.15 | Correções que saírem das Etapas 4 e 5 | Dados do PC | **Esperando testes** | — | Sai do que os testes no PC acharem |
 | 6.16 | Juntar as duas cópias dos scripts (Scripts/ e hise/Scripts/) | Decisão 8.10 | **Feito** | — | PR #90: os scripts ficam só em hise/Scripts/; o protótipo dos macros foi para layout/macros-v4/. O PC já usava hise/Scripts (conferido em 21/12) |
