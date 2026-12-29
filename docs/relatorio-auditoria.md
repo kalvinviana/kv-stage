@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.64.0 (29/12/2026, PR #181): Clavinet e órgão B3 comparados com gravações reais |
+| Versão | 0.64.1 (29/12/2026, PR #187): a lista do visor fecha quando uma janela abre |
 | Último teste no PC | 29/12/2026, motor da 0.63.0 (kv-nord-info, build 548), kv-nord-info nos 6 pacotes da pasta NORD que não são de Stage: 83 de 83 programas do Electro 6, Piano 4, Piano 5 e Grand 2 lidos e 256 de 256 timbres iguais; Wave 2: 0 de 25, corrigido na 0.63.1. Só leitura, ninguém ouviu |
-| Itens da auditoria em aberto | 31 (2 de 11 achados, 19 de 45 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 71, 15 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 18:35 (versão 0.64.0) |
+| Itens da auditoria em aberto | 32 (2 de 11 achados, 20 de 46 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 72, 16 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 29/12/2026 às 18:47 (versão 0.64.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 58%** (43 de 74 itens fechados).
+**Auditoria concluída: 57%** (43 de 75 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 26 | 45 | 58% |
+| Correções | 26 | 46 | 57% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **43** | **74** | **58%** |
+| **Total** | **43** | **75** | **57%** |
 
-Esperando só o teste no PC: 15 (6.11, 6.12, 6.13, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, 6.41, 6.42, P1, P2). Com eles aprovados, o total vai a 78%.
+Esperando só o teste no PC: 16 (6.11, 6.12, 6.13, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, 6.41, 6.42, 6.43, P1, P2). Com eles aprovados, o total vai a 79%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.64.1 | 29/12/2026 | #187 | — | — | a lista do visor fecha quando uma janela abre |
 | sem versão | 29/12/2026 | #186 | — | — | a gravação livre do Vox não serve de referência |
 | sem versão | 29/12/2026 | #183 | — | — | código dividido em arquivos por assunto |
 | 0.64.0 | 29/12/2026 | #181 | — | — | Clavinet e órgão B3 comparados com gravações reais |
@@ -488,6 +489,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.40 | Script que o HISE recusa: local dentro de uma function comum (importar .syx) parava a geração do KVStage.exe | PR #175 | **Testar no PC** (tarefa 159) | 0.61.1 | 28/12: achado na atualização do PC. O hise-check passa a acusar esse caso em todo PR. |
 | 6.41 | PANIC não calava os pianos calculados com o pedal no fundo, e o KB HOLD do arpejo contava uma tecla a mais ao repetir notas com o pedal | PR #176 | **Testar no PC** (tarefa 160) | 0.61.4 | 29/12: achado na revisão do código do motor. Um teste automático para cada defeito. |
 | 6.42 | O motor falhava ao trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos de silêncio | PR #182 | **Testar no PC** (tarefa 161) | 0.61.5 | 29/12: a posição de leitura do tampo não voltava ao começo na troca. Um teste automático para o caso. |
+| 6.43 | A lista do visor continuava aberta por cima do EDITAR, do SETTINGS e da BOUTIQUE | PR #187 | **Testar no PC** (tarefa 164) | 0.64.1 | 29/12: visto pelo Kalvin no PC. A lista fecha quando uma janela abre; testar-sobreposicao.js confere as 4 listas com as 8 janelas. |
 
 <!-- correcoes:fim -->
 
@@ -558,7 +560,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 13. PANIC com o pedal no fundo: tem de calar qualquer piano na hora. KB HOLD do arpejo: depois de repetir notas com o pedal, um acorde novo troca o antigo (Testar no PC, tarefa 160)
 14. Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar (Testar no PC, tarefa 161)
 15. Código dividido em arquivos por assunto: gerar o KVStage.exe com o Atualizar-Tudo e abrir o programa, o EDITAR, a BOUTIQUE e o SETTINGS (Testar no PC, tarefa 163)
-16. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+16. Lista do visor aberta por cima do EDITAR: abrir a lista do piano, do synth, do órgão e da tela principal e tocar em EDITAR, SETTINGS e BOUTIQUE; a lista tem de fechar (Testar no PC, tarefa 164)
+17. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 

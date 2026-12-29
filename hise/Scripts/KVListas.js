@@ -452,6 +452,7 @@ inline function tlOpen(line)
 	TL_PANELS[s].grabFocus();
 }
 TL.open = function(line) { tlOpen(line); };
+TL.close = function() { tlClose(); }; // EDITAR, SETTINGS e BOUTIQUE fecham a lista ao abrir
 inline function tlBack()
 {
 	if (TL_ST.search) { TL_ST.search = false; TL_ST.q = ""; tlRefresh(true); return; }

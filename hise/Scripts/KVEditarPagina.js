@@ -528,6 +528,8 @@ inline function editFooter(page)
 }
 inline function editOpen(page)
 {
+	// a lista do visor também fica na frente de tudo: aberta, cobria o EDITAR
+	if (isDefined(TL.close)) TL.close();
 	editPage = page;
 	editHideAll();
 	if (page == "synth") synOpen();

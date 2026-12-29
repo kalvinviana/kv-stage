@@ -42,6 +42,17 @@ module.exports = async ({ cfg, porId, recomecar, abrirTela, passar, G }) => {
   espera('BOUTIQUE por cima do EDITAR', 'edit:synth', 'bqOpen(2);', 'BqPanel,EditPanel');
   for (const [l, n] of [['1_L1', 1], ['1_L2', 1], ['2_L1', 2], ['2_L2', 2], ['3_L1', 3], ['3_L2', 3], ['4_L1', 4], ['4_L2', 4]]) espera('lista ' + l, 'stage', `tlOpen("Screen_${l}");`, 'TelaLista' + n);
 
+  // lista aberta no visor e a pessoa abre uma janela: a lista fecha e não volta quando a janela fecha
+  for (const [l, n] of [['1_L2', 1], ['2_L1', 2], ['3_L1', 3], ['4_L1', 4]]) {
+    const janelas = ['piano', 'ep', 'clav', 'organ', 'synth', 'master'].map((p) => ['EDITAR ' + p, `editOpen("${p}");`, 'EditPanel']);
+    janelas.push(['SETTINGS', 'settingsShow();', 'SettingsPanel'], ['BOUTIQUE', 'bqOpen(2);', 'BqPanel']);
+    for (const [nome, js, painel] of janelas) {
+      const app = espera(`${nome} com a lista ${l} aberta`, 'stage', `tlOpen("Screen_${l}");${js}`, painel);
+      app.eval(`${painel}.set("visible", false);`); passar(300);
+      if (porId['TelaLista' + n].props.visible !== false) erro(`${nome} fechado: a lista ${l} continua aberta`);
+    }
+  }
+
   // fechar devolve as luzes
   const app = abre('stage', 'settingsShow();');
   app.eval('SettingsPanel.set("visible", false);'); passar(300);
