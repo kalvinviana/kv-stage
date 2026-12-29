@@ -2,6 +2,16 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.61.3 (29/12/2026, PR #179): órgão com o mesmo volume nas camadas A e B juntas
+- Tarefa 123, achada em 22/12 pelo `kv-golden sujeira`; pedido do Kalvin de 29/12.
+- **O que acontecia:** com as duas camadas do órgão na mesma nota, o volume mudava de uma nota para a outra, até 6,5 dB, conforme a hora em que a segunda camada foi ligada. As rodas dela ficavam paradas enquanto estava desligada e entravam em outra fase: em umas notas as camadas somavam, em outras se cancelavam.
+- **Agora:** a camada que entra pega a fase da que já toca, como num órgão de verdade, em que as rodas são as mesmas. Vale para o B3 (rodas), para o Vox, o Farfisa e os tubos (divisores), e também para o vibrato/chorus e o giro da Leslie. Vale nos dois sentidos (a B entrando na A ou a A na B) e quando o modelo muda.
+- **Medido:** as duas camadas juntas variam no máximo 0,6 dB a mais que um órgão sozinho, que já mexe um pouco por causa do vento, dos contatos e da Leslie (de 0,2 a 1,5 dB).
+- **O som muda** quando a segunda camada é ligada com o órgão já em uso: as duas somam sempre, então ficam em média uns 2 dB mais fortes que antes (medido no B3). Abrindo o programa com as duas ligadas num motor novo, o som é o de antes: os 4176 cenários do `kv-golden` saem iguais bit a bit.
+- **O que não muda:** o B3 numa camada e o Vox, o Farfisa ou os tubos na outra continuam dois instrumentos, com afinações um pouco diferentes, e batem devagar entre si.
+- **Testes:** um que liga a segunda camada em horas diferentes e compara o volume; dois cenários novos no `kv-golden`; o `sujeira` volta a conferir o som do órgão com as duas camadas.
+- **No PC:** só o motor (`kv_nord.dll`); nenhum parâmetro novo.
+
 ## Sem versão nova (28/12/2026, PR #175): a atualização do PC parava ao gerar o KVStage.exe
 - Achado no PC do Kalvin em 28/12, às 22:05: o Atualizar-Tudo parou em "o HISE nao preparou o codigo". O HISE recusava o `KVMotor.js`, na parte do EDITAR que importa um som `.syx` do synth, porque uma variável estava declarada de um jeito que ele só aceita em outro tipo de função.
 - O erro estava no principal desde a 0.43.0 (25/12). Nenhuma atualização feita depois dela conseguia gerar o `KVStage.exe`.

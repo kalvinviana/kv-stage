@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 28/12/2026 às 22:28 (versão 0.61.1). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 08:37 (versão 0.61.3). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **68 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (59)
+## No PC: tocar, ouvir e atualizar (60)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -55,6 +55,7 @@ Planilha: Atualizada em 28/12/2026 às 22:28 (versão 0.61.1). A aba 'O que falt
 | 127 | Luzes dos faders e visores da BOUTIQUE animados com o som, e sombras dos botões corrigidas | Média | Testar no PC | 7 Performance e integração | PR #116 · 0.35.0 | 22/12, pedido do Kalvin (esboço aprovado). STAGE: coluna verde por fader com barrinha laranja de memória. BOUTIQUE: onda, filtro, envelopes, LFO, espectro e níveis ao vivo. Só a tela aberta anima. Precisa recompilar o nó do HISE e exportar o .exe; olhar se a animação corre lisa e se a CPU da tela não pesa. |
 | 138 | Abrir um SFZ ou Decent Sampler com round robin no piano de amostras e ouvir: as gravações se revezam, a subida e a soltura seguem o arquivo | Média | Testar no PC | 7 Performance e integração | PR #130 · 0.38.0 | 23/12, pedido do Kalvin ("Os dois", o que sobrou do roteiro 0.34.0). Lê seq_length, seq_position, lorand, hirand, ampeg_attack, ampeg_release, pan, offset, one_shot e pitch_keytrack (e os do Decent Sampler). Os 1881 sons antigos iguais. Não precisa recompilar o nó. |
 | 51 | Latência do arpejador e do LFO (guia 0.6.3): documentar e ouvir com buffer 128 | Baixa | Testar no PC | 3 Desempenho | — | Guia de síntese 15/12. Conferido no código: arpejador e LFO andam amostra a amostra dentro do motor. A única latência é a do buffer de áudio (a nota MIDI entra no começo do bloco). Não precisa de pré-disparo, a não ser que se perceba no palco. |
+| 123 | Órgão: camada B sempre na mesma fase da A | Baixa | Testar no PC | 3 Desempenho | PR #179 · 0.61.3 | 22/12: achado pelo kv-golden sujeira. Com as duas camadas na mesma nota, o volume variava de nota para nota conforme a hora em que a segunda foi ligada. 29/12, pedido do Kalvin: a camada que entra pega a fase da que já toca (rodas, divisores, vibrato e Leslie). A variação caiu de até 6,5 dB para a de um órgão sozinho; os 4176 cenários iguais bit a bit. Ouvir: tocar com a A, ligar a B e repetir as mesmas notas. Só a kv_nord.dll muda. |
 | 24 | Ouvir os filtros ZDF antes de trocar a escada atual | Baixa | Testar no PC | 4 Motores de síntese | — | ZDF soa diferente da escada (-13,5 dB). Não trocar sem ouvir. |
 | 117 | Comparar os motores do KV com VSTs externos, no PC | Baixa | A fazer | 4 Motores de síntese | — | Pedido do Kalvin de 22/12: "mais pra frente". Mesma frase MIDI e mesmo volume no KV e no VST, gravar os dois e comparar timbre, ataque, cauda, estéreo e soma em mono. Falta escolher os VSTs; sugeridos: Diva (synths), Keyscape (pianos elétricos) e B-3X (órgão). As gravações dos VSTs não entram no git. |
 | 20 | Conferir com o Nord o arpejo e a afinação fina dos programas Stage 4 | Baixa | Testar no PC | 6 Instrumentos | PR #111 · 0.33.0 | 22/12: o arpejo inteiro passou a ser lido (direção, zigzag, oitavas, tempo e os 16 passos). Comparar ao lado do teclado: nota curta contra ligada, esquerda contra direita, a velocidade fora do MST CLK e a afinação fina. O andamento do programa não foi achado no arquivo. |
@@ -79,12 +80,11 @@ Planilha: Atualizada em 28/12/2026 às 22:28 (versão 0.61.1). A aba 'O que falt
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (5)
+## No repositório (dá para fazer sem o PC) (4)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
 | 125 | Deixar o VETOR e o PPG mais leves com o REALISMO ligado | Média | A fazer | 3 Desempenho | main 0.32.3 | 22/12, manutenção: com 12 notas e o REALISMO no Cheio, o VETOR vai de 3,69% para 13,60% de um núcleo na nuvem, e o PPG de 3,17% para 10,31%. No VETOR as instruções sobem só 1,7 vez: provavelmente é espera pela memória na leitura das tabelas das cópias. O som tem de ficar igual. |
 | 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
-| 123 | Órgão: camada B sempre na mesma fase da A | Baixa | A fazer | 3 Desempenho | kv-golden sujeira | 22/12: achado pelo kv-golden sujeira. Com as duas camadas do órgão na mesma nota, o volume varia de nota para nota (até uns 4 dB) conforme a hora em que a camada B foi ligada, porque as rodas dela começam em outra fase. Num órgão de verdade as rodas são as mesmas. Muda o som: o Kalvin precisa ouvir antes. |
 | 22 | Ler programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 | Baixa | A fazer | 7 Performance e integração | — | Formato dos programas não decifrado; hoje só pelos pacotes (meta.xml). |
 | 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | A fazer | 7 Performance e integração | — | Esboço v2 aprovado com 'mais pra frente vamos refinar'. |
