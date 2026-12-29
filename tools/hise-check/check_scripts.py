@@ -2,7 +2,9 @@
 
 O HISE recusa compilar o script quando:
   - um `var X` usa o mesmo nome de um `reg X` (ou `const var X`) do topo do script;
-  - chaves, parênteses ou colchetes ficam desequilibrados.
+  - chaves, parênteses ou colchetes ficam desequilibrados;
+  - uma `function` comum (também a que vai dentro de um FileSystem.browse) declara `local`, que só vale em
+    `inline function` e nos callbacks do script (onNoteOn...).
 Também confere se cada `KVP.Nome` usado existe no KVParams.js gerado.
 
 Uso: python3 tools/hise-check/check_scripts.py [pasta hise]   (sai com erro se achar algo)
@@ -61,6 +63,24 @@ for f, t in textos.items():
     for a, b in ("{}", "()", "[]"):
         if t.count(a) != t.count(b):
             erros.append(f"{f}: '{a}' {t.count(a)} vezes e '{b}' {t.count(b)} vezes")
+
+# `local` fora de uma inline function: a exportação do HISE para em "Cannot define local variables outside of
+# inline functions or callbacks" (28/12/2026)
+for f, t in textos.items():
+    pilha, espera = [], None
+    for m in re.finditer(r"\binline\s+function\b|\bfunction\b|\blocal\b|[{}]", t):
+        w = m.group(0)
+        if w == "{":
+            pilha.append(espera)
+            espera = None
+        elif w == "}":
+            if pilha:
+                pilha.pop()
+        elif w == "local":
+            if next((x for x in reversed(pilha) if x), None) == "comum":
+                erros.append(f"{f}:{t.count(chr(10), 0, m.start()) + 1}: 'local' dentro de uma function comum (use var)")
+        else:
+            espera = "inline" if w.startswith("inline") else "comum"
 
 kvp = os.path.join(scripts, "KVParams.js")
 if os.path.exists(kvp):
