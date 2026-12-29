@@ -1215,9 +1215,10 @@ impl KvCp {
                 l.fill(0.0);
             }
             self.tabua_lp = [0.0; 4];
-            self.tabua_w = [0; 4];
             self.tabua_quieta = u32::MAX;
         }
+        // sempre: as linhas da cauda e do armário têm tamanhos diferentes
+        self.tabua_w = [0; 4];
         self.dup_lp = 0.0;
         self.tampa_lp = [0.0; 2];
         self.ent_buf.fill(0.0);
@@ -2525,5 +2526,23 @@ mod tests {
         w.idade = 1.0;
         let d: Vec<f32> = (21u8..=108).map(|k| w.cents_tecla(k)).collect();
         assert!(d.iter().any(|x| *x > 3.0) && d.iter().any(|x| *x < -3.0), "{d:?}");
+    }
+
+    /// As linhas do tampo do armário são mais curtas: trocar de piano depois do silêncio não pode ler fora delas.
+    #[test]
+    fn da_cauda_para_o_armario_depois_do_silencio() {
+        // vários tempos de silêncio: a posição na linha tem de cair além do fim da linha curta
+        for resto in (0..2000).step_by(200) {
+            let mut c = KvCp::new(SR);
+            c.tampo = 1.0;
+            c.set_model(CpModel::Cauda);
+            c.note_on(60, 100);
+            render(&mut c, 2400);
+            c.note_off(60);
+            render(&mut c, 480_000 + resto);
+            c.set_model(CpModel::Armario);
+            c.note_on(60, 100);
+            assert!(rms(&render(&mut c, 2400)) > 1e-5);
+        }
     }
 }
