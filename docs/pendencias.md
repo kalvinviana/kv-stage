@@ -2,7 +2,7 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 29/12/2026 às 08:33 (versão 0.62.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 08:35 (versão 0.62.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
 **68 pendentes.**
 
@@ -59,7 +59,7 @@ Planilha: Atualizada em 29/12/2026 às 08:33 (versão 0.62.0). A aba 'O que falt
 | 117 | Comparar os motores do KV com VSTs externos, no PC | Baixa | A fazer | 4 Motores de síntese | — | Pedido do Kalvin de 22/12: "mais pra frente". Mesma frase MIDI e mesmo volume no KV e no VST, gravar os dois e comparar timbre, ataque, cauda, estéreo e soma em mono. Falta escolher os VSTs; sugeridos: Diva (synths), Keyscape (pianos elétricos) e B-3X (órgão). As gravações dos VSTs não entram no git. |
 | 20 | Conferir com o Nord o arpejo e a afinação fina dos programas Stage 4 | Baixa | Testar no PC | 6 Instrumentos | PR #111 · 0.33.0 | 22/12: o arpejo inteiro passou a ser lido (direção, zigzag, oitavas, tempo e os 16 passos). Comparar ao lado do teclado: nota curta contra ligada, esquerda contra direita, a velocidade fora do MST CLK e a afinação fina. O andamento do programa não foi achado no arquivo. |
 | 16 | Conferir se ainda há nomes cortados no EDITAR (VALV/FITA/TRAFO, CENTRO/BORDA, FILTRO LEVE/ALTA, CORNETA/TAMBOR) | Baixa | Testar no PC | 7 Performance e integração | PR #13 | O PR #13 (knobs menores) deve ter resolvido; o teste de 15/12 foi antes dele chegar ao PC. |
-| 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | Testar no PC | 7 Performance e integração | PR #177 · 0.62.0 | Esboço aprovado pelo Kalvin em 29/12. Escolhas em visor preto com < > e lista no meio, liga/desliga com luz, valor embaixo de cada knob e régua MUTE no Clavinet. Testado no simulador e no KVStage para Linux. Precisa exportar o .exe e olhar as páginas do EDITAR. |
+| 23 | Refinar o visual do EDITAR (seletores em visor preto em vez de knobs) | Baixa | Testar no PC | 7 Performance e integração | PR #178 · 0.62.0 | Esboço aprovado pelo Kalvin em 29/12. Escolhas em visor preto com < > e lista no meio, liga/desliga com luz, valor embaixo de cada knob e régua MUTE no Clavinet. Testado no simulador e no KVStage para Linux. Precisa exportar o .exe e olhar as páginas do EDITAR. |
 | 87 | Testar no PC: marcas de alteração (*), mesmo som com qualquer bloco, ASIO ocupado | Baixa | Testar no PC | 7 Performance e integração | PR #49, #55, #62, #106 | 22/12: driver ocupado refeito na 0.32.3, porque a troca automática da 0.18.2 não acontecia na abertura. Rodar o Atualizar-KV.ps1, exportar o .exe e abrir o KV com o navegador tocando na UR22. 21/12: 0.18.2, 0.18.4 e 0.19.0 já no main. |
 | 57 | Modo BELL do Nord | Baixa | Testar no PC | 8 Recursos novos | — | Guia de síntese 15/12. Coberto pelo ADITIVO (sino) e pelo FM/FM-X. Ouvir se chega perto dos Bell do Nord. |
 | 58 | Modo NOISE do Nord como forma própria (ruído com cor) | Baixa | Testar no PC | 8 Recursos novos | PR #69 · 0.20.0 | Guia de síntese 15/12. Já existe ruído no mixer (NoiseLevel, 0.9.0), mas não como forma do oscilador. 21/12: motor RUÍDO no synth (OscMode 19). WAVs em /mnt/project-files/modos-novos/. |

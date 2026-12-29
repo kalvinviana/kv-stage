@@ -2,7 +2,7 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.62.0 (29/12/2026, PR #177): EDITAR com seletores em visor preto
+## 0.62.0 (29/12/2026, PR #178): EDITAR com seletores em visor preto
 - Esboço aprovado pelo Kalvin em 29/12 (tarefa 23, correção 6.11 da auditoria). O motor, o som, os parâmetros e os programas salvos não mudam.
 - **Escolhas em visor preto:** ano e modelo, tipo de calor, forma, destino, motor, filtro e o TIPO do pré, do amplificador e do microfone deixam de ser knobs. As pontas < > trocam, e o meio abre a lista por cima da página.
 - **Liga e desliga em visor com luz verde:** FITA, TRAFO, MONO, vocoder, envelope próprio do filtro, HOLD e o LIGADO do AMP, com um clique (antes era preciso arrastar o knob).
