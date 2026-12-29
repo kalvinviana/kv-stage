@@ -197,6 +197,16 @@ pub struct KvOrgan {
     corn_c: [[f32; 5]; 2],
     corn_z: [[[f32; 2]; 2]; 2],
     corn_lp: [[f32; CAMINHOS.len()]; 2],
+    girando: Girando,
+}
+
+/// O que girou no último bloco de uma camada do órgão (só gira o que está em uso).
+#[derive(Clone, Copy, Default)]
+struct Girando {
+    rodas: bool,
+    divisores: bool,
+    scanner: bool,
+    leslie: bool,
 }
 
 /// tamanho da volta de cada tubo
@@ -326,6 +336,7 @@ impl KvOrgan {
             corn_c: [pico(sr, 1900.0, 0.9, 4.5), pico(sr, 7000.0, 0.7, -7.0)],
             corn_z: [[[0.0; 2]; 2]; 2],
             corn_lp: [[0.0; CAMINHOS.len()]; 2],
+            girando: Girando::default(),
         };
         for w in 0..WHEELS {
             // fase inicial aleatória (as rodas giram sempre)
@@ -498,6 +509,45 @@ impl KvOrgan {
         self.rng ^= self.rng >> 17;
         self.rng ^= self.rng << 5;
         self.rng as f32 / u32::MAX as f32
+    }
+
+    /// Começo do bloco, com as camadas A e B: num órgão de verdade as duas são o mesmo gerador, o
+    /// mesmo scanner e a mesma Leslie. O que uma camada passa a usar entra na fase em que já está na
+    /// outra; sem isso, a mesma nota nas duas somava ou se cancelava conforme a hora em que a segunda
+    /// foi ligada. Só acerta quem estava parado: o que já gira nas duas segue junto sozinho.
+    pub fn acerta_fases(a: &mut Self, b: &mut Self, soa: [bool; 2]) {
+        let (antes_a, antes_b) = (a.girando, b.girando);
+        a.girando = a.vai_girar(soa[0]);
+        b.girando = b.vai_girar(soa[1]);
+        let (ga, gb) = (a.girando, b.girando);
+        let mut acerta = |agora: bool, antes_a: bool, antes_b: bool, copia: fn(&mut Self, &Self)| {
+            if agora && !(antes_a && antes_b) {
+                // a que já girava manda; se nenhuma girava, manda a A
+                if antes_b {
+                    copia(a, b);
+                } else {
+                    copia(b, a);
+                }
+            }
+        };
+        acerta(ga.rodas && gb.rodas, antes_a.rodas, antes_b.rodas, |para, de| {
+            para.re.copy_from_slice(&de.re);
+            para.im.copy_from_slice(&de.im);
+            para.renorm = de.renorm;
+        });
+        acerta(ga.divisores && gb.divisores, antes_a.divisores, antes_b.divisores, |para, de| para.ph.copy_from_slice(&de.ph));
+        acerta(ga.scanner && gb.scanner, antes_a.scanner, antes_b.scanner, |para, de| para.sc_ph = de.sc_ph);
+        acerta(ga.leslie && gb.leslie, antes_a.leslie, antes_b.leslie, |para, de| {
+            para.horn_ph = de.horn_ph;
+            para.drum_ph = de.drum_ph;
+            para.horn_speed = de.horn_speed;
+            para.drum_speed = de.drum_speed;
+        });
+    }
+
+    fn vai_girar(&self, soa: bool) -> Girando {
+        let b3 = self.model == OrganModel::B3;
+        Girando { rodas: soa && b3, divisores: soa && !b3, scanner: soa && self.scanner != Scanner::Off, leslie: soa && self.rotary }
     }
 
     /// Uma amostra estéreo.
