@@ -17,6 +17,9 @@ pub trait Vf: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self
     fn s(x: f32) -> Self;
     fn load(a: &[f32; LMAX]) -> Self;
     fn store(self, a: &mut [f32; LMAX]);
+    /// (`d[o]`, `d[o + 1]`) de cada pista. Lê os dois de uma vez e junta as pistas dentro do
+    /// processador: passar por uma lista na memória e carregar o vetor inteiro dela faz esperar.
+    fn pares(d: &[f32], o: &[usize; LMAX]) -> (Self, Self);
     fn min(self, o: Self) -> Self;
     fn max(self, o: Self) -> Self;
     fn lt(self, o: Self) -> Self;
@@ -110,6 +113,14 @@ macro_rules! ops {
 
 const MAGIC: f32 = 12_582_912.0;
 
+/// [d[a], d[a + 1], d[b], d[b + 1]]
+#[inline(always)]
+fn dois_pares(d: &[f32], a: usize, b: usize) -> __m128 {
+    let (a, b): (&[f32; 2], &[f32; 2]) = (d[a..a + 2].try_into().unwrap(), d[b..b + 2].try_into().unwrap());
+    // SAFETY: cada referência tem os 2 números (8 bytes) que a instrução lê, sem exigir alinhamento
+    unsafe { _mm_castpd_ps(_mm_loadh_pd(_mm_load_sd(a.as_ptr().cast()), b.as_ptr().cast())) }
+}
+
 // SAFETY (os dois tipos): F4 só usa SSE2, que todo x86-64 tem; F8 só é usado dentro de `rodar8`,
 // chamado depois de conferir que o processador tem AVX2.
 #[derive(Clone, Copy)]
@@ -123,6 +134,11 @@ impl Vf for F4 {
     fn load(a: &[f32; LMAX]) -> Self { unsafe { F4(_mm_loadu_ps(a.as_ptr())) } }
     #[inline(always)]
     fn store(self, a: &mut [f32; LMAX]) { unsafe { _mm_storeu_ps(a.as_mut_ptr(), self.0) } }
+    #[inline(always)]
+    fn pares(d: &[f32], o: &[usize; LMAX]) -> (Self, Self) {
+        let (a, b) = (dois_pares(d, o[0], o[1]), dois_pares(d, o[2], o[3]));
+        unsafe { (F4(_mm_shuffle_ps::<0x88>(a, b)), F4(_mm_shuffle_ps::<0xDD>(a, b))) }
+    }
     #[inline(always)]
     fn min(self, o: Self) -> Self { unsafe { F4(_mm_min_ps(self.0, o.0)) } }
     #[inline(always)]
@@ -200,6 +216,14 @@ impl Vf for F8 {
     fn load(a: &[f32; LMAX]) -> Self { unsafe { F8(_mm256_loadu_ps(a.as_ptr())) } }
     #[inline(always)]
     fn store(self, a: &mut [f32; LMAX]) { unsafe { _mm256_storeu_ps(a.as_mut_ptr(), self.0) } }
+    #[inline(always)]
+    fn pares(d: &[f32], o: &[usize; LMAX]) -> (Self, Self) {
+        unsafe {
+            let a = _mm256_set_m128(dois_pares(d, o[4], o[5]), dois_pares(d, o[0], o[1]));
+            let b = _mm256_set_m128(dois_pares(d, o[6], o[7]), dois_pares(d, o[2], o[3]));
+            (F8(_mm256_shuffle_ps::<0x88>(a, b)), F8(_mm256_shuffle_ps::<0xDD>(a, b)))
+        }
+    }
     #[inline(always)]
     fn min(self, o: Self) -> Self { unsafe { F8(_mm256_min_ps(self.0, o.0)) } }
     #[inline(always)]
