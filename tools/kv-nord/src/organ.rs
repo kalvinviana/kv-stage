@@ -473,12 +473,6 @@ impl KvOrgan {
         self.keys_down = self.keys_down.saturating_sub(1);
     }
 
-    pub fn all_off(&mut self) {
-        for n in 0..128 {
-            self.note_off(n);
-        }
-    }
-
     pub fn active(&self) -> bool {
         self.keys.iter().any(|k| k.down || k.releasing > 0 || k.contacts.iter().any(|c| c.level > 0.0))
     }
@@ -1071,7 +1065,7 @@ mod tests {
         // os dois canais diferem (corneta girando)
         let d: f32 = l.iter().zip(&r).map(|(a, b)| (a - b).abs()).sum::<f32>() / l.len() as f32;
         assert!(d > 0.005, "{d}");
-        o.all_off();
+        o.all_notes_off();
         render(&mut o, 4800);
         assert!(!o.active());
     }
@@ -1092,7 +1086,7 @@ mod tests {
             let off = mag(s, 440.0 * 2f32.powf(0.5 / 12.0));
             assert!(at > 0.003 && at > off * 10.0, "{m:?}: {at} {off}");
             eprintln!("{m:?} nivel {}", (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt());
-            o.all_off();
+            o.all_notes_off();
             render(&mut o, 24_000);
             assert!(!o.active(), "{m:?}");
             let mut o = KvOrgan::new(SR);

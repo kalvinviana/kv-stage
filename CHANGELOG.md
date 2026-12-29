@@ -11,8 +11,22 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Knobs no ponto certo:** depois de abrir a página do synth, alguns knobs das outras páginas ficavam com a agulha fora do lugar.
 - **Testes:** o `testar-botoes.js` clica nas pontas, na lista e no liga/desliga de cada visor. As 10 páginas também foram abertas no KVStage de verdade, na versão para Linux, sem erro de script.
 - **No PC:** exportar o `.exe` (o Atualizar-Tudo faz isso) e olhar as páginas do EDITAR.
+## 0.61.5 (29/12/2026, PR #182): trocar a cauda pelo armário depois do silêncio
+- Defeito antigo, achado em 29/12 na medida do Clavinet e do B3: com o SOUNDBOARD ligado, tocar o piano calculado CAUDA, ficar uns segundos em silêncio, trocar para o ARMARIO e tocar fazia o motor falhar. A proteção segurava o programa aberto, mas cortava o som.
+- **Causa:** o tampo do armário usa uma memória mais curta que o da cauda, e a posição de leitura não voltava ao começo na troca. Agora volta sempre.
+- Teste automático novo, que falhava antes. O som, a CPU, os parâmetros, as telas e os programas salvos não mudam.
+- **No PC:** atualizar o motor (sem parâmetro novo).
 
-## 0.61.2 (29/12/2026, PR #180): VETOR, PPG e WAVETABLE mais leves
+## 0.61.4 (29/12/2026, PR #176): revisão do código do motor
+- Pedido do Kalvin (29/12): "Revisar o código deixar estruturado organizado". Esta parte corrige os defeitos achados na leitura do motor; a divisão dos arquivos grandes vem em outro PR, sem mudar nada do som.
+- **PANIC com o pedal no fundo:** os 12 pianos calculados continuavam soando até acabar sozinhos. Agora o PANIC (também o que chega do teclado, CC 120 e 123) levanta o pedal de sustain e o sostenuto antes de soltar as notas. O pedal volta a valer quando for pisado de novo.
+- **KB HOLD do arpejo:** repetir uma nota com o pedal no fundo deixava o synth contando uma tecla a mais, e daí em diante um acorde novo se somava ao antigo em vez de trocar. Agora cada tecla conta uma vez só.
+- **Achados lendo, sem ter acontecido em teste:** um piano grande podia ser apagado da memória na hora do áudio, com a fila cheia; as gravações dos pianos elétricos não eram cortadas depois de um erro do motor; e um erro ao ler um `.syx` agora vai para o diário, como nos outros pedidos.
+- **Limpeza:** uma função repetida no órgão, uma conta que não fazia nada no FM e comentários que estavam em cima da função errada.
+- **O som muda** só no PANIC: dos 4176 cenários do `kv-golden`, 4174 saem iguais bit a bit e mudam os 2 que mandam CC 120 e CC 123 com o pedal pisado. A CPU, os parâmetros, as telas e os programas salvos não mudam.
+- **No PC:** atualizar o motor (sem parâmetro novo). Tocar um piano calculado com o pedal pisado e apertar PANIC: tem de calar na hora.
+
+## 0.61.2 (29/12/2026, PR #180, commit 3a5fa50): VETOR, PPG e WAVETABLE mais leves
 - Tarefa 125, pedida na manutenção de 22/12: o VETOR e o PPG eram os motores que mais pesavam com o REALISMO ligado.
 - **O som é igual, bit a bit:** as 4176 assinaturas do `kv-golden hashes` são as da 0.61.1, e os 4608 casos do `kv-golden simd` saem iguais com 1, 4 e 8 notas por vez.
 - **Causa:** não era espera pela memória, como se pensava. A leitura das tabelas estava num trecho que o compilador deixava fora da rotina AVX2 na dll comum, e cada conta virava uma chamada de função. Com o REALISMO, cada nota lê as tabelas 3 vezes.

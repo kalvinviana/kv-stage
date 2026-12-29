@@ -2743,7 +2743,7 @@ impl KvEngine {
                     _ => OrganModel2::B3,
                 };
                 if m != self.b3.model {
-                    self.b3.all_off();
+                    self.b3.all_notes_off();
                 }
                 self.b3.set_model(m);
             }
@@ -3215,10 +3215,6 @@ impl KvEngine {
         self.sec[s].keys_down = 0;
     }
 
-    /// O modelo que o `cp.rs` toca: CP-70/80 e, com o REALISMO, o Rhodes e o Wurlitzer medidos.
-    /// O piano de cauda e o de armário calculados usam os mesmos botões do piano de amostras:
-    /// STR RES e RESONANCE (cordas soltas e duplex), SOUNDBOARD (tampo), ruído do pedal e da
-    /// tecla. O meio pedal fica sempre ligado neles.
     /// Temperamento e tom (Acústicos 3): o desvio de cada nota da oitava vai para a cauda e o armário.
     fn cp_temper(&mut self) {
         let t = usize::from(self.pno_temper);
@@ -3232,6 +3228,9 @@ impl KvEngine {
         self.cp.afina_cordas();
     }
 
+    /// O piano de cauda e o de armário calculados usam os mesmos botões do piano de amostras:
+    /// STR RES e RESONANCE (cordas soltas e duplex), SOUNDBOARD (tampo), ruído do pedal e da
+    /// tecla. O meio pedal fica sempre ligado neles.
     fn cp_acustico2(&mut self) {
         let res = if self.piano.str_res { self.piano.resonance } else { 0.0 };
         self.cp.simpatia = res;
@@ -3241,6 +3240,7 @@ impl KvEngine {
         self.cp.ruido_tecla = self.piano.release_noise;
     }
 
+    /// O modelo que o `cp.rs` toca: CP-70/80 e, com o REALISMO, o Rhodes e o Wurlitzer medidos.
     fn apply_cp_model(&mut self) {
         self.cp.set_model(match self.piano_model {
             5 => CpModel::Cp70,
@@ -3407,13 +3407,17 @@ impl KvEngine {
         self.panic();
         self.piano.corta_tudo();
         self.piano_b.corta_tudo();
-        for p in self.syn_smp.iter_mut() {
+        for p in self.ep_rec.iter_mut().chain(self.syn_smp.iter_mut()) {
             p.corta_tudo();
         }
     }
 
     /// PANIC: solta todas as notas de todas as seções e camadas.
     pub fn panic(&mut self) {
+        // os pedais saem antes: com o pedal no fundo, soltar as teclas não cala os pianos
+        for cc in [64, 66] {
+            self.aplica_cc(cc, 0);
+        }
         for s in 0..3 {
             self.all_notes_off(s);
         }
@@ -5259,6 +5263,50 @@ pub(crate) mod tests {
         e.set_param(E_PANIC, 1.0);
         render(&mut e, 0.01);
         assert_eq!(e.sec[SEC_ORGAN].keys_down, 0);
+    }
+
+    /// Repetir uma nota com o pedal no fundo não pode deixar o synth contando uma tecla a mais: o KB HOLD
+    /// deixava de começar um acorde novo depois disso.
+    #[test]
+    fn repetir_a_nota_no_pedal_nao_prende_o_kb_hold() {
+        let mut e = only(SEC_SYNTH);
+        e.set_param(idx("ArpMode"), 1.0);
+        e.controller(64, 127);
+        for _ in 0..3 {
+            e.note_on(60, 100);
+            e.note_off(60);
+        }
+        e.controller(64, 0);
+        e.set_param(idx("ArpHold"), 1.0);
+        for n in [64, 67] {
+            e.note_on(n, 100);
+            e.note_off(n);
+        }
+        assert_eq!(e.va.teclas_do_arpejo(), vec![67], "o 2º toque começa um acorde novo");
+    }
+
+    /// PANIC com o pedal no fundo cala todos os pianos (o som de antes seguia até acabar sozinho).
+    #[test]
+    fn panic_com_o_pedal_no_fundo_cala_todos_os_pianos() {
+        let mut falhas = Vec::new();
+        for real in [0.0, 1.0] {
+            for m in 1..=12 {
+                let mut e = only(SEC_PIANO);
+                e.set_param(idx("PianoModel"), m as f32);
+                e.set_param(X_REALISMO, real);
+                e.controller(64, 127);
+                e.note_on(48, 110);
+                let (a, _) = render(&mut e, 0.3);
+                e.set_param(E_PANIC, 1.0);
+                render(&mut e, 1.0);
+                let (b, _) = render(&mut e, 0.2);
+                let (x, y) = (rms(&a), rms(&b));
+                if x < 1e-4 || y > 0.02 * x {
+                    falhas.push(format!("modelo {m} realismo {real}: {x:.5} -> {y:.5}"));
+                }
+            }
+        }
+        assert!(falhas.is_empty(), "{falhas:#?}");
     }
 
     /// `.nsmp4` mínimo: uma amostra mono (onda quadrada de 220 Hz), sem mapa de zonas.

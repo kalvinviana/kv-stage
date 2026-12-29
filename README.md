@@ -84,6 +84,8 @@ Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 - [ ] Pianos calculados: Pianet T (0.41.0), cauda e armário (0.44.0 a 0.49.0), RMI, CP-30 e EP-30 (0.55.0); precisa recompilar o nó
 - [ ] Moogs novos, sons de fábrica por synth e IMPORTAR / EXPORTAR SONS, também em `.syx` (0.42.0, 0.56.0 e 0.57.0); qualidade FIEL e TOLERÂNCIA DAS VOZES (0.46.0 e 0.47.0); precisa recompilar o nó
 - [ ] Abafadores, sostenuto e una corda como nos instrumentos (0.40.0); precisa recompilar o nó
+- [ ] Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar, sem o som falhar (0.61.5)
+- [ ] PANIC com o pedal no fundo calando todos os pianos, e o KB HOLD do arpejo começando um acorde novo depois de repetir notas com o pedal (0.61.4)
 - [ ] CP-70 e CP-80 sem degrau de volume do fraco ao forte, e a corda, a FLAUTA e o METAL do motor FÍSICO (0.61.1)
 - [ ] Motor VPM (estilo MOD-7 do Kronos) e os sons VPM Bell, VPM Fold Bass e VPM Ring Lead (0.60.0); precisa recompilar o nó
 - [ ] Abrir um SFZ ou Decent Sampler com round robin e ouvir as gravações se revezando, a subida e a soltura do arquivo (0.38.0)
@@ -114,7 +116,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-67 tarefas pendentes (60 no PC, 4 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+69 tarefas pendentes (62 no PC, 4 esperando decisão sua, 3 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 31 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -130,6 +132,8 @@ Prioridade alta:
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
 - Atualização do PC: o HISE parava ao preparar o KVStage.exe (script do importar .syx do EDITAR). Rodar o Atualizar-Tudo de novo (Testar no PC)
+- PANIC com o pedal no fundo: tem de calar qualquer piano na hora. KB HOLD do arpejo: depois de repetir notas com o pedal, um acorde novo troca o antigo (Testar no PC)
+- Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar (Testar no PC)
 
 <!-- pendencias:fim -->
 

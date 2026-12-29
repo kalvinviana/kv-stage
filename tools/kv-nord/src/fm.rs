@@ -736,8 +736,8 @@ impl KvFm {
 
     fn op_freq(&self, op: &OpParams, note: u8, pitch_semis: f32) -> f32 {
         if op.fixed {
-            let f = 10f32.powf((op.coarse & 3) as f32 + op.fine as f32 / 100.0 * 0.996);
-            f * 2f32.powf(pitch_semis / 12.0 * 0.0) // fixo não segue a tecla
+            // fixo não segue a tecla
+            10f32.powf((op.coarse & 3) as f32 + op.fine as f32 / 100.0 * 0.996)
         } else {
             let coarse = if op.coarse == 0 { 0.5 } else { op.coarse as f32 };
             let ratio = coarse * (1.0 + op.fine as f32 / 100.0);
