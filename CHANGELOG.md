@@ -2,7 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## Sem versão nova (28/12/2026, PR #174): manutenção, oitava rodada
+## Sem versão nova (28/12/2026, PR #175): a atualização do PC parava ao gerar o KVStage.exe
+- Achado no PC do Kalvin em 28/12, às 22:05: o Atualizar-Tudo parou em "o HISE nao preparou o codigo". O HISE recusava o `KVMotor.js`, na parte do EDITAR que importa um som `.syx` do synth, porque uma variável estava declarada de um jeito que ele só aceita em outro tipo de função.
+- O erro estava no principal desde a 0.43.0 (25/12). Nenhuma atualização feita depois dela conseguia gerar o `KVStage.exe`.
+- **`hise-check`:** passa a acusar esse caso em todo PR.
+- O motor, o som, os parâmetros e as telas não mudam (0.61.1).
+- **No PC:** rodar o Atualizar-Tudo de novo (tarefa 159, correção 6.40 da auditoria).
+
+## Sem versão nova (28/12/2026, PR #174, commit f4a2cf5): manutenção, oitava rodada
 - Rodada automática depois de 6 PRs juntados (#166, #167, #169, #171, #172 e #173). O som, os parâmetros e as telas não mudam.
 - **CPU:** o cenário mais pesado gasta 0,1% mais instruções que na 0.58.0, com o REALISMO desligado e no Cheio (o limite é 3%).
 - **Motores novos nas fichas:** o VCO SUB e o VPM entraram na ficha de CPU (também com o REALISMO) e na tabela de `docs/algoritmos.md`, e a parte B do `kv-aliasing` passa a medir o VPM.

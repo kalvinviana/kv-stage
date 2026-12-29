@@ -112,7 +112,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-67 tarefas pendentes (58 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 28 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+68 tarefas pendentes (59 no PC, 4 esperando decisão sua, 5 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 29 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 
@@ -127,6 +127,7 @@ Prioridade alta:
 - Revisão de todos os motores: tocar o CP-70 e o CP-80 do fraco ao forte (sem degrau de volume), e no synth a corda dedilhada do FÍSICO e o ACOPLADOS repetindo a mesma nota (Testar no PC)
 - Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC)
 - Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC)
+- Atualização do PC: o HISE parava ao preparar o KVStage.exe (script do importar .syx do EDITAR). Rodar o Atualizar-Tudo de novo (Testar no PC)
 
 <!-- pendencias:fim -->
 
@@ -475,7 +476,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `hise/` | Cópia do projeto HISE (scripts, redes DSP, imagens, mapas de amostras do piano, `project_info.xml`) |
 | `tools/kv-nord/` | Motor de som em Rust (vira a `kv_nord.dll`) e a lista de parâmetros |
 | `tools/kv-biblioteca/` | Ferramenta que lê e organiza bibliotecas de sons (Nord, SFZ, SF2, Decent Sampler, WAV) |
-| `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE |
+| `tools/hise-check/` | Checagem dos scripts do HISE sem abrir o HISE (nomes repetidos, chaves, parâmetros e `local` fora do lugar) |
 | `tools/qa/` | QA: análise dos scripts do HISE, abertura de todas as telas, clique em todos os botões (`testar-botoes.js`), luzes e visores ao vivo (`testar-aovivo.js`), peças do STAGE por cima das janelas (`testar-sobreposicao.js`), abertura no SETTINGS com o OTIMIZAR O PC (`testar-abertura.js`), curvas de força (`testar-teclado.js`), sombras cortadas (`sombras.py`), gravação e abertura dos programas (`testar-programas.js`), CPU contra o main e conferência de vários PRs juntos ([`docs/qa.md`](docs/qa.md)) |
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |

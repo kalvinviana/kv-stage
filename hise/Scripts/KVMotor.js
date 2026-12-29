@@ -4767,7 +4767,7 @@ inline function onSynImport(component, value)
 	FileSystem.browse(synLibDir(), false, "*.kvsyn;*.json;*.syx", function(f)
 	{
 		if (!isDefined(f) || !f.isFile()) return;
-		local fp = f.toString(0);
+		var fp = f.toString(0);
 		if (fp.substring(fp.length - 4, fp.length).toLowerCase() == ".syx") syxAsk("ler", f.toString(1), "SYX|@|" + fp);
 		else synImportDone(synImportObject(f.loadAsObject()), f.toString(1));
 	});

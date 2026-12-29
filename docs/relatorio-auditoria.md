@@ -15,9 +15,9 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 |---|---|
 | Versão | 0.61.1 (28/12/2026, PR #172): revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
 | Último teste no PC | 24/12/2026, 0.39.0 build 401, build/Atualizar-Tudo.ps1 (01:50), com o PC sem nada aberto: Som igual em 1881 de 1881 cenários; 12 OK, 0 ATENÇÃO, 0 FALHOU; mais pesado: 31,4%. Ninguém ouviu o som nem olhou a janela do KV |
-| Itens da auditoria em aberto | 28 (2 de 11 achados, 16 de 42 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 67, 11 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 28/12/2026 às 17:52 (versão 0.61.1) |
+| Itens da auditoria em aberto | 29 (2 de 11 achados, 17 de 43 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 68, 12 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 28/12/2026 às 22:28 (versão 0.61.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 61%** (43 de 71 itens fechados).
+**Auditoria concluída: 60%** (43 de 72 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 26 | 42 | 62% |
+| Correções | 26 | 43 | 60% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **43** | **71** | **61%** |
+| **Total** | **43** | **72** | **60%** |
 
-Esperando só o teste no PC: 10 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, P1, P2). Com eles aprovados, o total vai a 75%.
+Esperando só o teste no PC: 11 (6.12, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, P1, P2). Com eles aprovados, o total vai a 75%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,7 +107,8 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| sem versão | 28/12/2026 | #174 | — | — | manutenção, oitava rodada |
+| sem versão | 28/12/2026 | #175 | — | — | a atualização do PC parava ao gerar o KVStage.exe |
+| sem versão | 28/12/2026 | #174 | f4a2cf5 | — | manutenção, oitava rodada |
 | sem versão | 28/12/2026 | #173 | 45d61af | — | curva de força do teclado conferida |
 | sem versão | 28/12/2026 | #171 | 5a94a3a | — | documentos e planilha no estado atual (0.61.0) |
 | 0.61.1 | 28/12/2026 | #172 | a979242 | — | revisão de todos os motores (CP-70/80, FÍSICO e ACOPLADOS) |
@@ -473,6 +474,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.38 | Peças do STAGE por cima das janelas: luz do PNO A no SETTINGS e áreas de clique invisíveis no SETTINGS e no EDITAR | PR #141 | **Feito** | 0.38.5 | 23/12: o HISE esquecia, ao montar a tela, quais painéis ficam na frente. Corrigido no HISE; testar-sobreposicao.js confere em todo PR. 28/12: o Kalvin informou que já foi feito. |
 | 6.37 | Força das notas igual para qualquer teclado: não havia como compensar um teclado que manda forte ou fraco demais | PR #139 | **Feito** | 0.39.0 | 23/12: SETTINGS > SEU TECLADO, com 48 modelos e o Padrao, que não muda nada. testar-teclado.js confere em todo PR. 28/12: o Kalvin testou e respondeu "Aqui deu certinho" (não disse se ficou com a curva do PX-330 ou com o Padrao). |
 | 6.39 | Volume e afinação dos motores: degrau de força no CP-70/80, FLAUTA e METAL desafinados ou mudos, corda dedilhada e ACOPLADOS com volume sorteado a cada nota | PR #172 | **Testar no PC** (tarefa 158) | 0.61.1 | 28/12: achado pelo kv-golden ensaio nos 41 motores; um teste automático para cada correção. |
+| 6.40 | Script que o HISE recusa: local dentro de uma function comum (importar .syx) parava a geração do KVStage.exe | PR #175 | **Testar no PC** (tarefa 159) | 0.61.1 | 28/12: achado na atualização do PC. O hise-check passa a acusar esse caso em todo PR. |
 
 <!-- correcoes:fim -->
 
@@ -539,7 +541,8 @@ O Kalvin pediu (21/12) fechar primeiro o que falta desta lista e só depois faze
 9. Revisão de todos os motores: tocar o CP-70 e o CP-80 do fraco ao forte (sem degrau de volume), e no synth a corda dedilhada do FÍSICO e o ACOPLADOS repetindo a mesma nota (Testar no PC, tarefa 158)
 10. Ouvir o VOLUME DA SAIDA em +6 dB (SETTINGS) e escolher o valor (Testar no PC, tarefa 106)
 11. Importar de novo a pasta NORD (SETTINGS > IMPORTAR TUDO) e conferir se os programas dos bancos N abrem; gravar um com o STORE (Testar no PC, tarefa 134)
-12. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
+12. Atualização do PC: o HISE parava ao preparar o KVStage.exe (script do importar .syx do EDITAR). Rodar o Atualizar-Tudo de novo (Testar no PC, tarefa 159)
+13. Decisões da seção 9: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8
 
 <!-- proximos:fim -->
 
