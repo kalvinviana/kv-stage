@@ -29,6 +29,10 @@ const PIANO5: [usize; 6] = [12, 39, 31, 31, 57, 57];
 const GRAND2: [usize; 11] = [10, 5, 13, 13, 21, 21, 5, 20, 20, 21, 21];
 const WAVE2_COMUM: usize = 63;
 const WAVE2_SLOT: [usize; 10] = [54, 32, 14, 45, 25, 14, 11, 27, 9, 3];
+/// O Wave 2 de sistema antigo (formato 2.01): sem o último bloco do slot e com três blocos mais
+/// curtos no fim. As posições dos campos que o KV lê são as mesmas.
+const WAVE2_ANTIGO_COMUM: usize = 58;
+const WAVE2_ANTIGO_SLOT: [usize; 9] = [54, 29, 14, 45, 25, 14, 11, 26, 9];
 
 /// Um bloco já separado: `n(posição, bits)`.
 #[derive(Clone, Copy)]
@@ -50,23 +54,27 @@ impl Bloco<'_> {
     }
 }
 
+/// Divisões de blocos conhecidas de cada modelo, e o modelo.
+fn divisoes(tipo: &[u8]) -> Option<(Modelo, Vec<Vec<usize>>)> {
+    let wave2 = |comum: usize, slot: &[usize]| std::iter::once(comum).chain((0..4).flat_map(|_| slot.iter().copied())).collect();
+    Some(match tipo {
+        b"ne6" => (Modelo::Electro6, vec![ELECTRO6.to_vec()]),
+        b"np4" => (Modelo::Piano4, vec![PIANO4.to_vec()]),
+        b"np5" => (Modelo::Piano5, vec![PIANO5.to_vec()]),
+        b"ng2" => (Modelo::Grand2, vec![GRAND2.to_vec()]),
+        b"nw2" => (Modelo::Wave2, vec![wave2(WAVE2_COMUM, &WAVE2_SLOT), wave2(WAVE2_ANTIGO_COMUM, &WAVE2_ANTIGO_SLOT)]),
+        _ => return None,
+    })
+}
+
 /// Modelo e blocos do programa (ou do Live, que tem o mesmo corpo).
 fn separar(b: &[u8]) -> Option<(Modelo, Vec<Bloco<'_>>)> {
     if b.len() < 12 || &b[0..4] != b"CBIN" || !matches!(b[11], b'p' | b'l') {
         return None;
     }
-    let (modelo, tamanhos): (Modelo, Vec<usize>) = match &b[8..11] {
-        b"ne6" => (Modelo::Electro6, ELECTRO6.to_vec()),
-        b"np4" => (Modelo::Piano4, PIANO4.to_vec()),
-        b"np5" => (Modelo::Piano5, PIANO5.to_vec()),
-        b"ng2" => (Modelo::Grand2, GRAND2.to_vec()),
-        b"nw2" => (Modelo::Wave2, std::iter::once(WAVE2_COMUM).chain((0..4).flat_map(|_| WAVE2_SLOT)).collect()),
-        _ => return None,
-    };
+    let (modelo, conhecidas) = divisoes(&b[8..11])?;
     let corpo = if b[4] == 0 { b.get(24..b.len().checked_sub(2)?)? } else { b.get(44..)? };
-    if corpo.len() != 4 + tamanhos.iter().map(|t| t + 1).sum::<usize>() {
-        return None;
-    }
+    let tamanhos = conhecidas.into_iter().find(|d| corpo.len() == 4 + d.iter().map(|t| t + 1).sum::<usize>())?;
     let mut at = 4;
     let mut blocos = Vec::with_capacity(tamanhos.len());
     for t in tamanhos {
@@ -469,12 +477,15 @@ fn grand2(p: &mut Ns4Program, bl: &[Bloco]) {
 /// slots ligados, na ordem (e, com menos de três, os desligados completam).
 fn wave2(p: &mut Ns4Program, bl: &[Bloco]) {
     let com = bl[0];
-    let mask = com.n(2, 4);
+    // blocos por slot: 10, ou 9 no sistema antigo
+    let n = (bl.len() - 1) / 4;
+    // gravado como 0..14 = 1..15 (sempre há um slot ligado); bit de baixo = slot A
+    let mask = com.n(2, 4) + 1;
     let ligado = |s: usize| mask >> s & 1 != 0;
     let ordem: Vec<usize> = (0..4).filter(|&s| ligado(s)).chain((0..4).filter(|&s| !ligado(s))).take(3).collect();
     let mut fx = Vec::new();
     for (l, &s) in ordem.iter().enumerate() {
-        let slot = &bl[1 + 10 * s..11 + 10 * s];
+        let slot = &bl[1 + n * s..1 + n * (s + 1)];
         // banco 4 = Sample Library
         let hash = if slot[0].n(71, 3) == 4 { slot[0].n(387, 32) } else { 0 };
         p.synth[l] = (ligado(s), hash);
@@ -483,7 +494,7 @@ fn wave2(p: &mut Ns4Program, bl: &[Bloco]) {
         p.synth_kv[l] = wave2_synth(slot, com, nivel);
         fx.push(wave2_efeitos(slot));
     }
-    p.syn_on = mask != 0;
+    p.syn_on = true;
     let on: Vec<bool> = p.synth.iter().map(|x| x.0).collect();
     cadeias("Synth", &fx, &on, &mut p.fx);
 }
