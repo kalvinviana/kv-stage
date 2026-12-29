@@ -2,6 +2,15 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## Sem versão nova (29/12/2026, PR #183): código dividido em arquivos por assunto
+- Pedido do Kalvin (29/12): "Revisar o código deixar estruturado organizado". Só muda o lugar do código: motor, som, CPU, parâmetros, telas e programas salvos são os da 0.64.0.
+- **Motor:** os 7 maiores arquivos viraram um arquivo principal e uma pasta de partes. O `engine.rs` foi de 5456 linhas para 443, o `synth.rs` de 4317 para 1552 e o `nordlib.rs` de 2218 para 110.
+- **Telas:** o `KVMotor.js` (7175 linhas) virou 10 arquivos e o `KVBoutique.js` (3762) virou 6, incluídos pelo `Interface.js` na mesma ordem. O maior tem 993 linhas.
+- **Onde está cada parte:** mapa novo em `docs/arquitetura-audio.md`.
+- **Conferido:** as mesmas linhas antes e depois, os 4178 cenários do `kv-golden` iguais bit a bit, e todas as telas e botões no simulador.
+- **Testes:** a análise dos scripts e o simulador das telas leem a lista de arquivos do `Interface.js`. O `Testar-KV.ps1` compara o `KVStage.exe` com o script mais novo da pasta, e não só com o `KVMotor.js`.
+- **No PC:** rodar o Atualizar-Tudo, que copia os scripts novos e gera o `KVStage.exe`. O HISE de verdade ainda não leu os arquivos divididos: só o PC confere isso.
+
 ## 0.64.0 (29/12/2026, PR #181): Clavinet e órgão B3 comparados com gravações reais
 - Tarefa 116, pedido do Kalvin de 29/12. Os dois motores tinham sido feitos pela física, sem gravação livre para comparar. Só valem as mudanças com o REALISMO ligado: com ele desligado, o som é o de antes, bit a bit.
 - **O som muda** no Clavinet e no B3 com o REALISMO ligado (o programa já abre no Cheio).

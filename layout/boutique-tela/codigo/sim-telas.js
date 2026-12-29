@@ -216,7 +216,7 @@ function js(src) {
     .replace(/inline function/g, 'function').replace(/\bconst var\b/g, 'var').replace(/\blocal /g, 'var ').replace(/\breg /g, 'var ').replace(/^include\(.*$/gm, '');
 }
 const ler = (f) => js(fs.readFileSync(path.join(SCR, f), 'utf8'));
-const code = ler('KVInterface.js') + '\n' + ler('KVParams.js') + '\n' + ler('KVMotor.js') + '\n' + ler('KVBoutique.js') + `
+const code = require('../../../tools/qa/ordem-scripts')(SCR).map(ler).join('\n') + `
 ;return {eval: function (s) { return eval(s); }};`;
 
 function abrirTela(app) {

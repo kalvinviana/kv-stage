@@ -73,7 +73,7 @@ detalhe. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.
 | Um motor só para STAGE e BOUTIQUE | FEITO (motor) / PC (telas) | o motor já é um só (`kv_nord.dll`); os dois modos de tela são trabalho no HISE |
 | Botão EDIT / ADVANCED alternando os modos | PC | tela nova no HISE |
 | Desenho da tela BOUTIQUE | FEITO (esboço) / FEITO 0.27.0 no HISE | esboço 3 em `layout/boutique-esboco-3/`; na 0.27.0 virou `hise/Scripts/KVBoutique.js`, igual ao esboço (7 abas; o que o motor ainda não faz em cinza); falta conferir no PC |
-| Tabela de parâmetros única | FEITO | `engine.rs`; `params.json`, `kv_engine.h` e `KVParams.js` são gerados dela |
+| Tabela de parâmetros única | FEITO | `engine/parametros.rs`; `params.json`, `kv_engine.h` e `KVParams.js` são gerados dela |
 | Metadado "tier" em cada parâmetro | FEITO 0.13.0 | `src/param_meta.rs`; sai também no `params.json` |
 | Marcar os tiers | FEITO 0.13.0 (primeira marcação) | macros = os 6 destinos do MORPH por camada do synth (OSC CTRL, corte, ressonância, envelope do filtro, LFO, volume); painel = `stage_visible`; EDITAR = `advanced_only`; vagas reservadas = `hidden`. Conta: 24 macros, 415 de palco, 344 avançados, 18 escondidos. Para mudar um, é uma linha em `OVERRIDES` |
 | Exemplo FM4 do documento (Algoritmo, Feedback, Key-scale, ratio por operador) | FEITO 0.23.0 (motor) / FEITO 0.27.0 (tela) | nível, razão e envelope por operador e `Fm4Feedback`; página FM 4 OP da BOUTIQUE. Key-scale por operador não entrou |
@@ -162,7 +162,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | Trocar C:/KV por KV_ROOT | FEITO (PR #25) / FEITO 0.13.0 (sobras) | sobra o `kv_piano.h` (nó do piano, `C:\KV\KVStage` fixo); como ele entra no projeto do HISE, mudar é DAQUI + PC (testar) |
 | Extrair só o KVCore.js | DAQUI (escrever) + PC (testar) | não dá para conferir sem o HISE; vai numa PR que você testa antes de juntar |
 | Renomear Btn_12, Disp_37... | NÃO RECOMENDO agora | o próprio documento diz para esperar o gerador |
-| Big-bang do KVMotor.js | NÃO RECOMENDO | o documento concorda |
+| Big-bang do KVMotor.js | FEITO de outro jeito (29/12/2026) | não foi reescrito: foi cortado em 10 arquivos por assunto, com o mesmo texto e na mesma ordem |
 
 ### Seção 12: portões de qualidade
 

@@ -2,13 +2,13 @@
 
 ## Peças
 
-- **HISE** (pasta `hise/`): telas, scripts (`KVMotor.js`, `KVInterface.js`), presets e o nó que chama o motor.
-- **Motor** (`tools/kv-nord`, compilado como `kv_nord.dll`): todo o som. A tabela de parâmetros (`engine.rs`) é a única fonte; `params.json`, `kv_engine.h` e `KVParams.js` são gerados dela.
+- **HISE** (pasta `hise/`): telas, scripts (mapa abaixo), presets e o nó que chama o motor.
+- **Motor** (`tools/kv-nord`, compilado como `kv_nord.dll`): todo o som. A tabela de parâmetros (`engine/parametros.rs`) é a única fonte; `params.json`, `kv_engine.h` e `KVParams.js` são gerados dela.
 - **kv-biblioteca** (`tools/kv-biblioteca`): leitura da pasta NORD e dos backups para os painéis.
 
 ## Caminho do som (um bloco)
 
-Antes do motor, a força de cada nota passa pela curva do teclado escolhido no SETTINGS (`kvForcaNota`, no `KVMotor.js`;
+Antes do motor, a força de cada nota passa pela curva do teclado escolhido no SETTINGS (`kvForcaNota`, no `KVSettings.js`;
 [`curvas-de-forca.md`](curvas-de-forca.md)). No Padrao ela não muda.
 
 `KvEngine::render_add` corta o bloco onde há rampa de volume ou troca de SOBREAMOSTRAGEM e chama `render_block`:
@@ -43,5 +43,41 @@ As luzes do STAGE e os visores da BOUTIQUE recebem do motor um quadro de 1024 n�
    não faz conta; no modo 1 mede só o nível de cada camada.
 3. O nó (`kv_engine.h`) grava o quadro no DisplayBuffer 0 do HISE. O nó troca o tipo padrão do DisplayBuffer, que não
    aceita menos de 4096 números e giraria o quadro.
-4. O fim do `KVBoutique.js` lê o quadro a cada 33 ms e redesenha só as luzes que mudaram ou os visores da página aberta.
+4. O fim do `KVBoutiqueTela.js` lê o quadro a cada 33 ms e redesenha só as luzes que mudaram ou os visores da página aberta.
    Com um nó anterior à 0.35.0, sem DisplayBuffer, nada disso liga.
+
+## Onde está cada parte do código
+
+Desde 29/12/2026 os arquivos grandes são divididos por assunto. O motor fica em `tools/kv-nord/src`: cada arquivo
+da primeira coluna tem uma pasta com o mesmo nome, e as partes privadas continuam vistas só dentro dela.
+
+| Arquivo | O que ficou nele | Na pasta |
+|---|---|---|
+| `engine.rs` | o motor (`KvEngine`), criar e carregar | `parametros` (a tabela), `aplica` (cada parâmetro no som), `notas` (notas, pedais, PANIC), `secoes` (piano, órgão, synth e efeitos de cada um), `render` (o bloco de áudio), `diag` |
+| `synth.rs` | o synth (`KvSynth`), vozes e o som de cada amostra | `arpejador`, `filtros`, `ondas` (ANALOG), `voz` (envelope e oscilador) |
+| `synth_engines.rs` | os motores do synth além do ANALOG | `tabelas` (wavetables), `graos` (GRANULAR) |
+| `piano.rs` | o tocador de amostras (`KvPiano`) | `banco` (abrir `.npno`, `.nsmp4`, SFZ...), `ressonancia` (pedal e cordas soltas) |
+| `cp.rs` | os pianos calculados (`KvCp`) | `dados` (gravações analisadas e vozes eletrônicas), `cordas` (cordas soltas, tampo e tampa) |
+| `kvfx.rs` | a cadeia de efeitos (`KvFx`) | `modulacao`, `amp`, `espaco` (eco e reverb), `ir`, `filtros` |
+| `nordlib.rs` | achar e abrir a pasta NORD | `zip`, `programas` (Stage 3 e 4), `catalogo` |
+
+Os testes de cada um estão em `tests.rs`, na mesma pasta.
+
+As telas ficam em `hise/Scripts`. Para o HISE é um script só: o `Interface.js` inclui os arquivos nesta ordem, e um
+nome só pode ser usado depois do arquivo que o cria. Arquivo novo entra lá, e os testes seguem a mesma lista.
+
+| Arquivo | O que tem |
+|---|---|
+| `KVInterface.js` | o painel do STAGE: botões, faders e luzes |
+| `KVParams.js` | a tabela de parâmetros (gerado, não editar) |
+| `KVMotor.js` | a ligação do painel com o motor: valores, listas, camadas e visores |
+| `KVSons.js` | sons do synth e do órgão, coluna de efeitos e escolha do piano |
+| `KVNord.js` | catálogo da pasta NORD, abrir um programa e a marca de alteração (*) |
+| `KVEditar.js`, `KVEditarSynth.js`, `KVEditarPagina.js` | o painel EDITAR |
+| `KVProgramas.js` | sons em arquivo e os PROGRAMAS dos bancos A a H |
+| `KVListas.js` | setas e listas das telas |
+| `KVTeclado.js` | rodas, teclado da tela e programas da pasta NORD |
+| `KVSettings.js` | SETTINGS, SEU TECLADO, OTIMIZAR O PC, janela e driver de áudio |
+| `KVBoutique.js` | a BOUTIQUE: medidas, valores, células e moldura |
+| `KVBoutiqueVisores.js`, `KVBoutiqueSynth.js`, `KVBoutiquePassos.js`, `KVBoutiquePaginas.js` | visores, páginas do SYNTH, EDITAR PASSOS e as outras páginas |
+| `KVBoutiqueTela.js` | desenho da tela, ações, tamanho da janela e o que se mexe com o som |

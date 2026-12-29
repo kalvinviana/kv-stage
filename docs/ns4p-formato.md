@@ -1,7 +1,7 @@
 # Formato do programa do Nord Stage 4 (`.ns4p`): envelope do filtro, arpejador, morphs e afinação fina
 
 Levantamento feito comparando os **384 programas `.ns4p`** de `Downloads/KV/meta/Program` (bancos A–F e a
-pasta solta), só lendo os arquivos, sem alterar nenhum. Complementa o que `tools/kv-nord/src/nordlib.rs`
+pasta solta), só lendo os arquivos, sem alterar nenhum. Complementa o que `tools/kv-nord/src/nordlib/programas.rs`
 (`parse_ns4p`, `synth_layer_kv`, `fx_block_kv`) já lê.
 
 Legenda de confiança: **confirmado** = bate com nomes de programas e/ou com o que o código já usa;
@@ -20,7 +20,7 @@ Legenda de confiança: **confirmado** = bate com nomes de programas e/ou com o q
   | synth (`syn`) | 0x1E | 0x177 (375) | 493 B |
 
 - Os campos não ficam alinhados em bytes: são **campos de bits, lidos do bit mais significativo para o
-  menos** (a função `bits(b, at, n)` do `nordlib.rs`). Neste documento "`syn+N`" é o bit N contado desde o
+  menos** (a função `bits(b, at, n)` do `nordlib/programas.rs`). Neste documento "`syn+N`" é o bit N contado desde o
   primeiro bit do bloco do synth. Para achar no arquivo: byte = início do bloco + N / 8, e dentro do byte
   o bit N % 8 contado a partir do mais significativo (bit 0 = 0x80).
 - Dentro do bloco do synth, cada camada A/B/C tem dois sub-blocos (os dois marcadores foram conferidos
@@ -44,7 +44,7 @@ Legenda de confiança: **confirmado** = bate com nomes de programas e/ou com o q
 Camada B: some 384 bits (48 bytes) a cada posição → 0x286/0x287/0x288; camada C: 0x2B6/0x2B7/0x2B8.
 
 Ficam logo depois da quantidade do envelope do filtro (`sd+287`, morfável, que o código já lê) e não são
-morfáveis. O envelope de volume continua em `sd+195/202/209` (A/D/R), como no `nordlib.rs`.
+morfáveis. O envelope de volume continua em `sd+195/202/209` (A/D/R), como no `nordlib/programas.rs`.
 
 Exemplos (A / D / R, e quantidade do envelope em `sd+287`):
 
@@ -89,7 +89,7 @@ painel. `ly+138` não é a direção, como se pensava, e `ly+206` não são as o
 - Camada B: some 408 bits; camada C: 816. O arpejo é guardado mesmo com a camada desligada (*Dual Gates*, camada
   C): o código olha também `syn+10..12`.
 
-No KV (`arpejo_ns4`, em `nordlib.rs`) o padrão vira o DESENHO do editor, na linha PROXIMA: acento = volume 100 e
+No KV (`arpejo_ns4`, em `nordlib/programas.rs`) o padrão vira o DESENHO do editor, na linha PROXIMA: acento = volume 100 e
 sem acento = 75; colcheia = metade do passo, curta = 90%, inteira = 100%. Com o PATTERN desligado, um passo só.
 Os passos 17 a 32 e os ajustes que o Nord não tem (0.34.0: suingue, escala, deslize...) entram neutros. O KB SYNC
 (`ly+139`, raro) ainda não é usado: no KV o arpejo recomeça na primeira tecla.

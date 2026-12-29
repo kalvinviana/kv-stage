@@ -5,14 +5,14 @@ O que garante isso, e o que fazer ao mexer na tabela de parâmetros.
 
 ## Como o programa é gravado
 
-- O HISE grava os valores dos parâmetros do motor **pela posição na tabela** (`engine.rs`), mais o
+- O HISE grava os valores dos parâmetros do motor **pela posição na tabela** (`engine/parametros.rs`), mais o
   painel `KVNames` (o que cada camada toca e, desde a 0.18.8, a versão que gravou: campo `ver`).
 - Um painel do HISE só devolve do programa números, listas e objetos: **texto solto volta como 0**. Por
   isso todo caminho ou nome vai dentro do objeto do `KVNames` (desde a 0.36.3 também o do piano da camada A,
   `pnoAPath`).
 - Programa sem `ver` = gravado antes da 0.18.8; abre como sempre.
 - Programa de versão mais nova que a instalada: abre, e a tela de programas avisa para atualizar
-  (`presetVerAviso` no `KVMotor.js`).
+  (`presetVerAviso` no `KVSons.js`).
 
 ## O que pode e o que não pode mudar na tabela
 
@@ -45,7 +45,7 @@ cargo run --release --bin kv-params | python3 -c "import json,sys; print(''.join
 
 Até hoje nenhuma foi necessária: toda mudança seguiu a tabela acima. Se um dia um valor precisar
 mudar de sentido, o caminho é: subir `PARAM_SCHEMA` (`param_meta.rs`), gravar o número no `KVNames`
-junto com `ver`, e converter ao abrir no `KVMotor.js` (programa com número menor passa pela
+junto com `ver`, e converter ao abrir no `KVSons.js` (programa com número menor passa pela
 conversão). O programa original não é regravado sozinho.
 
 ## Cópia de segurança
