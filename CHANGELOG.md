@@ -2,6 +2,12 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.61.5 (29/12/2026, PR #181): trocar a cauda pelo armário depois do silêncio
+- Defeito antigo, achado em 29/12 na medida do Clavinet e do B3: com o SOUNDBOARD ligado, tocar o piano calculado CAUDA, ficar uns segundos em silêncio, trocar para o ARMARIO e tocar fazia o motor falhar. A proteção segurava o programa aberto, mas cortava o som.
+- **Causa:** o tampo do armário usa uma memória mais curta que o da cauda, e a posição de leitura não voltava ao começo na troca. Agora volta sempre.
+- Teste automático novo, que falhava antes. O som, a CPU, os parâmetros, as telas e os programas salvos não mudam.
+- **No PC:** atualizar o motor (sem parâmetro novo).
+
 ## 0.61.4 (29/12/2026, PR #176): revisão do código do motor
 - Pedido do Kalvin (29/12): "Revisar o código deixar estruturado organizado". Esta parte corrige os defeitos achados na leitura do motor; a divisão dos arquivos grandes vem em outro PR, sem mudar nada do som.
 - **PANIC com o pedal no fundo:** os 12 pianos calculados continuavam soando até acabar sozinhos. Agora o PANIC (também o que chega do teclado, CC 120 e 123) levanta o pedal de sustain e o sostenuto antes de soltar as notas. O pedal volta a valer quando for pisado de novo.
