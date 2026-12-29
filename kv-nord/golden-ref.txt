@@ -1432,8 +1432,8 @@ syn_poly6_fm_camadaB 9e7af26bab52681d
 pno_camadaA_desliga 804d2f9ef915ece6
 syn_camadaA_desliga b6d59488a3ff843d
 org_camadaA_desliga 8e6408f96e99ab48
-cob_cc123 db63c3e25ae1a726
-cob_cc120 db63c3e25ae1a726
+cob_cc123 ccc157b19d62b6d4
+cob_cc120 ccc157b19d62b6d4
 cob_midi_canais e2ba591cff3cb925
 syn_fmx_hp_r0.5 33eae48eca0f9ffd
 syn_fmx_hp_r1 ef298e611eea12c9
