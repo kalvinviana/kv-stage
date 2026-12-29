@@ -31,6 +31,12 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
   ok(progs.every((p, i) => arquivo(num(i))), 'todo programa importado vira um arquivo');
   const troc = progs.filter((p, i) => p.ns4 && p.ns4.secoes && arquivo(num(i)) && ['PianoOn', 'SynthOn', 'OrganOn'].some((s, k) => valor(app, num(i), s) != p.ns4.secoes[k]));
   ok(troc.length == 0, `cada arquivo tem o som do seu programa (${troc.length} trocados)`);
+  // teclados em que o synth é só de amostras (somNaAmostra): a oitava do programa vale na amostra
+  if (progs.some((p) => p.ns4 && p.ns4.somNaAmostra)) {
+    const comSom = progs.map((p, i) => [p, i]).filter(([p]) => p.ns4 && p.ns4.synv && p.amostras[0] && app.eval(`nordFindSample(${JSON.stringify(p.amostras[0])})`) >= 0 && p.ns4.synv[0].Pitch);
+    const tortos = comSom.filter(([p, i]) => valor(app, num(i), 'Pitch') != (p.ns4.somNaAmostra ? p.ns4.synv[0].Pitch : 0));
+    ok(comSom.length > 0 && tortos.length == 0, `a amostra toca na oitava do programa só nos teclados de amostras (${tortos.length} errados)`);
+  }
   ok(app.eval('program') === 0 && app.eval('kvGet("PianoOn")') == progs[0].ns4.secoes[0], 'no fim abre o primeiro importado');
   // de novo, por cima: sem janela do HISE no meio
   importar(app, progs.length);
@@ -130,7 +136,7 @@ module.exports = async ({ cfg, disco, chamados, recomecar, passar }) => {
 if (require.main === module) {
   const programa = (i) => ({
     nome: `Prog ${i}`, cat: 'Pop', origem: 'backup.ns4b', pianos: [i % 4 ? `C:/NORD/P${i % 4}.npno` : '', i % 3 == 1 ? 'C:/NORD/P4.npno' : ''], amostras: [i % 2 ? `C:/NORD/S${i % 5}.nsmp` : '', '', ''], faltando: [], pianoCat: 'Grand',
-    ns4: { secoes: [i % 2 ? 0 : 1, i % 3 ? 1 : 0, i % 5 ? 0 : 1], pno: [1, i % 3 ? 1 : 0], syn: [1, 0, 0], niveis: [1, 1, 1, 1, 1, 1, 1], fx: {}, synv: [{}, {}, {}], org: [0, 1].map(() => ({ on: 0, model: 0, db: [8, 8, 8, 0, 0, 0, 0, 0, 0], vib: 0, perc: [0, 0, 0, 0] })) },
+    ns4: { secoes: [i % 2 ? 0 : 1, i % 3 ? 1 : 0, i % 5 ? 0 : 1], pno: [1, i % 3 ? 1 : 0], syn: [1, 0, 0], niveis: [1, 1, 1, 1, 1, 1, 1], fx: {}, somNaAmostra: i % 3 ? 0 : 1, synv: [{ Pitch: 12 }, {}, {}], org: [0, 1].map(() => ({ on: 0, model: 0, db: [8, 8, 8, 0, 0, 0, 0, 0, 0], vib: 0, perc: [0, 0, 0, 0] })) },
   });
   const cat = process.argv[2] ? fs.readFileSync(process.argv[2], 'utf8') : JSON.stringify({ token: 'x', pasta: 'C:/NORD', pianos: [1, 2, 3, 4].map((i) => ({ nome: `Piano ${i}`, cat: 'Grand', path: `C:/NORD/P${i}.npno` })), amostras: [0, 1, 2, 3, 4].map((i) => ({ nome: `Cordas ${i}`, cat: 'Strings', path: `C:/NORD/S${i}.nsmp` })), programas: Array.from({ length: 37 }, (_, i) => programa(i)), pacotes: [], erros: [] });
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'kv-prog-'));

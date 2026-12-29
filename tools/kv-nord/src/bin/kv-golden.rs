@@ -1025,11 +1025,10 @@ fn sujeira_de_fase(p: &[(String, f32)]) -> Option<&'static str> {
     if liga("SynthOn", false) && p.iter().any(|(k, x)| k.split('@').next().is_some_and(|k| k.ends_with("VoiceMode")) && *x == 3.0) {
         return Some("no DUO com uma tecla só, os dois osciladores tocam a mesma nota e somam ou se cancelam conforme a fase entre eles");
     }
-    if liga("OrganOn", false) && liga("OrganLayerBOn", false) { return Some("as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)"); }
     None
 }
 
-const SUJEIRA_CONHECIDA: [(&str, &str); 2] = [("syn_layers", "três camadas na mesma nota somam ou se cancelam conforme a fase entre elas"), ("org_layerB", "as rodas da camada B do órgão começam em outra fase quando ela é ligada depois (tarefa 123)")];
+const SUJEIRA_CONHECIDA: [(&str, &str); 1] = [("syn_layers", "três camadas na mesma nota somam ou se cancelam conforme a fase entre elas")];
 
 /// Um valor longe do padrão, dentro da faixa: a 3/4 do caminho para a ponta mais distante
 /// (liga/desliga e listas curtas: inteiro).

@@ -2,6 +2,17 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.63.0 (29/12/2026, PR #177): programas do Electro 6, Piano 4/5, Grand 2 e Wave 2
+- Pedido do Kalvin (29/12), tarefa 22, correção 6.13 da auditoria. Antes, desses teclados o KV só sabia quais timbres o pacote trazia (`meta.xml`), e o resto ficava neutro.
+- **Agora o KV lê o programa por dentro** (`src/nordoutros.rs`): seções e camadas ligadas, piano e amostra de cada camada, volumes, oitava, ataque, queda, unison, efeitos, órgão do Electro 6 (modelo, drawbars, percussão, vibrato, Leslie) e osciladores, filtro, envelopes, LFO, arpejo e MORPH do Wave 2.
+- **Synth de amostras:** nesses teclados a oitava, o ataque, a queda e o filtro do programa passam a valer também na amostra.
+- **Pacotes do Wave 2** (`.nw2pbundle`) e backups `.np4b`, `.np5b`, `.ng2b` e `.nw2b` entram na leitura.
+- **Timbre que falta na pasta:** aparece com o nome dele, quando o pacote diz qual é.
+- **Também nos Stage 3 e 4:** o programa que não traz a oitava do piano ou do órgão volta para 0, em vez de ficar com a do programa anterior.
+- **Conferido:** o número dos pianos em programas de verdade do Piano 4, do Piano 5 e do Grand 2 bate com nomes de pianos da pasta. **Ainda não:** Electro 6, Wave 2, as amostras e o som de todos eles (tarefa 22). O que é provável ou não é lido está em `docs/format/outros-nord.md`.
+- Som dos motores, parâmetros e telas não mudam.
+- **No PC:** atualizar e usar IMPORTAR TUDO para reler a pasta NORD. O `kv-nord-info` num pacote mostra quantos timbres batem com a lista dele.
+
 ## 0.62.0 (29/12/2026, PR #178): EDITAR com seletores em visor preto
 - Esboço aprovado pelo Kalvin em 29/12 (tarefa 23, correção 6.11 da auditoria). O motor, o som, os parâmetros e os programas salvos não mudam.
 - **Escolhas em visor preto:** ano e modelo, tipo de calor, forma, destino, motor, filtro e o TIPO do pré, do amplificador e do microfone deixam de ser knobs. As pontas < > trocam, e o meio abre a lista por cima da página.
@@ -11,6 +22,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Knobs no ponto certo:** depois de abrir a página do synth, alguns knobs das outras páginas ficavam com a agulha fora do lugar.
 - **Testes:** o `testar-botoes.js` clica nas pontas, na lista e no liga/desliga de cada visor. As 10 páginas também foram abertas no KVStage de verdade, na versão para Linux, sem erro de script.
 - **No PC:** exportar o `.exe` (o Atualizar-Tudo faz isso) e olhar as páginas do EDITAR.
+
 ## 0.61.5 (29/12/2026, PR #182): trocar a cauda pelo armário depois do silêncio
 - Defeito antigo, achado em 29/12 na medida do Clavinet e do B3: com o SOUNDBOARD ligado, tocar o piano calculado CAUDA, ficar uns segundos em silêncio, trocar para o ARMARIO e tocar fazia o motor falhar. A proteção segurava o programa aberto, mas cortava o som.
 - **Causa:** o tampo do armário usa uma memória mais curta que o da cauda, e a posição de leitura não voltava ao começo na troca. Agora volta sempre.
@@ -25,6 +37,16 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Limpeza:** uma função repetida no órgão, uma conta que não fazia nada no FM e comentários que estavam em cima da função errada.
 - **O som muda** só no PANIC: dos 4176 cenários do `kv-golden`, 4174 saem iguais bit a bit e mudam os 2 que mandam CC 120 e CC 123 com o pedal pisado. A CPU, os parâmetros, as telas e os programas salvos não mudam.
 - **No PC:** atualizar o motor (sem parâmetro novo). Tocar um piano calculado com o pedal pisado e apertar PANIC: tem de calar na hora.
+
+## 0.61.3 (29/12/2026, PR #179): órgão com o mesmo volume nas camadas A e B juntas
+- Tarefa 123, achada em 22/12 pelo `kv-golden sujeira`; pedido do Kalvin de 29/12.
+- **O que acontecia:** com as duas camadas do órgão na mesma nota, o volume mudava de uma nota para a outra, até 6,5 dB, conforme a hora em que a segunda camada foi ligada. As rodas dela ficavam paradas enquanto estava desligada e entravam em outra fase: em umas notas as camadas somavam, em outras se cancelavam.
+- **Agora:** a camada que entra pega a fase da que já toca, como num órgão de verdade, em que as rodas são as mesmas. Vale para o B3 (rodas), para o Vox, o Farfisa e os tubos (divisores), e também para o vibrato/chorus e o giro da Leslie. Vale nos dois sentidos (a B entrando na A ou a A na B) e quando o modelo muda.
+- **Medido:** as duas camadas juntas variam no máximo 0,6 dB a mais que um órgão sozinho, que já mexe um pouco por causa do vento, dos contatos e da Leslie (de 0,2 a 1,5 dB).
+- **O som muda** quando a segunda camada é ligada com o órgão já em uso: as duas somam sempre, então ficam em média uns 2 dB mais fortes que antes (medido no B3). Abrindo o programa com as duas ligadas num motor novo, o som é o de antes: os 4176 cenários do `kv-golden` saem iguais bit a bit.
+- **O que não muda:** o B3 numa camada e o Vox, o Farfisa ou os tubos na outra continuam dois instrumentos, com afinações um pouco diferentes, e batem devagar entre si.
+- **Testes:** um que liga a segunda camada em horas diferentes e compara o volume; dois cenários novos no `kv-golden`; o `sujeira` volta a conferir o som do órgão com as duas camadas.
+- **No PC:** só o motor (`kv_nord.dll`); nenhum parâmetro novo.
 
 ## 0.61.2 (29/12/2026, PR #180, commit 3a5fa50): VETOR, PPG e WAVETABLE mais leves
 - Tarefa 125, pedida na manutenção de 22/12: o VETOR e o PPG eram os motores que mais pesavam com o REALISMO ligado.
@@ -287,6 +309,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Testes novos do motor:** os dois pianos ficam afinados com a afinação esticada, abafam ao soltar abaixo do Fá 6 e soam livres acima, brilham mais tocados forte, abrem no estéreo, o armário cai mais rápido, e o sostenuto e a una corda funcionam só nos acústicos.
 - **Próximas versões dos acústicos:** ressonância das cordas, duplex, tampo, meio pedal e ruídos; depois ajuste nota por nota, microfones e tampa, temperamentos e Scala, e piano de novo a velho.
 - **Precisa recompilar o nó no HISE** (a faixa do MODELO do piano cresceu: Export > Compile DSP networks as dll) e exportar o `.exe`.
+
 ## 0.43.0 (25/12/2026, PR #150, commit a6ec6cc): filtros de época mais leves, mesmo som
 - Pedido do Kalvin (25/12), depois de perguntar o que deixa o Diva quente: "poderia colocar esses recursos mas mais refinados e eficientes" e "faz as 3 mais deixa a opçao pra deixar mais fiel no conceito de qualidade do kv". Esta é a primeira das três partes: deixar mais leve o que já existe, sem mudar o som. As outras duas (qualidade FIEL e imperfeição por voz) vêm em PRs separadas.
 - **O que foi medido:** os filtros de época já resolvem o circuito sem atraso, com saturação em cada estágio, e o LEVE fica a -64 a -71 dB do circuito resolvido até o fim (`kv-filtros`). O que pesava era outra coisa: com as vozes juntas em SIMD, esses filtros ainda eram calculados uma voz por vez.
@@ -844,6 +867,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Com nota parada: diferença de no máximo 0,67 dB numa banda de 16 kHz (PPG), volume igual. CPU igual (WAVETABLE com 12 vozes: 11,3% contra 11,4%). Serrilhado (`kv-aliasing`, ECONÔMICA): WAVETABLE de -88 para -96 dB, PPG com DRIVE de -33 para -36 dB.
 - Testado e descartado: interpolação cúbica entre as amostras da tabela. Não mudou nada mensurável (a tabela tem 1024 pontos) e gastava CPU.
 - `kv-golden`: 18 cenários novos (glide e vibrato de um semitom no WAVETABLE, PPG e VETOR, nas tabelas 0, 44 e 56). Das assinaturas antigas, só mudaram as do WAVETABLE, PPG e VETOR (`syn_mode1`, `syn_motor11`, `syn_motor12` e as variações deles).
+
 ## 0.21.1 (21/12/2026, PR #80, commit b3e1ba3, build 189): kv-golden com roteiros e piano de amostras; análise dos pianos
 - Pedido do Kalvin: estudar o que dá para melhorar nos pianos (amostras, híbrido, modelagem; Rhodes, Wurlitzer, CP, acústico), com o estudo "Plano de aperfeiçoamento do motor de piano" e projetos abertos, e pôr mais testes no `kv-golden`. A análise está em [`docs/piano-analise.md`](docs/piano-analise.md): o que o motor já faz, o que vale do estudo, o que existe fora (licença de cada um), viabilidade item por item e a ordem proposta.
 - **kv-golden com roteiros.** Até aqui todo cenário tocava o mesmo arpejo. Agora há 8 roteiros: arpejo (o de sempre), pedal (com meio pedal), nota repetida, curva de força, pontas do teclado, staccato, trilo e acordes com pedal. `KV_GOLDEN_ROTEIRO=pedal` toca qualquer cenário com outro roteiro.

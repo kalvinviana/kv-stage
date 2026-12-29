@@ -2,6 +2,7 @@
 //! pianos .npno da geração 5.x). Uso: kv-nord-info.exe <arquivo ou pasta> [mais...]
 //! Backups e pacotes (.ns4b, .ns3b, .ns4pbundle...) são conferidos pelo CRC-32 de cada entrada:
 //! o relatório diz quantas batem e lista as corrompidas (não muda nada nos arquivos).
+//! Diz também se os timbres pedidos por cada programa do pacote são os da lista do meta.xml.
 //! Grava também <raiz do KV>\Biblioteca\nord-info.txt (C:\KV, ou a variável KV_ROOT; fora do Windows, a pasta temporária).
 use kv_nord::nordlib::{verify_zip, Conferencia, ARCHIVES};
 use std::path::{Path, PathBuf};
@@ -55,6 +56,10 @@ fn main() {
     for f in &files {
         if ARCHIVES.contains(&ext(f).as_str()) {
             report += &conferir(f);
+            if let Ok(s) = kv_nord::nordoutros::conferir_pacote(f) {
+                report += &s;
+                report += "\n";
+            }
             continue;
         }
         let b = match std::fs::read(f) { Ok(b) => b, Err(e) => { report += &format!("== {}\nerro: {e}\n\n", f.display()); continue; } };

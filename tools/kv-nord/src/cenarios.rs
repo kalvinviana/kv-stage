@@ -456,6 +456,8 @@ pub fn scenarios() -> Vec<(String, Vec<(String, f32)>)> {
     add(&mut v, "pno_camadaA_desliga".into(), pno_b(), &[("PianoLayerBOn", 1.0), ("PianoLayerAOn@1.5", 0.0), rot(5)]);
     add(&mut v, "syn_camadaA_desliga".into(), only("Synth"), &[("SynthLayerBOn", 1.0), ("SynthLayerAOn@1.5", 0.0), rot(5)]);
     add(&mut v, "org_camadaA_desliga".into(), only("Organ"), &[("OrganLayerBOn", 1.0), ("OrganLayerAOn@1.5", 0.0), rot(5)]);
+    // a camada B ligada com o órgão já tocando: entra na fase da A (tarefa 123)
+    for m in [0.0, 1.0] { add(&mut v, format!("org_camadaB_liga_m{m}"), only("Organ"), &[("OrganModel", m), ("OrgBOrganModel", m), ("OrganLayerBOn@1.5", 1.0), rot(5)]); }
     // CC 123 e CC 120 param tudo, como o pânico (piano B, camadas e órgão B incluídos)
     let tudo = || { let mut b = only("Piano"); for k in ["SynthOn", "OrganOn", "PianoLayerBOn", "SynthLayerBOn", "OrganLayerBOn"] { b.push((k.into(), 1.0)); } b };
     for (c, nome) in [(64.0f32, "cc123"), (128.0, "cc120")] { add(&mut v, format!("cob_{nome}"), tudo(), &[rot(7), (CONTROLES, c)]); }

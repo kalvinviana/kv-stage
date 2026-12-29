@@ -1570,6 +1570,7 @@ impl OrganJob<'_> {
         for l in 0..2 {
             live[l] = !skip && g[l].viva();
         }
+        KvOrgan::acerta_fases(self.b3, self.b3_b, [live[0], live[1]]);
         {
             let w = &mut *self.fx.w;
             for l in 0..2 {
@@ -5239,6 +5240,61 @@ pub(crate) mod tests {
         render(&mut e, 0.01);
         assert_eq!([e.va.arp_pattern, e.syn_l[0].arp_pattern, e.syn_l[1].arp_pattern, e.syn_l[2].arp_pattern], [3, 3, 9, 3]);
         assert_eq!([e.va.arp_plen, e.syn_l[0].arp_plen, e.syn_l[1].arp_plen, e.syn_l[2].arp_plen], [12, 12, 5, 12]);
+    }
+
+    /// Volume (dB) da mesma nota nas camadas A e B, com a B ligada em horas diferentes: devolve o maior
+    /// menos o menor entre as horas, a pior das notas.
+    fn varia_a_mais_b(ajustes: &[(&str, f32)], antes: &str, depois: &str) -> f32 {
+        let notas = [40u8, 52, 60, 67, 79];
+        let mut faixa = [(f32::MAX, f32::MIN); 5];
+        for hora in [0usize, 3, 12, 33] {
+            let mut e = only(SEC_ORGAN);
+            e.set_param(idx("OrganLayerAOn"), 0.0);
+            for (n, v) in ajustes {
+                e.set_param(idx(n), *v);
+            }
+            e.set_param(idx(antes), 1.0);
+            let mut toca = |e: &mut KvEngine, k: u8, blocos: usize| {
+                e.note_on(k, 100);
+                let mut soma = 0f64;
+                for _ in 0..blocos {
+                    let (mut l, mut r) = ([0f32; 256], [0f32; 256]);
+                    e.render_add(&mut l, &mut r);
+                    soma += l.iter().chain(&r).map(|x| f64::from(*x).powi(2)).sum::<f64>();
+                }
+                e.note_off(k);
+                (10.0 * (soma / (blocos * 512) as f64).max(1e-20).log10()) as f32
+            };
+            toca(&mut e, 55, 5 + hora);
+            e.set_param(idx(depois), 1.0);
+            toca(&mut e, 57, 40);
+            for (k, f) in notas.iter().zip(&mut faixa) {
+                let v = toca(&mut e, *k, 40);
+                *f = (f.0.min(v), f.1.max(v));
+            }
+        }
+        faixa.iter().map(|f| f.1 - f.0).fold(0.0, f32::max)
+    }
+
+    /// O vento, os contatos e a Leslie já mexem um pouco no volume de um órgão sozinho; as duas camadas
+    /// juntas não podem variar mais que ele.
+    #[test]
+    fn orgao_a_mais_b_com_o_mesmo_volume() {
+        let mut ruins = Vec::new();
+        for (real, a, b) in [(0.0, 0.0, 0.0), (0.0, 1.0, 1.0), (1.0, 0.0, 0.0), (1.0, 1.0, 1.0), (1.0, 2.0, 2.0), (1.0, 3.0, 3.0), (1.0, 1.0, 2.0)] {
+            for (rot, vib) in [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0)] {
+                let aj = [("Realism", real), ("OrganModel", a), ("OrgBOrganModel", b), ("RotaryOn", rot), ("VibOn", vib), ("OrgBVibOn", vib), ("VibType", 5.0), ("OrgBVibType", 5.0)];
+                let so = varia_a_mais_b(&aj, "OrganLayerAOn", "OrganLayerAOn");
+                for (antes, depois) in [("OrganLayerAOn", "OrganLayerBOn"), ("OrganLayerBOn", "OrganLayerAOn")] {
+                    let v = varia_a_mais_b(&aj, antes, depois);
+                    eprintln!("real {real} modelos {a}+{b} leslie {rot} vibrato {vib} {depois} depois: sozinho {so:.2}, juntas {v:.2} dB");
+                    if v > so + 1.0 {
+                        ruins.push((real, a, b, rot, vib, depois, so, v));
+                    }
+                }
+            }
+        }
+        assert!(ruins.is_empty(), "{ruins:?}");
     }
 
     #[test]

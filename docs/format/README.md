@@ -86,7 +86,7 @@ Depois do cabeçalho CBIN (`NSMP` em 0x2C), a partir de 0x3C, uma sequência de 
   palavras de 32 bits big-endian lidas do bit mais significativo, canais intercalados palavra a palavra.
   O preditor é o mesmo do `.npno`.
 
-## 4. Backups e pacotes (`.ns4b`, `.ns4pbundle`, `.ns3b`, `.ns3fb`, `.np4pbundle`, `.np5pbundle`, `.ne6pbundle`, `.ng2pbundle`, `.ne6b`)
+## 4. Backups e pacotes (`.ns4b`, `.ns4pbundle`, `.ns3b`, `.ns3fb`, `.np4pbundle`, `.np5pbundle`, `.ne6pbundle`, `.ng2pbundle`, `.nw2pbundle`, `.ne6b`, `.np4b`, `.np5b`, `.ng2b`, `.nw2b`)
 
 São arquivos ZIP comuns, sem compressão (método 0), com ZIP64 quando passam de 4 GB. O KV lê o
 diretório central no fim do arquivo e abre cada timbre direto de dentro do pacote, sem extrair. O
@@ -104,6 +104,8 @@ caminho de um timbre dentro de um pacote é `Pacote.ns4b::Piano/Grand/X.npno`.
 - **Stage 3 (`.ns3f`, `.ns3l`)**: dois painéis de 263 bytes cada, campos de bits; no cabeçalho antigo,
   todos os endereços ficam 20 bytes antes. Os campos que o KV usa estão em `parse_ns3f` e `ns3_synth_kv`
   (`nordlib.rs`).
+- **Electro 6, Piano 4/5, Grand 2 e Wave 2**: uma fila de blocos com campos de bits; mapa em
+  [`outros-nord.md`](outros-nord.md), leitura em `nordoutros.rs`.
 - O programa não guarda o nome do piano ou da amostra, só um número de 32 bits calculado do nome do
   arquivo sem a extensão: MurmurHash2 com os blocos de 4 bytes lidos em big-endian e a semente igual ao
   tamanho do nome (um resultado 0 vira 1). No Stage 3, o número passa por mais uma mistura (`ns3_hash`).
