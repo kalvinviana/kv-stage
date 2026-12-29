@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 29/12/2026 às 14:19 (versão 0.63.1). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 15:58 (versão 0.64.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**69 pendentes.**
+**70 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (64)
+## No PC: tocar, ouvir e atualizar (65)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -26,6 +26,7 @@ Planilha: Atualizada em 29/12/2026 às 14:19 (versão 0.63.1). A aba 'O que falt
 | 161 | Trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos sem tocar: o som não pode falhar | Alta | Testar no PC | 7 Performance e integração | PR #182 · 0.61.5 | 29/12: defeito antigo achado na medida do Clavinet e do B3. Um teste automático repete o caso. Precisa atualizar o motor (sem parâmetro novo). |
 | 104 | Ouvir a FLAUTA e o METAL do motor FÍSICO: tocam a nota certa, com o REALISMO ligado ou desligado | Média | Testar no PC | 4 Motores de síntese | PR #99, #172 · 0.32.0, 0.61.1 | 22/12: a FLAUTA oscilava perto de 24 kHz e só tocava a nota com o REALISMO. 28/12: toca a nota sempre, também com pouca força (do Dó 4 ao Sol 6, até 15 cents de erro no teste automático), e o METAL deixou de desafinar do Lá 3 para cima. O preset Emulator Flute usa a FLAUTA. |
 | 105 | Tocar o arpejador no motor FM-X (antes ligar não fazia nada) | Média | Testar no PC | 4 Motores de síntese | PR #105 · 0.32.5 | 22/12: achado ao fazer as demos; corrigido: as notas do FM-X passam pelo arpejador nas camadas A a D, em todos os modos, com o pedal e o KB HOLD. O PANIC também para o arpejo preso pelo HOLD na camada A. Só a kv_nord.dll muda. Programas em FM-X gravados com o arpejador ligado agora vão arpejar. |
+| 116 | Medir o Clavinet e o B3 em gravações reais; ouvir os dois com o REALISMO ligado | Média | Testar no PC | 4 Motores de síntese | PR #181 · 0.64.0 | 29/12: Clavinet comparado com um Hohner D6 gravado (73 teclas; diferença de timbre de 12,3 para 6,0 dB) e B3 com 13 notas de órgãos Hammond (clique, vazamento, balanço das rodas e 2º harmônico). Com o REALISMO desligado o som é o de antes. Ninguém ouviu ainda. Só o motor muda, sem parâmetro novo. Vox e Farfisa ficaram na tarefa 162. Órgãos de tubos já saem de gravações desde 22/12 (VSCO 2, CC0). |
 | 121 | Editor de arpejo em passos, compatível com o arpejo do Nord Stage 4 | Média | Testar no PC | 4 Motores de síntese | PR #111 · 0.33.0 | 22/12, pedido do Kalvin (esboço 2 aprovado, "mas começar pelo básico"). Grade de 16 passos por camada, com volume, duração, altura, repetir, chance e lado; abre o arpejo dos programas .ns4p. Precisa recompilar o nó do HISE e exportar o .exe. |
 | 122 | Recursos do arpejador dos VSTs e do Nord no editor de arpejo (32 passos, vagas, suingue, deslize, escala, gravar tocando) | Média | Testar no PC | 4 Motores de síntese | PR #114 · 0.34.0 | 22/12, pedido do Kalvin: "pode colocar todos os recursos referente a arpejador que estiver aí nos VSTs". Precisa recompilar o nó do HISE e exportar o .exe. Conferir no PC: a marca do passo, o GRAVAR tocando, a troca de vaga e o deslize no FM-X. Ficou de fora: ler e gravar o desenho em arquivo MIDI, e trocar de vaga por uma tecla do teclado. |
 | 146 | Teclas agudas do CP-70, CP-80, Rhodes e Wurlitzer abafando como no instrumento real: o Rhodes abafa todas; o CP soa livre do Fá 6 para cima, como o piano de cauda; a Wurlitzer, do Sol# 6 ao Dó 7, como a 200A | Média | Testar no PC | 4 Motores de síntese | PR #146 · 0.40.0 | 23/12 achado pelo kv-golden ensaio; 24/12 o Kalvin pediu pesquisar na internet e fazer igual aos instrumentos. Fonte da Wurlitzer: Jupiter Vintage Pianos; Rhodes: manual de serviço; CP: texto que o Kalvin mandou em 24/12 (últimas 18 a 20 teclas sem abafador). Falta ouvir o agudo do Rhodes e da Wurlitzer no PC. Precisa recompilar o nó. |
@@ -75,17 +76,17 @@ Planilha: Atualizada em 29/12/2026 às 14:19 (versão 0.63.1). A aba 'O que falt
 | 65 | [P2] Modelagem de circuitos: falta só um pedal de drive (estilo Tube Screamer) na cadeia do synth | Baixa | Testar no PC | 8 Recursos novos | PR #70 | Guia de síntese 15/12. Divergência: boa parte já existe: AMP com pré 12AX7 e transistor e amplificadores (ampsim.rs), fita, transformador Neve, CALOR e drive. Fica como efeito, não como modo do oscilador. Sobreamostragem obrigatória (1ª linha do guia). 21/12: AMP PEDAL OD estilo Tube Screamer (4x + ADAA). |
 | 82 | Fase 9: teste prolongado de várias horas, regressão completa e versão candidata | Baixa | A fazer | 9 Homologação | — | Plano mestre 15/12. |
 
-## Esperando uma decisão sua (4)
+## Esperando uma decisão sua (5)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
+| 162 | Medir o Vox Continental e o Farfisa em gravações reais | Média | Aguardando você | 4 Motores de síntese | main 0.32.0 | 29/12: o Vox tem uma gravação livre no Wikimedia Commons (Vox_Continental.ogg), mas o site recusa o download da nuvem: o Kalvin baixa e manda na conversa. Farfisa: nenhuma gravação livre achada; serve uma feita por quem tem o órgão e autorize o uso. Os VSTs não servem: os gravados têm licença que não permite criar outro instrumento (lida a da Native Instruments) e os calculados são imitações. |
 | 28 | Criar as tags vX.Y.Z das versões no GitHub | Baixa | Aguardando você | 0 Preparação | — | O Claude não tem permissão para criar tags; o commit de cada versão está no CHANGELOG. |
 | 60 | Modo EXTERN (controlar teclado/módulo MIDI externo) | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. Não é síntese. Decidir se entra. |
 | 66 | [P3] Síntese neural (DDSP): só pesquisa, 1 voz ou tabela offline | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. A pesquisa de 14/12 já concluiu: só caixa-cinza (curva aprendida vira tabela) ou captura NAM, nunca por voz. Por voz no i7-8550U é inviável (12-60% de um núcleo). |
 | 67 | Síntese espectral | Baixa | Aguardando você | 8 Recursos novos | — | Guia de síntese 15/12. O guia lista na lacuna, mas não tem seção sobre ela. Definir o que se quer antes de começar. |
 
-## No repositório (dá para fazer sem o PC) (1)
+## No repositório (dá para fazer sem o PC) (0)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
-| 116 | Medir o Clavinet, o B3, o Vox e o Farfisa em gravações reais | Média | A fazer | 4 Motores de síntese | main 0.32.0 | 22/12: órgãos de tubos já saem de gravações (VSCO 2, CC0). Clavinet, B3, Vox e Farfisa foram refeitos pela física (PR #99); trocar por medidas quando houver gravação livre ou a biblioteca Nord do PC. |
