@@ -24,6 +24,12 @@ const var ENGINE_WORDS = {
 	"clav": ["CLAV", "D6", "HOHNER"],
 	"cp70": ["CP70", "CP-70", "CP 70", "CP", "YAMAHA", "ELECTRIC GRAND"],
 	"cp80": ["CP80", "CP-80", "CP 80", "CP", "YAMAHA", "ELECTRIC GRAND"],
+	"pianet": ["PIANET", "HOHNER"],
+	"cauda": ["PIANO", "GRAND", "CAUDA", "STEINWAY", "BOSENDORFER", "TAMPO"],
+	"armario": ["PIANO", "ARMARIO", "UPRIGHT", "TAMPO"],
+	"rmi": ["RMI", "ELECTRA"],
+	"cp30": ["CP30", "CP-30", "CP 30", "YAMAHA"],
+	"ep30": ["EP30", "EP-30", "EP 30", "ROLAND"],
 	"b3": ["B3", "HAMMOND", "LESLIE", "122", "147", "ORGAO", "ORGAN"],
 	"vox": ["VOX", "CONTINENTAL", "ORGAO", "ORGAN"],
 	"farfisa": ["FARFISA", "ORGAO", "ORGAN"],
@@ -526,6 +532,14 @@ inline function editFooter(page)
 	EditRestore.setPosition(synth ? 884 : 812, 642, synth ? 158 : 180, 36);
 	EditClose.setPosition(synth ? 1052 : 1004, 642, synth ? 90 : 138, 36);
 }
+// página do EDITAR para o piano escolhido: 4 = Clavinet, 8 e 9 = cauda e armário calculados
+inline function editPianoPage()
+{
+	local pm = Math.round(kvGet("PianoModel"));
+	if (pm == 4) return "clav";
+	if (pm == 8 || pm == 9) return "acu";
+	return pm > 0 ? "ep" : "piano";
+}
 inline function editOpen(page)
 {
 	// a lista do visor também fica na frente de tudo: aberta, cobria o EDITAR
@@ -538,7 +552,7 @@ inline function editOpen(page)
 	local syn = page == "synth" || page == "synthx" || page == "synthc" || page == "synthm";
 	MasterBtn.set("visible", page != "master" && page != "synthx" && page != "synthc" && page != "synthm");
 	BackBtn.set("visible", page == "master" || page == "synthx" || page == "synthc" || page == "synthm");
-	PianoDirBtn.set("visible", page == "piano" || page == "ep");
+	PianoDirBtn.set("visible", page == "piano" || page == "acu" || page == "ep");
 	SoundSave.set("visible", syn || page == "organ");
 	SoundDel.set("visible", syn || page == "organ");
 	SynExport.set("visible", syn && page != "synth");
@@ -555,6 +569,7 @@ inline function editOpen(page)
 	AmpSave.set("visible", hasAmp);
 	if (page == "clav") for (r in D6_ROCKERS) r.repaint();
 	EditPanel.data.title = EDIT_TITLES[page];
+	if (page == "acu") EditPanel.data.title = Math.round(kvGet("PianoModel")) == 9 ? "PIANO DE ARMARIO" : "PIANO DE CAUDA";
 	EditPanel.data.sub = EDIT_SUBS[page];
 	if (page == "synth") synHeader();
 	EditPanel.data.info = "";

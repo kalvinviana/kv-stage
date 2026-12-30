@@ -13,11 +13,11 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 | Hoje |  |
 |---|---|
-| Versão | 0.65.0 (29/12/2026, PR #188): 200 programas de fábrica, com motores juntos e um banco por década |
+| Versão | 0.65.1 (30/12/2026, PR #190): EDITAR certo para o piano de cauda e o de armário |
 | Último teste no PC | 29/12/2026, motor da 0.63.0 (kv-nord-info, build 548), kv-nord-info nos 6 pacotes da pasta NORD que não são de Stage: 83 de 83 programas do Electro 6, Piano 4, Piano 5 e Grand 2 lidos e 256 de 256 timbres iguais; Wave 2: 0 de 25, corrigido na 0.63.1. Só leitura, ninguém ouviu |
-| Itens da auditoria em aberto | 32 (2 de 11 achados, 20 de 46 correções, 3 de 6 problemas, 7 de 12 decisões) |
-| Tarefas pendentes | 73, 17 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 21:49 (versão 0.65.0) |
+| Itens da auditoria em aberto | 33 (2 de 11 achados, 21 de 47 correções, 3 de 6 problemas, 7 de 12 decisões) |
+| Tarefas pendentes | 74, 17 de prioridade alta ([lista completa](pendencias.md)) |
+| Planilha | Atualizada em 29/12/2026 às 22:34 (versão 0.65.1) |
 
 <!-- situacao:fim -->
 
@@ -25,17 +25,17 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 
 <!-- progresso:inicio -->
 
-**Auditoria concluída: 57%** (43 de 75 itens fechados).
+**Auditoria concluída: 57%** (43 de 76 itens fechados).
 
 | Parte | Fechados | Total | Feito |
 |---|---|---|---|
 | Achados | 9 | 11 | 82% |
-| Correções | 26 | 46 | 57% |
+| Correções | 26 | 47 | 55% |
 | Problemas no PC | 3 | 6 | 50% |
 | Decisões do Kalvin | 5 | 12 | 42% |
-| **Total** | **43** | **75** | **57%** |
+| **Total** | **43** | **76** | **57%** |
 
-Esperando só o teste no PC: 16 (6.11, 6.12, 6.13, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, 6.41, 6.42, 6.43, P1, P2). Com eles aprovados, o total vai a 79%.
+Esperando só o teste no PC: 17 (6.11, 6.12, 6.13, 6.14, 6.17, 6.19, 6.22, 6.24, 6.29, 6.39, 6.40, 6.41, 6.42, 6.43, 6.44, P1, P2). Com eles aprovados, o total vai a 79%.
 
 Cada item tem o mesmo peso, e os feitos em parte contam como abertos. As etapas e as tarefas de fora da auditoria não entram na conta.
 
@@ -107,6 +107,7 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
+| 0.65.1 | 30/12/2026 | #190 | — | — | EDITAR certo para o piano de cauda e o de armário |
 | sem versão | 29/12/2026 | #189 | — | — | manutenção, décima rodada |
 | 0.65.0 | 29/12/2026 | #188 | 13b7a49 | — | 200 programas de fábrica, com motores juntos e um banco por década |
 | 0.64.1 | 29/12/2026 | #187 | a297377 | — | a lista do visor fecha quando uma janela abre |
@@ -492,6 +493,7 @@ No `Testar-KV.ps1` do mesmo dia, "TUDO + synth A-D" na MÁXIMA, bloco 480, ficou
 | 6.41 | PANIC não calava os pianos calculados com o pedal no fundo, e o KB HOLD do arpejo contava uma tecla a mais ao repetir notas com o pedal | PR #176 | **Testar no PC** (tarefa 160) | 0.61.4 | 29/12: achado na revisão do código do motor. Um teste automático para cada defeito. |
 | 6.42 | O motor falhava ao trocar o piano calculado de CAUDA para ARMARIO depois de uns segundos de silêncio | PR #182 | **Testar no PC** (tarefa 161) | 0.61.5 | 29/12: a posição de leitura do tampo não voltava ao começo na troca. Um teste automático para o caso. |
 | 6.43 | A lista do visor continuava aberta por cima do EDITAR, do SETTINGS e da BOUTIQUE | PR #187 | **Testar no PC** (tarefa 164) | 0.64.1 | 29/12: visto pelo Kalvin no PC. A lista fecha quando uma janela abre; testar-sobreposicao.js confere as 4 listas com as 8 janelas. |
+| 6.44 | O EDITAR da cauda e do armário calculados abria a página do piano elétrico, e trocar a pasta do IR dava erro em 6 pianos | PR #190 | **Testar no PC** (tarefa 166) | 0.65.1 | 30/12: visto no PC. Página própria para os dois; teste automático com os 13 pianos. |
 
 <!-- correcoes:fim -->
 

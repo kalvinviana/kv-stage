@@ -2,11 +2,11 @@
 
 Gerado por `tools/tarefas/gerar.py` a partir da planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](tarefas/KV-Stage-Tarefas.xlsx) (aba Tarefas). Não editar à mão: mude a planilha e rode o script.
 
-Planilha: Atualizada em 29/12/2026 às 21:49 (versão 0.65.0). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
+Planilha: Atualizada em 29/12/2026 às 22:34 (versão 0.65.1). A aba 'O que falta', o docs/pendencias.md, o README e o docs/relatorio-auditoria.md saem daqui pelo tools/tarefas/gerar.py.
 
-**73 pendentes.**
+**74 pendentes.**
 
-## No PC: tocar, ouvir e atualizar (68)
+## No PC: tocar, ouvir e atualizar (69)
 
 | # | Tarefa | Prioridade | Status | Fase | PR / versão | Observações |
 |---|---|---|---|---|---|---|
@@ -60,6 +60,7 @@ Planilha: Atualizada em 29/12/2026 às 21:49 (versão 0.65.0). A aba 'O que falt
 | 126 | Testar todos os botões de todas as telas (STAGE e BOUTIQUE), conferir o espaçamento e corrigir | Média | Testar no PC | 7 Performance e integração | PR #113 · 0.34.1 | 22/12, pedido do Kalvin. 8.535 ações em 129 telas no simulador, 0 defeitos depois das correções; o teste roda em todo PR. Precisa exportar o .exe e conferir no HISE de verdade: duplo clique nas listas e nos knobs, LEDs, SETTINGS e EDITAR. |
 | 127 | Luzes dos faders e visores da BOUTIQUE animados com o som, e sombras dos botões corrigidas | Média | Testar no PC | 7 Performance e integração | PR #116 · 0.35.0 | 22/12, pedido do Kalvin (esboço aprovado). STAGE: coluna verde por fader com barrinha laranja de memória. BOUTIQUE: onda, filtro, envelopes, LFO, espectro e níveis ao vivo. Só a tela aberta anima. Precisa recompilar o nó do HISE e exportar o .exe; olhar se a animação corre lisa e se a CPU da tela não pesa. |
 | 138 | Abrir um SFZ ou Decent Sampler com round robin no piano de amostras e ouvir: as gravações se revezam, a subida e a soltura seguem o arquivo | Média | Testar no PC | 7 Performance e integração | PR #130 · 0.38.0 | 23/12, pedido do Kalvin ("Os dois", o que sobrou do roteiro 0.34.0). Lê seq_length, seq_position, lorand, hirand, ampeg_attack, ampeg_release, pan, offset, one_shot e pitch_keytrack (e os do Decent Sampler). Os 1881 sons antigos iguais. Não precisa recompilar o nó. |
+| 166 | EDITAR do piano de cauda e do armário calculados: abrir K1 Cauda Pop e K1 Armario da Sala, apertar EDITAR e ver a página PIANO DE CAUDA e PIANO DE ARMARIO; trocar a PASTA do IR do falante | Média | Testar no PC | 7 Performance e integração | PR #190 · 0.65.1 | 30/12: visto no PC na 0.65.0; abria PIANO ELETRICO. A troca da pasta de IR dava erro em 6 pianos. Corrigido nos scripts, com teste. Precisa gerar o KVStage.exe. |
 | 51 | Latência do arpejador e do LFO (guia 0.6.3): documentar e ouvir com buffer 128 | Baixa | Testar no PC | 3 Desempenho | — | Guia de síntese 15/12. Conferido no código: arpejador e LFO andam amostra a amostra dentro do motor. A única latência é a do buffer de áudio (a nota MIDI entra no começo do bloco). Não precisa de pré-disparo, a não ser que se perceba no palco. |
 | 123 | Órgão: camada B sempre na mesma fase da A | Baixa | Testar no PC | 3 Desempenho | PR #179 · 0.61.3 | 22/12: achado pelo kv-golden sujeira. Com as duas camadas na mesma nota, o volume variava de nota para nota conforme a hora em que a segunda foi ligada. 29/12, pedido do Kalvin: a camada que entra pega a fase da que já toca (rodas, divisores, vibrato e Leslie). A variação caiu de até 6,5 dB para a de um órgão sozinho; os 4176 cenários iguais bit a bit. Ouvir: tocar com a A, ligar a B e repetir as mesmas notas. Só a kv_nord.dll muda. |
 | 24 | Ouvir os filtros ZDF antes de trocar a escada atual | Baixa | Testar no PC | 4 Motores de síntese | — | ZDF soa diferente da escada (-13,5 dB). Não trocar sem ouvir. |

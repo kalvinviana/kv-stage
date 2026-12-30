@@ -13,7 +13,7 @@ const SCR = path.join(RAIZ, 'hise/Scripts');
 const SAIDA = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'kv-telas-'));
 fs.mkdirSync(SAIDA, { recursive: true });
 const JANELAS = { pequena: [1000, 700], normal: [1540, 1236], larga: [2560, 1390] };
-const EDITAR = ['piano', 'ep', 'clav', 'organ', 'synth', 'synthx', 'synthc', 'synthm', 'master'];
+const EDITAR = ['piano', 'acu', 'ep', 'clav', 'organ', 'synth', 'synthx', 'synthc', 'synthm', 'master'];
 
 const casos = [['stage', 'normal', {}]];
 for (const p of EDITAR) casos.push([`edit:${p}`, 'normal', {}]);

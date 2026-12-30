@@ -167,11 +167,7 @@ inline function onEditButton(component, value)
 {
 	if (value < 0.5) return;
 	local id = component.get("id");
-	if (id == "EditPiano")
-	{
-		local pm = Math.round(kvGet("PianoModel"));
-		editOpen(pm == 4 ? "clav" : (pm > 0 ? "ep" : "piano"));
-	}
+	if (id == "EditPiano") editOpen(editPianoPage());
 	else if (id == "EditOrgan") editOpen("organ");
 	else editOpen("synth");
 }

@@ -578,7 +578,7 @@ BqPanel.setTimerCallback(function()
 
 
 // abre a Boutique na aba da página do EDITAR em que você está
-const var BQ_FROM_EDIT = {"piano": 0, "ep": 0, "clav": 0, "organ": 1, "synth": 2, "synthx": 2, "synthc": 2, "synthm": 3, "master": 6};
+const var BQ_FROM_EDIT = {"piano": 0, "acu": 0, "ep": 0, "clav": 0, "organ": 1, "synth": 2, "synthx": 2, "synthc": 2, "synthm": 3, "master": 6};
 inline function bqOpen(tab)
 {
 	TL.close();

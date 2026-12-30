@@ -34,7 +34,7 @@ module.exports = async ({ cfg, porId, recomecar, abrirTela, passar, G }) => {
   const espera = (nome, tela, js, quais) => { const app = abre(tela, js), tem = confere(nome); if (tem != quais) erro(`${nome}: janelas abertas ${tem || 'nenhuma'}, esperado ${quais || 'nenhuma'}`); return app; };
 
   espera('STAGE', 'stage', '', '');
-  for (const p of ['piano', 'ep', 'clav', 'organ', 'synth', 'synthx', 'synthc', 'synthm', 'master']) espera('EDITAR ' + p, 'edit:' + p, '', 'EditPanel');
+  for (const p of ['piano', 'acu', 'ep', 'clav', 'organ', 'synth', 'synthx', 'synthc', 'synthm', 'master']) espera('EDITAR ' + p, 'edit:' + p, '', 'EditPanel');
   espera('SETTINGS', 'stage', 'settingsShow();', 'SettingsPanel');
   espera('SETTINGS por cima do EDITAR', 'edit:synth', 'settingsShow();', 'EditPanel,SettingsPanel');
   for (let aba = 0; aba < 7; aba++) espera('BOUTIQUE aba ' + aba, 'boutique:' + aba, '', 'BqPanel');
@@ -44,7 +44,7 @@ module.exports = async ({ cfg, porId, recomecar, abrirTela, passar, G }) => {
 
   // lista aberta no visor e a pessoa abre uma janela: a lista fecha e não volta quando a janela fecha
   for (const [l, n] of [['1_L2', 1], ['2_L1', 2], ['3_L1', 3], ['4_L1', 4]]) {
-    const janelas = ['piano', 'ep', 'clav', 'organ', 'synth', 'master'].map((p) => ['EDITAR ' + p, `editOpen("${p}");`, 'EditPanel']);
+    const janelas = ['piano', 'acu', 'ep', 'clav', 'organ', 'synth', 'master'].map((p) => ['EDITAR ' + p, `editOpen("${p}");`, 'EditPanel']);
     janelas.push(['SETTINGS', 'settingsShow();', 'SettingsPanel'], ['BOUTIQUE', 'bqOpen(2);', 'BqPanel']);
     for (const [nome, js, painel] of janelas) {
       const app = espera(`${nome} com a lista ${l} aberta`, 'stage', `tlOpen("Screen_${l}");${js}`, painel);
