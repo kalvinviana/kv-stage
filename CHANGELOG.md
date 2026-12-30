@@ -2,6 +2,14 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
+## 0.65.1 (30/12/2026, PR #190): EDITAR certo para o piano de cauda e o de armário
+- Achado no PC, ao conferir os bancos K: com o piano de cauda calculado, o EDITAR abria a página PIANO ELETRICO, com MARTELO, ROSNADO e CAPTADOR.
+- **Página nova** para a cauda e o armário calculados, com o nome do piano no título: DUREZA, BATIDA, MICROFONE, cordas, TAMPO, TAMPA, idade, ruídos e tom. Os outros pianos abrem a mesma página de antes.
+- **IR DO FALANTE:** com Pianet, cauda, armário, RMI, CP-30 e EP-30, trocar a pasta do IR no EDITAR dava erro no script. Esses pianos não tinham a lista de pastas deles.
+- **Teste novo** em `testar-fabrica.js`: a página de cada um dos 13 pianos, os blocos sem cair por cima do AMP e as pastas de IR. A página nova também entra nos testes de telas, botões e sobreposição.
+- Som, CPU, parâmetros e programas salvos não mudam.
+- **No PC:** rodar o Atualizar-Tudo (tarefa 166).
+
 ## Sem versão nova (29/12/2026, PR #189): manutenção, décima rodada
 - Rodada automática depois dos PRs #181, #183 e #186 a #188. Só documentos: som, CPU, parâmetros, telas e programas salvos não mudam.
 - **CPU comparada com a 0.63.1:** 3,88 bilhões de instruções com o REALISMO desligado (igual) e 4,37 no Cheio (+0,2%).

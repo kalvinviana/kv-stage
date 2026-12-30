@@ -3,7 +3,7 @@
 Instrumento de palco (piano, órgão e synth) feito no [HISE](https://hise.dev), inspirado no OD Stage,
 que lê direto a sua biblioteca do Nord Stage 4, e também programas do Stage 3, Electro 6, Piano 4/5, Grand 2 e Wave 2. Uso pessoal.
 
-**Versão atual: 0.65.0** (29/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+**Versão atual: 0.65.1** (30/12/2026). O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
 A tela SETTINGS do programa mostra a versão e o build do motor que está rodando. As decisões de cada
 parte estão em [`docs/decisoes.md`](docs/decisoes.md) e o andamento do plano mestre (STAGE e BOUTIQUE no
 mesmo motor) em [`docs/plano-mestre-status.md`](docs/plano-mestre-status.md). O andamento da auditoria
@@ -81,6 +81,7 @@ Pronto:
 Pronto no código, falta ouvir ou conferir no PC com o `.exe` novo:
 
 - [ ] Programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 com volumes, efeitos e órgão do próprio arquivo (0.63.0 e 0.63.1; timbres conferidos no PC em 29/12, falta ouvir; [`docs/format/outros-nord.md`](docs/format/outros-nord.md)); precisa reler a pasta NORD
+- [ ] EDITAR do piano de cauda e do armário calculados com página própria, e troca da pasta de IR nos pianos novos (0.65.1)
 - [ ] 200 programas de fábrica nos bancos K1 a K20: todos os módulos, junções de motores e um banco por década, dos anos 80 a 2026 (0.65.0; [`docs/programas-de-fabrica.md`](docs/programas-de-fabrica.md))
 - [ ] Lista do visor (programas, pianos, synth e órgão) fechando ao abrir o EDITAR, o SETTINGS ou a BOUTIQUE (0.64.1)
 - [ ] EDITAR com seletores em visor preto, lista ao clicar no meio e régua MUTE no Clavinet (0.62.0)
@@ -124,7 +125,7 @@ que se sabe que não está perfeito no motor em [`docs/limites-conhecidos.md`](d
 
 **O que falta (gerado da planilha):**
 
-73 tarefas pendentes (68 no PC, 5 esperando decisão sua, 0 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 32 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
+74 tarefas pendentes (69 no PC, 5 esperando decisão sua, 0 no repositório). Lista completa em [`docs/pendencias.md`](docs/pendencias.md); a fonte é a planilha [`docs/tarefas/KV-Stage-Tarefas.xlsx`](docs/tarefas/KV-Stage-Tarefas.xlsx). Da auditoria técnica, 33 itens estão em aberto ([relatório](docs/relatorio-auditoria.md)). Este trecho é gerado por `tools/tarefas/gerar.py`.
 
 Prioridade alta:
 

@@ -3,8 +3,8 @@
 // ---------- EDITAR: uma página própria para cada módulo (o painel continua igual) ----------
 // O EDITAR de cada seção abre só a página daquele módulo, por cima, no topo (1170 x 700; os
 // efeitos à direita continuam à vista): ajustes finos em blocos, os efeitos do módulo e o
-// AMP / MICROFONE dele. O EDITAR do PIANO abre Piano, Piano elétrico ou Clavinet conforme o
-// timbre. MASTER (fita, transformador, calor) abre pelo botão MASTER de cada página.
+// AMP / MICROFONE dele. O EDITAR do PIANO abre Piano, Piano calculado (cauda e armário), Piano
+// elétrico ou Clavinet conforme o timbre (editPianoPage). MASTER (fita, transformador, calor) abre pelo botão MASTER de cada página.
 // Tudo fica salvo no preset.
 const var EDIT_PAGES = {
 	"piano": [
@@ -16,6 +16,13 @@ const var EDIT_PAGES = {
 	"ep": [
 		["EpHardness", "MARTELO"], ["EpBark", "ROSNADO"], ["EpPickup", "CAPTADOR"], ["EpBell", "SINO"],
 		["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"], ["EpBeat", "BATIMENTO"], ["EpNoise", "RUIDO MEC."],
+		["EpBass", "GRAVES"], ["EpTreble", "AGUDOS"], ["EpVariation", "VARIACAO"], ["PianoWarmth", "CALOR"]
+	],
+	// cauda e armário calculados: os mesmos ajustes Ep*, com o que cada um faz num piano acústico
+	"acu": [
+		["EpHardness", "DUREZA"], ["EpBell", "BATIDA"], ["EpPickup", "MICROFONE"], ["EpNoise", "RUIDO MEC."],
+		["EpSustain", "SUSTENTACAO"], ["EpDamper", "ABAFADOR"], ["EpBeat", "BATIMENTO"], ["PianoResonance", "RESSONANCIA"],
+		["PianoSoundboard", "TAMPO"], ["PianoLid", "TAMPA"], ["PianoAge", "NOVO A VELHO"], ["PianoPedalNoise", "RUIDO PEDAL"],
 		["EpBass", "GRAVES"], ["EpTreble", "AGUDOS"], ["EpVariation", "VARIACAO"], ["PianoWarmth", "CALOR"]
 	],
 	"clav": [
@@ -66,6 +73,7 @@ const var EDIT_PAGES = {
 const var EDIT_GROUPS = {
 	"piano": [["SOLTURA", 3, "k"], ["CORPO", 3, "k"], ["IMAGEM", 2, "k"], ["CALOR", 3, "k"]],
 	"ep": [["MARTELO E CAPTADOR", 4, "k"], ["DINAMICA", 4, "k"], ["TOM", 3, "k"], ["CALOR", 1, "k"]],
+	"acu": [["MARTELO", 4, "k"], ["CORDAS", 4, "k"], ["CORPO", 4, "k"], ["TOM E CALOR", 4, "k"]],
 	"clav": [["TOM", 4, "r"], ["CAPTADORES", 2, "r"], ["MUTE", 1, "m"], ["AJUSTES DO MODELO", 6, "k"]],
 	"organ": [["RODA DE TONS", 2, "k"], ["PERCUSSAO", 2, "k"], ["CALOR", 2, "k"], ["LESLIE", 6, "k"]],
 	"synthx": [["CARATER", 3, "k"], ["FM", 2, "k"], ["DESEMPENHO", 1, "k"], ["VOCODER", 8, "k"]],
@@ -111,10 +119,11 @@ if (isDefined(KVP["RhodesVariant"]))
 	EDIT_PAGES["clav"].push(["ClavVariant", "CLAVINET", 1]);
 	EDIT_GROUPS["clav"].push(["MODELO", 1, "k"]);
 }
-const var EDIT_TITLES = {"piano": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "synthx": "SYNTH - SAIDA", "synthc": "SYNTH - CLASSICOS", "synthm": "SYNTH - MORPH / ARPEJO", "master": "MASTER"};
+const var EDIT_TITLES = {"piano": "PIANO", "acu": "PIANO", "ep": "PIANO ELETRICO", "clav": "CLAVINET D6", "organ": "ORGAO B3 / LESLIE", "synth": "SYNTH", "synthx": "SYNTH - SAIDA", "synthc": "SYNTH - CLASSICOS", "synthm": "SYNTH - MORPH / ARPEJO", "master": "MASTER"};
 const var EDIT_SUBS = {
 	"piano": "Piano acustico escolhido no painel. Arraste para ajustar, duplo clique volta ao original.",
 	"ep": "Gravacao Nord + modelagem para o ajuste fino. Arraste para ajustar, duplo clique volta ao original.",
+	"acu": "Piano acustico calculado. Temperamento, posicao do microfone e nota por nota ficam na BOUTIQUE.",
 	"clav": "Chaves do painel original do D6, regua MUTE e os ajustes do modelo.",
 	"organ": "Roda de tons, percussao e a caixa Leslie.",
 	"synth": "",
@@ -187,8 +196,8 @@ inline function edFormat(id, v)
 	return formatValue({fmt: f}, v);
 }
 // seção do AMP e cadeia de efeitos (índice em FX_CHAIN) de cada página
-const var EDIT_AMP_SEC = {"piano": "Piano", "ep": "Piano", "clav": "Piano", "synthx": "Synth", "organ": "Organ"};
-const var EDIT_FOCUS = {"piano": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2, "synthc": 2, "synthm": 2, "organ": 3, "master": 0};
+const var EDIT_AMP_SEC = {"piano": "Piano", "acu": "Piano", "ep": "Piano", "clav": "Piano", "synthx": "Synth", "organ": "Organ"};
+const var EDIT_FOCUS = {"piano": 1, "acu": 1, "ep": 1, "clav": 1, "synth": 2, "synthx": 2, "synthc": 2, "synthm": 2, "organ": 3, "master": 0};
 reg editPage = "";
 reg editBack = "piano";   // de onde o MASTER foi aberto (VOLTAR)
 

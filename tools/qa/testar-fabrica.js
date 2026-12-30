@@ -62,6 +62,16 @@ module.exports = async ({ cfg, disco, recomecar, passar }) => {
   ok(difer.length == 0, `abre igual depois de qualquer outro: ${difer.slice(0, 5).join(' | ')}`);
   ok(!Object.keys(disco).some((f) => f.startsWith('PRESETS/')), 'abrir um programa de fábrica não grava nada nos bancos');
 
+  // o EDITAR do piano abre a página do instrumento que está tocando (a cauda e o armário abriam a do piano elétrico)
+  const pagina = (m) => { app.eval(`kvSet("PianoModel", ${m}); onEditButton(EditPiano, 1)`); return app.eval('EditPanel.data.title'); };
+  const titulos = app.eval('PIANO_ENGINE').map((x, m) => { const t = pagina(m), quer = { piano: 'PIANO', clav: 'CLAVINET D6', cauda: 'PIANO DE CAUDA', armario: 'PIANO DE ARMARIO' }[x] || 'PIANO ELETRICO'; return t == quer ? '' : `${x}: ${t}`; }).filter(Boolean);
+  const passam = app.eval('PIANO_ENGINE').filter((x, m) => { pagina(m); return j('EditPanel.data.boxes').some((c) => c[1] < 424 && c[1] + c[3] > 426); });
+  app.eval('onEditClose(EditClose, 1)');
+  ok(passam.length == 0, `blocos do EDITAR por cima do AMP: ${passam}`);
+  const semIr = app.eval('PIANO_ENGINE.filter((x) => !ENGINE_WORDS[x])');
+  ok(semIr.length == 0, `pianos sem as pastas de IR deles: ${semIr}`);
+  ok(titulos.length == 0, `página do EDITAR de cada piano: ${titulos.join(' | ')}`);
+
   // todos os módulos: cada motor, piano, órgão, filtro e efeito aparece ligado em algum programa
   const v = (e, k) => e[pos(k)];
   const camadas = ida.flatMap((e) => ['', 'SynB', 'SynC', 'SynD'].map((x, l) => ({ e, x, on: v(e, 'SynthOn') && v(e, `SynthLayer${'ABCD'[l]}On`) }))).filter((c) => c.on);

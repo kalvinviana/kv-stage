@@ -38,8 +38,8 @@ casos.push(['stage envelope', {}, {}, 'CONTROL["Btn_16"](1); Content.getComponen
 for (const f of ['Master', 'Synth', 'Organ']) casos.push([`stage efeitos ${f}`, {}, {}, `onFocus(Content.getComponent("Focus_${f}"), 1);`, 'stage', '^(Mod|Amp|Comp|Delay|Reverb|Focus)|^Disp_5[1-8]_']);
 for (let m = 1; m <= 20; m++) casos.push([`stage motor ${m}`, {}, {}, `kvSet("OscMode", ${m}); syncSynthPanel();`, 'stage', '^Disp_(15|33|35|36)_|^Screen_3']);
 for (const l of ['1_L1', '1_L2', '2_L1', '2_L2', '3_L1', '3_L2', '3_L3', '4_L1', '4_L2']) casos.push([`lista ${l}`, {}, {}, `tlOpen("Screen_${l}");`, 'stage', '^nada$']);
-for (const p of ['piano', 'ep', 'clav', 'organ', 'synth', 'synthx', 'synthc', 'synthm', 'master']) {
-  const modelo = { ep: 'kvSet("PianoModel", 1);', clav: 'kvSet("PianoModel", 4);', master: 'editBack = "piano";' }[p] || '';
+for (const p of ['piano', 'acu', 'ep', 'clav', 'organ', 'synth', 'synthx', 'synthc', 'synthm', 'master']) {
+  const modelo = { acu: 'kvSet("PianoModel", 8);', ep: 'kvSet("PianoModel", 1);', clav: 'kvSet("PianoModel", 4);', master: 'editBack = "piano";' }[p] || '';
   casos.push([`edit:${p}`, {}, {}, modelo]);
 }
 casos.push(['edit:ep CP-80', {}, {}, 'kvSet("PianoModel", 6);', 'edit:ep'], ['edit:synth instrumento', {}, {}, 'SYN_ED.pick[0] = -1; synLoad(); SYN_ED.inst[0] = 2; kvSet("OscMode", SYN_INST[2].e); kvSet("FilterType", SYN_INST[2].f); synSave();', 'edit:synth']);
