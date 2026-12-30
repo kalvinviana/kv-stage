@@ -498,6 +498,7 @@ aproximado está em [`docs/ns4p-formato.md`](docs/ns4p-formato.md).
 | `tools/licencas/` | Checagem das licenças das dependências |
 | `tools/tarefas/` | `gerar.py --planilha`: a partir da planilha de tarefas (abas Tarefas, Auditoria e Testes no PC) e do CHANGELOG, atualiza juntos o `docs/pendencias.md`, a versão e o trecho "O que falta" deste README, as tabelas do `docs/relatorio-auditoria.md` e a aba "O que falta"; o CI acusa quando ficam diferentes |
 | `tools/manutencao/` | `contar.py`: diz se já são 5 PRs juntados desde a última manutenção; `organizar.py`: mostra arquivos repetidos ou gerados, links quebrados e ramos já juntados (roteiro em [`docs/manutencao.md`](docs/manutencao.md)) |
+| `tools/programas/` | Programas de fábrica (bancos K): a lista em `programas.txt`, o acerto de volume e o `gerar.py`, que escreve o `KVPresets.js` |
 | `tools/banda/` | Músicas de teste em banda: o KV toca com bateria e baixo gravados |
 | `tools/modo-show/` | Atalhos para o Modo Show do Windows |
 | `layout/` | Layout oficial do painel, imagens, esboço da tela Boutique e o simulador das telas que o QA usa (`boutique-tela/codigo/sim-telas.js`) |

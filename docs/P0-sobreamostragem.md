@@ -136,7 +136,7 @@ Atraso de cada caminho, em amostras na taxa do motor (medido com um teste tempor
 | Camada do synth: FM-X | ECO ou MAX | 15,5 |
 | Cadeia de efeitos com AMP ligado | sempre (desde a 0.17.0) | 36 (Os4) |
 
-O motor (`src/latcomp.rs`, `KvEngine::update_latency`) soma o atraso de cada camada ligada, acha o
+O motor (`src/latcomp.rs` e `KvEngine::update_latency`, em `src/engine/render.rs`) soma o atraso de cada camada ligada, acha o
 maior e atrasa as outras até ele (arredondado para amostra inteira); depois faz o mesmo entre as
 cadeias de efeitos em uso. A cadeia master não entra (todo o som passa por ela). Com nada a alinhar,
 o atraso é zero e o som é o mesmo de antes. A troca de atraso tem passagem suave de 10 ms. O IR do
