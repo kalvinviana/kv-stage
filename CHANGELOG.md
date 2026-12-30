@@ -2,7 +2,13 @@
 
 Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças juntado no principal, e o último (0.X.**Y**) nas correções. A versão fica em `hise/project_info.xml` e em `tools/kv-nord/Cargo.toml`, sempre iguais (um teste confere). O commit de cada versão no principal está ao lado do número (as tags `vX.Y.Z` no GitHub ainda não foram criadas: a criação de tags não é permitida pelo acesso que o Claude tem ao repositório). A tela SETTINGS mostra a versão do programa e o build do motor (rodada do GitHub, commit e data).
 
-## 0.65.0 (29/12/2026, PR #188): 200 programas de fábrica, com motores juntos e um banco por década
+## Sem versão nova (29/12/2026, PR #189): manutenção, décima rodada
+- Rodada automática depois dos PRs #181, #183 e #186 a #188. Só documentos: som, CPU, parâmetros, telas e programas salvos não mudam.
+- **CPU comparada com a 0.63.1:** 3,88 bilhões de instruções com o REALISMO desligado (igual) e 4,37 no Cheio (+0,2%).
+- **Documentos em dia com a divisão do código:** `docs/realismo.md`, `docs/P0-sobreamostragem.md` e `docs/plano-mestre-status.md` apontam para os arquivos novos. `tools/programas/` entrou na tabela de pastas do README.
+- **Commits** das versões 0.61.3 a 0.65.0 anotados aqui, e a aba PRs da planilha em dia. A nona rodada (PR #185, commit 30e8a95) só acrescentou a linha dela em `docs/manutencao.md`.
+
+## 0.65.0 (29/12/2026, PR #188, commit 13b7a49): 200 programas de fábrica, com motores juntos e um banco por década
 - Pedidos do Kalvin de 29/12: "criar presets de todos modulos", "faça junçoes dos motores" e "se inspire dos anos 80 ate 2026".
 - **Bancos K1 a K20 na tela PROGRAM**, depois dos bancos da pasta NORD, com 10 programas cada. Juntos usam os 23 motores do synth e todos os pianos, órgãos, filtros e efeitos.
 - **Junções:** nos bancos K15 a K20, quase todos os programas somam de 2 a 5 motores. São um banco para os anos 80, 90, 2000, 2010 e 2020 a 2026, e um só de junções.
@@ -13,7 +19,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Som dos motores, parâmetros e programas salvos não mudam. O motor não muda, então a CPU de quem não usa os bancos K é a mesma.
 - **No PC:** rodar o Atualizar-Tudo, que copia o script novo e gera o `KVStage.exe` (tarefa 165). Ninguém ouviu os programas ainda.
 
-## 0.64.1 (29/12/2026, PR #187): a lista do visor fecha quando uma janela abre
+## 0.64.1 (29/12/2026, PR #187, commit a297377): a lista do visor fecha quando uma janela abre
 - Pedido do Kalvin de 29/12, com foto: a lista de pianos ficava aberta por cima do EDITAR do piano e cobria os efeitos.
 - **Causa:** a lista fica na frente de tudo para cobrir os textos do visor, e nada a fechava quando outra janela abria.
 - **Correção em todos os módulos:** a lista da tela principal, do piano, do synth e do órgão fecha ao abrir o EDITAR de qualquer módulo, o SETTINGS ou a BOUTIQUE. Também não volta quando a janela fecha.
@@ -21,7 +27,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Som, CPU, parâmetros e programas salvos não mudam.
 - **No PC:** rodar o Atualizar-Tudo (tarefa 164). A correção passou no simulador das telas; falta ver no `KVStage.exe`.
 
-## Sem versão nova (29/12/2026, PR #186): a gravação livre do Vox não serve de referência
+## Sem versão nova (29/12/2026, PR #186, commit bd7e5b0): a gravação livre do Vox não serve de referência
 - Tarefa 162. O Kalvin liberou o download da gravação do Wikimedia Commons, que o site recusava para a nuvem. Antes de ajustar o motor, a gravação foi conferida.
 - **Resultado:** as 15 notas medidas seguem o temperamento igual com erro de até 0,03 cent, e a fase delas não anda em 24 s. Um Vox Continental dos anos 60 tem 12 osciladores analógicos, que variam sozinhos bem mais que isso. O som parece vir de um instrumento digital, embora a página diga que é um Vox original.
 - **O motor não muda:** copiar essa gravação seria copiar uma imitação. O Vox e o Farfisa continuam pela física do instrumento.
@@ -29,7 +35,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Regra nova em `docs/realismo.md`:** conferir a afinação e a fase de uma gravação antes de usá-la.
 - Só documentos: som, CPU, telas e programas salvos são os mesmos.
 
-## Sem versão nova (29/12/2026, PR #183): código dividido em arquivos por assunto
+## Sem versão nova (29/12/2026, PR #183, commit 964bc18): código dividido em arquivos por assunto
 - Pedido do Kalvin (29/12): "Revisar o código deixar estruturado organizado". Só muda o lugar do código: motor, som, CPU, parâmetros, telas e programas salvos são os da 0.64.0.
 - **Motor:** os 7 maiores arquivos viraram um arquivo principal e uma pasta de partes. O `engine.rs` foi de 5456 linhas para 443, o `synth.rs` de 4317 para 1552 e o `nordlib.rs` de 2218 para 110.
 - **Telas:** o `KVMotor.js` (7175 linhas) virou 10 arquivos e o `KVBoutique.js` (3762) virou 6, incluídos pelo `Interface.js` na mesma ordem. O maior tem 993 linhas.
@@ -38,7 +44,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Testes:** a análise dos scripts e o simulador das telas leem a lista de arquivos do `Interface.js`. O `Testar-KV.ps1` compara o `KVStage.exe` com o script mais novo da pasta, e não só com o `KVMotor.js`.
 - **No PC:** rodar o Atualizar-Tudo, que copia os scripts novos e gera o `KVStage.exe`. O HISE de verdade ainda não leu os arquivos divididos: só o PC confere isso.
 
-## 0.64.0 (29/12/2026, PR #181): Clavinet e órgão B3 comparados com gravações reais
+## 0.64.0 (29/12/2026, PR #181, commit 9679bbb): Clavinet e órgão B3 comparados com gravações reais
 - Tarefa 116, pedido do Kalvin de 29/12. Os dois motores tinham sido feitos pela física, sem gravação livre para comparar. Só valem as mudanças com o REALISMO ligado: com ele desligado, o som é o de antes, bit a bit.
 - **O som muda** no Clavinet e no B3 com o REALISMO ligado (o programa já abre no Cheio).
 - **Clavinet,** contra um Hohner D6 gravado (73 teclas): a posição dos captadores, a duração de cada harmônico, a pancada e o volume por tecla seguem a gravação. A diferença média de timbre caiu de 12,3 para 6,0 dB. A nota aguda dura uns 2 s em vez de 1 s (a gravação, 3 s).
@@ -49,7 +55,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Ferramentas:** `kv-notas` grava notas secas do Clavinet e dos órgãos; `motor_x_gravacao.py` compara o Clavinet com a gravação. As fontes estão em `docs/creditos.md`.
 - **No PC:** só o motor (`kv_nord.dll`); nenhum parâmetro novo. Falta o Kalvin ouvir.
 
-## 0.63.1 (29/12/2026, PR #184): programas do Wave 2 lidos certo
+## 0.63.1 (29/12/2026, PR #184, commit c44baca): programas do Wave 2 lidos certo
 - Conferido no PC do Kalvin em 29/12, com os 6 pacotes da pasta NORD que não são de Stage (108 programas). **Electro 6, Piano 4, Piano 5 e Grand 2:** os 83 programas foram lidos, e os 256 timbres são os da lista de cada pacote.
 - **Wave 2:** nenhum dos 25 programas era lido. Os arquivos são de um sistema mais antigo do teclado, com blocos mais curtos. Agora o KV lê as duas divisões.
 - **Slots ligados do Wave 2:** a lista de slots era lida com um número a menos, e o programa abriria com os slots errados. Valia também para os arquivos do sistema novo, na 0.63.0.
@@ -57,7 +63,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Som dos motores, parâmetros e telas não mudam.
 - **No PC:** atualizar e usar IMPORTAR TUDO para reler a pasta NORD (tarefa 22). Falta ouvir.
 
-## 0.63.0 (29/12/2026, PR #177): programas do Electro 6, Piano 4/5, Grand 2 e Wave 2
+## 0.63.0 (29/12/2026, PR #177, commit 77350e1): programas do Electro 6, Piano 4/5, Grand 2 e Wave 2
 - Pedido do Kalvin (29/12), tarefa 22, correção 6.13 da auditoria. Antes, desses teclados o KV só sabia quais timbres o pacote trazia (`meta.xml`), e o resto ficava neutro.
 - **Agora o KV lê o programa por dentro** (`src/nordoutros.rs`): seções e camadas ligadas, piano e amostra de cada camada, volumes, oitava, ataque, queda, unison, efeitos, órgão do Electro 6 (modelo, drawbars, percussão, vibrato, Leslie) e osciladores, filtro, envelopes, LFO, arpejo e MORPH do Wave 2.
 - **Synth de amostras:** nesses teclados a oitava, o ataque, a queda e o filtro do programa passam a valer também na amostra.
@@ -68,7 +74,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - Som dos motores, parâmetros e telas não mudam.
 - **No PC:** atualizar e usar IMPORTAR TUDO para reler a pasta NORD. O `kv-nord-info` num pacote mostra quantos timbres batem com a lista dele.
 
-## 0.62.0 (29/12/2026, PR #178): EDITAR com seletores em visor preto
+## 0.62.0 (29/12/2026, PR #178, commit 1d696c0): EDITAR com seletores em visor preto
 - Esboço aprovado pelo Kalvin em 29/12 (tarefa 23, correção 6.11 da auditoria). O motor, o som, os parâmetros e os programas salvos não mudam.
 - **Escolhas em visor preto:** ano e modelo, tipo de calor, forma, destino, motor, filtro e o TIPO do pré, do amplificador e do microfone deixam de ser knobs. As pontas < > trocam, e o meio abre a lista por cima da página.
 - **Liga e desliga em visor com luz verde:** FITA, TRAFO, MONO, vocoder, envelope próprio do filtro, HOLD e o LIGADO do AMP, com um clique (antes era preciso arrastar o knob).
@@ -78,13 +84,13 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **Testes:** o `testar-botoes.js` clica nas pontas, na lista e no liga/desliga de cada visor. As 10 páginas também foram abertas no KVStage de verdade, na versão para Linux, sem erro de script.
 - **No PC:** exportar o `.exe` (o Atualizar-Tudo faz isso) e olhar as páginas do EDITAR.
 
-## 0.61.5 (29/12/2026, PR #182): trocar a cauda pelo armário depois do silêncio
+## 0.61.5 (29/12/2026, PR #182, commit 6f6eb29): trocar a cauda pelo armário depois do silêncio
 - Defeito antigo, achado em 29/12 na medida do Clavinet e do B3: com o SOUNDBOARD ligado, tocar o piano calculado CAUDA, ficar uns segundos em silêncio, trocar para o ARMARIO e tocar fazia o motor falhar. A proteção segurava o programa aberto, mas cortava o som.
 - **Causa:** o tampo do armário usa uma memória mais curta que o da cauda, e a posição de leitura não voltava ao começo na troca. Agora volta sempre.
 - Teste automático novo, que falhava antes. O som, a CPU, os parâmetros, as telas e os programas salvos não mudam.
 - **No PC:** atualizar o motor (sem parâmetro novo).
 
-## 0.61.4 (29/12/2026, PR #176): revisão do código do motor
+## 0.61.4 (29/12/2026, PR #176, commit 11ddbb8): revisão do código do motor
 - Pedido do Kalvin (29/12): "Revisar o código deixar estruturado organizado". Esta parte corrige os defeitos achados na leitura do motor; a divisão dos arquivos grandes vem em outro PR, sem mudar nada do som.
 - **PANIC com o pedal no fundo:** os 12 pianos calculados continuavam soando até acabar sozinhos. Agora o PANIC (também o que chega do teclado, CC 120 e 123) levanta o pedal de sustain e o sostenuto antes de soltar as notas. O pedal volta a valer quando for pisado de novo.
 - **KB HOLD do arpejo:** repetir uma nota com o pedal no fundo deixava o synth contando uma tecla a mais, e daí em diante um acorde novo se somava ao antigo em vez de trocar. Agora cada tecla conta uma vez só.
@@ -93,7 +99,7 @@ Como numerar: o número do meio (0.**X**.0) sobe a cada conjunto de mudanças ju
 - **O som muda** só no PANIC: dos 4176 cenários do `kv-golden`, 4174 saem iguais bit a bit e mudam os 2 que mandam CC 120 e CC 123 com o pedal pisado. A CPU, os parâmetros, as telas e os programas salvos não mudam.
 - **No PC:** atualizar o motor (sem parâmetro novo). Tocar um piano calculado com o pedal pisado e apertar PANIC: tem de calar na hora.
 
-## 0.61.3 (29/12/2026, PR #179): órgão com o mesmo volume nas camadas A e B juntas
+## 0.61.3 (29/12/2026, PR #179, commit 8950c4c): órgão com o mesmo volume nas camadas A e B juntas
 - Tarefa 123, achada em 22/12 pelo `kv-golden sujeira`; pedido do Kalvin de 29/12.
 - **O que acontecia:** com as duas camadas do órgão na mesma nota, o volume mudava de uma nota para a outra, até 6,5 dB, conforme a hora em que a segunda camada foi ligada. As rodas dela ficavam paradas enquanto estava desligada e entravam em outra fase: em umas notas as camadas somavam, em outras se cancelavam.
 - **Agora:** a camada que entra pega a fase da que já toca, como num órgão de verdade, em que as rodas são as mesmas. Vale para o B3 (rodas), para o Vox, o Farfisa e os tubos (divisores), e também para o vibrato/chorus e o giro da Leslie. Vale nos dois sentidos (a B entrando na A ou a A na B) e quando o modelo muda.

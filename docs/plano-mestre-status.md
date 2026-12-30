@@ -64,6 +64,8 @@ detalhe. Cópia dos documentos: pasta do projeto `kv-stage-planos/planos-kalvin.
 | kv-golden | 159 cenários | 1881 assinaturas, comparadas no GitHub a cada build (o som só muda com "O som muda" no CHANGELOG) | 4176 assinaturas |
 | tabelas congeladas | `compat/nomes-0.12.0.txt` | uma por versão que mudou a tabela, até `compat/tabela-0.36.0.txt` | até `compat/tabela-0.61.0.txt` |
 
+Em 29/12/2026 (PR #183) os arquivos grandes foram divididos por assunto. O mapa está em [`arquitetura-audio.md`](arquitetura-audio.md).
+
 ## A. Documento mestre
 
 ### Seções 1 a 4: arquitetura e tiers
@@ -143,7 +145,7 @@ corpo do LA, key-scale do iPD, BBD do Ensemble) são **DAQUI + OUVIR**. Itens qu
 | CPU por motor no kv-bench | FEITO (cenários MOTOR) / FEITO 0.19.1 (custo por voz no `kv-bench ficha`, `docs/cpu-ficha.md`) |
 | Documentar o que cada motor não tenta ser | FEITO 0.19.1 (`docs/motores.md`) |
 | Nomes dos sub-modos (sub0...) | PC (aparecem na tela) |
-| Dividir synth_engines.rs | NÃO RECOMENDO agora (o próprio documento diz "só no fim") |
+| Dividir synth_engines.rs | FEITO (29/12/2026, PR #183): tabelas e GRANULAR em arquivos próprios, com o mesmo código |
 
 ### Seção 10: efeitos
 

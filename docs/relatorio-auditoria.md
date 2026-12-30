@@ -17,7 +17,7 @@ As tabelas entre `<!-- nome:inicio -->` e `<!-- nome:fim -->` são geradas por `
 | Último teste no PC | 29/12/2026, motor da 0.63.0 (kv-nord-info, build 548), kv-nord-info nos 6 pacotes da pasta NORD que não são de Stage: 83 de 83 programas do Electro 6, Piano 4, Piano 5 e Grand 2 lidos e 256 de 256 timbres iguais; Wave 2: 0 de 25, corrigido na 0.63.1. Só leitura, ninguém ouviu |
 | Itens da auditoria em aberto | 32 (2 de 11 achados, 20 de 46 correções, 3 de 6 problemas, 7 de 12 decisões) |
 | Tarefas pendentes | 73, 17 de prioridade alta ([lista completa](pendencias.md)) |
-| Planilha | Atualizada em 29/12/2026 às 19:15 (versão 0.65.0) |
+| Planilha | Atualizada em 29/12/2026 às 21:49 (versão 0.65.0) |
 
 <!-- situacao:fim -->
 
@@ -107,17 +107,18 @@ O que ainda falta está nas seções 7 a 10: a escuta e os testes de longa dura�
 
 | Versão | Data | PR | Commit | Build | O que entrou |
 |---|---|---|---|---|---|
-| 0.65.0 | 29/12/2026 | #188 | — | — | 200 programas de fábrica, com motores juntos e um banco por década |
-| 0.64.1 | 29/12/2026 | #187 | — | — | a lista do visor fecha quando uma janela abre |
-| sem versão | 29/12/2026 | #186 | — | — | a gravação livre do Vox não serve de referência |
-| sem versão | 29/12/2026 | #183 | — | — | código dividido em arquivos por assunto |
-| 0.64.0 | 29/12/2026 | #181 | — | — | Clavinet e órgão B3 comparados com gravações reais |
-| 0.63.1 | 29/12/2026 | #184 | — | — | programas do Wave 2 lidos certo |
-| 0.63.0 | 29/12/2026 | #177 | — | — | programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 |
-| 0.62.0 | 29/12/2026 | #178 | — | — | EDITAR com seletores em visor preto |
-| 0.61.5 | 29/12/2026 | #182 | — | — | trocar a cauda pelo armário depois do silêncio |
-| 0.61.4 | 29/12/2026 | #176 | — | — | revisão do código do motor |
-| 0.61.3 | 29/12/2026 | #179 | — | — | órgão com o mesmo volume nas camadas A e B juntas |
+| sem versão | 29/12/2026 | #189 | — | — | manutenção, décima rodada |
+| 0.65.0 | 29/12/2026 | #188 | 13b7a49 | — | 200 programas de fábrica, com motores juntos e um banco por década |
+| 0.64.1 | 29/12/2026 | #187 | a297377 | — | a lista do visor fecha quando uma janela abre |
+| sem versão | 29/12/2026 | #186 | bd7e5b0 | — | a gravação livre do Vox não serve de referência |
+| sem versão | 29/12/2026 | #183 | 964bc18 | — | código dividido em arquivos por assunto |
+| 0.64.0 | 29/12/2026 | #181 | 9679bbb | — | Clavinet e órgão B3 comparados com gravações reais |
+| 0.63.1 | 29/12/2026 | #184 | c44baca | — | programas do Wave 2 lidos certo |
+| 0.63.0 | 29/12/2026 | #177 | 77350e1 | — | programas do Electro 6, Piano 4/5, Grand 2 e Wave 2 |
+| 0.62.0 | 29/12/2026 | #178 | 1d696c0 | — | EDITAR com seletores em visor preto |
+| 0.61.5 | 29/12/2026 | #182 | 6f6eb29 | — | trocar a cauda pelo armário depois do silêncio |
+| 0.61.4 | 29/12/2026 | #176 | 11ddbb8 | — | revisão do código do motor |
+| 0.61.3 | 29/12/2026 | #179 | 8950c4c | — | órgão com o mesmo volume nas camadas A e B juntas |
 | 0.61.2 | 29/12/2026 | #180 | 3a5fa50 | — | VETOR, PPG e WAVETABLE mais leves |
 | sem versão | 28/12/2026 | #175 | 18cd00d | — | a atualização do PC parava ao gerar o KVStage.exe |
 | sem versão | 28/12/2026 | #174 | f4a2cf5 | — | manutenção, oitava rodada |
